@@ -193,9 +193,10 @@ describe('SEO-модуль на fixture-сайте краулера', () => {
     // них не считается — это предмет TECH-005) + TECH-011 × 18 (2xx HTML без
     // точки входа). Граф ссылок полон, поэтому применимы все три правила
     // перелинковки, включая TECH-010 (в «14 page-rules»); там же ONPAGE-004/006,
-    // применимые к каждой прочитанной странице.
-    expect(result.applicableChecks).toBe(406);
-    expect(result.completedApplicableChecks).toBe(406);
+    // применимые к каждой прочитанной странице. SEO-SOCIAL-002 adds 18: it
+    // judges the readable pages only, and /empty.html has no text to read.
+    expect(result.applicableChecks).toBe(424);
+    expect(result.completedApplicableChecks).toBe(424);
     const canonical = result.evaluations.find((entry) => entry.ruleId === 'SEO-TECH-004');
     expect(canonical?.applicableTargets).toBe(21);
     // /dup-c.html из находок выпала: её canonical указывает на страницу того же

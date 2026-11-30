@@ -251,6 +251,17 @@ const SEO_DISCOVERY_RULES: readonly RuleDescriptor[] = [
     scoring: 'scored',
     oracle: 'og:title, og:description, og:image, og:url and twitter:card must be non-empty',
   },
+  {
+    ruleId: 'SEO-SOCIAL-002',
+    module: 'SEO',
+    title: 'social icon leads to the network, not a profile',
+    category: 'social-profiles',
+    targetKind: 'page',
+    severity: 'Low',
+    scoring: 'scored',
+    oracle:
+      'a social network link with evidence on its own page (header or footer landmark, contact page, or a row of icons to different networks) must not point at the network front page or a site-builder demo account; developer-credit links are excluded',
+  },
 ];
 
 // Observational local/medical checks do not assert ranking, legal validity or rich-result eligibility.

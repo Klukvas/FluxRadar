@@ -1459,6 +1459,15 @@ code,
   font: 11px/1.35 var(--mono-font);
   overflow-wrap: anywhere;
 }
+/* What a customer can find on the site: one line per link found. */
+.business-signals {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.business-signals__item {
+  display: block;
+}
 /* One block per provider, so two models' answers to the same questions read as
    two answers rather than one interleaved list. */
 .geo-observations__provider {

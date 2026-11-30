@@ -277,6 +277,27 @@ export const SEO_EXPLAINERS: Readonly<Record<string, ExplainedRule>> = {
       count: 'Одна знахідка на кожну сторінку, хоч би скільки полів їй бракувало.',
     },
   },
+  // seo/social-002.ts: one finding per page and network, so an icon row in a
+  // shared footer is counted on every page it appears on.
+  'SEO-SOCIAL-002': {
+    countsPages: true,
+    en: {
+      title: 'A social icon on your site does not lead to your profile',
+      what: 'An icon for a social network in the header, footer or contacts leads to the network’s front page or to a site builder’s demo account, not to your business’s own page. The technical details show the address it opens.',
+      why: 'A visitor who clicks it to follow you or check your reviews lands somewhere unrelated, and the icon makes the site look unfinished.',
+      fix: 'In your site builder, open the social icons settings and paste the address of your own profile on that network. If you have no profile there, remove the icon.',
+      count:
+        'One finding for each page and network, so the same footer icon counts on every page that shows it.',
+    },
+    uk: {
+      title: 'Іконка соцмережі на сайті не веде на ваш профіль',
+      what: 'Іконка соцмережі в шапці, підвалі чи контактах веде на головну сторінку мережі або на демонстраційний акаунт конструктора сайтів, а не на сторінку вашого бізнесу. Технічні деталі показують адресу, яку вона відкриває.',
+      why: 'Відвідувач, який натискає її, щоб підписатися чи почитати відгуки, потрапляє не туди, а сама іконка робить сайт схожим на недороблений.',
+      fix: 'У конструкторі сайту відкрийте налаштування іконок соцмереж і вставте адресу свого профілю в цій мережі. Якщо профілю там немає, приберіть іконку.',
+      count:
+        'Одна знахідка на кожну сторінку й мережу, тож та сама іконка в підвалі рахується на кожній сторінці, де вона є.',
+    },
+  },
   // seo/structured-data.ts: a block that is empty counts as one that cannot be
   // read, so `what` says "broken or empty".
   'SEO-STRUCT-001': {
