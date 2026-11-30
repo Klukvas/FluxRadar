@@ -17,6 +17,7 @@ import {
   applyQueryPolicy,
   isHostInScope,
   isPathnameAllowedByPatterns,
+  isWwwTwin,
   validateScope,
 } from './scope.js';
 import { CRAWLER_USER_AGENT } from './user-agent.js';
@@ -123,6 +124,13 @@ class CrawlRun {
   private resources: readonly ResourceSnapshot[] = [];
 
   private readonly robotsCache: RobotsHostCache;
+  /** Ключ очереди стартовой страницы: по нему узнаётся её снимок. */
+  private readonly startKey: string | undefined;
+  /**
+   * Корень www-двойника, на который увела стартовая страница (см. adoptSiteTwin).
+   * Ставится один раз и дальше не меняется.
+   */
+  private siteTwin: URL | undefined;
   private sitemapUrls: readonly string[] = [];
   private readonly rejectedSeeds: CrawlError[] = [];
   private renderedPages = 0;
@@ -143,6 +151,7 @@ class CrawlRun {
   constructor(scope: CrawlScope, options: CrawlOptions) {
     this.scope = scope;
     this.origin = validateScope(scope);
+    this.startKey = queueKeyOf(this.origin.href, scope.queryPolicy);
     this.userAgent = options.userAgent ?? CRAWLER_USER_AGENT;
     this.fetcher =
       options.fetcher ??
@@ -252,8 +261,7 @@ class CrawlRun {
       get: (url) => this.probeFetch(url, 'GET'),
       acquire: (hostname) => this.limiter.acquire(hostname),
       isAllowed: (url) => this.isSubresourceAllowed(url),
-      isInScope: (url) =>
-        isHostInScope(url.hostname, this.origin.hostname, this.scope.includeSubdomains),
+      isInScope: (url) => this.isHostInScope(url.hostname),
       shouldStop: this.shouldStop,
       // Probes the interrupted attempt already made. Without this a resume
       // re-asks the owner's server for every image on the site, including on
@@ -287,6 +295,9 @@ class CrawlRun {
       this.pages.push(page);
       this.seen.add(page.normalizedUrl);
       this.markFinalUrlSeen(page.finalUrl);
+      // Twin first, sitemaps later: execute() loads them after the restore, so
+      // a resumed crawl reads the twin's sitemap without asking the homepage again.
+      this.siteTwin ??= this.siteTwinOf(page);
       // The render counters describe the scan, not the attempt. A page carried
       // over from before the pause was rendered — or explicitly was not — and
       // leaving it out of both counters made a resumed scan report
@@ -335,6 +346,7 @@ class CrawlRun {
       // Область отдаётся обратно как есть: правилам нужно знать не «что мы
       // просили», а по каким фильтрам URL мог исчезнуть из обхода бесследно.
       scope: this.scope,
+      ...(this.siteTwin === undefined ? {} : { siteTwinHostname: this.siteTwin.hostname }),
     };
   }
 
@@ -405,7 +417,7 @@ class CrawlRun {
         this.rejectedSeeds.push({ url: seed, reason: `unsupported scheme "${parsed.protocol}"` });
         continue;
       }
-      if (!isHostInScope(parsed.hostname, this.origin.hostname, this.scope.includeSubdomains)) {
+      if (!this.isHostInScope(parsed.hostname)) {
         this.rejectedSeeds.push({
           url: seed,
           reason: `host "${parsed.hostname}" is outside the scanned site`,
@@ -441,7 +453,7 @@ class CrawlRun {
     } catch {
       return; // мусорные обнаруженные ссылки (userinfo и пр.) — не ошибка обхода
     }
-    if (!isHostInScope(parsed.hostname, this.origin.hostname, this.scope.includeSubdomains)) {
+    if (!this.isHostInScope(parsed.hostname)) {
       return;
     }
     if (!isPathnameAllowedByPatterns(parsed.pathname, this.scope)) {
@@ -505,6 +517,7 @@ class CrawlRun {
       return;
     }
     this.markFinalUrlSeen(snapshot.finalUrl);
+    await this.adoptSiteTwin(snapshot);
     if (snapshot.html !== null && this.mayUseAsLinkSource(snapshot.finalUrl)) {
       for (const link of extractLinks(snapshot.html, snapshot.finalUrl)) {
         this.enqueue(link, entry.depth + 1);
@@ -523,7 +536,7 @@ class CrawlRun {
     } catch {
       return false;
     }
-    if (isHostInScope(parsed.hostname, this.origin.hostname, this.scope.includeSubdomains)) {
+    if (this.isHostInScope(parsed.hostname)) {
       return true;
     }
     this.logger.warn('crawl: redirect увёл за пределы scope — ссылки со страницы не извлекаются', {
@@ -675,18 +688,92 @@ class CrawlRun {
     return isPathAllowed(robots, this.userAgent, `${url.pathname}${url.search}`);
   }
 
+  /** Область по хосту: origin, поддомены при includeSubdomains и принятый www-двойник. */
+  private isHostInScope(hostname: string): boolean {
+    return isHostInScope(
+      hostname,
+      this.origin.hostname,
+      this.scope.includeSubdomains,
+      this.siteTwin?.hostname,
+    );
+  }
+
   /**
-   * Sitemap-источники: директивы robots.txt origin-а, иначе стандартный
+   * www-двойник origin-а, если именно стартовая страница увела на него.
+   *
+   * Сайт, сохранённый как `a.com` и отвечающий на `www.a.com`, — тот же сайт:
+   * без этого его ссылки (`www.a.com/...`) уходили за scope, и платный скан
+   * читал одну главную. Спрашивается только стартовая страница: редирект
+   * глубокой страницы о том, где живёт сайт, не говорит. И только пара `www.`
+   * (isWwwTwin): редирект на чужой хост — парковку, маркетплейс, поддомен —
+   * областью не становится, его снимок остаётся evidence без ссылок.
+   */
+  private siteTwinOf(page: PageSnapshot): URL | undefined {
+    if (page.normalizedUrl !== this.startKey || page.fetchError !== undefined) {
+      return undefined;
+    }
+    let final: URL;
+    try {
+      final = new URL(page.finalUrl);
+    } catch {
+      return undefined;
+    }
+    if (!isWwwTwin(final.hostname, this.origin.hostname)) {
+      return undefined;
+    }
+    return new URL(hostKey(final));
+  }
+
+  /**
+   * Принимает двойника и дочитывает его sitemap.
+   *
+   * Sitemap-ы грузятся до первой страницы, когда двойник ещё не известен:
+   * адреса `www.a.com` из них (sitemap origin-а часто сам редиректит на
+   * двойника) enqueue тогда отбросил. Поэтому после принятия двойника его
+   * sitemap-источники дочитываются в общий лимит SITEMAP_MAX_URLS, и все
+   * sitemap-адреса снова предлагаются очереди на той же глубине 1: уже
+   * поставленные enqueue отсеет по seen.
+   */
+  private async adoptSiteTwin(page: PageSnapshot): Promise<void> {
+    if (this.siteTwin !== undefined) return;
+    const twin = this.siteTwinOf(page);
+    if (twin === undefined) return;
+    this.siteTwin = twin;
+    this.logger.warn(
+      'crawl: стартовая страница увела на www-двойник — он считается тем же сайтом',
+      {
+        origin: this.origin.href,
+        twin: twin.href,
+      },
+    );
+    if (this.shouldStop()) return;
+    await this.addSitemapUrlsOf(twin);
+    for (const sitemapPageUrl of this.sitemapUrls) {
+      this.enqueue(sitemapPageUrl, 1);
+    }
+  }
+
+  /**
+   * Sitemap-источники: директивы robots.txt хоста, иначе стандартный
    * /sitemap.xml. Лимит SITEMAP_MAX_URLS — суммарный на все sitemap-ы (D-142).
+   * Двойник, известный уже здесь, — это возобновлённый обход.
    */
   private async loadSitemaps(): Promise<void> {
-    const originRobots = this.robotsCache.loaded(hostKey(this.origin)) ?? null;
-    const declared = (originRobots?.sitemaps ?? []).filter((url) => this.isSitemapInScope(url));
-    const candidates =
-      declared.length > 0 ? declared : [`${this.origin.protocol}//${this.origin.host}/sitemap.xml`];
-    const collected: string[] = [];
+    await this.addSitemapUrlsOf(this.origin);
+    if (this.siteTwin !== undefined && !this.isCancelled()) {
+      await this.addSitemapUrlsOf(this.siteTwin);
+    }
+  }
+
+  /** Дописывает в sitemapUrls адреса sitemap-ов одного хоста сайта, без повторов. */
+  private async addSitemapUrlsOf(siteRoot: URL): Promise<void> {
+    const robots = await this.robotsCache.forHost(hostKey(siteRoot));
+    const declared = (robots?.sitemaps ?? []).filter((url) => this.isSitemapInScope(url));
+    const candidates = declared.length > 0 ? declared : [`${hostKey(siteRoot)}/sitemap.xml`];
+    const known = new Set(this.sitemapUrls);
+    const added: string[] = [];
     for (const candidate of candidates) {
-      const remaining = SITEMAP_MAX_URLS - collected.length;
+      const remaining = SITEMAP_MAX_URLS - known.size;
       if (remaining <= 0) {
         break;
       }
@@ -696,15 +783,17 @@ class CrawlRun {
         remaining,
         (url) => this.isSitemapInScope(url),
       );
-      collected.push(...urls);
+      const fresh = urls.filter((url) => !known.has(url));
+      for (const url of fresh) known.add(url);
+      added.push(...fresh);
     }
-    this.sitemapUrls = collected;
+    this.sitemapUrls = [...this.sitemapUrls, ...added];
   }
 
   private isSitemapInScope(url: string): boolean {
     try {
       const parsed = new URL(url);
-      return isHostInScope(parsed.hostname, this.origin.hostname, this.scope.includeSubdomains);
+      return this.isHostInScope(parsed.hostname);
     } catch {
       return false;
     }
@@ -737,6 +826,15 @@ class CrawlRun {
 function stripFragment(rawUrl: string): string {
   const hashAt = rawUrl.indexOf('#');
   return hashAt === -1 ? rawUrl : rawUrl.slice(0, hashAt);
+}
+
+/** Ключ, под которым enqueue дедупит адрес; undefined — адрес не нормализуется. */
+function queueKeyOf(rawUrl: string, queryPolicy: CrawlScope['queryPolicy']): string | undefined {
+  try {
+    return normalizeUrl(applyQueryPolicy(withoutFragment(new URL(rawUrl)), queryPolicy).href);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Тот же срез для URL-объекта: возвращается новая копия, аргумент не меняется. */
