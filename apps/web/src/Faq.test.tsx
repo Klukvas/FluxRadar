@@ -214,7 +214,7 @@ describe('/faq content — what each check does', () => {
     const section = screen.getByRole('heading', {
       name: 'SEO — being found by search engines',
     }).parentElement as HTMLElement;
-    expect(within(section).getByText(/Twenty-seven rule-based checks/i)).toBeInTheDocument();
+    expect(within(section).getByText(/Twenty-eight rule-based checks/i)).toBeInTheDocument();
     expect(within(section).getByText(/canonical tags/i)).toBeInTheDocument();
     // The internal-linking checks are part of the count, so the answer names them.
     expect(
@@ -351,10 +351,10 @@ describe('/faq content — Ukrainian', () => {
     expect(
       screen.getByRole('heading', { name: 'Доступність — WCAG 2.2, EN 301 549, Section 508' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Двадцять сім правил/)).toBeInTheDocument();
+    expect(screen.getByText(/Двадцять вісім правил/)).toBeInTheDocument();
     expect(screen.getByText(/Не власним обходом/)).toBeInTheDocument();
     expect(screen.getAllByText(/Google Search Console або Bing Webmaster Tools/)).toHaveLength(2);
     // The Ukrainian page must be a real translation, not English fallback text.
-    expect(screen.queryByText(/Twenty-seven rule-based checks/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Twenty-eight rule-based checks/i)).not.toBeInTheDocument();
   });
 });

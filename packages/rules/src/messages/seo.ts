@@ -20,6 +20,14 @@ export const SEO_MESSAGES = {
     en: 'Allow search engines to crawl the public entry page in robots.txt.',
     uk: 'Дозвольте пошуковикам обходити публічну точку входу в robots.txt.',
   },
+  'seo-social-002.evidence': {
+    en: 'The {network} icon links to {href}, which is not a business profile',
+    uk: 'Іконка {network} веде на {href}, а не на профіль бізнесу',
+  },
+  'seo-social-002.recommendation': {
+    en: 'Point the {network} icon at your business’s own {network} profile, or remove the icon if you have no profile there.',
+    uk: 'Спрямуйте іконку {network} на власний профіль вашого бізнесу в {network} або приберіть іконку, якщо профілю там немає.',
+  },
   'seo-onpage-007.evidence': {
     en: 'Viewport does not declare width=device-width: {value}',
     uk: 'Viewport не містить width=device-width: {value}',

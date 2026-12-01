@@ -664,6 +664,7 @@ export async function runScanAttempt(
   const moduleContext: RuleModuleContext = {
     rendering: crawlResult.rendering,
     apiCheckResults: apiCheckRun.results,
+    businessSignals: { site: ctx, scanId, logger: deps.logger },
   };
   let aiQuota = AiQuotaTracker.forPlan(plan);
   for (const module of modulePlan.runnable.filter((candidate) =>

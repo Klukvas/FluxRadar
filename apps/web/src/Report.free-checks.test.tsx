@@ -147,7 +147,7 @@ describe('Free report distinguishes points, performed checks and paid catalog', 
     expect(locked.querySelectorAll('details')).toHaveLength(10);
     expect(within(locked).getByText('TLS certificate validity')).toBeInTheDocument();
     expect(within(locked).getByText('Server response time (lab TTFB)')).toBeInTheDocument();
-    expect(locked.querySelectorAll('[data-locked-rule]')).toHaveLength(88);
+    expect(locked.querySelectorAll('[data-locked-rule]')).toHaveLength(89);
     expect(panel.querySelector('[data-locked-rule]')).toBeNull();
     expect(locked.querySelector('.module-checks__result')).toBeNull();
     expect(locked.querySelector('[aria-hidden="true"] button')).toBeNull();
@@ -198,7 +198,7 @@ describe('Free report distinguishes points, performed checks and paid catalog', 
     expect(recorded.querySelector('button')).toBeNull();
     expect(recorded).not.toHaveTextContent(/passed|issues found|pages checked|not applicable/i);
     expect(document.querySelector('[data-locked-rule="SEO-TECH-004"]')).toBeNull();
-    expect(document.querySelectorAll('[data-locked-rule]')).toHaveLength(87);
+    expect(document.querySelectorAll('[data-locked-rule]')).toHaveLength(88);
     fireEvent.click(screen.getByRole('button', { name: 'Run the complete audit' }));
     expect(onUpgrade).toHaveBeenCalledWith(expect.objectContaining({ id: SCAN.id }), 'Complete');
   });

@@ -151,6 +151,10 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
     en: 'Link preview for social networks is incomplete',
     uk: 'Неповне превʼю посилання для соцмереж',
   },
+  'SEO-SOCIAL-002': {
+    en: 'Social icon does not lead to your profile',
+    uk: 'Іконка соцмережі не веде на ваш профіль',
+  },
   'SEC-PASSIVE-002': {
     en: 'Security headers are missing',
     uk: 'Відсутні заголовки безпеки',

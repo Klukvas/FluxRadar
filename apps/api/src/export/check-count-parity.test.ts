@@ -42,6 +42,7 @@ const WRITTEN_NUMBERS: Readonly<Record<string, number>> = {
   'Twenty-one': 21,
   'Twenty-four': 24,
   'Twenty-seven': 27,
+  'Twenty-eight': 28,
   'Twenty-two': 22,
   'Twenty-three': 23,
 };
@@ -52,6 +53,7 @@ const UK_WRITTEN_NUMBERS: Readonly<Record<string, number>> = {
   'Двадцять одне': 21,
   'Двадцять чотири': 24,
   'Двадцять сім': 27,
+  'Двадцять вісім': 28,
   'Двадцять два': 22,
   'Двадцять три': 23,
 };
@@ -62,6 +64,7 @@ const RU_WRITTEN_NUMBERS: Readonly<Record<string, number>> = {
   'Двадцать одно': 21,
   'Двадцать четыре': 24,
   'Двадцать семь': 27,
+  'Двадцать восемь': 28,
   'Двадцать два': 22,
   'Двадцать три': 23,
 };
@@ -130,12 +133,12 @@ describe('the SEO check count the public pages promise', () => {
     const source = webSource('faq-copy.ts');
     const russianSource = webSource('faq-copy.ru.ts');
     const english = /'([A-Z][a-z]+(?:-[a-z]+)?) rule-based checks/.exec(source)?.[1];
-    const ukrainian = /'(Дев’ятнадцять|Двадцять(?: одне| два| три| чотири| сім)?) правил/.exec(
-      source,
-    )?.[1];
-    const russian = /'(Девятнадцать|Двадцать(?: одно| два| три| четыре| семь)?) правил/.exec(
-      russianSource,
-    )?.[1];
+    const ukrainian =
+      /'(Дев’ятнадцять|Двадцять(?: одне| два| три| чотири| сім| вісім)?) правил/.exec(source)?.[1];
+    const russian =
+      /'(Девятнадцать|Двадцать(?: одно| два| три| четыре| семь| восемь)?) правил/.exec(
+        russianSource,
+      )?.[1];
 
     expect(english === undefined ? undefined : WRITTEN_NUMBERS[english]).toBe(expected);
     expect(ukrainian === undefined ? undefined : UK_WRITTEN_NUMBERS[ukrainian]).toBe(expected);

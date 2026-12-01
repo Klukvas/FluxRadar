@@ -53,7 +53,7 @@ what it leaves to manual review. Two parts of a paid scan are not public-only:
 
 | Module          | What ships today                                                                                          | Source                                                   |
 | --------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| SEO             | 27 deterministic rules (technical, on-page, JSON-LD, social preview, local observations)                                      | `packages/rules/src/seo/`                                |
+| SEO             | 28 deterministic rules (technical, on-page, JSON-LD, social preview and icons, local observations)                            | `packages/rules/src/seo/`                                |
 | AI SEO / GEO    | AI-crawler readiness read from `robots.txt` and the crawl, plus per-provider visibility questions         | `packages/rules/src/ai-readiness.ts`, `packages/ai/`     |
 | Security        | 8 passive rules: TLS, SPF/DMARC, security headers, HSTS, cookie attributes, CSP, Permissions-Policy, CORS | `packages/rules/src/security/`                           |
 | Performance     | PageSpeed Insights (Lighthouse lab) + CrUX field data; up to 5 URLs × 2 devices × 2 runs, median reported | `apps/api/src/integrations/performance/`                 |

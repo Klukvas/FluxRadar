@@ -42,7 +42,7 @@ export const checksCopyEn: ChecksCopy = {
       label: '01 / SEO VISIBILITY',
       title: 'SEO — what FluxRadar checks',
       intro: [
-        'The SEO module runs up to **27 deterministic checks** derived from documented search-engine guidance (Google Search Central, Bing Webmaster Guidelines, schema.org). All checks are rule-based; no model inference is involved.',
+        'The SEO module runs up to **28 deterministic checks** derived from documented search-engine guidance (Google Search Central, Bing Webmaster Guidelines, schema.org). All checks are rule-based; no model inference is involved.',
       ],
       bullets: [
         {
@@ -96,6 +96,10 @@ export const checksCopyEn: ChecksCopy = {
         {
           term: 'Social preview tags',
           body: '`og:title`, `og:description`, `og:image`, `og:url` and `twitter:card` present and non-empty in the served HTML. The image URL itself is not fetched.',
+        },
+        {
+          term: 'Social icons',
+          body: 'a link to a social network in the header, footer, on the contact page or in a row of social icons that opens the network’s front page or a site builder’s demo account (such as `facebook.com/wix`) instead of a profile. Share buttons, posts and the site developer’s credit link are not judged.',
         },
         { term: 'Image alt text', body: 'meaningful images with no non-empty `alt` attribute.' },
         {
