@@ -47,6 +47,7 @@ function session(overrides: Partial<CheckoutSession> = {}): CheckoutSession {
     profileConfigVersion: 1,
     executionConfigJson: null,
     aiConsentJson: null,
+    openaiOppref: null,
     clientKey: null,
     requestHash: null,
     checkoutUrl: null,

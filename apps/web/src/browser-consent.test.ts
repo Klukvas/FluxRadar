@@ -52,7 +52,7 @@ describe('browser storage consent', () => {
 
     expect(saveCookieConsent({ preferences: true, analytics: false })).toBe(true);
     expect(readCookieConsent()).toEqual({
-      version: 'v3',
+      version: 'v4',
       preferences: true,
       analytics: false,
       updatedAt: Date.parse('2026-09-10T12:00:00Z'),
@@ -72,13 +72,16 @@ describe('browser storage consent', () => {
     expect(preferencesAllowed()).toBe(true);
   });
 
-  // v1 was saved before the analytics category existed, and v2 before allowing
-  // analytics also allowed Google Ads measurement. Neither answers the question
-  // the banner asks now — but the language permission each gave still stands.
+  // v1 was saved before the analytics category existed, v2 before allowing
+  // analytics also allowed Google Ads measurement, and v3 before it also covered
+  // the ChatGPT ad click. None answers the question the banner asks now — but
+  // the language permission each gave still stands.
   it.each([
     ['v1', {}],
     ['v2', { analytics: true }],
     ['v2', { analytics: false }],
+    ['v3', { analytics: true }],
+    ['v3', { analytics: false }],
   ])(
     'asks a %s visitor again while honouring the preference they already allowed',
     (version, answered) => {
@@ -188,13 +191,13 @@ describe('browser storage consent', () => {
       expiresAt: 1804593600000,
     }),
     JSON.stringify({
-      version: 'v3',
+      version: 'v4',
       preferences: true,
       updatedAt: 1789041600000,
       expiresAt: 1804593600000,
     }),
     JSON.stringify({
-      version: 'v3',
+      version: 'v4',
       preferences: true,
       analytics: 'true',
       updatedAt: 1789041600000,

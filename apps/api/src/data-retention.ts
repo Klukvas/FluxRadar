@@ -302,11 +302,36 @@ export async function expireAbandonedCheckoutSessions(
   return count;
 }
 
+/**
+ * How long a checkout keeps the OpenAI Ads click id it was opened with.
+ *
+ * The same 30 days the browser keeps its copy for, which is what the cookie
+ * policy promises. A confirmed order clears the id the moment it is reported
+ * (billing/openai-ads/report.ts); this is for the rest — a checkout never paid,
+ * or one paid while reporting was switched off — which would otherwise keep an
+ * advertising identifier with no purpose left to serve.
+ */
+export const OPENAI_OPPREF_RETENTION_DAYS = 30;
+
+/** Clears the OpenAI Ads click id from checkouts older than its retention window. */
+export async function clearStaleOpenAiOpprefs(prisma: PrismaClient, now: Date): Promise<number> {
+  const { count } = await prisma.checkoutSession.updateMany({
+    where: {
+      openaiOppref: { not: null },
+      createdAt: { lt: new Date(now.getTime() - OPENAI_OPPREF_RETENTION_DAYS * DAY_MS) },
+    },
+    data: { openaiOppref: null },
+  });
+  return count;
+}
+
 export interface RetentionSweepResult {
   readonly deletedScanCount: number;
   readonly orphanedArtifactCount: number;
   readonly deletedWebhookEventCount: number;
   readonly expiredCheckoutSessionCount: number;
+  /** Checkouts whose OpenAI Ads click id outlived its 30 days. */
+  readonly clearedOpenAiOpprefCount: number;
   readonly expiredCheckpointCount: number;
   readonly expiredCrawlPageCount: number;
   /** Spend-log rows that outlived their scan and stopped counting. */
@@ -325,6 +350,7 @@ export async function runRetentionSweep(
   const scans = await purgeExpiredScans(prisma, now, objectStore);
   const deletedWebhookEventCount = await purgeUnboundWebhookEvents(prisma, now);
   const expiredCheckoutSessionCount = await expireAbandonedCheckoutSessions(prisma, now);
+  const clearedOpenAiOpprefCount = await clearStaleOpenAiOpprefs(prisma, now);
   // A checkpoint outlives its usefulness the moment nobody resumes the scan it
   // belongs to, and it is the only row here that a *live* scan can leave behind.
   const expiredCheckpointCount = await sweepExpiredCheckpoints(prisma, now);
@@ -338,6 +364,7 @@ export async function runRetentionSweep(
     orphanedArtifactCount: scans.orphanedArtifactCount,
     deletedWebhookEventCount,
     expiredCheckoutSessionCount,
+    clearedOpenAiOpprefCount,
     expiredCheckpointCount,
     expiredCrawlPageCount,
     deletedActionPlanAttemptCount,

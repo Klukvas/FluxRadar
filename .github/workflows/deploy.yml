@@ -439,6 +439,14 @@ jobs:
           # anyway, and a no-op until the product exists and the variable is set.
           PRODUCTION_CREEM_PRODUCT_ID_WEBSITE_AUDIT: ${{ vars.PRODUCTION_CREEM_PRODUCT_ID_WEBSITE_AUDIT }}
           PRODUCTION_CREEM_PRODUCT_ID_COMPLETE: ${{ vars.PRODUCTION_CREEM_PRODUCT_ID_COMPLETE }}
+          # OpenAI Ads conversions (ads in ChatGPT), server to server. Both are
+          # secrets — the key files conversions into the ad account, and the
+          # pair is kept together. Empty keeps what PRODUCTION_ENV_FILE defines,
+          # and with neither set the API reports nothing and says so once at
+          # boot (billing/openai-ads/config.ts); a missing secret never fails
+          # the deploy.
+          PRODUCTION_OPENAI_ADS_PIXEL_ID: ${{ secrets.PRODUCTION_OPENAI_ADS_PIXEL_ID }}
+          PRODUCTION_OPENAI_ADS_CONVERSIONS_API_KEY: ${{ secrets.PRODUCTION_OPENAI_ADS_CONVERSIONS_API_KEY }}
         run: |
           tar \
             --exclude=.git \
@@ -525,6 +533,8 @@ jobs:
           upsert_env CREEM_PRODUCT_ID_BASIC PRODUCTION_CREEM_PRODUCT_ID_BASIC
           upsert_env CREEM_PRODUCT_ID_WEBSITE_AUDIT PRODUCTION_CREEM_PRODUCT_ID_WEBSITE_AUDIT
           upsert_env CREEM_PRODUCT_ID_COMPLETE PRODUCTION_CREEM_PRODUCT_ID_COMPLETE
+          upsert_env OPENAI_ADS_PIXEL_ID PRODUCTION_OPENAI_ADS_PIXEL_ID
+          upsert_env OPENAI_ADS_CONVERSIONS_API_KEY PRODUCTION_OPENAI_ADS_CONVERSIONS_API_KEY
 
           # Both env-file parsers used by this deploy must read the same values:
           # compose starts PostgreSQL and Caddy, `docker run` starts the API and

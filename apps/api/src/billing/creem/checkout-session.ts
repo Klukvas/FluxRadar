@@ -72,6 +72,12 @@ export interface CreemCheckoutSessionParams {
   readonly aiConsent?: AiConsentInput | undefined;
   readonly expectedProfileConfigVersion?: number | undefined;
   /**
+   * The OpenAI Ads click id, kept on the row so the confirmed order can be
+   * reported (billing/openai-ads/report.ts). Undefined unless the buyer allowed
+   * analytics and this deployment reports conversions.
+   */
+  readonly openaiOppref?: string | undefined;
+  /**
    * The browser's per-draft idempotency key, persisted so a retry of the same
    * draft finds this row and replays it instead of opening a second payable
    * checkout.
@@ -161,6 +167,7 @@ export async function createCreemCheckoutSession(
           captureExecutionConfig(lockedProfile, params.plan, scope, params.aiLanguage),
         ),
         aiConsentJson: params.aiConsent === undefined ? null : JSON.stringify(params.aiConsent),
+        openaiOppref: params.openaiOppref ?? null,
         clientKey: params.clientKey ?? null,
         requestHash: params.requestHash ?? null,
         createdAt,

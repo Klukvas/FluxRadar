@@ -28,6 +28,8 @@ import {
 } from './billing/creem/index.ts';
 import type { CreemConfigResult } from './billing/creem/index.ts';
 import { PENDING_REFUND_SWEEP_INTERVAL_MS } from './billing/pending-refund-sweep.ts';
+import { readOpenAiAdsConfig, type OpenAiAdsConfigResult } from './billing/openai-ads/config.ts';
+import { createOpenAiAdsReporter } from './billing/openai-ads/report.ts';
 import type { FetchLike } from './billing/fetch-like.ts';
 import { createPrismaClient } from './db.ts';
 import { exportRouter } from './export/routes.ts';
@@ -145,6 +147,15 @@ export interface CreateAppOptions {
   readonly creem?: CreemConfigResult;
   /** Test seam for the Creem Checkout API call. */
   readonly creemFetch?: FetchLike;
+  /** Test seam; production reads OPENAI_ADS_* and FRONTEND_ORIGIN. */
+  readonly openAiAds?: OpenAiAdsConfigResult;
+  /** Test seam for the OpenAI Ads Conversions API call. */
+  readonly openAiAdsFetch?: FetchLike;
+  /**
+   * Where detached conversion reports run. `startServer` passes the one it
+   * stops on shutdown; a test passes its own and awaits it.
+   */
+  readonly conversionRuns?: BackgroundRuns;
   /**
    * Test seam; production reads TELEGRAM_*. An explicit null is a deployment
    * with no support channel, which is not the same as leaving it out.
@@ -186,6 +197,7 @@ export function createApp(options: CreateAppOptions): Express {
   const requestRateLimiter = options.requestRateLimiter ?? new RequestRateLimiter();
   const mailer = options.mailer ?? createMailer();
   const creem = options.creem ?? readCreemConfig();
+  const openAiAds = options.openAiAds ?? readOpenAiAdsConfig();
   const optInAiProviders = options.optInAiProviders ?? availableOptInAiProviders();
   const supportChannel =
     options.supportChannel !== undefined ? options.supportChannel : createSupportChannel(logger);
@@ -195,6 +207,7 @@ export function createApp(options: CreateAppOptions): Express {
   const objectStore = options.objectStore;
   const egress = options.egress ?? createConfiguredEgressMonitor(logger, now);
   logCheckoutState(logger, creem);
+  logOpenAiAdsState(logger, openAiAds);
   // Names and statuses only; see integrations/diagnostics.ts.
   logIntegrationStatuses(logger);
   logPerformanceAuditMode(logger);
@@ -273,6 +286,13 @@ export function createApp(options: CreateAppOptions): Express {
       now,
       enqueueScan,
       requestRateLimiter,
+      reportPaidOrder: createOpenAiAdsReporter({
+        prisma: options.prisma,
+        config: openAiAds,
+        logger,
+        runs: options.conversionRuns ?? new BackgroundRuns(),
+        ...(options.openAiAdsFetch !== undefined ? { fetchImpl: options.openAiAdsFetch } : {}),
+      }),
     }),
   );
   app.use(express.json({ limit: '1mb' }));
@@ -354,6 +374,7 @@ export function createApp(options: CreateAppOptions): Express {
       requestRateLimiter,
       optInAiProviders,
       egress,
+      keepOpenAiOppref: openAiAds.state === 'configured',
       ...(options.creemFetch !== undefined ? { fetchImpl: options.creemFetch } : {}),
     }),
   );
@@ -452,6 +473,7 @@ export async function startServer(
   // retention sweep all address the same bucket.
   const objectStore = createConfiguredObjectStore();
   const actionPlanRuns = new BackgroundRuns();
+  const conversionRuns = new BackgroundRuns();
   // One monitor for the process: the timer below refreshes the same answers
   // the launch routes read.
   const egress = createConfiguredEgressMonitor(logger);
@@ -464,6 +486,7 @@ export async function startServer(
     mailer,
     objectStore,
     actionPlanRuns,
+    conversionRuns,
     egress,
     freeCheckAllowedOrigins,
   });
@@ -626,6 +649,9 @@ export async function startServer(
       // Before the client closes: a plan still talking to Anthropic is cancelled
       // and its attempt released, rather than left holding the scan's slot.
       await actionPlanRuns.stop();
+      // A conversion report still waiting on OpenAI is cut short: it is a
+      // measurement, and the process must not wait out its timeout to exit.
+      await conversionRuns.stop();
       await prisma.$disconnect();
       // Last, so whatever the shutdown itself reported leaves before the process does.
       await errorReporter?.flush(SHUTDOWN_FLUSH_TIMEOUT_MS);
@@ -681,6 +707,15 @@ function logCheckoutState(logger: ApiLogger, creem: CreemConfigResult): void {
     return;
   }
   logger.info('paid checkout enabled', { provider: CREEM_PROVIDER, mode: creem.config.mode });
+}
+
+/** One line either way, naming the missing variables and never a value. */
+function logOpenAiAdsState(logger: ApiLogger, openAiAds: OpenAiAdsConfigResult): void {
+  if (openAiAds.state === 'configured') {
+    logger.info('openai ads conversions enabled');
+    return;
+  }
+  logger.info('openai ads conversions disabled', { reason: openAiAds.reason });
 }
 
 function corsMiddleware(origin: string) {
