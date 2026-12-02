@@ -42,11 +42,30 @@ describe('contact channels and hours on a Tilda-style page', () => {
 
 describe('statesHours', () => {
   it.each([
-    '24/7',
+    'Працюємо 24/7',
+    'Працюємо цілодобово',
+    'Open 24 hours',
+    'Open 24/7',
+    'Графік роботи: цілодобово',
+    'Режим работы: круглосуточно, без выходных',
+    'Пн-Нд: цілодобово',
+    'Пн–Нд 24/7',
+    'Mon–Sun: 24/7',
+    'Hours: 24/7',
+    'Часы работы: 24/7',
+    'Відчинено цілодобово',
+    'Працюємо без вихідних',
+    // Review 2: full day names and a dash before the word.
+    'Понеділок-неділя: цілодобово',
+    'Понеділок – Неділя цілодобово',
+    'Понедельник-воскресенье: круглосуточно',
+    'Пн-Нд — цілодобово',
+    'Графік роботи - цілодобово',
+    'Режим работы – круглосуточно',
+    'Open 24 hours a day, 7 days a week',
     'Працюємо щодня з 9 до 20',
     'Mon–Fri 9am–6pm',
     'Графік роботи: пн-пт 10:00–19:00',
-    'Цілодобово',
     'График работы: ежедневно с 9 до 21',
     'Пн – Пт: 09.00 - 18.00',
     'Понеділок–П’ятниця з 9 до 18',
@@ -93,8 +112,79 @@ describe('statesHours', () => {
     'Опубліковано: Вт, 12 березня 2024, 14:30',
     'Вебінар у четвер о 19:00',
     'Матч у суботу 15:00',
+    // Prod scan of a SaaS site: "24/7" in body copy describes the product, not opening hours.
+    "Customers book 24/7 from a phone. Every slot checks availability the moment it's reserved.",
+    'We strive to keep the Service available 24/7 but do not guarantee uninterrupted access.',
+    'Доступність Робочі години 24/7',
+    'Дайте клієнтам можливість записатись самостійно — 24/7.',
+    'Підтримка цілодобово',
+    'Доставка без вихідних',
+    'Онлайн-запис працює 24/7',
+    // Review: "open 24" and a schedule phrase elsewhere in the block are marketing copy.
+    'Keep your business open 24/7 with online booking.',
+    'Your booking page is open 24 hours a day, even when you sleep.',
+    'Open 24/7 support for every plan',
+    'We open 24 new locations this year. Launch webinar on Thursday at 19:00',
+    'Customers can book outside business hours, 24/7 from a phone.',
+    'Ми працюємо над сервісом цілодобово',
+    'Открытость и поддержка 24/7',
+    // Review 2: a schedule phrase right before the word on a support line.
+    'Support hours: 24/7',
+    'Customer support business hours: 24/7',
+    'Підтримка: працюємо 24/7',
   ])('does not read "%s" as hours', (text) => {
     expect(statesHours(text)).toBe(false);
+  });
+
+  it.each(['24/7', 'Цілодобово', 'Без вихідних'])(
+    'reads a bare "%s" as hours in the header, footer or contacts only',
+    (text) => {
+      expect(statesHours(text, true)).toBe(true);
+      expect(statesHours(text)).toBe(false);
+    },
+  );
+
+  it.each([
+    'Підтримка 24/7',
+    'Support is available 24/7 by chat.',
+    'Доставка цілодобово',
+    'Приймаємо замовлення цілодобово',
+    'Гаряча лінія 24/7',
+    'Our service is available 24/7',
+    'Call center 24/7',
+    'Консультації 24/7',
+  ])('does not read the support line "%s" in the header, footer or contacts as hours', (text) => {
+    expect(statesHours(text, true)).toBe(false);
+  });
+});
+
+describe('round-the-clock words end to end', () => {
+  it('does not take "24/7" in an article as opening hours', () => {
+    const page = shopPage({ body: '<p>Customers book 24/7 from a phone.</p>' });
+    expect(businessSignalsOf(homeContext(page)).hours).toEqual({ status: 'not-found' });
+  });
+
+  it('does not take a "24/7" table cell in body copy as opening hours', () => {
+    const page = shopPage({
+      body: '<table><tr><td>Доступність</td><td>Робочі години</td><td>24/7</td></tr></table>',
+    });
+    expect(businessSignalsOf(homeContext(page)).hours).toEqual({ status: 'not-found' });
+  });
+
+  it('takes a bare "24/7" in the footer', () => {
+    const page = shopPage({ footer: '<p>24/7</p>' });
+    expect(businessSignalsOf(homeContext(page)).hours).toEqual({
+      status: 'found',
+      items: [{ source: 'text', pageUrl: HOME_URL }],
+    });
+  });
+
+  it('takes "Працюємо цілодобово" in body copy', () => {
+    const page = shopPage({ body: '<p>Працюємо цілодобово</p>' });
+    expect(businessSignalsOf(homeContext(page)).hours).toEqual({
+      status: 'found',
+      items: [{ source: 'text', pageUrl: HOME_URL }],
+    });
   });
 });
 
@@ -236,5 +326,37 @@ describe('review 3: hours end to end', () => {
 
   it('takes a single time in body copy that a schedule phrase introduces', () => {
     expect(statesHours('Графік роботи: Пн 10:00')).toBe(true);
+  });
+});
+
+describe('review 2: a bare round-the-clock word split from its sentence', () => {
+  it.each([
+    '<p>Підтримка <span>24/7</span></p>',
+    '<ul><li><b>Support</b> <span>24/7</span></li></ul>',
+    '<div><div>Підтримка</div><div>24/7</div></div>',
+    // Review 3: wrappers between the word and its sentence.
+    '<p>Підтримка <b><span>24/7</span></b></p>',
+    '<div class="item"><div class="label">Підтримка</div><div class="value"><span>24/7</span></div></div>',
+    '<ul><li>Support <a href="/help"><span>24/7</span></a></li></ul>',
+    '<p>Замовлення приймаємо <strong><span>цілодобово</span></strong></p>',
+  ])('does not take the footer support line %s as hours', (footer) => {
+    const page = shopPage({ footer });
+    expect(businessSignalsOf(homeContext(page)).hours).toEqual({ status: 'not-found' });
+  });
+
+  it.each(['<p>Щодня, цілодобово</p>', '<p>Daily 24/7</p>', '<p><b><span>24/7</span></b></p>'])(
+    'takes the footer schedule %s',
+    (footer) => {
+      const page = shopPage({ footer });
+      expect(businessSignalsOf(homeContext(page)).hours.status).toBe('found');
+    },
+  );
+
+  it('takes a footer schedule label and value in sibling elements', () => {
+    const page = shopPage({ footer: '<div><div>Графік роботи</div><div>24/7</div></div>' });
+    expect(businessSignalsOf(homeContext(page)).hours).toEqual({
+      status: 'found',
+      items: [{ source: 'text', pageUrl: HOME_URL }],
+    });
   });
 });

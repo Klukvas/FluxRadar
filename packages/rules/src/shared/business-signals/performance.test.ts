@@ -134,6 +134,21 @@ describe('business signals on a large catalog crawl', () => {
     expect(large / small).toBeLessThan(8);
   }, 300_000);
 
+  it('reads the text around an hours block once, not once per sibling', () => {
+    // Hours review 3: reading each block's parent took 32 s at 8000 sibling cells.
+    const cells = (count: number, cell: string, footer: string): string =>
+      shopPage({
+        body: `<section>${cell.repeat(count)}</section>`,
+        footer: `<div>${footer.repeat(count)}</div>`,
+      });
+    const page = (count: number) => cells(count, '<span>сб 12 шт</span>', '<span>24/7</span>');
+    extractTime(page(2000));
+    const small = best(() => page(2000));
+    const large = best(() => page(8000));
+    // Four times the cells: about 4× when linear, about 16× when quadratic.
+    expect(large / small).toBeLessThan(10);
+  }, 120_000);
+
   it('completes a 1000-page crawl at the plan limit', () => {
     const ctx = catalogSite(1000, 60);
     const signals = businessSignalsOf(ctx);
