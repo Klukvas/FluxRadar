@@ -46,7 +46,7 @@ import { FreeScore } from './FreeScore';
 import { freeReportCopy } from './free-report-copy';
 import { FreeModuleSummary } from './FreeModuleSummary';
 import { hasDeclaredFreeSeoChecks } from './FreeSeoChecks';
-import { freeCheckCountOf } from './free-score-copy';
+import { freeCheckCountOf, fullScoreScale } from './free-score-copy';
 import {
   checksSummary,
   FreeCheckStatus,
@@ -64,6 +64,7 @@ import { ScanComparisonPanel } from './ScanComparison';
 import { SiteCoveragePanel } from './SiteCoverage';
 import { statusKind } from './status-kind';
 import { useDelayedFlag } from './use-delayed-flag';
+import { useQuietDashboardRefresh } from './use-quiet-dashboard-refresh';
 import { reportLanguage } from './report-language';
 
 /** The dashboard's own layout, drawn as placeholders while it loads. */
@@ -159,6 +160,7 @@ export function ResultsScreen(props: {
   useEffect(() => {
     void load();
   }, [load]);
+  const refresh = useQuietDashboardRefresh(scanId, setDashboard);
   // Fetched once the dashboard is here, and only here: the next-step blocks
   // and the Free result panel both count from it, and a second request for
   // the same summary could only disagree with the first.
@@ -275,10 +277,28 @@ export function ResultsScreen(props: {
               language={props.language}
               verdict={overall.verdict}
               coverage={overall.weightedCoverage}
+              {...(overall.score === null ? {} : { scale: fullScoreScale(overall.score) })}
             />
           )}
         </div>
         {unscoredPlan ? <p className="muted">{t.unscoredLead}</p> : null}
+        {/* Directly under the score, above the next steps: what an AI assistant
+            says about the business is the one finding on a Free report that is
+            about the owner rather than about six homepage tags, and the upsell
+            below it reads differently once it has been seen. */}
+        {scan.plan === 'Free' && siteFailure === null ? (
+          <FreeAiPreview
+            modules={dashboard.modules}
+            observations={geoObservations}
+            evidence={geoEvidence}
+            language={props.language}
+            scanId={scan.id}
+            onRefresh={refresh}
+            {...(props.onUpgrade === undefined
+              ? {}
+              : { onUpgrade: (plan: PaidPlan) => props.onUpgrade?.(scan, plan) })}
+          />
+        ) : null}
         <ReportNextStepsWithSummary
           scan={scan}
           freeChecks={freeCheckCountOf(dashboard.modules)}
@@ -426,14 +446,6 @@ export function ResultsScreen(props: {
             })}
           </div>
         )}
-        {scan.plan === 'Free' && siteFailure === null ? (
-          <FreeAiPreview
-            modules={dashboard.modules}
-            observations={geoObservations}
-            evidence={geoEvidence}
-            language={props.language}
-          />
-        ) : null}
         {scan.plan === 'Free' && siteFailure === null && !checkedNothing ? (
           <CompleteCheckCatalog
             modules={dashboard.modules}

@@ -52,7 +52,8 @@ describe('runModuleRules: движок', () => {
     // (TECH-009), а страница с fetchError делает граф ссылок неполным
     // (TECH-010/011). Плюс один: недочитанная страница остаётся незавершённой
     // проверкой и у TECH-010 — снимка, по которому можно было бы судить, нет.
-    expect(result.applicableChecks).toBe(38);
+    // SEO-SOCIAL-002 adds one: it judges only the readable 2xx page.
+    expect(result.applicableChecks).toBe(39);
     expect(result.completedApplicableChecks).toBe(20);
   });
 

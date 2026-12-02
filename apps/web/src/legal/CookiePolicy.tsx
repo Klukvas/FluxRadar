@@ -7,6 +7,13 @@ import type { Language } from '../i18n';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
+ * 1 December 2026: the analytics category grew to cover ads in ChatGPT. With
+ * analytics allowed, a visit from one keeps OpenAI's click identifier (oppref)
+ * in localStorage under fluxradar.chatgptAdClick for up to 30 days — a new row
+ * in section 03 — and a confirmed purchase is reported to OpenAI by the API,
+ * server to server (section 04). No OpenAI script, pixel or cookie runs on the
+ * site, and withdrawing analytics deletes the stored identifier (section 07).
+ *
  * 2 November 2026: section 05 grew by three counters. Besides page views, the
  * cookieless count now counts a completed registration, a free check requested
  * and a completed purchase, each as a bare count of that step against the
@@ -44,9 +51,9 @@ import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } fro
  * 21 September 2026 added the analytics category and Google Analytics 4.
  */
 const COOKIES_EFFECTIVE: EffectiveDate = {
-  uk: '2 листопада 2026 року',
-  en: '2 November 2026',
-  ru: '2 ноября 2026 года',
+  uk: '1 грудня 2026 року',
+  en: '1 December 2026',
+  ru: '1 декабря 2026 года',
 };
 
 /** The second cookie gtag sets is named after the stream, so the inventory names it exactly. */
@@ -92,8 +99,9 @@ function UkrainianCookiePolicy(): JSX.Element {
           вимикає їх одним натисканням. «Налаштувати» відкриває окремі параметри та кнопку «Зберегти
           вибір». До вашого рішення необов’язкове сховище й аналітика не діють. Preferences
           запам’ятовують мову інтерфейсу. Аналітика завантажує Google Analytics 4, див. розділ 04;
-          сюди входить і вимірювання того, чи прийшов ваш візит з реклами Google. FluxRadar не веде
-          remarketing, не персоналізує рекламу й не вмикає Google Signals.
+          сюди входить і вимірювання того, чи прийшов ваш візит з реклами Google, а якщо ви прийшли
+          з реклами в ChatGPT, то й збереження її ідентифікатора кліку, щоб приписати їй покупку.
+          FluxRadar не веде remarketing, не персоналізує рекламу й не вмикає Google Signals.
         </p>
         <p>
           Поза цими категоріями ми рахуємо відвідування без cookies через Plausible, див. розділ 05.
@@ -186,6 +194,20 @@ function UkrainianCookiePolicy(): JSX.Element {
                   Так само, як <code>_ga</code>.
                 </td>
               </tr>
+              <tr>
+                <td>
+                  <code>fluxradar.chatgptAdClick</code>
+                </td>
+                <td>
+                  Необов’язковий localStorage після дозволу аналітики, лише якщо ви прийшли з
+                  реклами в ChatGPT: ідентифікатор кліку OpenAI (oppref), щоб приписати рекламі
+                  покупку.
+                </td>
+                <td>
+                  До 30 днів від кліку. Видаляється, щойно ви відкликаєте аналітику або дозвіл
+                  спливає.
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -221,6 +243,19 @@ function UkrainianCookiePolicy(): JSX.Element {
           </a>
           .
         </p>
+        <p>
+          Ми також запускаємо рекламу в ChatGPT. Коли ви переходите з такого оголошення, OpenAI
+          додає до посилання свій ідентифікатор кліку (oppref). Якщо ви дозволили аналітику,
+          FluxRadar зберігає цей ідентифікатор на вашому пристрої до 30 днів і передає його нашому
+          серверу, коли ви починаєте оплату. Якщо оплату підтверджено, наш сервер, а не ваш браузер,
+          повідомляє OpenAI про замовлення: суму, валюту й тариф, номер замовлення й час покупки,
+          цей ідентифікатор і адресу нашої сторінки повернення з оплати, щоб приписати покупку
+          рекламі. Email та інші контактні дані, IP‑адреса й дані браузера не передаються, скрипт чи
+          піксель OpenAI на сайт не завантажується, і OpenAI не ставить тут cookies. До Google
+          Analytics і Plausible цей ідентифікатор не потрапляє, а наш сервер видаляє свою копію,
+          щойно про замовлення повідомлено, або через 30 днів. Див.{' '}
+          <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a>.
+        </p>
       </section>
       <section id="cookies-plausible" className="legal-section">
         <span className="legal-section__label">05 / PLAUSIBLE</span>
@@ -243,8 +278,8 @@ function UkrainianCookiePolicy(): JSX.Element {
           будь‑чого про вас. IP‑адреса й user agent потрібні лише щоб обчислити денний ідентифікатор
           як хеш із секретною сіллю; сама сіль знищується кожні 24 години, а ні IP‑адреса, ні user
           agent не зберігаються. Тому та сама людина наступного дня вже не розпізнається, і між
-          сайтами чи пристроями її не відслідковують. Ідентифікатор кліку Google (gclid) до
-          Plausible не передається.
+          сайтами чи пристроями її не відслідковують. Ідентифікатор кліку Google (gclid) та
+          ідентифікатор кліку OpenAI (oppref) до Plausible не передаються.
         </p>
         <p>
           Правовою підставою є наш законний інтерес за пунктом (f) частини 1 статті 6 GDPR: ми
@@ -276,9 +311,10 @@ function UkrainianCookiePolicy(): JSX.Element {
         <p>
           Натисніть «Налаштування cookies» нижче, щоб увімкнути або вимкнути preferences і
           аналітику. Поки дозволено не все, ця кнопка також є внизу кожної сторінки. Після
-          відкликання FluxRadar видаляє збережену мову, зупиняє Google Analytics і видаляє його
-          cookies. Ви також можете очистити cookies та site data у браузері; видалення необхідного
-          storage може завершити вхід або перервати відновлення незавершеного checkout.
+          відкликання FluxRadar видаляє збережену мову й збережений ідентифікатор кліку з реклами в
+          ChatGPT, зупиняє Google Analytics і видаляє його cookies. Ви також можете очистити cookies
+          та site data у браузері; видалення необхідного storage може завершити вхід або перервати
+          відновлення незавершеного checkout.
         </p>
         <p>
           Підрахунок відвідувань без cookies у цю кнопку не входить, бо не залежить від згоди.
@@ -336,8 +372,9 @@ function EnglishCookiePolicy(): JSX.Element {
           turns both off in one press. “Customize” opens the individual options and “Save choice”.
           Optional storage and analytics stay off until you decide. Preferences remember the
           interface language. Analytics loads Google Analytics 4, see section 04, and that includes
-          measuring whether your visit came from a Google Ads click. FluxRadar runs no remarketing,
-          no ad personalisation and no Google Signals.
+          measuring whether your visit came from a Google Ads click and, if you came from an ad in
+          ChatGPT, keeping its click identifier so a purchase can be credited to it. FluxRadar runs
+          no remarketing, no ad personalisation and no Google Signals.
         </p>
         <p>
           Outside these categories we count visits without cookies through Plausible, see section
@@ -437,6 +474,20 @@ function EnglishCookiePolicy(): JSX.Element {
                   The same as <code>_ga</code>.
                 </td>
               </tr>
+              <tr>
+                <td>
+                  <code>fluxradar.chatgptAdClick</code>
+                </td>
+                <td>
+                  Optional localStorage, set only after you allow analytics and only when you
+                  arrived from an ad in ChatGPT: OpenAI’s click identifier (oppref), so the ad can
+                  be credited with a purchase.
+                </td>
+                <td>
+                  Up to 30 days from the click. Deleted as soon as you withdraw analytics or the
+                  permission expires.
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -472,6 +523,19 @@ function EnglishCookiePolicy(): JSX.Element {
           </a>
           .
         </p>
+        <p>
+          We also run ads in ChatGPT. When you arrive from one, OpenAI adds its own click identifier
+          (oppref) to the link. If you allow analytics, FluxRadar keeps that identifier on your
+          device for up to 30 days and passes it to our server when you start a paid checkout. If
+          the payment is confirmed, our server, not your browser, tells OpenAI about the order: its
+          amount, currency and plan, an order number and the time of purchase, that identifier and
+          the address of our checkout return page, so the ad can be credited with the purchase. No
+          email or other contact details, IP address or browser details are sent, no OpenAI script
+          or pixel is loaded on the site, and OpenAI sets no cookies here. The identifier never
+          reaches Google Analytics or Plausible, and our server deletes its copy as soon as the
+          order has been reported, or after 30 days. See the{' '}
+          <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a>.
+        </p>
       </section>
       <section id="cookies-plausible" className="legal-section">
         <span className="legal-section__label">05 / PLAUSIBLE</span>
@@ -494,8 +558,9 @@ function EnglishCookiePolicy(): JSX.Element {
           signed in, nothing about you. The IP address and user agent are needed only to compute a
           daily identifier as a salted hash; the salt itself is destroyed every 24 hours, and
           neither the IP address nor the user agent is stored. The same person is therefore no
-          longer recognisable the next day, and is not followed across sites or devices. The Google
-          click identifier (gclid) is never passed to Plausible.
+          longer recognisable the next day, and is not followed across sites or devices. Neither the
+          Google click identifier (gclid) nor the OpenAI click identifier (oppref) is ever passed to
+          Plausible.
         </p>
         <p>
           The lawful basis is our legitimate interest under GDPR Article 6(1)(f): we want to know
@@ -526,9 +591,10 @@ function EnglishCookiePolicy(): JSX.Element {
         <p>
           Select “Cookie settings” below to turn preferences and analytics on or off. Until
           everything is allowed, the same button also sits at the bottom of every page. When you
-          withdraw, FluxRadar removes the saved language, stops Google Analytics and deletes its
-          cookies. You can also clear cookies and site data in your browser; deleting necessary
-          storage may sign you out or interrupt recovery of an unfinished checkout.
+          withdraw, FluxRadar removes the saved language and the saved ChatGPT ad click identifier,
+          stops Google Analytics and deletes its cookies. You can also clear cookies and site data
+          in your browser; deleting necessary storage may sign you out or interrupt recovery of an
+          unfinished checkout.
         </p>
         <p>
           Counting visits without cookies is not part of that button, because it does not depend on

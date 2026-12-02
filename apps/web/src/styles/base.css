@@ -1459,6 +1459,15 @@ code,
   font: 11px/1.35 var(--mono-font);
   overflow-wrap: anywhere;
 }
+/* What a customer can find on the site: one line per link found. */
+.business-signals {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.business-signals__item {
+  display: block;
+}
 /* One block per provider, so two models' answers to the same questions read as
    two answers rather than one interleaved list. */
 .geo-observations__provider {
@@ -1745,7 +1754,7 @@ code,
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent-500);
+  background: var(--selection);
   content: '';
 }
 .section-status--running::before {
@@ -1972,6 +1981,26 @@ code,
   flex: none;
 }
 .launch-form__blocked {
+  margin: 0;
+}
+
+/* Services or industry, asked above the pay button (MarketContextFields). */
+.market-context {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--plat-300);
+}
+
+.market-context__heading {
+  padding: 0;
+  font-weight: 700;
+}
+
+.market-context > p {
   margin: 0;
 }
 
@@ -2265,7 +2294,6 @@ code,
 .integration-skeleton__chip {
   width: 71.42px;
   height: 19.39px;
-  border-radius: 10px;
 }
 .integration-skeleton__button {
   width: 95.27px;
@@ -3954,8 +3982,7 @@ code,
     right: auto;
     top: calc(100% + 2px);
   }
-  .menubar__links.is-open .menubar__item,
-  .menubar__links.is-open .menubar__blog-link {
+  .menubar__links.is-open .menubar__item {
     min-height: 44px;
     justify-content: flex-start;
     padding: 0 var(--sheet-inset-right) 0 calc(var(--sheet-inset-left) - var(--sheet-rail));
@@ -3963,8 +3990,7 @@ code,
     font-size: 16px;
     border-left: var(--sheet-rail) solid transparent;
   }
-  .menubar__links.is-open .menubar__item:hover:not(:disabled),
-  .menubar__links.is-open .menubar__blog-link:hover {
+  .menubar__links.is-open .menubar__item:hover:not(:disabled) {
     background: var(--plat-200);
     color: inherit;
     border-left-color: var(--plat-300);

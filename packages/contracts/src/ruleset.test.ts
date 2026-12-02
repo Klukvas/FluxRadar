@@ -23,7 +23,7 @@ describe('rules-mvp-0.1 registry', () => {
     expect(countByPrefix('SEO-TECH-')).toBe(14);
     expect(countByPrefix('SEO-ONPAGE-')).toBe(7);
     expect(countByPrefix('SEO-STRUCT-')).toBe(4);
-    expect(countByPrefix('SEO-SOCIAL-')).toBe(1);
+    expect(countByPrefix('SEO-SOCIAL-')).toBe(2);
     expect(countByPrefix('SEO-ADV-')).toBe(1);
     expect(countByPrefix('GEO-')).toBe(7);
     expect(countByPrefix('SEC-PASSIVE-')).toBe(5);
@@ -48,10 +48,11 @@ describe('rules-mvp-0.1 registry', () => {
   // cross-page duplicate pass adds three more: SEO-ONPAGE-004/006 and CONTENT-001.
   // CONTENT-005 (readability, T9) adds one more scanning rule. GEO-VIS-007 (tone of
   // the mention) and GEO-VIS-009 (answer differs from the site) add two GEO rules.
-  it('splits into 84 scanning+GEO+UX+Analytics rules and 10 platform contracts, 94 in total', () => {
-    expect(RULES_MVP_01).toHaveLength(84);
+  // SEO-SOCIAL-002 (a social icon that leads to no profile) adds one SEO rule.
+  it('splits into 85 scanning+GEO+UX+Analytics rules and 10 platform contracts, 95 in total', () => {
+    expect(RULES_MVP_01).toHaveLength(85);
     expect(PLATFORM_CONTRACTS).toHaveLength(10);
-    expect(RULESET_ALL).toHaveLength(94);
+    expect(RULESET_ALL).toHaveLength(95);
   });
 
   it('has a unique ruleId for every descriptor', () => {
@@ -125,7 +126,7 @@ describe('rules-mvp-0.1 registry', () => {
   });
 
   it('filters rules by module', () => {
-    expect(rulesForModule('SEO')).toHaveLength(27);
+    expect(rulesForModule('SEO')).toHaveLength(28);
     expect(rulesForModule('platform')).toHaveLength(10);
     expect(rulesForModule('Performance')).toHaveLength(0);
   });

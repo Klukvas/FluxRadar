@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { LegalDocumentScreen } from './LegalDocuments';
-import type { Language } from './i18n';
+import { copy, type Language } from './i18n';
 import { PLAUSIBLE_GOALS } from './plausible';
 
 /**
@@ -154,7 +154,7 @@ describe('public legal documents', () => {
     );
     expect(policy).toHaveTextContent(/Google OAuth tokens are never sent to an AI provider/i);
     expect(policy).toHaveTextContent(/Disconnecting Google deletes the stored tokens/i);
-    expect(policy).toHaveTextContent(/Effective 7 November 2026/);
+    expect(policy).toHaveTextContent(/Effective 1 December 2026/);
     // The merchant of record is Creem, and the policy says what FluxRadar sends
     // it before the buyer ever sees Creem's page — the account email, product
     // and checkout reference — as well as what comes back by webhook.
@@ -198,24 +198,26 @@ describe('public legal documents', () => {
   // is always Anthropic, so an answer produced by OpenAI, Gemini or Perplexity
   // leaves that provider and reaches Anthropic together with this audit's
   // evidence. A policy saying "the same provider" would hide that transfer.
-  // The Free check may ask one AI question, but only after the owner ticks its
-  // box: the policy says so in every language, names Anthropic as the only
-  // recipient, and never again claims the Free check sends nothing at all.
+  // The Free check may ask one AI question. Its box is ticked by default and
+  // unticking it sends nothing; the answer can also be added later from the
+  // report by a button. The policy says so in every language, names Anthropic
+  // as the only recipient, and never again claims the Free check sends nothing
+  // at all.
   it.each<[Language, RegExp, RegExp]>([
     [
       'en',
-      /Free homepage check sends nothing to an AI provider unless you tick its box on the scan form.*Anthropic.*one closed-book question.*No other AI provider receives anything from a Free check/is,
-      /Effective 7 November 2026/,
+      /Free homepage check asks Anthropic one closed-book question.*ticked by default\. If you untick it, the Free check sends nothing to an AI provider\..*add that answer later from the finished report, with a button.*reads your homepage again to check the answer.*No other AI provider receives anything from a Free check/is,
+      /Effective 1 December 2026/,
     ],
     [
       'uk',
-      /Безкоштовна перевірка головної сторінки нічого не надсилає AI‑провайдеру, якщо ви не позначите її галочку.*Anthropic.*одне питання.*Жоден інший AI‑провайдер нічого не отримує від безкоштовної перевірки/is,
-      /Чинна з 7 листопада 2026 року/,
+      /Безкоштовна перевірка головної сторінки ставить Anthropic одне питання.*поставлено за замовчуванням\. Якщо ви її знімете, безкоштовна перевірка нічого не надсилає AI‑провайдеру\..*додати й пізніше з готового звіту окремою кнопкою.*ще раз читає вашу головну сторінку.*Жоден інший AI‑провайдер нічого не отримує від безкоштовної перевірки/is,
+      /Чинна з 1 грудня 2026 року/,
     ],
     [
       'ru',
-      /Проверка главной страницы по тарифу Free ничего не отправляет ИИ‑провайдеру, если вы не отметите её галочку.*Anthropic.*один вопрос.*Ни один другой ИИ‑провайдер ничего не получает от проверки Free/is,
-      /7 ноября 2026 года/,
+      /Проверка главной страницы по тарифу Free задаёт Anthropic один вопрос.*стоит по умолчанию\. Если вы её снимете, проверка Free ничего не отправляет ИИ‑провайдеру\..*добавить и позже из готового отчёта отдельной кнопкой.*ещё раз читает вашу главную страницу.*Ни один другой ИИ‑провайдер ничего не получает от проверки Free/is,
+      /1 декабря 2026 года/,
     ],
   ])('discloses the Free check’s optional AI question (%s)', (language, disclosure, effective) => {
     render(<LegalDocumentScreen kind="privacy" language={language} onLanguageChange={() => {}} />);
@@ -226,6 +228,39 @@ describe('public legal documents', () => {
       /free[^.]{0,80}never sends|ніколи не надсилає дані|никогда не отправляет данные/i,
     );
   });
+
+  // The new-scan box no longer repeats this paragraph. The terms keep it, one
+  // click from the checkbox, in the same language as the form.
+  it.each<[Language, RegExp]>([
+    [
+      'en',
+      /The box for one AI question starts ticked.*Anthropic \(Claude\).*Untick the box and nothing is sent to any AI service/is,
+    ],
+    [
+      'uk',
+      /Галочка одного питання ШІ стоїть одразу.*Anthropic \(Claude\).*Зніміть галочку — і жоден ШІ-сервіс нічого не отримає/is,
+    ],
+    [
+      'ru',
+      /Галочка одного вопроса ИИ стоит сразу.*Anthropic \(Claude\).*Снимите галочку, и ни один ИИ-сервис ничего не получит/is,
+    ],
+  ])('keeps the Free check AI explanation in the terms (%s)', (language, disclosure) => {
+    render(<LegalDocumentScreen kind="terms" language={language} onLanguageChange={() => {}} />);
+    expect(screen.getByRole('article').querySelector('#terms-free-ai')).toHaveTextContent(
+      disclosure,
+    );
+  });
+
+  it.each(['en', 'uk', 'ru'] as const)(
+    'keeps the paid AI notices in the terms (%s)',
+    (language) => {
+      render(<LegalDocumentScreen kind="terms" language={language} onLanguageChange={() => {}} />);
+      const article = screen.getByRole('article');
+      const t = copy[language].newScan;
+      expect(article.querySelector('#terms-paid-ai')).toHaveTextContent(t.aiConsentBody);
+      expect(article.querySelector('#terms-action-plan')).toHaveTextContent(t.actionPlanInfoBody);
+    },
+  );
 
   it('names Anthropic as the sole judge of every provider’s answer, in both languages', () => {
     render(<LegalDocumentScreen kind="privacy" language="en" onLanguageChange={() => {}} />);
@@ -335,7 +370,7 @@ describe('public legal documents', () => {
       'https://creem.io/privacy',
     );
     expect(document.body).not.toHaveTextContent(/FastSpring/i);
-    expect(policy).toHaveTextContent(/Effective 2 November 2026/);
+    expect(policy).toHaveTextContent(/Effective 1 December 2026/);
     const sections = screen.getByRole('navigation', { name: 'Document sections' });
     expect(sections).toHaveTextContent('Storage inventory');
     expect(sections).toHaveTextContent('Google Analytics');
@@ -632,6 +667,47 @@ describe('public legal documents', () => {
     }
   });
 
+  // Allowing analytics now also covers ads in ChatGPT: the click id is kept on
+  // the device for 30 days and a purchase is reported to OpenAI by our server.
+  // Both documents have to say what is sent, what is not, and that OpenAI is a
+  // recipient, in every language — and the storage key has to be inventoried.
+  it('discloses the ChatGPT ad conversion in both documents, in every language', () => {
+    const disclosure = {
+      en: {
+        kept: /OpenAI’s click identifier \(oppref\).*up to 30 days/is,
+        sent: /amount, currency and plan, an order number and the time of purchase.*so the ad can be credited/is,
+        notSent: /No email or other contact details, IP address or browser details are sent/,
+      },
+      uk: {
+        kept: /ідентифікатор кліку OpenAI \(oppref\).*до 30 днів/is,
+        sent: /суму, валюту й тариф.*номер замовлення й час покупки.*щоб приписати покупку рекламі/is,
+        notSent: /Email та інші контактні дані, IP‑адреса й дані браузера не передаються/,
+      },
+      ru: {
+        kept: /идентификатор клика OpenAI \(oppref\).*до 30 дней/is,
+        sent: /сумму, валюту и тариф.*номер заказа и время покупки.*чтобы приписать покупку рекламе/is,
+        notSent: /Email и другие контактные данные, IP‑адрес и данные браузера не передаются/,
+      },
+    };
+    for (const language of LOCALES) {
+      for (const kind of ['cookies', 'privacy'] as const) {
+        render(<LegalDocumentScreen kind={kind} language={language} onLanguageChange={() => {}} />);
+        const text = screen.getByRole('article');
+        expect(text, `${kind} ${language}`).toHaveTextContent(disclosure[language].kept);
+        expect(text, `${kind} ${language}`).toHaveTextContent(disclosure[language].sent);
+        expect(text, `${kind} ${language}`).toHaveTextContent(disclosure[language].notSent);
+        if (kind === 'cookies') {
+          expect(text, `${kind} ${language}`).toHaveTextContent(/fluxradar\.chatgptAdClick/);
+        } else {
+          expect(text, `${kind} ${language}`).toHaveTextContent(
+            /OpenAI \(ads in ChatGPT\)|OpenAI \(реклама в ChatGPT\)/,
+          );
+        }
+        cleanup();
+      }
+    }
+  });
+
   // The Ukrainian text is the controlling one, so the analytics disclosure is
   // pinned there as well as in the translation.
   it('discloses consent-based Google Analytics in the controlling Ukrainian text', () => {
@@ -645,7 +721,7 @@ describe('public legal documents', () => {
     expect(cookies).toHaveTextContent(
       /На сторінках FluxRadar Creem не завантажує скриптів і не встановлює cookies/,
     );
-    expect(cookies).toHaveTextContent(/Чинна з 2 листопада 2026 року/);
+    expect(cookies).toHaveTextContent(/Чинна з 1 грудня 2026 року/);
     expect(screen.getByRole('navigation', { name: 'Розділи документа' })).toHaveTextContent(
       'Checkout Creem',
     );
@@ -656,7 +732,7 @@ describe('public legal documents', () => {
     const privacy = screen.getByRole('article');
     expect(privacy).toHaveTextContent(/Аналітика сайту — лише з вашого дозволу/);
     expect(privacy).toHaveTextContent(/Google \(Google Analytics 4\).*як наш обробник/s);
-    expect(privacy).toHaveTextContent(/Чинна з 7 листопада 2026 року/);
+    expect(privacy).toHaveTextContent(/Чинна з 1 грудня 2026 року/);
     expect(privacy).toHaveTextContent(
       /Creem \(Armitage Labs OÜ, Rotermanni 14, Tallinn 10111, Естонія\) — merchant of record і checkout provider/,
     );

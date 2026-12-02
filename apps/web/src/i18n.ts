@@ -552,7 +552,7 @@ const BILINGUAL = {
           title: 'Can people find you on Google?',
           body: 'What Google shows for each page (its name and short description), whether a page is hidden from search, broken links, pages that repeat each other, and whether the hidden description of your business that Google reads is in order.',
           // The count is matched verbatim by apps/api/src/export/check-count-parity.test.ts.
-          foot: '27 checks for Google search',
+          foot: '28 checks for Google search',
         },
         ai: {
           index: 'B / AI ASSISTANTS',
@@ -632,7 +632,7 @@ const BILINGUAL = {
         // carries the SEO check count that
         // apps/api/src/export/check-count-parity.test.ts matches.
         items: [
-          '27 checks for Google search',
+          '28 checks for Google search',
           'Whether AI assistants like ChatGPT may read your site',
           'Site security (against the public OWASP security standard)',
           'Ease of use for people with disabilities (the WCAG accessibility standard)',
@@ -737,7 +737,7 @@ const BILINGUAL = {
           price: BASIC_PRICE_USD,
           description: 'Why people do not find you on Google or in AI assistants.',
           checks: [
-            '27 checks for Google search across the whole site: page names and descriptions, headings, picture descriptions, broken links and redirects, pages that repeat each other, pages hidden from search, the site map and your business details for Google',
+            '28 checks for Google search across the whole site: page names and descriptions, headings, picture descriptions, broken links and redirects, pages that repeat each other, pages hidden from search, the site map and your business details for Google',
             'Whether AI assistants like ChatGPT may read your pages',
             'Whether two AI assistants mention you in their answers (two more if you choose)',
             'An AI action plan: what to fix first, with steps your developer can follow',
@@ -782,7 +782,7 @@ const BILINGUAL = {
             // apps/api/src/export/check-count-parity.test.ts. Reword the rest
             // of this answer freely; leave that opening clause alone.
             basic:
-              '27 checks for Google search, plus whether AI assistants like ChatGPT may read your pages, and whether two AI assistants mention you in their answers (two more if you choose). With the AI action plan: what to fix first, step by step.',
+              '28 checks for Google search, plus whether AI assistants like ChatGPT may read your pages, and whether two AI assistants mention you in their answers (two more if you choose). With the AI action plan: what to fix first, step by step.',
             complete:
               'Everything in Basic, plus eight sections about the site itself: security, speed, ease of use for people with disabilities, reliability, text quality, privacy, whether visitors understand what to do next, and visitor statistics (if you connect Google). With scan history, export to a file and the AI action plan.',
           },
@@ -900,6 +900,7 @@ const BILINGUAL = {
         'In short: this report includes two AI services — Anthropic and OpenAI. Both answer questions about how your site is found; only Anthropic also reads the public pages of your site and the details you saved about it. Your password, your card details and your Google or Bing access are never sent to either.',
       aiConsentBody:
         'By starting this paid audit, you instruct FluxRadar to use Anthropic (Claude) and OpenAI (ChatGPT) for its included AI checks. Anthropic first receives neutralized industry, offering, region, audience and language settings to generate discovery questions without your brand or domain; both providers answer those discovery questions with their own web search enabled. Separate direct questions name the brand or domain, go to both providers and are asked closed-book, without browsing or tools. Each answer is then checked by Anthropic, in its own request, against a bounded snapshot of this audit’s evidence: the profile fields you saved and text from the public pages that were crawled. In that same request Anthropic also judges the tone in which the answer describes your business. On Complete, UX review can include the same saved context and bounded public-page evidence and goes to Anthropic only. AI can be wrong, omit a mention or be temporarily unavailable. Do not enter confidential, sensitive or unlawfully obtained personal data. Account, payment and Google/Bing access tokens are never sent.',
+      aiConsentNote: 'Anthropic and OpenAI are included. What is sent:',
       aiConsentOptInTitle: 'Optional: ask Gemini and Perplexity too',
       aiConsentOptInMode: 'Off by default',
       aiConsentOptInBody:
@@ -923,6 +924,7 @@ const BILINGUAL = {
       actionPlanInfoMode: 'On request',
       actionPlanInfoBody:
         'Basic and Complete reports can also write an AI Action Plan: an ordered list of fixes with a short overview you can forward to a client. Nothing is sent for it when you pay or while the scan runs. Only when you press its button in the report does FluxRadar send Anthropic (Claude) the site’s domain, each section’s status, score and coverage, and, for each rule with open findings, its id and title, its section, the highest open severity, the number of open findings, up to three page addresses without query strings or fragments, and the rule’s recommendations as the report shows them. Evidence excerpts, screenshots, traces and anything from the Analytics section are never sent. Pressing the button is your consent.',
+      actionPlanNote: 'Nothing is sent until you ask for the plan in the report. What is sent:',
       aiConsentPrivacy: 'Privacy policy',
       aiConsentTerms: 'Terms of service',
       performanceInfoTitle: 'External performance measurement',
@@ -1020,9 +1022,9 @@ const BILINGUAL = {
     reports: {
       windowTitle: 'Reports',
       heading: 'Your audit reports',
-      lead: 'Every check you have started, newest first. Open one to read its score, its findings and what to fix.',
+      lead: 'Your checks, newest first. Open one to read its score, its findings and what to fix.',
       profileHeading: 'Reports for {name}',
-      profileLead: 'Every check of {domain}, newest first.',
+      profileLead: 'Your checks of {domain}, newest first.',
       showAll: 'Show all reports',
       refresh: 'Refresh',
       emptyTitle: 'No reports yet',
@@ -1388,7 +1390,8 @@ const BILINGUAL = {
           'The external performance service did not answer. Nothing was measured for this section — run the check again to try once more.',
         aiConsentMissing:
           'The AI visibility questions were not asked because this scan has no recorded AI-processing notice for the provider. New paid audits record it automatically after showing the disclosure before launch.',
-        // The Free preview without the owner's opt-in (D-236): a choice, not a fault.
+        // The Free preview whose box the owner unticked at launch (D-236): a
+        // choice, not a fault; the report can still add the answer later.
         aiFreeConsentNotGiven:
           'No AI question was asked: the AI answer was not included when this free check was started, so nothing was sent to any AI service.',
         aiFreePreviewAllowlisted:
@@ -1397,6 +1400,10 @@ const BILINGUAL = {
           'No AI question was asked on this run: an earlier run of this check already reached the AI step, and the AI answer is never requested twice for one free check. Nothing was sent on this run.',
         aiFreePreviewProviderUnavailable:
           'The AI service did not answer this time, so this free check has no AI answer. Your homepage check and its score are complete and unaffected; nothing here needs action from you.',
+        // The late Free answer failed after its AI step had begun: it is asked
+        // at most once, so the paid "run the check again" advice would mislead.
+        aiFreePreviewPlatformFailure:
+          'The AI step of this free check had started when FluxRadar hit a problem on its side, so there is no AI answer. The AI answer is asked at most once per free check, so it is not asked again. Your homepage check and its score are complete and unaffected.',
         aiRedactionBlocked:
           'FluxRadar stopped the request itself: before anything goes to an AI service it strips out passwords, keys and other private values, and that step did not finish. Nothing was sent.',
         aiQuotaExceeded:
@@ -1725,6 +1732,7 @@ const BILINGUAL = {
           'SEO-ONPAGE-003': 'Heading structure (H1–H6)',
           'SEO-TECH-008': 'Whether search engines may list the page (noindex)',
           'SEO-SOCIAL-001': 'Link preview for social networks (Open Graph)',
+          'SEO-SOCIAL-002': 'Social icon does not lead to your profile',
           'SEO-ONPAGE-005': 'Image alt text',
           'A11Y-001': 'Text contrast',
           'A11Y-002': 'Image alt text',
@@ -2661,7 +2669,7 @@ const BILINGUAL = {
           title: 'Чи знаходять вас у Google?',
           body: 'Що Google показує про кожну сторінку (назву й короткий опис), чи не закрита сторінка від пошуку, чи немає битих посилань і сторінок, що повторюють одна одну, і чи в порядку прихований опис вашого бізнесу, який читає Google.',
           // The count is matched verbatim by apps/api/src/export/check-count-parity.test.ts.
-          foot: '27 перевірок для пошуку Google',
+          foot: '28 перевірок для пошуку Google',
         },
         ai: {
           index: 'B / ШІ-ПОМІЧНИКИ',
@@ -2722,7 +2730,7 @@ const BILINGUAL = {
         // Перший пункт містить кількість SEO-перевірок, яку звіряє
         // apps/api/src/export/check-count-parity.test.ts.
         items: [
-          '27 перевірок для пошуку Google',
+          '28 перевірок для пошуку Google',
           'Чи можуть ШІ-помічники на кшталт ChatGPT читати ваш сайт',
           'Безпека сайту (за відкритим стандартом безпеки OWASP)',
           'Зручність для людей з інвалідністю (стандарт доступності WCAG)',
@@ -2816,7 +2824,7 @@ const BILINGUAL = {
           price: BASIC_PRICE_USD,
           description: 'Чому вас не знаходять у Google і у відповідях ШІ-помічників.',
           checks: [
-            '27 перевірок для пошуку Google на всьому сайті: назви й описи сторінок, підзаголовки, описи зображень, биті посилання й переадресації, сторінки, що повторюють одна одну, сторінки, закриті від пошуку, мапа сайту і дані про ваш бізнес для Google',
+            '28 перевірок для пошуку Google на всьому сайті: назви й описи сторінок, підзаголовки, описи зображень, биті посилання й переадресації, сторінки, що повторюють одна одну, сторінки, закриті від пошуку, мапа сайту і дані про ваш бізнес для Google',
             'Чи дозволяє ваш сайт ШІ-помічникам на кшталт ChatGPT читати його сторінки',
             'Чи згадують вас у відповідях двох ШІ-помічників (ще двох можна додати за вибором)',
             'План дій від ШІ: що виправити першим, з кроками, які може виконати ваш розробник',
@@ -2861,7 +2869,7 @@ const BILINGUAL = {
             // apps/api/src/export/check-count-parity.test.ts. Решту відповіді
             // можна переписувати; початок речення — ні.
             basic:
-              '27 перевірок для пошуку Google, а також чи дозволяє ваш сайт ШІ-помічникам на кшталт ChatGPT читати його сторінки і чи згадують вас у відповідях двох ШІ-помічників (ще двох можна додати за вибором). З планом дій від ШІ: що виправити першим, крок за кроком.',
+              '28 перевірок для пошуку Google, а також чи дозволяє ваш сайт ШІ-помічникам на кшталт ChatGPT читати його сторінки і чи згадують вас у відповідях двох ШІ-помічників (ще двох можна додати за вибором). З планом дій від ШІ: що виправити першим, крок за кроком.',
             complete:
               'Усе з Basic, а ще вісім розділів звіту про сам сайт: безпека, швидкість, зручність для людей з інвалідністю, стабільність роботи, якість текстів, приватність, чи зрозуміло відвідувачу, що робити далі, і статистика відвідувань (якщо підключите Google). До цього додаються історія перевірок, вивантаження у файл і план дій від ШІ.',
           },
@@ -2969,6 +2977,7 @@ const BILINGUAL = {
         'Коротко: у цей звіт входять два AI-сервіси — Anthropic і OpenAI. Обидва відповідають на запитання про те, як знаходять ваш сайт; і лише Anthropic додатково читає публічні сторінки вашого сайту й ті дані про нього, які ви зберегли. Ваш пароль, дані картки та доступ до Google чи Bing не надсилають жодному з них.',
       aiConsentBody:
         'Запускаючи цей платний аудит, ви доручаєте FluxRadar використати Anthropic (Claude) і OpenAI (ChatGPT) для включених AI-перевірок. Anthropic спочатку отримує нейтралізовані налаштування галузі, пропозицій, регіону, аудиторії та мов, щоб створити discovery-запитання без вашого бренду чи домену; на ці discovery-запитання обидва провайдери відповідають із увімкненим власним вебпошуком. Окремі прямі запитання містять бренд або домен, ідуть до обох провайдерів і ставляться «із закритою книгою» — без пошуку в мережі та без інструментів. Потім кожну відповідь Anthropic окремим запитом звіряє з обмеженим набором доказів цього аудиту: полями профілю, які ви зберегли, і текстом публічних сторінок, які було обійдено. У тому самому запиті Anthropic також оцінює, яким тоном відповідь описує ваш бізнес. У Complete UX-аналіз може включати той самий збережений контекст та обмежені докази з публічних сторінок і йде лише до Anthropic. AI може помилитися, пропустити згадку або бути тимчасово недоступним. Не вводьте конфіденційні, чутливі чи незаконно отримані персональні дані. Дані акаунта, оплати та Google/Bing tokens ніколи не передаються.',
+      aiConsentNote: 'Увімкнено Anthropic і OpenAI. Що надсилається:',
       aiConsentOptInTitle: 'Необовʼязково: запитати також Gemini і Perplexity',
       aiConsentOptInMode: 'Вимкнено за замовчуванням',
       aiConsentOptInBody:
@@ -2985,6 +2994,7 @@ const BILINGUAL = {
       actionPlanInfoMode: 'За запитом',
       actionPlanInfoBody:
         'У звітах Basic і Complete можна також скласти AI-план дій: упорядкований список правок із коротким оглядом, який можна переслати клієнту. Під час оплати й поки триває перевірка для нього нічого не надсилається. Лише коли ви натиснете кнопку цього плану у звіті, FluxRadar надішле до Anthropic (Claude) домен сайту, статус, оцінку й покриття кожного розділу, а для кожного правила з відкритими знахідками: ідентифікатор і назву, розділ, найвищу відкриту серйозність, кількість відкритих знахідок, до трьох адрес сторінок без параметрів запиту й фрагментів і рекомендації правила так, як їх показує звіт. Уривки доказів, знімки екрана, трасування й будь-що з розділу «Аналітика» ніколи не надсилаються. Натискання кнопки означає вашу згоду.',
+      actionPlanNote: 'Поки ви не попросите план у звіті, нічого не надсилається. Що надсилається:',
       aiConsentPrivacy: 'Політика приватності',
       aiConsentTerms: 'Умови користування',
       performanceInfoTitle: 'Зовнішнє вимірювання швидкодії',
@@ -3078,9 +3088,9 @@ const BILINGUAL = {
     reports: {
       windowTitle: 'Звіти',
       heading: 'Ваші звіти перевірок',
-      lead: 'Усі перевірки, які ви запускали, найновіші вгорі. Відкрийте звіт, щоб побачити оцінку, знахідки та що виправити.',
+      lead: 'Ваші перевірки, найновіші вгорі. Відкрийте звіт, щоб побачити оцінку, знахідки та що виправити.',
       profileHeading: 'Звіти для {name}',
-      profileLead: 'Усі перевірки сайту {domain}, найновіші вгорі.',
+      profileLead: 'Ваші перевірки сайту {domain}, найновіші вгорі.',
       showAll: 'Показати всі звіти',
       refresh: 'Оновити',
       emptyTitle: 'Звітів ще немає',
@@ -3387,6 +3397,8 @@ const BILINGUAL = {
           'Цього разу питання ШІ не ставилося: попередній запуск цієї перевірки вже дійшов до кроку ШІ, а для однієї безкоштовної перевірки відповідь ШІ двічі не запитують. Цього разу нічого не надсилалося.',
         aiFreePreviewProviderUnavailable:
           'ШІ-сервіс цього разу не відповів, тож у цій безкоштовній перевірці немає відповіді ШІ. Перевірка головної сторінки та її оцінка повні й не змінилися; від вас нічого не потрібно.',
+        aiFreePreviewPlatformFailure:
+          'Крок ШІ цієї безкоштовної перевірки вже почався, коли на боці FluxRadar стався збій, тож відповіді ШІ немає. Для однієї безкоштовної перевірки відповідь ШІ запитують щонайбільше один раз, тож повторно її не запитуватимуть. Перевірка головної сторінки та її оцінка повні й не змінилися.',
         aiRedactionBlocked:
           'FluxRadar сама зупинила запит: перед надсиланням до AI-сервісу вона вилучає паролі, ключі та інші приватні значення, і цей крок не завершився. Нічого не надіслано.',
         aiQuotaExceeded:
@@ -3658,6 +3670,7 @@ const BILINGUAL = {
           'SEO-ONPAGE-003': 'Структура заголовків (H1–H6)',
           'SEO-TECH-008': 'Чи може пошуковик показувати сторінку (noindex)',
           'SEO-SOCIAL-001': 'Превʼю посилання для соцмереж (Open Graph)',
+          'SEO-SOCIAL-002': 'Іконка соцмережі не веде на ваш профіль',
           'SEO-ONPAGE-005': 'Alt-текст зображень',
           'A11Y-001': 'Контраст тексту',
           'A11Y-002': 'Альтернативний текст зображень',

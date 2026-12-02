@@ -23,6 +23,7 @@ import {
 } from './egress-location';
 import { copy, type Language } from './i18n';
 import { launchErrorMessage } from './launch-errors';
+import { useMarketContextGate, type MarketContextGate } from './market-context-gate';
 import { expertSettingsChanged, useFollowSelectedProfile } from './new-scan-form-rules';
 import {
   configurationStateOf,
@@ -75,6 +76,8 @@ export interface NewScanFormProps {
   profiles: readonly SiteProfile[];
   selectedProfile: SiteProfile | null;
   internalFreeAccess: boolean;
+  /** The account's one free check is spent, so Free is shown unavailable. */
+  freeCheckUsed?: boolean;
   language: Language;
   onCreated: (scan: Scan) => void;
   /** Reloads saved profiles after their configuration changes. */
@@ -126,6 +129,8 @@ export interface NewScanForm {
   readonly busy: boolean;
   /** False while a submission would be refused, for whatever reason. */
   readonly canLaunch: boolean;
+  /** Services or industry, asked above the pay button when the site has neither. */
+  readonly marketContext: MarketContextGate;
   /** False while the settings cannot be stored on the profile. */
   readonly canSave: boolean;
   readonly carriedOver: boolean;
@@ -164,7 +169,7 @@ export interface NewScanForm {
    */
   readonly offeredOptInAiProviders: readonly AiProcessingOptInProvider[];
   readonly optInAiProviders: readonly AiProcessingOptInProvider[];
-  /** Free only: whether the owner opted in to the one-question AI preview. */
+  /** Free only: whether the one-question AI preview box is ticked (its default). */
   readonly freeAiConsent: boolean;
   readonly setFreeAiConsent: (selected: boolean) => void;
   /** Free follows the current interface; paid GEO has a separate draft override. */
@@ -178,6 +183,8 @@ export interface NewScanForm {
   readonly plan: Plan;
   /** The plans this form can run right now, cheapest first. */
   readonly planOptions: readonly Plan[];
+  /** Free is spent and a paid plan can be chosen instead, so the Free card is disabled. */
+  readonly freeCheckSpent: boolean;
   /**
    * The paid plans this deployment can open a checkout for, cheapest first.
    * The plan step's skeletons reserve exactly these slots while the checkout
@@ -302,9 +309,10 @@ export function useNewScanForm(props: NewScanFormProps): NewScanForm {
   const [optInAiProviders, setOptInAiProviders] = useState<readonly AiProcessingOptInProvider[]>(
     [],
   );
-  // Off until the owner ticks it: a Free check sends nothing to an AI service
-  // on its own (D-236).
-  const [freeAiConsent, setFreeAiConsent] = useState(false);
+  // Ticked by default: an owner who missed an unticked box got a Free report
+  // with no AI answer. Unticking it still sends no record, so nothing reaches
+  // an AI service (D-236). The long disclosure lives in the terms.
+  const [freeAiConsent, setFreeAiConsent] = useState(true);
   const paidAiLanguage = useFreeAiLanguage(
     props.profiles.find((profile) => profile.id === target) ?? null,
     props.language,
@@ -396,6 +404,7 @@ export function useNewScanForm(props: NewScanFormProps): NewScanForm {
   const [configLoading, setConfigLoading] = useState(false);
   const usingSavedProfile = target !== '';
   const selected = props.profiles.find((profile) => profile.id === target);
+  const marketContext = useMarketContextGate(selected, plan);
   const currentProfileConfig = profileScanConfigFromForm(scope, plan);
   const unavailablePlanFallback =
     usingSavedProfile &&
@@ -586,6 +595,8 @@ export function useNewScanForm(props: NewScanFormProps): NewScanForm {
       method: 'PATCH',
       body: JSON.stringify({
         scanConfig: currentProfileConfig,
+        // In this same write: a separate one would move the version checked here.
+        ...marketContext.patch,
         expectedProfileConfigVersion: savedConfigVersion ?? selected?.scanConfigVersion,
       }),
     });
@@ -750,6 +761,16 @@ export function useNewScanForm(props: NewScanFormProps): NewScanForm {
   // Only the plans this app knows are drawn, whatever an older server lists.
   const paidPlanOptions = PAID_PLAN_ORDER.filter((paidPlan) => offersPlan(paidPlan));
   const planOptions: readonly Plan[] = ['Free', ...(paidAvailable ? paidPlanOptions : [])];
+  // Free stays selectable only while it is the sole option: with nothing else to
+  // choose, the server's refusal after Run is still the honest answer.
+  const freeCheckSpent =
+    props.freeCheckUsed === true && paidPlanOptions.length > 0 && paidAvailable;
+  const firstPaidPlan = paidPlanOptions[0];
+  useEffect(() => {
+    if (!freeCheckSpent || plan !== 'Free' || firstPaidPlan === undefined) return;
+    setPlan(firstPaidPlan);
+    setScope((current) => clampScopeToPlan(current, firstPaidPlan));
+  }, [freeCheckSpent, plan, firstPaidPlan]);
   usePlanSelected(plan, planOptions.includes(plan));
   // Free is the fixed homepage check: the crawl controls below do not reach it,
   // so they are not offered on it. The server enforces the same thing whatever
@@ -780,7 +801,9 @@ export function useNewScanForm(props: NewScanFormProps): NewScanForm {
   // happen, and the server refuses to sell it. Saving the settings is not a
   // purchase, so it is not gated on either of these.
   const reachabilityChecked = plan === 'Free' || props.internalFreeAccess || siteReachable;
-  const canLaunch = formReady && !egressBlocked && reachabilityChecked;
+  // A paid check with no services or industry asks the AI nothing about the
+  // market, and comes back saying what the Free check already said.
+  const canLaunch = formReady && !egressBlocked && reachabilityChecked && !marketContext.blocking;
   const canSave =
     formReady && !unavailablePlanFallback && invalidScopeFields(scope, plan).length === 0;
   // Who is about to be charged decides both the button and the terms line, so
@@ -803,6 +826,7 @@ export function useNewScanForm(props: NewScanFormProps): NewScanForm {
     busy,
     canLaunch,
     canSave,
+    marketContext,
     carriedOver,
     checkoutConfig,
     checkoutPending,
@@ -833,6 +857,7 @@ export function useNewScanForm(props: NewScanFormProps): NewScanForm {
     paidScopeControls,
     plan,
     planOptions,
+    freeCheckSpent,
     paidPlanOptions,
     robotsUnconfirmed,
     robotsOverrideStale,

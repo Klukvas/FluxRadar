@@ -1,11 +1,14 @@
 export const COOKIE_CONSENT_KEY = 'fluxradar.cookieConsent';
 // Each version is one question. v2 added the analytics category; v3 widened it,
 // because allowing analytics now also lets Google Analytics measure whether the
-// visit came from a Google Ads click and report that back to Google Ads. An
-// earlier record answered a narrower question — the v2 banner said "no
-// advertising" — so it no longer counts as a choice and the banner asks again.
-export const COOKIE_CONSENT_VERSION = 'v3';
-const SUPERSEDED_CONSENT_VERSIONS: readonly string[] = ['v1', 'v2'];
+// visit came from a Google Ads click and report that back to Google Ads; v4
+// widened it again, because it now also keeps a ChatGPT ad click id on the
+// device and lets a purchase be reported to OpenAI with it
+// (chatgpt-ad-click.ts). An earlier record answered a narrower question — the
+// v2 banner said "no advertising", the v3 one named no OpenAI — so it no longer
+// counts as a choice and the banner asks again.
+export const COOKIE_CONSENT_VERSION = 'v4';
+const SUPERSEDED_CONSENT_VERSIONS: readonly string[] = ['v1', 'v2', 'v3'];
 export const COOKIE_CONSENT_CHANGE_EVENT = 'fluxradar:cookie-consent-change';
 export const COOKIE_CONSENT_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 let saveFailed = false;

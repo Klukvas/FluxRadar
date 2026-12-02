@@ -33,7 +33,7 @@ export const cookieCopy: Record<Language, CookieCopy> = {
     preferencesHint: 'Remember your interface language on this device.',
     analytics: 'Analytics',
     analyticsHint:
-      'Count visits with Google Analytics 4 so we can see which pages help, and measure whether a visit came from a Google Ads click so ads can be credited for sign-ups and purchases. No remarketing, no ad personalisation, no Google Signals.',
+      'Count visits with Google Analytics 4 so we can see which pages help, and measure whether a visit came from a Google Ads click so ads can be credited for sign-ups and purchases. If you came from an ad in ChatGPT, keep its ad-click id on this device for up to 30 days and, if you buy, send OpenAI the order amount and that id so the ad can be credited. No email or other contact details are sent. No remarketing, no ad personalisation, no Google Signals.',
     save: 'Save choice',
     details: 'Cookie details',
     settings: 'Cookie settings',
@@ -56,7 +56,7 @@ export const cookieCopy: Record<Language, CookieCopy> = {
     preferencesHint: 'Запам’ятовувати мову інтерфейсу на цьому пристрої.',
     analytics: 'Аналітика',
     analyticsHint:
-      'Рахувати відвідування через Google Analytics 4, щоб ми бачили, які сторінки корисні, і визначати, чи прийшов візит з реклами Google, щоб приписати рекламі реєстрації та покупки. Без ремаркетингу, без персоналізації реклами, без Google Signals.',
+      'Рахувати відвідування через Google Analytics 4, щоб ми бачили, які сторінки корисні, і визначати, чи прийшов візит з реклами Google, щоб приписати рекламі реєстрації та покупки. Якщо ви прийшли з реклами в ChatGPT, зберігати її ідентифікатор кліку на цьому пристрої до 30 днів і, якщо ви купите, передати OpenAI суму замовлення й цей ідентифікатор, щоб приписати рекламі покупку. Email та інші контактні дані не передаються. Без ремаркетингу, без персоналізації реклами, без Google Signals.',
     save: 'Зберегти вибір',
     details: 'Докладніше про cookies',
     settings: 'Налаштування cookies',
@@ -79,7 +79,7 @@ export const cookieCopy: Record<Language, CookieCopy> = {
     preferencesHint: 'Запоминать язык интерфейса на этом устройстве.',
     analytics: 'Аналитика',
     analyticsHint:
-      'Считать посещения через Google Analytics 4, чтобы мы видели, какие страницы полезны, и определять, пришёл ли визит из рекламы Google, чтобы приписать рекламе регистрации и покупки. Без ремаркетинга, без персонализации рекламы, без Google Signals.',
+      'Считать посещения через Google Analytics 4, чтобы мы видели, какие страницы полезны, и определять, пришёл ли визит из рекламы Google, чтобы приписать рекламе регистрации и покупки. Если вы пришли из рекламы в ChatGPT, хранить её идентификатор клика на этом устройстве до 30 дней и, если вы купите, передать OpenAI сумму заказа и этот идентификатор, чтобы приписать рекламе покупку. Email и другие контактные данные не передаются. Без ремаркетинга, без персонализации рекламы, без Google Signals.',
     save: 'Сохранить выбор',
     details: 'Подробнее о cookies',
     settings: 'Настройки cookies',

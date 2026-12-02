@@ -46,6 +46,7 @@ const RELEASE_PATH = join(REPO_ROOT, 'deploy', 'release.sh');
 const SCRIPT_PATH = join(REPO_ROOT, 'scripts', 'traffic-report.sh');
 const AUTH_ROUTES_PATH = join(REPO_ROOT, 'apps', 'api', 'src', 'auth', 'routes.ts');
 const AUTH_SCREEN_PATH = join(REPO_ROOT, 'apps', 'web', 'src', 'AuthScreen.tsx');
+const WEB_ATTRIBUTION_PATH = join(REPO_ROOT, 'apps', 'web', 'src', 'analytics-attribution.ts');
 const AI_READINESS_PATH = join(REPO_ROOT, 'packages', 'rules', 'src', 'ai-readiness.ts');
 
 // apps/web/src/legal/PrivacyPolicy.tsx: "Ordinary application and security
@@ -191,6 +192,20 @@ describe('the production access log', () => {
     for (const key of CREEM_RETURN_QUERY_KEYS) {
       expect(deleted, key).toContain(key);
     }
+  });
+
+  // A ChatGPT ad lands on the site with OpenAI's click id (`oppref`) in the
+  // query. The app keeps it only with analytics consent and for 30 days at most,
+  // so the access log, which records every landing whatever the visitor chose,
+  // must not keep it. The key is the one the web app reads it from.
+  it('deletes the OpenAI Ads click id a ChatGPT ad lands with', () => {
+    const deleted = blockOf(logBlock, 'request>uri query {')
+      .filter((line) => line.startsWith('delete '))
+      .map((line) => line.split(/\s+/)[1]);
+    const webReader = readFileSync(WEB_ATTRIBUTION_PATH, 'utf8');
+
+    expect(webReader).toContain("=== 'oppref'");
+    expect(deleted).toContain('oppref');
   });
 
   // Referrer-Policy is strict-origin-when-cross-origin, so a same-origin

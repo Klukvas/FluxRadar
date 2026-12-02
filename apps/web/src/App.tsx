@@ -15,6 +15,7 @@ import { CookieConsent } from './CookieConsent';
 import { DesktopRoute, IntegrationsRoute, ReportsRoute } from './SiteRoutes';
 import { HomeRoute } from './HomeRoute';
 import { copy, readInitialLanguage, storeLanguage, type Language } from './i18n';
+import { NotFoundScreen } from './NotFoundScreen';
 import { OnboardingTour } from './OnboardingTour';
 import { PublicDocument } from './PublicDocument';
 import {
@@ -28,9 +29,11 @@ import {
 import { CheckoutRecovery } from './Checkout';
 import { OfflineBanner } from './OfflineBanner';
 import { Styleguide } from './Styleguide';
+import { StartingFreeCheck } from './StartingFreeCheck';
 import { SupportWidget } from './SupportWidget';
 import { AppFrame, VerifyBanner, WorkspaceFooter, WorkspaceHeader } from './WorkspaceChrome';
 import './styles/base.css';
+import './styles/public-language.css';
 import './styles/account.css';
 import './styles/narrow-screens.css';
 import { siteChromeCopy } from './site-chrome-copy';
@@ -88,6 +91,7 @@ function AppContent(props: AppModelProps) {
       <Styleguide onNavigate={navigate} language={language} onLanguageChange={changeLanguage} />
     );
   }
+  if (screen === 'not-found') return <NotFoundScreen app={app} />;
   if (isPublicDocument(screen)) {
     return (
       <PublicDocument
@@ -137,6 +141,7 @@ function SessionScreen({ app }: { readonly app: AppModel }) {
           />
         ) : null}
         <HomeRoute app={app} />
+        <StartingFreeCheck site={app.startingCheckFor} language={language} />
       </>
     );
   }
@@ -189,6 +194,7 @@ function SessionScreen({ app }: { readonly app: AppModel }) {
       <>
         <OfflineBanner language={language} />
         <HomeRoute app={app} />
+        <StartingFreeCheck site={app.startingCheckFor} language={language} />
       </>
     );
 
@@ -232,6 +238,18 @@ function Workspace({ app, account, noticeElement }: WorkspaceProps) {
     tourOpen,
   } = app;
   const { finishOnboarding, selectedScan, setError, skipOnboarding, verifyBannerHidden } = app;
+  // While a free check is being started, no screen is drawn under its window:
+  // the add-a-site form a new account opens by itself would sit there usable,
+  // and could restore an old draft nobody can see.
+  if (app.startingCheckFor !== null) {
+    return (
+      <>
+        <WorkspaceHeader app={app} account={account} />
+        <StartingFreeCheck site={app.startingCheckFor} language={language} />
+        <WorkspaceFooter language={language} />
+      </>
+    );
+  }
   return (
     <>
       <WorkspaceHeader app={app} account={account} />

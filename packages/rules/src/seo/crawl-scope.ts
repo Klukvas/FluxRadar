@@ -30,6 +30,9 @@ const offScopeCache = new WeakMap<CrawlResult, ReadonlySet<string>>();
  * сайту как его собственные. Под производственным includeSubdomains = false
  * обычная форма этого — `/blog` → https://blog.example.com/.
  *
+ * www-двойник, на который увела стартовая страница (crawl.siteTwinHostname),
+ * — тот же сайт: обход читал его как свой, и правила видят его так же.
+ *
  * Считается один раз на обход: спрашивают и про каждую страницу, и про каждую
  * цель ссылки, а разбор URL на сайте в 50 тысяч страниц стоит миллионы разборов.
  */
@@ -61,5 +64,10 @@ function staysInScope(page: PageSnapshot, originHostname: string, crawl: CrawlRe
   if (finalHostname === null) {
     return true; // ненормализуемый finalUrl — не доказательство ухода за область
   }
-  return isHostInScope(finalHostname, originHostname, crawl.scope.includeSubdomains);
+  return isHostInScope(
+    finalHostname,
+    originHostname,
+    crawl.scope.includeSubdomains,
+    crawl.siteTwinHostname,
+  );
 }

@@ -26,6 +26,7 @@ import { seoTech009OrphanPages } from './seo-tech-009.js';
 import { seoTech010DeepPages } from './seo-tech-010.js';
 import { seoTech011WeaklyLinkedPages } from './seo-tech-011.js';
 import { seoTech013MixedContent } from './seo-tech-013.js';
+import { seoSocial002PlaceholderProfile } from './social-002.js';
 import { seoSocial001Preview } from './social-preview.js';
 import { seoStruct001JsonLdSyntax, seoStruct002JsonLdCompleteness } from './structured-data.js';
 
@@ -54,6 +55,7 @@ export const SEO_RULES: readonly Rule[] = [
   seoStruct001JsonLdSyntax,
   seoStruct002JsonLdCompleteness,
   seoSocial001Preview,
+  seoSocial002PlaceholderProfile,
   seoAdv001LocalContacts,
   seoStruct003LocalBusiness,
   seoStruct004LocalReviews,
