@@ -31,11 +31,19 @@
   // from /blog back to the product and the other way round.
   var STORAGE_KEY = 'fluxradar.language';
   var CONSENT_KEY = 'fluxradar.cookieConsent';
-  var CONSENT_VERSION = 'v3';
-  // v1 predates the analytics category and v2 predates the Google Ads click
-  // measurement inside it. Neither is an answer any more, but the language
-  // permission each gave still stands for the rest of its 180 days.
-  var SUPERSEDED_CONSENT_VERSIONS = ['v1', 'v2'];
+  // The ChatGPT ad click the app keeps under the analytics category
+  // (src/chatgpt-ad-click.ts). The blog never stores one — ads land on the app —
+  // but a refusal given here has to remove it all the same.
+  var CHATGPT_AD_CLICK_KEY = 'fluxradar.chatgptAdClick';
+  var CHATGPT_AD_CLICK_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+  // The app's click id rule (src/analytics-attribution.ts, OPENAI_CLICK_ID).
+  var OPENAI_CLICK_ID = /^[\x21-\x7E]{1,512}$/;
+  var CONSENT_VERSION = 'v4';
+  // v1 predates the analytics category, v2 predates the Google Ads click
+  // measurement inside it and v3 predates the ChatGPT ad click it now also
+  // covers. None is an answer any more, but the language permission each gave
+  // still stands for the rest of its 180 days.
+  var SUPERSEDED_CONSENT_VERSIONS = ['v1', 'v2', 'v3'];
   var CONSENT_TTL_MS = 180 * 24 * 60 * 60 * 1000;
   var MAX_TIMEOUT_MS = 2147483647;
   var cookieSaveFailed = false;
@@ -149,7 +157,7 @@
       preferencesHint: 'Remember your interface language on this device.',
       analytics: 'Analytics',
       analyticsHint:
-        'Count visits with Google Analytics 4 so we can see which pages help, and measure whether a visit came from a Google Ads click so ads can be credited for sign-ups and purchases. No remarketing, no ad personalisation, no Google Signals.',
+        'Count visits with Google Analytics 4 so we can see which pages help, and measure whether a visit came from a Google Ads click so ads can be credited for sign-ups and purchases. If you came from an ad in ChatGPT, keep its ad-click id on this device for up to 30 days and, if you buy, send OpenAI the order amount and that id so the ad can be credited. No email or other contact details are sent. No remarketing, no ad personalisation, no Google Signals.',
       necessary: 'Only necessary',
       save: 'Save choice',
       allow: 'Allow all',
@@ -171,7 +179,7 @@
       preferencesHint: 'Запам’ятовувати мову інтерфейсу на цьому пристрої.',
       analytics: 'Аналітика',
       analyticsHint:
-        'Рахувати відвідування через Google Analytics 4, щоб ми бачили, які сторінки корисні, і визначати, чи прийшов візит з реклами Google, щоб приписати рекламі реєстрації та покупки. Без ремаркетингу, без персоналізації реклами, без Google Signals.',
+        'Рахувати відвідування через Google Analytics 4, щоб ми бачили, які сторінки корисні, і визначати, чи прийшов візит з реклами Google, щоб приписати рекламі реєстрації та покупки. Якщо ви прийшли з реклами в ChatGPT, зберігати її ідентифікатор кліку на цьому пристрої до 30 днів і, якщо ви купите, передати OpenAI суму замовлення й цей ідентифікатор, щоб приписати рекламі покупку. Email та інші контактні дані не передаються. Без ремаркетингу, без персоналізації реклами, без Google Signals.',
       necessary: 'Лише необхідні',
       save: 'Зберегти вибір',
       allow: 'Дозволити все',
@@ -300,6 +308,49 @@
     return readConsentRecord()?.analytics === true;
   }
 
+  function removeChatGptAdClick() {
+    try {
+      window.localStorage.removeItem(CHATGPT_AD_CLICK_KEY);
+    } catch {
+      // Blocked storage holds nothing of ours to remove.
+    }
+  }
+
+  /** A stored click still inside its 30 days, as src/chatgpt-ad-click.ts writes one. */
+  function chatGptAdClickIsLive(raw) {
+    try {
+      var record = JSON.parse(raw);
+      var now = Date.now();
+      return (
+        record !== null &&
+        typeof record === 'object' &&
+        typeof record.oppref === 'string' &&
+        OPENAI_CLICK_ID.test(record.oppref) &&
+        typeof record.expiresAt === 'number' &&
+        record.expiresAt > now &&
+        record.expiresAt - now <= CHATGPT_AD_CLICK_TTL_MS
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  // The app's sync() (src/chatgpt-ad-click.ts) run as far as the blog needs it:
+  // the blog stores no click of its own, but a visitor who only reads the blog
+  // must not keep the app's copy once analytics is no longer allowed — refused,
+  // expired or asked again under a newer version — or once it is past its 30
+  // days.
+  function pruneChatGptAdClick() {
+    var raw;
+    try {
+      raw = window.localStorage.getItem(CHATGPT_AD_CLICK_KEY);
+    } catch {
+      return;
+    }
+    if (raw === null) return;
+    if (!analyticsAllowed() || !chatGptAdClickIsLive(raw)) removeChatGptAdClick();
+  }
+
   var root = document.documentElement;
   var isIndex = document.body.getAttribute('data-blog-page') === 'index';
   var cookieDock = document.createElement('div');
@@ -387,6 +438,8 @@
       updatedAt: updatedAt,
       expiresAt: updatedAt + CONSENT_TTL_MS,
     };
+    // On its own, so a refusal whose record cannot be written still removes it.
+    if (!choice.analytics) removeChatGptAdClick();
     try {
       if (!choice.preferences) window.localStorage.removeItem(STORAGE_KEY);
       // A refusal removes the earlier allowance first, so a blocked write cannot
@@ -506,6 +559,8 @@
       cookieDock.appendChild(launcher);
       cookieExpiryTimer = window.setTimeout(
         function () {
+          // The consent just ended, and the app's click with it.
+          pruneChatGptAdClick();
           renderCookieControls(currentLanguage);
         },
         Math.min(consent.expiresAt - Date.now(), MAX_TIMEOUT_MS),
@@ -1088,6 +1143,7 @@
   applyLanguage(currentLanguage, { pushUrl: false });
   syncLanguageControls(currentLanguage);
   sweepLinkerData();
+  pruneChatGptAdClick();
   syncAnalytics();
   // Consent-free, so it does not wait for the banner and is not re-run by it.
   startPlausible();
@@ -1096,11 +1152,13 @@
       cookieSaveFailed = false;
       cookieError = null;
       cookieSettingsOpen = false;
+      pruneChatGptAdClick();
       syncAnalytics();
       renderCookieControls(currentLanguage);
     }
   });
   window.addEventListener('focus', function () {
+    pruneChatGptAdClick();
     if (readConsentRecord() !== null) return;
     syncAnalytics();
     renderCookieControls(currentLanguage);

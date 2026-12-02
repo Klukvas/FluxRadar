@@ -40,7 +40,7 @@ test.describe('cookie choices on public legal pages', () => {
       await page.evaluate(() =>
         JSON.parse(localStorage.getItem('fluxradar.cookieConsent') ?? 'null'),
       ),
-    ).toMatchObject({ version: 'v3', preferences: false, analytics: false });
+    ).toMatchObject({ version: 'v4', preferences: false, analytics: false });
     await page.reload();
     await expect(banner).toBeHidden();
     await page.getByRole('button', { name: 'Cookie settings' }).first().click();
@@ -179,7 +179,7 @@ test.describe('cookie choices on public legal pages', () => {
       })),
     ).toMatchObject({
       language: 'uk',
-      consent: { version: 'v3', preferences: true, analytics: true },
+      consent: { version: 'v4', preferences: true, analytics: true },
     });
   });
 });

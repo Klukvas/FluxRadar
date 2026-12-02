@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { OPENAI_ADS_ENV_VARS } from '../billing/openai-ads/config.ts';
 import { EGRESS_LOCATIONS } from '../integrations/crawl-egress-locations.ts';
 import { OPENAI_ENV_VARS } from '../integrations/openai-config.ts';
 import { GEMINI_ENV_VARS, PERPLEXITY_ENV_VARS } from '../integrations/opt-in-ai-config.ts';
@@ -398,6 +399,27 @@ describe('DEPLOY-002 production env file parity', () => {
       expect(source, `${key} is never written into the release env file`).toBeDefined();
       // ...and the secret/variable it copies from is declared on the step.
       expect(workflow).toContain(`${source as string}: `);
+    }
+  });
+
+  // The OpenAI Ads pair is optional, and the way it fails is silent: a variable
+  // the API reads but the deploy never writes is a conversion that is never
+  // reported, with nothing but one boot line to say so. Both come from secrets,
+  // through `upsert_env`, so a secret the owner has not created yet leaves the
+  // base env file as it is instead of failing the deploy.
+  it('ships both OpenAI Ads conversion variables from secrets', () => {
+    const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
+    const wired = new Map(
+      [...workflow.matchAll(/^\s*upsert_env (\S+) (\S+)\s*$/gm)].map((match) => [
+        match[1] as string,
+        match[2] as string,
+      ]),
+    );
+
+    for (const key of Object.values(OPENAI_ADS_ENV_VARS)) {
+      const source = wired.get(key);
+      expect(source, `${key} is never written into the release env file`).toBe(`PRODUCTION_${key}`);
+      expect(workflow).toContain(`${source as string}: \${{ secrets.${source as string} }}`);
     }
   });
 

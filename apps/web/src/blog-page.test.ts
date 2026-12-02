@@ -689,7 +689,7 @@ describe('blog cookie choices', () => {
 
   // The static banner carries its own copy of the app's wording, and the
   // analytics hint is the one line that has to match word for word: it names the
-  // permission the banner asks for, and this banner saves the same v3 consent
+  // permission the banner asks for, and this banner saves the same v4 consent
   // and reports the same Google Ads click id as the app. A hint left behind
   // would ask for less than the choice actually grants.
   it.each(['en', 'uk'] as const)(
@@ -724,7 +724,7 @@ describe('blog cookie choices', () => {
     document.querySelector<HTMLElement>('[data-language-filter="uk"]')?.click();
     choose('all');
 
-    expect(storedConsent()).toMatchObject({ version: 'v3', preferences: true, analytics: true });
+    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: true, analytics: true });
     expect(window.localStorage.getItem('fluxradar.language')).toBe('uk');
     expect(document.querySelector('[data-cookie-consent]')).toBeNull();
 
@@ -733,15 +733,147 @@ describe('blog cookie choices', () => {
     choose('necessary');
     expect(window.localStorage.getItem('fluxradar.language')).toBeNull();
     expect(window.localStorage.getItem('fluxradar.pendingCheckout')).toBe('pending-test');
-    expect(storedConsent()).toMatchObject({ version: 'v3', preferences: false, analytics: false });
+    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: false, analytics: false });
   });
 
   it('saves only the categories that were ticked', () => {
     document.querySelector<HTMLElement>('[data-cookie-option="analytics"]')?.click();
     choose('save');
 
-    expect(storedConsent()).toMatchObject({ version: 'v3', preferences: false, analytics: true });
+    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: false, analytics: true });
     expect(window.localStorage.getItem('fluxradar.language')).toBeNull();
+  });
+
+  // The blog stores no ChatGPT ad click, but a page load removes the app's copy
+  // exactly when the app's own sync() would: analytics not allowed under the
+  // current consent, or the click past its 30 days.
+  it('prunes the stored ChatGPT ad click when the consent ends on an open page', () => {
+    const consentTtl = 180 * 24 * 60 * 60 * 1000;
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      // A consent with one second left, and a click still well inside its 30 days.
+      const updatedAt = Date.now() - consentTtl + 1000;
+      window.localStorage.clear();
+      window.localStorage.setItem(
+        'fluxradar.cookieConsent',
+        JSON.stringify({
+          version: 'v4',
+          preferences: false,
+          analytics: true,
+          updatedAt,
+          expiresAt: updatedAt + consentTtl,
+        }),
+      );
+      const click = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + 86_400_000 });
+      window.localStorage.setItem('fluxradar.chatgptAdClick', click);
+      bootIndex();
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBe(click);
+
+      vi.advanceTimersByTime(1000);
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prunes an expired ChatGPT ad click when the page regains focus', () => {
+    const consentTtl = 180 * 24 * 60 * 60 * 1000;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const updatedAt = Date.now() - 1000;
+      window.localStorage.clear();
+      window.localStorage.setItem(
+        'fluxradar.cookieConsent',
+        JSON.stringify({
+          version: 'v4',
+          preferences: false,
+          analytics: true,
+          updatedAt,
+          expiresAt: updatedAt + consentTtl,
+        }),
+      );
+      const click = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + 1000 });
+      window.localStorage.setItem('fluxradar.chatgptAdClick', click);
+      bootIndex();
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBe(click);
+
+      vi.setSystemTime(Date.now() + 2000);
+      window.dispatchEvent(new Event('focus'));
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prunes a stored click whose id the app would refuse', () => {
+    const consentTtl = 180 * 24 * 60 * 60 * 1000;
+    const updatedAt = Date.now() - 1000;
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      'fluxradar.cookieConsent',
+      JSON.stringify({
+        version: 'v4',
+        preferences: false,
+        analytics: true,
+        updatedAt,
+        expiresAt: updatedAt + consentTtl,
+      }),
+    );
+    for (const oppref of ['has space', 'é', 'a'.repeat(513), '']) {
+      window.localStorage.setItem(
+        'fluxradar.chatgptAdClick',
+        JSON.stringify({ oppref, expiresAt: Date.now() + 1000 }),
+      );
+      bootIndex();
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick'), oppref).toBeNull();
+    }
+  });
+
+  it('prunes the stored ChatGPT ad click on load unless analytics allows a live one', () => {
+    const ttl = 30 * 24 * 60 * 60 * 1000;
+    const consentTtl = 180 * 24 * 60 * 60 * 1000;
+    const consent = (version: string, analytics: boolean): string => {
+      const updatedAt = Date.now() - 1000;
+      return JSON.stringify({
+        version,
+        preferences: false,
+        analytics,
+        updatedAt,
+        expiresAt: updatedAt + consentTtl,
+      });
+    };
+    const liveClick = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + ttl - 1000 });
+    const cases: readonly [string | null, string, boolean][] = [
+      [consent('v4', true), liveClick, true],
+      [null, liveClick, false],
+      [consent('v4', false), liveClick, false],
+      [consent('v3', true), liveClick, false],
+      [consent('v4', true), JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() - 1 }), false],
+      [consent('v4', true), 'not json', false],
+    ];
+    for (const [stored, click, kept] of cases) {
+      window.localStorage.clear();
+      if (stored !== null) window.localStorage.setItem('fluxradar.cookieConsent', stored);
+      window.localStorage.setItem('fluxradar.chatgptAdClick', click);
+      bootIndex();
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick'), `${stored} ${click}`).toBe(
+        kept ? click : null,
+      );
+    }
+  });
+
+  // The app keeps a ChatGPT ad click under the analytics category; the blog
+  // stores none, but withdrawing analytics here has to take the app's copy too.
+  it('removes the stored ChatGPT ad click when analytics is withdrawn here', () => {
+    const click = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + 1000 });
+    window.localStorage.setItem('fluxradar.chatgptAdClick', click);
+    choose('all');
+    expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBe(click);
+
+    document.querySelector<HTMLElement>('[data-cookie-settings]')?.click();
+    choose('necessary');
+    expect(storedConsent()).toMatchObject({ analytics: false });
+    expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBeNull();
   });
 
   // v1 predates the analytics category and v2 predates the Google Ads click
@@ -998,7 +1130,7 @@ describe('blog cookie choices', () => {
     document.querySelector<HTMLElement>('[data-cookie-option="analytics"]')?.click();
     choose('save');
 
-    expect(storedConsent()).toMatchObject({ version: 'v3', preferences: true, analytics: false });
+    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: true, analytics: false });
     expect(window.localStorage.getItem('_gcl_ls')).toBeNull();
     expect(window.localStorage.getItem('_gcl_x')).toBeNull();
     expect(window.localStorage.getItem('fluxradar.language')).toBe('en');

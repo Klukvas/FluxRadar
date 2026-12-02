@@ -58,3 +58,56 @@ export function approvedClickId(search: string): string | null {
   const id = ids[0];
   return id !== undefined && GOOGLE_CLICK_ID.test(id) ? id : null;
 }
+
+/**
+ * OpenAI Ads click ids are opaque: OpenAI documents no alphabet, only that the
+ * value is passed back unmodified. So the rule is the widest one that is still
+ * a token — printable ASCII without whitespace, at most 512 characters — and
+ * refuses only what no identifier would contain (spaces, control characters,
+ * non-ASCII) or a length nothing needs. It must stay word for word the API's
+ * rule (apps/api/src/billing/openai-ads/oppref.ts); a test there reads this
+ * line and compares.
+ */
+const OPENAI_CLICK_ID = /^[\x21-\x7E]{1,512}$/;
+
+/** The click id rule, re-checked wherever a stored copy is read back. */
+export function isOpenAiClickId(value: unknown): value is string {
+  return typeof value === 'string' && OPENAI_CLICK_ID.test(value);
+}
+
+/** A percent-decoded query part; null when its escapes are malformed. */
+function percentDecoded(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The OpenAI Ads click id (`oppref`) an ad in ChatGPT adds to its landing
+ * address, and nothing else a query may hold. Same shape of rule as
+ * `approvedClickId`: exactly one well-formed value or nothing. It is never part
+ * of an analytics hit — it travels only with a paid checkout, to the API, which
+ * reports the order to OpenAI (chatgpt-ad-click.ts).
+ *
+ * The query is read raw rather than through URLSearchParams, which turns a
+ * literal `+` into a space: an opaque value has to come back exactly as OpenAI
+ * wrote it. Only percent-escapes are decoded, and a malformed one is refused.
+ */
+export function approvedOpenAiClickId(search: string): string | null {
+  const query = search.startsWith('?') ? search.slice(1) : search;
+  const values = query
+    .split('&')
+    .map((segment) => {
+      const separator = segment.indexOf('=');
+      return separator === -1
+        ? { key: segment, value: '' }
+        : { key: segment.slice(0, separator), value: segment.slice(separator + 1) };
+    })
+    .filter(({ key }) => percentDecoded(key) === 'oppref')
+    .map(({ value }) => value);
+  if (values.length !== 1) return null;
+  const id = percentDecoded(values[0] ?? '');
+  return isOpenAiClickId(id) ? id : null;
+}
