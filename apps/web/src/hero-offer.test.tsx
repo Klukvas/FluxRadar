@@ -65,7 +65,7 @@ function copyLeaves(value: unknown): readonly string[] {
 describe('what the slider claims', () => {
   // Verified against the source lists: these are the offer's real sizes.
   it('counts from the catalogues the product reads', () => {
-    expect(SEO_CHECK_COUNT).toBe(27);
+    expect(SEO_CHECK_COUNT).toBe(28);
     expect(SECURITY_CHECK_COUNT).toBe(COMPLETE_RULE_CATALOG.Security?.length);
     expect(SECURITY_CHECK_COUNT).toBe(8);
     expect(AI_ASKED_COUNT).toBe(2);
@@ -83,12 +83,12 @@ describe('what the slider claims', () => {
   });
 
   // The full example's own SEO section counts the checks that applied to the
-  // salon (fewer than 27), so slide 1 states the plans' offer, not the salon's run.
+  // salon (fewer than 28), so slide 1 states the plans' offer, not the salon's run.
   it.each<[Language, string]>([
-    ['en', 'Basic and Complete include 27 checks for Google search'],
-    ['uk', 'Basic і Complete містять 27 перевірок для пошуку Google'],
-    ['ru', 'Basic и Complete включают 27 проверок для поиска Google'],
-  ])('says the 27 checks are what the plans include (%s)', (language, caption) => {
+    ['en', 'Basic and Complete include 28 checks for Google search'],
+    ['uk', 'Basic і Complete містять 28 перевірок для пошуку Google'],
+    ['ru', 'Basic и Complete включают 28 проверок для поиска Google'],
+  ])('says the 28 checks are what the plans include (%s)', (language, caption) => {
     expect(slideText(language, 'report')).toContain(caption);
   });
 
@@ -239,9 +239,9 @@ describe('the slider’s words, for a shop owner', () => {
   });
 
   it.each<[Language, string, string]>([
-    ['uk', '27 перевірок для пошуку Google', '8 перевірок безпеки'],
-    ['ru', '27 проверок для поиска Google', '8 проверок безопасности'],
-    ['en', '27 checks for Google search', '8 security checks'],
+    ['uk', '28 перевірок для пошуку Google', '8 перевірок безпеки'],
+    ['ru', '28 проверок для поиска Google', '8 проверок безопасности'],
+    ['en', '28 checks for Google search', '8 security checks'],
   ])('agrees its numerals with their nouns (%s)', (language, seo, security) => {
     const t = heroOfferCopy[language];
     expect(t.report.includes(SEO_CHECK_COUNT, 'Basic', 2)).toContain(seo);

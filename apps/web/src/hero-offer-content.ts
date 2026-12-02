@@ -61,7 +61,7 @@ export function plansCaption(plans: readonly PaidPlan[], language: Language): st
 }
 
 /**
- * Slide 1's caption, "Basic and Complete include 27 checks for Google search…":
+ * Slide 1's caption, "Basic and Complete include 28 checks for Google search…":
  * phrased as what the plans include, not as what ran on the salon, whose own
  * SEO section in the full example counts only the checks that applied to it.
  */
