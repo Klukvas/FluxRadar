@@ -252,8 +252,11 @@ describe('authentication UI', () => {
 
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Blog' })).toHaveAttribute('href', '/blog');
-    expect(screen.getByRole('link', { name: 'Blog' })).toHaveClass('menubar__blog-link');
+    expect(
+      within(document.querySelector('footer') as HTMLElement).getByRole('link', {
+        name: 'Field notes',
+      }),
+    ).toHaveAttribute('href', '/blog');
     openAuth();
 
     const dialog = screen.getByRole('dialog');
@@ -959,12 +962,12 @@ describe('public /checks — audit coverage page', () => {
 //      /blog → /blog/index.html and /blog/<slug> → /blog/<slug>/index.html
 //      so Vite's static file middleware serves the correct HTML before the SPA
 //      HTML fallback is reached.
-//   2. Production nginx: try_files $uri $uri/index.html /index.html tests the
+//   2. Production nginx: try_files $uri $uri/index.html @spa tests the
 //      physical file directly, avoiding the 301→$uri/ double-slash collapse.
 //
 // What we can test at the SPA unit level:
 //   • readInitialRoute() must NOT classify /blog (or article paths) as a known
-//     SPA screen — these paths should fall through to 'home' so the SPA never
+//     SPA screen — these paths fall through to "page not found" so the SPA never
 //     claims ownership of URLs that belong to the static blog.
 //   • The SPA must not call window.location.assign or replace for /blog, which
 //     would create a redirect loop when the server is correctly configured.
@@ -1171,21 +1174,18 @@ describe('Issue Center — inline detail row', () => {
 });
 
 describe('/blog routing — SPA does not intercept static pages', () => {
-  it('does not crash or claim /blog as a known SPA route (falls back to home)', async () => {
+  it('does not crash or claim /blog as a known SPA route (shows "page not found")', async () => {
     // If the SPA ever loads for /blog (because the server is misconfigured), it
-    // must show the public home gracefully — not a blank screen or error.
+    // must say the page is missing — not a blank screen, and not the home page
+    // dressed up as the blog.
     window.history.replaceState(null, '', '/blog');
     stubApi((path) => (path === '/auth/me' ? failure(401, 'unauthenticated') : envelope(null)));
 
     render(<App />);
 
-    // The SPA shows the public home page (the blog index is served by the
-    // static layer before React ever loads in a correctly-configured server).
-    expect(
-      await screen.findByRole('heading', {
-        name: 'Online website audit: SEO, AI visibility and what to fix first',
-      }),
-    ).toBeInTheDocument();
+    // The blog index is served by the static layer before React ever loads in a
+    // correctly-configured server.
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
 
     // The URL is preserved as /blog — the SPA must not rewrite it.
     expect(window.location.pathname).toBe('/blog');
@@ -1197,11 +1197,7 @@ describe('/blog routing — SPA does not intercept static pages', () => {
 
     render(<App />);
 
-    expect(
-      await screen.findByRole('heading', {
-        name: 'Online website audit: SEO, AI visibility and what to fix first',
-      }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/blog/ai-crawler-readiness');
   });
 });
@@ -1702,8 +1698,8 @@ describe('self-explanatory workflow copy', () => {
       'title',
       'Optional data connections. The public-site scan works without them.',
     );
-    // The header link carries the tooltip; the footer link is a plain shortcut.
-    expect(screen.getAllByRole('link', { name: 'FAQ' })[0]).toHaveAttribute(
+    // The footer link carries the tooltip the header used to.
+    expect(screen.getByRole('link', { name: 'FAQ' })).toHaveAttribute(
       'title',
       'Plain answers about every check and the limits of a report.',
     );
@@ -1736,19 +1732,22 @@ describe('self-explanatory workflow copy', () => {
     expect(document.querySelector('a[href="/plans"]')).toBeNull();
   });
 
-  it('offers the FAQ from the navigation and the footer in both locales', async () => {
+  it('offers the FAQ from the footer, not the header, in both locales', async () => {
     await renderUnauthenticated((path) =>
       path === '/auth/me' ? failure(401, 'session required') : envelope([]),
     );
 
-    // One link in the header/mobile sheet (the same markup serves both) and one
-    // in the page footer, so the FAQ is reachable from either end of the page.
-    const links = screen.getAllByRole('link', { name: 'FAQ' });
-    expect(links.length).toBeGreaterThanOrEqual(2);
-    for (const link of links) expect(link).toHaveAttribute('href', '/faq');
+    const nav = screen.getByRole('navigation', { name: 'Application menu' });
+    expect(within(nav).queryByRole('link', { name: 'FAQ' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Blog' })).not.toBeInTheDocument();
+    expect(
+      within(document.querySelector('footer') as HTMLElement).getByRole('link', { name: 'FAQ' }),
+    ).toHaveAttribute('href', '/faq');
 
     switchLanguageToUkrainian();
-    expect(screen.getAllByRole('link', { name: 'FAQ' })[0]).toHaveAttribute('href', '/uk/faq');
+    expect(
+      within(document.querySelector('footer') as HTMLElement).getByRole('link', { name: 'FAQ' }),
+    ).toHaveAttribute('href', '/uk/faq');
   });
 
   it('describes the navigation tabs in Ukrainian after switching language', async () => {

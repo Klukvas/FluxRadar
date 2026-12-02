@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('cookie choices on public legal pages', () => {
-  test('opens compact along the bottom edge, stores a refusal in one press, and reopens it expanded', async ({
+  test('opens as a compact bottom bar, stores a refusal in one press, and reopens it expanded', async ({
     page,
   }) => {
     await page.goto('/terms');
@@ -24,12 +24,12 @@ test.describe('cookie choices on public legal pages', () => {
     expect(
       Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - (viewport?.width ?? 0) / 2),
     ).toBeLessThanOrEqual(2);
-    // A full-width bar along the bottom edge (#97), not a panel over the centre
-    // of the page: it spans the viewport less the layer's padding, and its
-    // bottom sits within that padding of the viewport's bottom edge.
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual((viewport?.width ?? 0) - 64);
-    expect((viewport?.height ?? 0) - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThanOrEqual(32);
-    expect(box?.y ?? 0).toBeGreaterThan((viewport?.height ?? 0) / 2);
+    // The banner is a full-width bar along the bottom edge (12px of padding
+    // around it), not a panel over the page centre.
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual((viewport?.width ?? 0) - 2 * 12 - 2);
+    expect(
+      Math.abs((viewport?.height ?? 0) - ((box?.y ?? 0) + (box?.height ?? 0)) - 12),
+    ).toBeLessThanOrEqual(2);
 
     const heightWithBanner = await page.evaluate(() => document.documentElement.scrollHeight);
     await banner.getByRole('button', { name: 'Only necessary' }).click();
@@ -40,7 +40,7 @@ test.describe('cookie choices on public legal pages', () => {
       await page.evaluate(() =>
         JSON.parse(localStorage.getItem('fluxradar.cookieConsent') ?? 'null'),
       ),
-    ).toMatchObject({ version: 'v3', preferences: false, analytics: false });
+    ).toMatchObject({ version: 'v4', preferences: false, analytics: false });
     await page.reload();
     await expect(banner).toBeHidden();
     await page.getByRole('button', { name: 'Cookie settings' }).first().click();
@@ -179,7 +179,7 @@ test.describe('cookie choices on public legal pages', () => {
       })),
     ).toMatchObject({
       language: 'uk',
-      consent: { version: 'v3', preferences: true, analytics: true },
+      consent: { version: 'v4', preferences: true, analytics: true },
     });
   });
 });

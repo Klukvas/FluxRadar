@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ланцюжки редиректів і 404 після чистки контенту | FluxRadar</title>
+    <meta
+      name="description"
+      content="Що робити з видаленими сторінками: коли потрібен редирект, коли 404 чи 410, як за роки виростають ланцюжки переходів і як перевірити сайт після чистки."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/uk/redyrekty-pislia-chystky" />
+    <link
+      rel="alternate"
+      hreflang="uk"
+      href="https://fluxradar.net/blog/uk/redyrekty-pislia-chystky"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://fluxradar.net/blog/redirects-404-after-cleanup"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/redirects-404-after-cleanup"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Ланцюжки редиректів і 404 після чистки контенту" />
+    <meta
+      property="og:description"
+      content="Що робити з видаленими сторінками: коли потрібен редирект, коли 404 чи 410, як за роки виростають ланцюжки переходів і як перевірити сайт після чистки."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/uk/redyrekty-pislia-chystky" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Ланцюжки редиректів і 404 після чистки контенту",
+            "description": "Що робити з видаленими сторінками: коли потрібен редирект, коли 404 чи 410, як за роки виростають ланцюжки переходів і як перевірити сайт після чистки.",
+            "inLanguage": "uk",
+            "datePublished": "2026-11-30",
+            "dateModified": "2026-11-30",
+            "mainEntityOfPage": "https://fluxradar.net/blog/uk/redyrekty-pislia-chystky",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Блог",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Ланцюжки редиректів і 404 після чистки контенту",
+                "item": "https://fluxradar.net/blog/uk/redyrekty-pislia-chystky"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Меню сайту">
+      <a class="menubar__apple" href="/uk"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Відкрити меню"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Закрити меню"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Навігація</span
+          ><a class="menubar__item" href="/uk" data-t="nav.home">Головна</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Ваші збережені сайти та історія їхніх перевірок."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            Мої сайти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Налаштуйте та запустіть нову перевірку."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Перевірка</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Готові та поточні результати перевірок."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Звіти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Необовʼязкові підключення даних. Публічна перевірка працює без них."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Інтеграції</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">Система</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Мова</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>Українська</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="en"
+                aria-selected="false"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="uk"
+                aria-selected="true"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Навігаційний ланцюжок">
+          <a href="/uk">Головна</a> / <a href="/blog">Блог</a> /
+          <span>Ланцюжки редиректів і 404 після чистки контенту</span>
+        </nav>
+        <header>
+          <p class="kicker">РЕДИРЕКТИ · УКРАЇНСЬКОЮ</p>
+          <h1>Ланцюжки редиректів і 404 після чистки контенту</h1>
+          <p class="lede">
+            Чистка старих сторінок корисна, але залишає по собі биті посилання й редиректи, що
+            ведуть через кілька адрес. Як ухвалити рішення для кожної сторінки й перевірити
+            результат.
+          </p>
+          <p class="content-date">
+            Опубліковано й перевірено: <time datetime="2026-11-30">30 листопада 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            За кілька років на сайті накопичуються завершені акції, новини минулих сезонів, товари,
+            яких більше не буде, і дві-три сторінки про ту саму послугу. Прибрати їх варто. Але
+            кожна видалена адреса — це питання: що побачить людина, яка прийде на неї із закладки,
+            старого листа чи результатів пошуку? Ця стаття про рішення, які варто ухвалити до
+            чистки, і про перевірку після неї. Як покроково прочитати один ланцюжок відповідей,
+            описано в базі знань.
+          </p>
+          <nav class="article-toc" aria-label="Зміст">
+            <h2>У цьому матеріалі</h2>
+            <ul>
+              <li><a href="#section-1">Рішення для кожної сторінки</a></li>
+              <li><a href="#section-2">Чому не варто переадресовувати все на головну</a></li>
+              <li><a href="#section-3">404 чи 410</a></li>
+              <li><a href="#section-4">Як виростають ланцюжки</a></li>
+              <li><a href="#section-5">Що оновити після чистки</a></li>
+              <li><a href="#section-6">Як перевірити результат, зокрема у FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Рішення для кожної сторінки</h2>
+            <p>
+              Перед видаленням складіть список адрес і для кожної оберіть одну з дій. Список
+              знадобиться ще раз — для перевірки. Ухвалюйте ці рішення разом із людиною, яка
+              відповідає за зміст: розробник знає, як налаштувати правило, але не завжди знає, яка
+              сторінка справді замінює стару.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Ситуація</th>
+                  <th>Що зробити</th>
+                  <th>Відповідь сервера</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Матеріал переїхав або об’єднаний з іншим</td>
+                  <td>Постійний редирект на нову адресу</td>
+                  <td>301 або 308</td>
+                </tr>
+                <tr>
+                  <td>Сторінка тимчасово недоступна і повернеться</td>
+                  <td>Тимчасовий редирект або сторінка з чесним поясненням</td>
+                  <td>302, 307 або 200</td>
+                </tr>
+                <tr>
+                  <td>Застаріла, але досі корисна як довідка</td>
+                  <td>Оновити або позначити дату й актуальність</td>
+                  <td>200</td>
+                </tr>
+                <tr>
+                  <td>Видалена, рівноцінної заміни немає</td>
+                  <td>Сторінка помилки з корисною навігацією</td>
+                  <td>404 або 410</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Різниця між постійним і тимчасовим редиректом важлива для пошуку. Google пише, що
+              після 301 чи 308 він вважає канонічною адресу призначення, а після 302 чи 307 у
+              результатах зазвичай лишається стара адреса. Тому постійний редирект ставлять лише
+              тоді, коли певні, що його не скасують.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Чому не варто переадресовувати все на головну</h2>
+            <p>
+              Найпростіше рішення для сотні видалених сторінок — одне правило «усе старе веде на
+              головну». Для людини воно найгірше: вона шукала конкретну інструкцію чи товар,
+              потрапила на головну без пояснень і не розуміє, чи сторінку видалили, чи сталася
+              помилка.
+            </p>
+            <p>
+              Редирект має вести туди, де є відповідь на те саме питання: нова версія статті,
+              наступна модель товару, категорія з аналогами. Якщо такої сторінки немає, чесніша
+              відповідь — сторінка помилки, на якій є пошук і посилання на основні розділи. Добра
+              сторінка помилки говорить мовою людини: що сталося і куди можна піти далі.
+            </p>
+            <p>
+              Окрема пастка — сторінка «не знайдено», яка відповідає кодом 200. Людина бачить
+              помилку, а сервер повідомляє, що все гаразд. Google пише, що для сторінок з кодом 2xx,
+              вміст яких схожий на помилку чи порожню сторінку, Search Console показує помилку soft
+              404.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>404 чи 410</h2>
+            <p>
+              Обидва коди означають, що сторінки немає. MDN пояснює різницю так: 410 означає, що
+              ресурс більше недоступний і це, ймовірно, назавжди; якщо власник не знає, тимчасово це
+              чи ні, слід використовувати 404. Також MDN радить власникам сайтів прибрати або
+              замінити посилання, які ведуть на адреси з 410.
+            </p>
+            <p>
+              Для Google практичної різниці немає. Його документація каже, що всі коди 4xx, крім
+              429, обробляються однаково: вміст таких сторінок не використовується, а раніше
+              проіндексовані адреси видаляються з індексу. Код 429 Google розцінює як ознаку
+              перевантаження сервера, тобто як серверну помилку.
+            </p>
+            <p>
+              Висновок простий: якщо CMS дозволяє віддати 410 для свідомо видалених сторінок —
+              добре; якщо ні, коректна 404 цілком достатня. Головне, щоб код відповідав дійсності.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Як виростають ланцюжки</h2>
+            <p>Ланцюжок рідко створюють навмисно. Він накопичується шарами. Навчальний приклад:</p>
+            <ul>
+              <li>
+                у 2019 році сторінку акції перенесли з <code>/akciya</code> на
+                <code>/aktsii/vesna</code>;
+              </li>
+              <li>у 2021 році сайт перейшов з http на https;</li>
+              <li>у 2022 році основною стала адреса з www;</li>
+              <li>
+                у 2024 році з’явилися мовні розділи, і сторінка переїхала в <code>/uk/</code>.
+              </li>
+            </ul>
+            <p>
+              Кожна зміна додала нове правило поверх старих. Тепер посилання зі старого листа
+              проходить чотири переходи, перш ніж відкриється сторінка. Якщо в одному з правил
+              помилка, з’являється цикл: адреса A веде на B, а B — назад на A, і сторінка не
+              відкривається взагалі.
+            </p>
+            <p>
+              Google радить переадресовувати одразу на кінцеву адресу. Якщо це неможливо, ланцюжок
+              має бути коротким: в ідеалі не більше трьох переходів і менше п’яти. За замовчуванням
+              пошукові роботи Google проходять до десяти переходів, але інші сервіси можуть мати
+              власні обмеження, а людина на кожному кроці чекає ще одну відповідь сервера.
+            </p>
+            <p>
+              Виправлення — переписати старі правила так, щоб кожна стара адреса вела прямо на
+              сьогоднішню. Самі редиректи варто налаштовувати на сервері: Google пише, що серверні
+              редиректи він розуміє найнадійніше, а редирект через JavaScript може не побачити, якщо
+              рендеринг не вдасться.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Що оновити після чистки</h2>
+            <p>
+              Редирект допомагає тим, хто приходить ззовні. Власні посилання сайту варто виправити,
+              щоб люди взагалі не проходили через редирект:
+            </p>
+            <ul>
+              <li>
+                <strong>Внутрішні посилання.</strong> Меню, футер, старі статті, банери й картки
+                мають вести на кінцеві адреси. Google у настановах щодо переїзду сайту прямо радить
+                замінити всі посилання на власні сторінки.
+              </li>
+              <li>
+                <strong>Sitemap.</strong> Залиште в ньому лише актуальні адреси; видалені й
+                переадресовані приберіть.
+              </li>
+              <li>
+                <strong>Строк дії редиректів.</strong> Google радить тримати їх якомога довше,
+                загалом щонайменше рік, а з погляду людей — розглянути варіант залишити їх назавжди.
+              </li>
+              <li>
+                <strong>Зовнішні посилання.</strong> Якщо партнер чи каталог посилається на стару
+                адресу й звідти приходить багато людей, попросіть оновити посилання.
+              </li>
+            </ul>
+          </section>
+          <section id="section-6">
+            <h2>Як перевірити результат, зокрема у FluxRadar</h2>
+            <p>
+              Візьміть список, складений до чистки, і відкрийте кожну стару адресу. Для кожної
+              перевірте кінцеву адресу, її код відповіді та кількість переходів. Покроково це
+              описано в статті бази знань про редиректи та 404.
+            </p>
+            <p>Під час перевірки сайту FluxRadar показує:</p>
+            <ul>
+              <li>
+                <strong>«Ланцюжок або цикл редиректів»</strong> — адреса проходить два й більше
+                переходи до кінцевої відповіді. Один перехід, наприклад з http на https, вважається
+                нормою. Цикл чи надто довгий ланцюжок теж стає знахідкою.
+              </li>
+              <li>
+                <strong>«Посилання на сторінки, що повертають помилку (4xx/5xx)»</strong> — знахідка
+                прив’язана до сторінки, на якій стоїть посилання, тож видно, що саме правити.
+                Посилання, ціль яких обхід не відкривав, не оцінюються.
+              </li>
+              <li>
+                <strong>«Сторінка не відповідає кодом HTTP 200»</strong> — адреса з обходу повертає
+                код 400 або вище.
+              </li>
+            </ul>
+            <p>
+              Обхід знаходить адреси через посилання та sitemap. Старі адреси, на які вже ніщо не
+              посилається, додайте в поле «Початкові URL»: вони все одно підкоряються області
+              обходу, robots.txt і ліміту сторінок. Повторна перевірка тієї самої області після
+              правок покаже, які знахідки зникли. Повторіть її і через кілька тижнів: правила
+              редиректів іноді змінюють під час наступних оновлень сайту, і старий ланцюжок може
+              повернутися.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Читайте також</h2>
+            <ul>
+              <li><a href="/blog/redirects-404-after-cleanup" hreflang="en">English version</a></li>
+              <li>
+                <a href="/knowledge-base/redyrekty-ta-404"
+                  >Як перевірити редиректи, биті посилання та 404</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/mihratsiia-saitu-bez-vtrat"
+                  >Міграція сайту: як зменшити ризик втрати видимості</a
+                >
+              </li>
+              <li><a href="/knowledge-base/nalashtuvaty-obkhid">Налаштування області обходу</a></li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Джерела та перевірка</h2>
+            <ul>
+              <li>
+                <a href="https://developers.google.com/search/docs/crawling-indexing/301-redirects"
+                  >Google: редиректи та пошук</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/http-network-errors"
+                  >Google: HTTP-статуси й мережеві помилки</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes"
+                  >Google: переїзд сайту зі зміною URL</a
+                >
+              </li>
+              <li>
+                <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/410"
+                  >MDN: статус 410 Gone</a
+                >
+              </li>
+            </ul>
+            <p>
+              Зовнішні настанови перевірено 30 листопада 2026 року. Навчальні приклади не описують
+              результати клієнтів і не обіцяють позицій у пошуку.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/uk">Перевірте свій сайт</a> ·
+          <a href="/knowledge-base">Практичні інструкції</a> ·
+          <a href="/blog">Статті для власників сайтів</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; Усі нотатки</a> <a href="/knowledge-base">База знань</a
+          ><a href="/uk/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Створено FluxLab (відкривається в новій вкладці)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Створено FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>

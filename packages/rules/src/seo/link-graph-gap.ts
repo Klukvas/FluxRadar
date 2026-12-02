@@ -2,7 +2,7 @@
 // файла — «можно ли вообще судить о входящих ссылках по тому, что прочитано».
 // Его спрашивают SEO-TECH-009/010/011, и ответ кэшируется на CrawlResult.
 
-import type { CrawlResult, CrawlScope } from '@fluxradar/crawler';
+import type { CrawlResult } from '@fluxradar/crawler';
 import { isHostInScope, isPathnameAllowedByPatterns } from '@fluxradar/crawler';
 
 import type { SiteContext } from '../engine/types.js';
@@ -89,7 +89,7 @@ function computeLinkGraphGap(crawl: CrawlResult): LinkGraphGap | null {
     pageLinks(page, crawl).some(
       (link) =>
         !accounted.has(link.crawlTarget) &&
-        !isDeliberatelyUncrawled(crawl.scope, originHostname, link.crawlTarget, page.depth + 1),
+        !isDeliberatelyUncrawled(crawl, originHostname, link.crawlTarget, page.depth + 1),
     ),
   );
   return unreached ? 'unreached-url' : null;
@@ -119,11 +119,12 @@ function computeLinkGraphGap(crawl: CrawlResult): LinkGraphGap | null {
  * пауза, упавшая страница — там неизвестна не область, а сам ответ сайта.
  */
 function isDeliberatelyUncrawled(
-  scope: CrawlScope,
+  crawl: CrawlResult,
   originHostname: string,
   url: string,
   linkDepth: number,
 ): boolean {
+  const { scope } = crawl;
   if (scope.maxDepth !== undefined && linkDepth > scope.maxDepth) {
     return true;
   }
@@ -134,8 +135,12 @@ function isDeliberatelyUncrawled(
     return true; // адрес, который краулер и разобрать бы не смог, он не просил
   }
   return (
-    !isHostInScope(parsed.hostname, originHostname, scope.includeSubdomains) ||
-    !isPathnameAllowedByPatterns(parsed.pathname, scope)
+    !isHostInScope(
+      parsed.hostname,
+      originHostname,
+      scope.includeSubdomains,
+      crawl.siteTwinHostname,
+    ) || !isPathnameAllowedByPatterns(parsed.pathname, scope)
   );
 }
 

@@ -49,6 +49,11 @@ export const SEO_CHECK_CATALOG = [
   ['SEO-STRUCT-001', 'JSON-LD syntax', 'Синтаксис JSON-LD'],
   ['SEO-STRUCT-002', 'JSON-LD completeness', 'Повнота JSON-LD'],
   ['SEO-SOCIAL-001', 'Social preview metadata', 'Метадані прев’ю в соцмережах'],
+  [
+    'SEO-SOCIAL-002',
+    'Social icons lead to your own profiles',
+    'Іконки соцмереж ведуть на ваші профілі',
+  ],
   ['SEO-ADV-001', 'Local contact consistency', 'Узгодженість локальних контактних даних'],
   ['SEO-STRUCT-003', 'Local business structured data', 'Структуровані дані локального бізнесу'],
   ['SEO-STRUCT-004', 'Local review markup eligibility', 'Право на розмітку локальних відгуків'],

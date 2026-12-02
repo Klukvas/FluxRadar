@@ -30,28 +30,6 @@ const scan = (ready: boolean) => ({
   modules: [],
 });
 
-// Two countries to check from, so the new-scan form has a setting to change.
-const LAUNCH_CONFIG = {
-  egress: {
-    mode: 'proxy',
-    defaultLocationId: 'ua',
-    locations: [
-      {
-        id: 'ua',
-        countryCode: 'UA',
-        city: 'Kyiv',
-        label: { en: 'Ukraine, Kyiv', uk: 'Україна, Київ' },
-      },
-      {
-        id: 'de',
-        countryCode: 'DE',
-        city: 'Frankfurt',
-        label: { en: 'Germany, Frankfurt', uk: 'Німеччина, Франкфурт' },
-      },
-    ],
-  },
-};
-
 function json(route: Route, data: unknown): Promise<void> {
   return route.fulfill({
     contentType: 'application/json',
@@ -167,17 +145,26 @@ test('dirty scan dialog traps keyboard focus, restores it on Escape, and has tou
   });
   const page = await context.newPage();
   try {
+    // The scan screen starts from a saved site now (there is no inline "new
+    // address" field), and the form only becomes unsaved once the owner changes
+    // something on it — choosing a paid plan, which needs checkout to be on.
     await isolate(page, new URL(baseURL!).origin, (route) =>
-      new URL(route.request().url()).pathname === '/scans/launch-config'
-        ? json(route, LAUNCH_CONFIG)
+      new URL(route.request().url()).pathname === '/billing/checkout-config'
+        ? json(route, {
+            provider: 'creem',
+            available: true,
+            mode: 'test',
+            unavailableReason: null,
+            plans: [
+              { plan: 'Basic', priceUsd: 39, currency: 'USD', available: true },
+              { plan: 'Complete', priceUsd: 87, currency: 'USD', available: true },
+            ],
+          })
         : baseApi(route),
     );
     await page.goto('/scan');
     await dismissCookies(page);
-    // The form only offers saved sites now, so the edit that makes it dirty is
-    // a setting on the form itself: the country the check runs from.
-    await expect(page.getByRole('combobox', { name: 'Site', exact: true })).toHaveValue(profile.id);
-    await page.getByRole('combobox', { name: 'Country the check runs from' }).selectOption('de');
+    await page.getByRole('radio', { name: /^Basic/ }).check();
     const close = page.getByRole('button', { name: 'Close window' });
     await close.click();
 

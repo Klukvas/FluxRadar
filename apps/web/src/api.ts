@@ -230,6 +230,8 @@ export interface Account {
   readonly email: string;
   readonly internalFreeAccess?: boolean;
   readonly emailVerified?: boolean;
+  /** Whether this account's one free check has been used. */
+  readonly freeCheckUsed?: boolean;
   /** Present only immediately after registration; later reads stay non-enumerating. */
   readonly emailVerification?: { readonly status: 'sent' | 'not-configured' | 'provider-error' };
   readonly onboarding?: { readonly status: 'pending' | 'completed' | 'skipped' };
@@ -367,6 +369,12 @@ export interface CrawlSummary {
   readonly urlsBlockedByRobots: number;
   readonly limitedBy: 'owner' | 'plan' | null;
   readonly maxPages: number;
+  /** Absent when the site has no sitemap and on scans from before it was recorded. */
+  readonly sitemap?: {
+    readonly urls: number;
+    readonly unread: number;
+    readonly capped: boolean;
+  };
 }
 
 export interface Scan {

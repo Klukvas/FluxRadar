@@ -269,23 +269,21 @@ test.describe('the Issue Center on a report full of header findings', () => {
     await expect(page.getByRole('row')).toHaveCount(4);
     await expect(page.getByText(`${DOMAIN}/page-7`)).toHaveCount(0);
 
-    // Headlined in the owner's words, with why it matters and what to do in
-    // view; the technical title is gone from the row (1f017d4d).
+    // Headlined in the owner's words, with what it means and what to do in view;
+    // the measurement is one fold down.
     const csp = page
       .getByRole('row')
       .filter({ hasText: 'Pages do not limit where they load content from' });
-    await expect(csp).not.toContainText('Content-Security-Policy is missing or weak');
     await expect(csp).toContainText(`On ${CSP_PAGES} pages`);
-    await expect(csp.getByText(/is an extra safeguard/)).toBeVisible();
     await expect(
-      csp.getByText(/Ask your website developer to set this protection up/),
+      csp.getByText(/Telling the browser which sources it may load content from/),
     ).toBeVisible();
-    // The measurement and the scope sit one fold down, folded by default — a
-    // row that opens itself is a row per problem in name only.
-    const measurement = csp.getByText(/do not tell the browser which outside sources/);
-    await expect(measurement).toBeHidden();
+    await expect(csp.getByText('What to do:')).toBeVisible();
+    const explanation = csp.getByText(/do not tell the browser which outside sources/);
+    // Folded by default — a row that opens itself is a row per problem in name only.
+    await expect(explanation).toBeHidden();
     await csp.getByText('What the check measures').click();
-    await expect(measurement).toBeVisible();
+    await expect(explanation).toBeVisible();
     await expect(
       csp.getByText(/nothing was attacked, logged into or tested for whether it can be exploited/),
     ).toBeVisible();
@@ -383,8 +381,8 @@ test.describe('the pricing block on the home page', () => {
     if (comparisonBox === null || cardBox === null) throw new Error('expected both blocks drawn');
 
     expect(comparisonBox.y).toBeLessThan(cardBox.y);
-    // And the answers are the proof-read ones: Basic's column names every
-    // module it does not run.
+    // And the answers are the proof-read ones: Basic's column names, in plain
+    // words, every section it does not run.
     const notIncluded = page.getByRole('row').filter({ hasText: 'What is not included' });
     await expect(notIncluded).toContainText(
       'whether visitors understand what to do next, and visitor statistics',

@@ -59,6 +59,21 @@ export { CONTENT_RULES } from './content/index.js';
 export { PRIVACY_RULES } from './privacy/index.js';
 export { hasCompleteJsonLd, jsonLdBlocks, validJsonLdObjects } from './seo/structured-data.js';
 export { hasSocialPreview } from './seo/social-preview.js';
+export { businessSignalsOf } from './shared/business-signals/index.js';
+export type {
+  BlogFact,
+  BusinessSignals,
+  ContactChannel,
+  ContactChannelItem,
+  Fact,
+  HoursItem,
+  MessengerItem,
+  MessengerName,
+  NotCheckedReason,
+  SocialHubItem,
+  SocialNetwork,
+  SocialProfileItem,
+} from './shared/business-signals/index.js';
 export { analyzeUxStatic } from './ux/index.js';
 export { analyticsPageFacts } from './analytics/page-facts.js';
 export type { AnalyticsPageFact } from './analytics/page-facts.js';

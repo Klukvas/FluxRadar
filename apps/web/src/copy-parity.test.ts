@@ -13,10 +13,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { accountCopy } from './account-copy';
+import { businessSignalsCopy } from './business-signals-copy';
 import { evidenceChromeCopy } from './finding-evidence-copy';
 import { findingsCopy } from './findings-copy';
 import { findingsDocumentCopy } from './findings-document-copy';
 import { geoDigestCopy } from './geo-digest-copy';
+import { heroOfferCopy } from './hero-offer-copy';
 import { newScanCopy } from './new-scan-copy';
 import { offlineBannerCopy } from './OfflineBanner';
 import { reportFailureCopy } from './report-failure-copy';
@@ -31,6 +33,8 @@ const CATALOGUES = {
   offlineBannerCopy,
   reportFailureCopy,
   geoDigestCopy,
+  heroOfferCopy,
+  businessSignalsCopy,
 } as const;
 
 /**

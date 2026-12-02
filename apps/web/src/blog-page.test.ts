@@ -75,6 +75,9 @@ describe('blog pages share one header with the app', () => {
     expect(html).toContain('class="menubar"');
     expect(html).toContain('class="menubar__apple"');
     expect(html).toContain('id="menubar-links"');
+    const menubar = /<nav class="menubar"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+    expect(menubar).not.toContain('data-t="nav.faq"');
+    expect(menubar).not.toContain('data-t="nav.blog"');
     expect(html).toContain(
       `href="${readPage(name).includes('<html lang="uk">') ? '/uk/faq' : '/faq'}"`,
     );
@@ -179,7 +182,12 @@ describe('blog footer attribution', () => {
   // The links that were already in each footer keep the order they had.
   it('appends the attribution after the existing footer links', () => {
     const links = Array.from(footerOf('index.html').querySelectorAll('a'));
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', FLUXLAB_URL]);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/',
+      '/faq',
+      '/blog',
+      FLUXLAB_URL,
+    ]);
   });
 });
 
@@ -247,14 +255,13 @@ describe('blog header renders the same way on every page variant', () => {
     );
   }
 
-  // Regression: the blog and /faq abbreviated the row to Home / FAQ / Blog while
-  // every other page listed the workspace tabs too, so the navigation changed
-  // shape under a reader who followed the Blog link out of the product.
+  // FAQ and the blog sit in the footer. The header row is the workspace
+  // destinations, the same ones the product header lists.
   it.each(PAGES)('%s lists the destinations the product header lists', (name) => {
     expect(destinations(name)).toEqual(
       readPage(name).includes('<html lang="uk">')
-        ? ['Головна', 'Мої сайти', 'Перевірка', 'Звіти', 'Інтеграції', 'FAQ', 'Блог']
-        : ['Home', 'My sites', 'Scan', 'Reports', 'Integrations', 'FAQ', 'Blog'],
+        ? ['Головна', 'Мої сайти', 'Перевірка', 'Звіти', 'Інтеграції']
+        : ['Home', 'My sites', 'Scan', 'Reports', 'Integrations'],
     );
   });
 
@@ -262,11 +269,16 @@ describe('blog header renders the same way on every page variant', () => {
     const hrefs = [...headerOf(name).querySelectorAll('a.menubar__item')].map((element) =>
       element.getAttribute('href'),
     );
-    expect(hrefs).toEqual(
-      readPage(name).includes('<html lang="uk">')
-        ? ['/uk', '/uk/faq', '/blog']
-        : ['/', '/faq', '/blog'],
+    expect(hrefs).toEqual(readPage(name).includes('<html lang="uk">') ? ['/uk'] : ['/']);
+  });
+
+  it.each(PAGES)('%s keeps FAQ and the blog in the footer', (name) => {
+    const page = headerOf(name);
+    const faq = page.querySelector('footer [data-t="nav.faq"]');
+    expect(faq?.getAttribute('href')).toBe(
+      readPage(name).includes('<html lang="uk">') ? '/uk/faq' : '/faq',
     );
+    expect(page.querySelector('footer a[href="/blog"]')).not.toBeNull();
   });
 
   // The pages ship the tabs the way the product renders them for a reader who
@@ -277,13 +289,8 @@ describe('blog header renders the same way on every page variant', () => {
     for (const tab of tabs) expect(tab.hasAttribute('disabled')).toBe(true);
   });
 
-  it.each(PAGES)('%s marks the blog as the section the reader is in', (name) => {
-    const blogItem = /<a class="menubar__item[^"]*" href="\/blog"[^>]*>/.exec(readPage(name))?.[0];
-    expect(blogItem).toContain('is-active');
-    // The index is the page the link opens; an article only lives inside it.
-    expect(blogItem).toContain(
-      name === 'index.html' ? 'aria-current="page"' : 'aria-current="true"',
-    );
+  it.each(PAGES)('%s does not mark the blog inside the header', (name) => {
+    expect(readPage(name)).not.toMatch(/<a class="menubar__item[^"]*" href="\/blog"/);
   });
 
   it.each(PAGES)('%s names its main landmark the way the index does', (name) => {
@@ -540,8 +547,6 @@ describe('blog language filter', () => {
         labels.scan,
         labels.reports,
         labels.integrations,
-        labels.faq,
-        labels.blog,
       ]);
       expect(document.querySelector('[data-t="nav.profiles"]')?.getAttribute('title')).toBe(
         labels.descriptions.profiles,
@@ -684,7 +689,7 @@ describe('blog cookie choices', () => {
 
   // The static banner carries its own copy of the app's wording, and the
   // analytics hint is the one line that has to match word for word: it names the
-  // permission the banner asks for, and this banner saves the same v3 consent
+  // permission the banner asks for, and this banner saves the same v4 consent
   // and reports the same Google Ads click id as the app. A hint left behind
   // would ask for less than the choice actually grants.
   it.each(['en', 'uk'] as const)(
@@ -719,7 +724,7 @@ describe('blog cookie choices', () => {
     document.querySelector<HTMLElement>('[data-language-filter="uk"]')?.click();
     choose('all');
 
-    expect(storedConsent()).toMatchObject({ version: 'v3', preferences: true, analytics: true });
+    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: true, analytics: true });
     expect(window.localStorage.getItem('fluxradar.language')).toBe('uk');
     expect(document.querySelector('[data-cookie-consent]')).toBeNull();
 
@@ -728,15 +733,147 @@ describe('blog cookie choices', () => {
     choose('necessary');
     expect(window.localStorage.getItem('fluxradar.language')).toBeNull();
     expect(window.localStorage.getItem('fluxradar.pendingCheckout')).toBe('pending-test');
-    expect(storedConsent()).toMatchObject({ version: 'v3', preferences: false, analytics: false });
+    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: false, analytics: false });
   });
 
   it('saves only the categories that were ticked', () => {
     document.querySelector<HTMLElement>('[data-cookie-option="analytics"]')?.click();
     choose('save');
 
-    expect(storedConsent()).toMatchObject({ version: 'v3', preferences: false, analytics: true });
+    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: false, analytics: true });
     expect(window.localStorage.getItem('fluxradar.language')).toBeNull();
+  });
+
+  // The blog stores no ChatGPT ad click, but a page load removes the app's copy
+  // exactly when the app's own sync() would: analytics not allowed under the
+  // current consent, or the click past its 30 days.
+  it('prunes the stored ChatGPT ad click when the consent ends on an open page', () => {
+    const consentTtl = 180 * 24 * 60 * 60 * 1000;
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      // A consent with one second left, and a click still well inside its 30 days.
+      const updatedAt = Date.now() - consentTtl + 1000;
+      window.localStorage.clear();
+      window.localStorage.setItem(
+        'fluxradar.cookieConsent',
+        JSON.stringify({
+          version: 'v4',
+          preferences: false,
+          analytics: true,
+          updatedAt,
+          expiresAt: updatedAt + consentTtl,
+        }),
+      );
+      const click = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + 86_400_000 });
+      window.localStorage.setItem('fluxradar.chatgptAdClick', click);
+      bootIndex();
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBe(click);
+
+      vi.advanceTimersByTime(1000);
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prunes an expired ChatGPT ad click when the page regains focus', () => {
+    const consentTtl = 180 * 24 * 60 * 60 * 1000;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const updatedAt = Date.now() - 1000;
+      window.localStorage.clear();
+      window.localStorage.setItem(
+        'fluxradar.cookieConsent',
+        JSON.stringify({
+          version: 'v4',
+          preferences: false,
+          analytics: true,
+          updatedAt,
+          expiresAt: updatedAt + consentTtl,
+        }),
+      );
+      const click = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + 1000 });
+      window.localStorage.setItem('fluxradar.chatgptAdClick', click);
+      bootIndex();
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBe(click);
+
+      vi.setSystemTime(Date.now() + 2000);
+      window.dispatchEvent(new Event('focus'));
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prunes a stored click whose id the app would refuse', () => {
+    const consentTtl = 180 * 24 * 60 * 60 * 1000;
+    const updatedAt = Date.now() - 1000;
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      'fluxradar.cookieConsent',
+      JSON.stringify({
+        version: 'v4',
+        preferences: false,
+        analytics: true,
+        updatedAt,
+        expiresAt: updatedAt + consentTtl,
+      }),
+    );
+    for (const oppref of ['has space', 'é', 'a'.repeat(513), '']) {
+      window.localStorage.setItem(
+        'fluxradar.chatgptAdClick',
+        JSON.stringify({ oppref, expiresAt: Date.now() + 1000 }),
+      );
+      bootIndex();
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick'), oppref).toBeNull();
+    }
+  });
+
+  it('prunes the stored ChatGPT ad click on load unless analytics allows a live one', () => {
+    const ttl = 30 * 24 * 60 * 60 * 1000;
+    const consentTtl = 180 * 24 * 60 * 60 * 1000;
+    const consent = (version: string, analytics: boolean): string => {
+      const updatedAt = Date.now() - 1000;
+      return JSON.stringify({
+        version,
+        preferences: false,
+        analytics,
+        updatedAt,
+        expiresAt: updatedAt + consentTtl,
+      });
+    };
+    const liveClick = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + ttl - 1000 });
+    const cases: readonly [string | null, string, boolean][] = [
+      [consent('v4', true), liveClick, true],
+      [null, liveClick, false],
+      [consent('v4', false), liveClick, false],
+      [consent('v3', true), liveClick, false],
+      [consent('v4', true), JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() - 1 }), false],
+      [consent('v4', true), 'not json', false],
+    ];
+    for (const [stored, click, kept] of cases) {
+      window.localStorage.clear();
+      if (stored !== null) window.localStorage.setItem('fluxradar.cookieConsent', stored);
+      window.localStorage.setItem('fluxradar.chatgptAdClick', click);
+      bootIndex();
+      expect(window.localStorage.getItem('fluxradar.chatgptAdClick'), `${stored} ${click}`).toBe(
+        kept ? click : null,
+      );
+    }
+  });
+
+  // The app keeps a ChatGPT ad click under the analytics category; the blog
+  // stores none, but withdrawing analytics here has to take the app's copy too.
+  it('removes the stored ChatGPT ad click when analytics is withdrawn here', () => {
+    const click = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + 1000 });
+    window.localStorage.setItem('fluxradar.chatgptAdClick', click);
+    choose('all');
+    expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBe(click);
+
+    document.querySelector<HTMLElement>('[data-cookie-settings]')?.click();
+    choose('necessary');
+    expect(storedConsent()).toMatchObject({ analytics: false });
+    expect(window.localStorage.getItem('fluxradar.chatgptAdClick')).toBeNull();
   });
 
   // v1 predates the analytics category and v2 predates the Google Ads click
@@ -993,7 +1130,7 @@ describe('blog cookie choices', () => {
     document.querySelector<HTMLElement>('[data-cookie-option="analytics"]')?.click();
     choose('save');
 
-    expect(storedConsent()).toMatchObject({ version: 'v3', preferences: true, analytics: false });
+    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: true, analytics: false });
     expect(window.localStorage.getItem('_gcl_ls')).toBeNull();
     expect(window.localStorage.getItem('_gcl_x')).toBeNull();
     expect(window.localStorage.getItem('fluxradar.language')).toBe('en');

@@ -1,4 +1,3 @@
-import { PublicLanguageLinks } from './PublicLanguageLinks';
 import { publicPagePath, type PublicPageId } from './public-page-routing';
 import {
   useEffect,
@@ -304,27 +303,6 @@ export function MenuBar(props: MenuBarProps) {
               </button>
             );
           })}
-          <a
-            className={props.active === 'faq' ? 'menubar__item is-active' : 'menubar__item'}
-            href={publicPagePath('faq', props.language)}
-            title={labels.descriptions.faq}
-            aria-current={props.active === 'faq' ? 'page' : undefined}
-            onClick={() => setMenuOpen(false)}
-          >
-            {labels.faq}
-          </a>
-          <a
-            className={
-              props.active === 'blog'
-                ? 'menubar__item menubar__blog-link is-active'
-                : 'menubar__item menubar__blog-link'
-            }
-            href="/blog"
-            aria-current={props.active === 'blog' ? 'page' : undefined}
-            onClick={() => setMenuOpen(false)}
-          >
-            {labels.blog}
-          </a>
           <span className="menubar__spacer" />
         </div>
         <div className="menubar__meta">
@@ -337,9 +315,6 @@ export function MenuBar(props: MenuBarProps) {
           />
         </div>
       </div>
-      {publicPage !== null ? (
-        <PublicLanguageLinks page={publicPage} language={props.language} />
-      ) : null}
     </nav>
   );
 }
@@ -760,7 +735,12 @@ export function ScoreDial(props: {
    * A stated scale (Free, D-237): the number is shown as a whole number followed
    * by `suffix` ("/ 100") and announced as a meter with that maximum.
    */
-  scale?: { readonly max: number; readonly suffix: string; readonly valueText: string };
+  scale?: {
+    readonly max: number;
+    readonly suffix: string;
+    readonly valueText: string;
+    readonly digits?: number;
+  };
   /** Plan-specific context immediately beside the score, before execution status. */
   scoreContext?: ReactNode;
   /** A sentence kept next to the number, such as the rule that caps it. */
@@ -773,7 +753,7 @@ export function ScoreDial(props: {
       ? '—'
       : scale === undefined
         ? props.score.toFixed(2)
-        : props.score.toFixed(0);
+        : props.score.toFixed(scale.digits ?? 0);
   const scoreText = scale === undefined ? score : scale.valueText;
   const verdictLabel =
     props.score === null

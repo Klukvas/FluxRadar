@@ -113,20 +113,25 @@ test.describe('critical customer journeys', () => {
     });
 
     await page.goto('/');
-    // The home page is public, so a failed session check no longer blocks it:
-    // the page renders and a notice offers to check the session again.
-    const sessionNotice = page.getByText(
-      'Your session could not be checked. This public page is available.',
-    );
-    await expect(sessionNotice).toBeVisible();
+    // The home page is public, so a failed session read no longer replaces it
+    // with a full-screen "unavailable" window: the page stays usable and a
+    // notice with a retry sits above it.
+    await expect(
+      page.getByText('Your session could not be checked. This public page is available.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    // The consent bar is a bottom strip a first-time visitor answers first; this
+    // test dismisses it so it cannot cover the notice's control.
+    await dismissCookies(page);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(
+      page.getByText('Your session could not be checked. This public page is available.'),
+    ).toHaveCount(0);
     await expect(
       page.getByRole('heading', {
         name: 'Online website audit: SEO, AI visibility and what to fix first',
       }),
     ).toBeVisible();
-    await dismissCookies(page);
-    await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(sessionNotice).toBeHidden();
     expect(sessionReads).toBeGreaterThanOrEqual(2);
   });
 });

@@ -25,6 +25,7 @@ import type {
   ScanModule,
 } from './api';
 import { BingDataPanel, bingSectionIn } from './BingDataPanel';
+import { BusinessSignalsBlock } from './BusinessSignals';
 import { CheckRow } from './CheckRow';
 import { geoEvaluationSummary } from './GeoEvaluation';
 import { GeoDigest } from './GeoDigest';
@@ -206,6 +207,10 @@ function ModuleChecksBody(props: {
             onOpenProblem={props.onOpenProblem}
           />
           <ApiChecksList checks={apiCheckOutcomesOf(metadata)} language={props.language} />
+          {/* Observations, after the scored checks: none of them moves the score. */}
+          {props.module.module === 'SEO' ? (
+            <BusinessSignalsBlock metadata={metadata} language={props.language} />
+          ) : null}
         </>
       );
   }

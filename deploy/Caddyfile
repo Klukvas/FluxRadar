@@ -135,6 +135,11 @@ fluxradar.net {
                 delete code
                 delete state
                 delete email
+                # The OpenAI Ads click id a ChatGPT ad lands with. The site keeps
+                # it only with analytics consent and for 30 days at most
+                # (apps/web/src/chatgpt-ad-click.ts); a two-week log of every
+                # landing must not keep it for everyone. DEPLOY-018 checks it.
+                delete oppref
                 # The Creem return page (/checkout/return). A payment is
                 # confirmed by the signed webhook, never by these, but an order
                 # id and Creem's signature over it must not sit in a log for

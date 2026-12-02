@@ -5,6 +5,27 @@ import { RussianPrivacy } from './PrivacyPolicy.ru';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
+ * 1 December 2026: allowing analytics now also covers ads in ChatGPT. A visit
+ * from one lands with OpenAI's click identifier (`oppref`) in the address; the
+ * browser keeps it for up to 30 days (apps/web/src/chatgpt-ad-click.ts) and a
+ * paid checkout carries it to the API, which reports a confirmed order to
+ * OpenAI's Conversions API server to server, from live-mode orders only:
+ * amount, currency, plan, an order number (our checkout reference, as the
+ * event id), the time of purchase, the identifier and the checkout return
+ * page, and no email, IP address or user agent (apps/api/src/billing/openai-ads/). OpenAI joins the recipients for
+ * that purpose; no OpenAI script, pixel or cookie runs on the site. The server
+ * copy is cleared once reported, or after 30 days by the retention sweep.
+ *
+ * 17 November 2026: the Free check's AI box is ticked by default. What is sent
+ * and to whom is unchanged (Anthropic, one closed-book question and one check
+ * of its answer, under core-ai-processing-notice-v6); what changed is that the
+ * owner now unticks the box to send nothing, instead of ticking it to send.
+ * A Free report whose box was unticked can also add that one answer later
+ * from the finished report, by a button shown beside the same disclosure; the
+ * click is recorded under that notice exactly like the tick, and the homepage
+ * is read again at that moment to check the answer
+ * (apps/api/src/scans/late-free-preview.ts).
+ *
  * 7 November 2026: the Free homepage check can ask one AI question. It sends
  * nothing to an AI provider unless the owner ticks its box on the scan form;
  * with the tick it asks Anthropic one closed-book question naming the business
@@ -79,9 +100,9 @@ import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } fro
  * Plan as an AI purpose, and consent-based Google Analytics 4.
  */
 const PRIVACY_EFFECTIVE: EffectiveDate = {
-  uk: '7 листопада 2026 року',
-  en: '7 November 2026',
-  ru: '7 ноября 2026 года',
+  uk: '1 грудня 2026 року',
+  en: '1 December 2026',
+  ru: '1 декабря 2026 года',
 };
 
 export function PrivacyPolicy({ language }: { readonly language: Language }): JSX.Element {
@@ -155,6 +176,11 @@ function UkrainianPrivacy(): JSX.Element {
             <code>_ga</code>. Якщо ви прийшли з пошукової реклами Google, адреса сторінки, на яку ви
             потрапили, несе ще й ідентифікатор кліку Google (<code>gclid</code>), і Google Analytics
             повідомляє Google Ads, що цей візит і виконані в ньому кроки прийшли з тієї реклами.
+            Якщо ви прийшли з реклами в ChatGPT, ідентифікатор кліку OpenAI (<code>oppref</code>) з
+            адреси, на яку ви потрапили, зберігається на вашому пристрої до 30 днів і передається на
+            наш сервер, коли ви починаєте оплату; якщо оплату підтверджено, наш сервер повідомляє
+            OpenAI суму, валюту, тариф, номер і час замовлення разом із цим ідентифікатором, щоб
+            приписати покупку рекламі.
           </li>
           <li>
             <strong>Статистика відвідувань без cookies, для всіх відвідувачів:</strong> переглянута
@@ -276,12 +302,15 @@ function UkrainianPrivacy(): JSX.Element {
           до AI‑запиту.
         </p>
         <p>
-          Безкоштовна перевірка головної сторінки нічого не надсилає AI‑провайдеру, якщо ви не
-          позначите її галочку у формі перевірки. Якщо позначите, вона ставить{' '}
-          <strong>Anthropic</strong> одне питання, що називає ваш бізнес або домен, «із закритою
-          книгою» — без вебпошуку та інших інструментів, — а потім Anthropic окремим запитом звіряє
-          цю відповідь з обмеженим знімком цієї перевірки: полями профілю, які ви зберегли, і
-          текстом вашої головної сторінки. Галочку записують разом із перевіркою за повідомленням
+          Безкоштовна перевірка головної сторінки ставить <strong>Anthropic</strong> одне питання,
+          що називає ваш бізнес або домен, «із закритою книгою», без вебпошуку та інших
+          інструментів, а потім Anthropic окремим запитом звіряє цю відповідь з обмеженим знімком
+          цієї перевірки: полями профілю, які ви зберегли, і текстом вашої головної сторінки.
+          Галочку для цього у формі перевірки поставлено за замовчуванням. Якщо ви її знімете,
+          безкоштовна перевірка нічого не надсилає AI‑провайдеру. Таку відповідь можна додати й
+          пізніше з готового звіту окремою кнопкою, поруч із якою показано це саме повідомлення;
+          тоді FluxRadar ще раз читає вашу головну сторінку, щоб перевірити відповідь. Галочку або
+          натискання кнопки записують разом із перевіркою за повідомленням
           core-ai-processing-notice-v6. Жоден інший AI‑провайдер нічого не отримує від безкоштовної
           перевірки, а питання ставлять щонайбільше один раз на перевірку.
         </p>
@@ -320,11 +349,12 @@ function UkrainianPrivacy(): JSX.Element {
           експорту JSON чи CSV він не входить.
         </p>
         <p>
-          Ми не продаємо персональні дані. До рекламної платформи потрапляє лише вимірювання
-          переходу з реклами Google, описане в розділі 02, і лише якщо ви дозволили аналітику;
-          аудити, звіти та їхні докази рекламним партнерам не передаються. Дозволено використовувати
-          лише знеособлені й агреговані результати аудитів для покращення правил і якості сервісу
-          без публікації окремого сайту або звіту.
+          Ми не продаємо персональні дані. До рекламних платформ потрапляють лише вимірювання
+          переходу з реклами Google і повідомлення про покупку після реклами в ChatGPT, описані в
+          розділі 02, і лише якщо ви дозволили аналітику; аудити, звіти та їхні докази рекламним
+          партнерам не передаються. Дозволено використовувати лише знеособлені й агреговані
+          результати аудитів для покращення правил і якості сервісу без публікації окремого сайту
+          або звіту.
         </p>
       </section>
       <section id="privacy-providers" className="legal-section">
@@ -397,6 +427,15 @@ function UkrainianPrivacy(): JSX.Element {
             .
           </li>
           <li>
+            <strong>OpenAI (реклама в ChatGPT)</strong> — лише після вашого дозволу аналітики й лише
+            для покупки, що сталася після кліку на нашу рекламу в ChatGPT, отримує від нашого
+            сервера суму, валюту й тариф замовлення, номер замовлення й час покупки, ідентифікатор
+            кліку OpenAI та адресу нашої сторінки повернення з оплати, щоб приписати покупку рекламі
+            (вимірювання конверсій реклами). Email та інші контактні дані, IP‑адреса й дані браузера
+            не передаються, а скрипт, піксель чи cookies OpenAI на сайті не працюють. Див.{' '}
+            <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a>.
+          </li>
+          <li>
             <strong>Plausible</strong> (Plausible Insights OÜ, Естонія) веде описану вище статистику
             відвідувань без cookies як наш обробник. Дані обробляються й зберігаються лише в ЄС і
             межі ЄС не покидають. Plausible не встановлює cookies, нічого не записує у браузер, не
@@ -441,6 +480,10 @@ function UkrainianPrivacy(): JSX.Element {
           </li>
           <li>Звіти про помилки в Sentry — до 90 днів.</li>
           <li>
+            Ідентифікатор кліку з реклами в ChatGPT — до 30 днів на вашому пристрої; на нашому
+            сервері — доки покупку не повідомлено OpenAI, і не довше 30 днів від початку оплати.
+          </li>
+          <li>
             Зведена статистика відвідувань зберігається у Plausible, доки FluxRadar ним
             користується, і ми видаляємо її, коли припиняємо користуватися сервісом або на запит. У
             ній немає ні IP‑адрес, ні cookies, ні ідентифікаторів, тому пов’язати її з людиною
@@ -470,10 +513,12 @@ function UkrainianPrivacy(): JSX.Element {
           видаляє її cookies. Google Signals, ads personalization і remarketing вимкнені, а user та
           event data зберігаються 2 місяці. Google Analytics також вимірює, чи прийшов візит з
           реклами Google, і повідомляє про це Google Ads; рекламного тега Google Ads та інших
-          рекламних trackers FluxRadar не завантажує. Окремо від цього вибору працює Plausible:
-          статистику відвідувань без cookies ми ведемо для всіх, бо вона нічого не зберігає у
-          браузері, тож вимикати її в налаштуваннях cookies нема чого. Як заперечити проти неї,
-          сказано в Політиці cookies. Повний перелік, строки й керування наведено в{' '}
+          рекламних trackers FluxRadar не завантажує. Той самий дозвіл також зберігає на пристрої
+          ідентифікатор кліку OpenAI до 30 днів, якщо ви прийшли з реклами в ChatGPT; про покупку
+          OpenAI повідомляє наш сервер, а не скрипт на сайті. Окремо від цього вибору працює
+          Plausible: статистику відвідувань без cookies ми ведемо для всіх, бо вона нічого не
+          зберігає у браузері, тож вимикати її в налаштуваннях cookies нема чого. Як заперечити
+          проти неї, сказано в Політиці cookies. Повний перелік, строки й керування наведено в{' '}
           <a href="/uk/cookies">Політиці cookies</a>.
         </p>
       </section>
@@ -561,7 +606,12 @@ function EnglishPrivacy(): JSX.Element {
             Analytics keeps a random identifier in the <code>_ga</code> cookies. If you arrived from
             a Google search ad, the address of the page you landed on also carries Google’s click
             identifier (<code>gclid</code>), and Google Analytics reports to Google Ads that the
-            visit and the steps in it came from that ad.
+            visit and the steps in it came from that ad. If you arrived from an ad in ChatGPT,
+            OpenAI’s click identifier (<code>oppref</code>) from the address you landed on is kept
+            on your device for up to 30 days and passed to our server when you start a paid
+            checkout; if the payment is confirmed, our server reports the order’s amount, currency,
+            plan, order number and time of purchase to OpenAI with that identifier, so the ad can be
+            credited with the purchase.
           </li>
           <li>
             <strong>Cookieless visit statistics, for every visitor:</strong> the page viewed on
@@ -682,13 +732,16 @@ function EnglishPrivacy(): JSX.Element {
           not AI inputs.
         </p>
         <p>
-          The Free homepage check sends nothing to an AI provider unless you tick its box on the
-          scan form. If you do, it asks <strong>Anthropic</strong> one closed-book question that
+          The Free homepage check asks <strong>Anthropic</strong> one closed-book question that
           names your business or domain, with no web search and no other tools, and Anthropic then
           checks that answer in a separate request against a bounded snapshot of this check: the
-          profile fields you saved and text from your homepage. The tick is recorded with the check
-          under the core-ai-processing-notice-v6 disclosure. No other AI provider receives anything
-          from a Free check, and the question is asked at most once per check.
+          profile fields you saved and text from your homepage. The box for it on the scan form is
+          ticked by default. If you untick it, the Free check sends nothing to an AI provider. You
+          can also add that answer later from the finished report, with a button shown beside this
+          same disclosure; FluxRadar then reads your homepage again to check the answer. The tick or
+          the button press is recorded with the check under the core-ai-processing-notice-v6
+          disclosure. No other AI provider receives anything from a Free check, and the question is
+          asked at most once per check.
         </p>
         <p>
           The AI Action Plan (Basic and Complete) sends Anthropic the report’s rule metadata only:
@@ -726,11 +779,11 @@ function EnglishPrivacy(): JSX.Element {
           JSON or CSV export.
         </p>
         <p>
-          We do not sell personal data. The only thing that reaches an advertising platform is the
-          Google Ads click measurement described in section 02, and only if you allow analytics;
-          audits, reports and their evidence are never shared with advertising partners. We may use
-          only anonymized and aggregated audit results to improve service rules and quality, without
-          publishing an individual site or report.
+          We do not sell personal data. The only things that reach advertising platforms are the
+          Google Ads click measurement and the ChatGPT ad purchase report described in section 02,
+          and only if you allow analytics; audits, reports and their evidence are never shared with
+          advertising partners. We may use only anonymized and aggregated audit results to improve
+          service rules and quality, without publishing an individual site or report.
         </p>
       </section>
       <section id="privacy-providers" className="legal-section">
@@ -804,6 +857,16 @@ function EnglishPrivacy(): JSX.Element {
             .
           </li>
           <li>
+            <strong>OpenAI (ads in ChatGPT)</strong>, only after you allow analytics and only for a
+            purchase that followed a click on our ad in ChatGPT, receives from our server the
+            order’s amount, currency and plan, an order number and the time of purchase, OpenAI’s
+            click identifier and the address of our checkout return page, so the ad can be credited
+            with the purchase (ad conversion measurement). No email or other contact details, IP
+            address or browser details are sent, and no OpenAI script, pixel or cookie runs on the
+            site. See the{' '}
+            <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a>.
+          </li>
+          <li>
             <strong>Plausible</strong> (Plausible Insights OÜ, Estonia) keeps the cookieless visit
             statistics described above as our processor. The data is processed and stored in the EU
             only and does not leave it. Plausible sets no cookies, writes nothing to the browser,
@@ -847,6 +910,11 @@ function EnglishPrivacy(): JSX.Element {
           </li>
           <li>Error reports in Sentry: up to 90 days.</li>
           <li>
+            The ChatGPT ad click identifier: up to 30 days on your device; on our server until the
+            purchase is reported to OpenAI, and no longer than 30 days from the start of the
+            checkout.
+          </li>
+          <li>
             The aggregated visit statistics stay in Plausible for as long as FluxRadar uses it, and
             we delete them when we stop using the service or on request. They hold no IP addresses,
             no cookies and no identifiers, so they cannot be tied to a person.
@@ -874,11 +942,13 @@ function EnglishPrivacy(): JSX.Element {
           and deletes its cookies. Google Signals, ads personalization and remarketing are disabled,
           and user and event data are kept for 2 months. Google Analytics also measures whether a
           visit came from a Google Ads click and reports that to Google Ads; FluxRadar loads no
-          Google Ads tag and no other advertising tracker. Plausible works independently of that
-          choice: we keep its cookieless visit statistics for everyone, because it stores nothing in
-          the browser and so there is nothing for cookie settings to switch off. The Cookie Policy
-          explains how to object to it. See the full inventory, durations and controls in the{' '}
-          <a href="/cookies">Cookie Policy</a>.
+          Google Ads tag and no other advertising tracker. The same permission also keeps OpenAI’s
+          ad click identifier on the device for up to 30 days when you arrive from an ad in ChatGPT;
+          the purchase is reported to OpenAI by our server, not by a script on the site. Plausible
+          works independently of that choice: we keep its cookieless visit statistics for everyone,
+          because it stores nothing in the browser and so there is nothing for cookie settings to
+          switch off. The Cookie Policy explains how to object to it. See the full inventory,
+          durations and controls in the <a href="/cookies">Cookie Policy</a>.
         </p>
       </section>
       <section id="privacy-rights" className="legal-section">

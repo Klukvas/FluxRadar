@@ -725,9 +725,10 @@ test.describe('AI Action Plan on a Complete report', () => {
 
     await issuesRequest;
     await expect(page).toHaveURL(new RegExp(`/scans/${SCAN_ID}/issues$`));
+    // The filter strip says "one problem only"; the problem's own name, in the
+    // owner's words, is the heading under it (said once for the whole screen).
     await expect(page.locator('.issue-rule-filter')).toContainText('Showing one problem only');
-    // The open problem is named once, on the heading under the filter line.
-    await expect(page.locator('.issue-group-title')).toHaveText(
+    await expect(page.locator('h3.issue-group-title')).toHaveText(
       'The instructions file for search engines is missing',
     );
     await expect(page.getByText('https://smile.example/robots.txt').first()).toBeVisible();
