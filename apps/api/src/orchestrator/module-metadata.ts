@@ -3,7 +3,11 @@
 
 import type { ModuleName, Plan } from '@fluxradar/contracts';
 import type { CrawlRendering } from '@fluxradar/crawler';
-import type { ModuleRunResult } from '@fluxradar/rules';
+import type { BusinessSignals, ModuleRunResult, SiteContext } from '@fluxradar/rules';
+import { businessSignalsOf } from '@fluxradar/rules';
+
+import type { ApiLogger } from '../http/logger.ts';
+import { describeError } from '../http/logger.ts';
 
 import type { ApiCheckResult } from './api-checks.ts';
 import { freeCheckMetadata } from './free-check.ts';
@@ -12,6 +16,40 @@ import { ruleCheckSummaries } from './rule-checks.ts';
 export interface RuleModuleContext {
   readonly rendering: CrawlRendering;
   readonly apiCheckResults: readonly ApiCheckResult[];
+  /**
+   * The crawl the rules read, for the paid SEO section's "what a customer can
+   * find on your site" facts. Absent, the section records none.
+   */
+  readonly businessSignals?: BusinessSignalsSource;
+}
+
+export interface BusinessSignalsSource {
+  readonly site: SiteContext;
+  readonly scanId: string;
+  readonly logger: Pick<ApiLogger, 'error'>;
+}
+
+/**
+ * The facts block, or nothing when it cannot be built.
+ *
+ * It is an observation beside the scored checks: a page that trips the
+ * extractor must not cost the owner the SEO section it was computed for, so
+ * the failure is logged with the scan and the field is left out.
+ */
+function businessSignalsField(source: BusinessSignalsSource | undefined): {
+  readonly businessSignals?: BusinessSignals;
+} {
+  if (source === undefined) return {};
+  try {
+    return { businessSignals: businessSignalsOf(source.site) };
+  } catch (error) {
+    source.logger.error(
+      'business signals could not be extracted; the SEO section is stored without them',
+      { scanId: source.scanId, error: describeError(error) },
+      error,
+    );
+    return {};
+  }
 }
 
 /**
@@ -118,7 +156,13 @@ function standardMetadata(
     };
   }
   if (module === 'SEO') {
-    return { structuredData: 'static-html-json-ld', socialPreview: 'static-html-meta' };
+    // Basic and Complete both run SEO (Content Quality is Complete-only), so
+    // the business facts live here. Free returns before this point.
+    return {
+      structuredData: 'static-html-json-ld',
+      socialPreview: 'static-html-meta',
+      ...businessSignalsField(context.businessSignals),
+    };
   }
   return undefined;
 }

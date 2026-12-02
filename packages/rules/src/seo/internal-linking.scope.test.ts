@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest';
 import type { SiteContext } from '../engine/types.js';
 import type { FixturePageInput } from '../testing/fixture-harness.js';
 import { runSeoRule, siteContext } from '../testing/fixture-harness.js';
-import { evaluation, page, paths, single, url } from '../testing/link-fixtures.js';
+import { evaluation, page, paths, single, url, withCrawl } from '../testing/link-fixtures.js';
 import { clickDepthsFromEntry } from './click-depth.js';
+import { leftCrawlScope } from './crawl-scope.js';
 import { linkGraphGap } from './link-graph-gap.js';
 
 describe('редирект за область обхода не делает чужую страницу страницей сайта', () => {
@@ -168,5 +169,38 @@ describe('пробел в графе ссылок меряется област�
     expect(linkGraphGap(siteLinking(subdomainLink, { includeSubdomains: true }))).toBe(
       'unreached-url',
     );
+  });
+});
+
+describe('www-двойник, на который увела главная, — тот же сайт, что и origin', () => {
+  const WWW = 'https://www.fixture.test';
+
+  /** Главная отвечает 301 на www-двойника и ссылается на его страницу. */
+  function homeOnTwin(): SiteContext {
+    return siteContext({
+      pages: [
+        {
+          ...page('/', [`${WWW}/never-read.html`]),
+          finalPath: `${WWW}/`,
+          redirectChain: [{ url: url('/'), status: 301, location: `${WWW}/` }],
+        },
+      ],
+    });
+  }
+
+  it('без двойника в итоге обхода главная на www — чужая страница', () => {
+    const ctx = homeOnTwin();
+    const [home] = ctx.crawl.pages;
+    expect(home !== undefined && leftCrawlScope(home, ctx.crawl)).toBe(true);
+    expect(linkGraphGap(ctx)).toBeNull();
+  });
+
+  it('с двойником главная своя, и непрочитанный адрес двойника — пробел графа', () => {
+    // Краулер, принявший двойника, поставил бы www-адрес в очередь. Раз в итоге
+    // его нет, правила графа не вправе утверждать «на страницу не ведут ссылки».
+    const ctx = withCrawl(homeOnTwin(), { siteTwinHostname: 'www.fixture.test' });
+    const [home] = ctx.crawl.pages;
+    expect(home !== undefined && leftCrawlScope(home, ctx.crawl)).toBe(false);
+    expect(linkGraphGap(ctx)).toBe('unreached-url');
   });
 });

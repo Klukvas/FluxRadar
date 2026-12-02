@@ -43,7 +43,7 @@ const DOCTOR = /(?:\b(?:doctor|dentist|physician|surgeon|dr\.)\b|лікар|ст
 const QUALIFICATION =
   /(?:\b(?:qualification|degree|education|board.certified|md|phd|dds|dmd)\b|освіта|кваліфікац|диплом|сертифікат|образован)/iu;
 
-type ArticleFacts = {
+export type ArticleFacts = {
   readonly article: boolean;
   readonly attribution: boolean;
   readonly published: boolean;
@@ -91,7 +91,7 @@ function attribution(value: unknown, nodes: readonly JsonObject[], page: PageSna
   return person !== null && strings(person['name']).length > 0;
 }
 
-function articleFacts(page: PageSnapshot): ArticleFacts {
+export function articleFacts(page: PageSnapshot): ArticleFacts {
   const cached = articleCache.get(page);
   if (cached !== undefined) return cached;
   const root = parsePage(page);

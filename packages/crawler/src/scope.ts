@@ -22,22 +22,53 @@ export function validateScope(scope: CrawlScope): URL {
   if (scope.maxDepth !== undefined && (!Number.isInteger(scope.maxDepth) || scope.maxDepth < 0)) {
     throw new Error(`crawl: scope.maxDepth must be a non-negative integer, got ${scope.maxDepth}`);
   }
-  if (scope.queryPolicy !== undefined && scope.queryPolicy !== 'include' && scope.queryPolicy !== 'ignore') {
+  if (
+    scope.queryPolicy !== undefined &&
+    scope.queryPolicy !== 'include' &&
+    scope.queryPolicy !== 'ignore'
+  ) {
     throw new Error(`crawl: scope.queryPolicy must be "include" or "ignore"`);
   }
   return origin;
 }
 
-/** host в scope: сам origin-host либо его поддомен при includeSubdomains. */
+/**
+ * host в scope: сам origin-host, его поддомен при includeSubdomains либо
+ * www-двойник, на который увела стартовая страница (CrawlResult.siteTwinHostname).
+ */
 export function isHostInScope(
   hostname: string,
   originHostname: string,
   includeSubdomains: boolean,
+  siteTwinHostname?: string,
 ): boolean {
-  if (hostname === originHostname) {
+  if (hostname === originHostname || hostname === siteTwinHostname) {
     return true;
   }
   return includeSubdomains && hostname.endsWith(`.${originHostname}`);
+}
+
+const IPV4_LITERAL = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/**
+ * `a.com` и `www.a.com` — одна пара хостов одного сайта, в любую сторону.
+ *
+ * Только приставка `www.` и ничего шире: редирект главной на `shop.a.com`,
+ * припаркованный домен или маркетплейс сайтом владельца не становятся. У IP и
+ * однословного имени (`localhost`) двойника нет.
+ */
+export function isWwwTwin(hostname: string, originHostname: string): boolean {
+  const [bare, prefixed] =
+    hostname.length < originHostname.length
+      ? [hostname, originHostname]
+      : [originHostname, hostname];
+  return (
+    prefixed === `www.${bare}` &&
+    bare.includes('.') &&
+    !bare.startsWith('www.') &&
+    !bare.startsWith('[') &&
+    !IPV4_LITERAL.test(bare)
+  );
 }
 
 /**
@@ -67,9 +98,7 @@ export function isPathnameAllowedByPatterns(
   pathname: string,
   scope: Pick<CrawlScope, 'includePatterns' | 'excludePatterns'>,
 ): boolean {
-  const excluded = (scope.excludePatterns ?? []).some((pattern) =>
-    matchesGlob(pattern, pathname),
-  );
+  const excluded = (scope.excludePatterns ?? []).some((pattern) => matchesGlob(pattern, pathname));
   if (excluded) {
     return false;
   }

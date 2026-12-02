@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { accountCopy } from './account-copy';
+import { businessSignalsCopy } from './business-signals-copy';
 import { evidenceChromeCopy } from './finding-evidence-copy';
 import { findingsCopy } from './findings-copy';
 import { findingsDocumentCopy } from './findings-document-copy';
@@ -33,6 +34,7 @@ const CATALOGUES = {
   reportFailureCopy,
   geoDigestCopy,
   heroOfferCopy,
+  businessSignalsCopy,
 } as const;
 
 /**

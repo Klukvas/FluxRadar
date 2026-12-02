@@ -92,8 +92,8 @@ describe('Complete catalog reflects implemented checks rather than a promised sc
       completeCatalogChecks(module, recorded, 'en'),
     );
     expect(rows.some(({ id }) => [...FREE_SEO_RULE_IDS, ...recorded].includes(id))).toBe(false);
-    expect(completeCatalogChecks('SEO', [], 'en')).toHaveLength(21);
-    expect(completeCatalogChecks('SEO', recorded, 'en')).toHaveLength(20);
+    expect(completeCatalogChecks('SEO', [], 'en')).toHaveLength(22);
+    expect(completeCatalogChecks('SEO', recorded, 'en')).toHaveLength(21);
     expect(completeCatalogChecks('Security', recorded, 'en')).toHaveLength(7);
   });
 

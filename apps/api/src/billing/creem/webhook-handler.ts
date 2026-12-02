@@ -54,6 +54,12 @@ export interface CreemWebhookResult {
   readonly results: readonly CreemEventResult[];
   /** Scans created by this delivery; the HTTP layer queues and announces them. */
   readonly createdScanIds: readonly string[];
+  /**
+   * Purchases this delivery granted and that kept their access: the orders an
+   * ad platform may be told about. A redelivery, a rejection and an order a
+   * pending refund already took back are not among them.
+   */
+  readonly confirmedPurchaseIds: readonly string[];
 }
 
 export interface CreemWebhookOptions {
@@ -125,12 +131,16 @@ export async function handleCreemWebhook(
   for (const raw of events) {
     results.push(await processOne(prisma, raw, text, signature, context));
   }
+  const granted = results.filter(
+    (result) => result.outcome === WEBHOOK_OUTCOMES.processed && result.scanId !== null,
+  );
   return {
     received: events.length,
     results,
-    createdScanIds: results.flatMap((result) =>
-      result.outcome === WEBHOOK_OUTCOMES.processed && result.scanId !== null
-        ? [result.scanId]
+    createdScanIds: granted.flatMap((result) => (result.scanId === null ? [] : [result.scanId])),
+    confirmedPurchaseIds: granted.flatMap((result) =>
+      result.eventType === CREEM_EVENT_TYPES.checkoutCompleted && result.purchaseId !== null
+        ? [result.purchaseId]
         : [],
     ),
   };

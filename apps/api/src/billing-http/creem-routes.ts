@@ -51,6 +51,8 @@ import {
   type CreemCheckoutSessionView,
 } from '../billing/creem/checkout-session.ts';
 import { BillingUnavailableError } from '../billing/errors.ts';
+import { openAiOpprefSchema } from '../billing/openai-ads/oppref.ts';
+import type { ReportPaidOrder } from '../billing/openai-ads/report.ts';
 import { isUniqueViolation } from '../billing/prisma-errors.ts';
 import type { FetchLike } from '../billing/fetch-like.ts';
 import { WEBHOOK_OUTCOMES } from '../billing/webhook-outcomes.ts';
@@ -82,6 +84,10 @@ const checkoutSessionInputSchema = z
     aiConsent: aiConsentSchema.optional(),
     aiLanguage: aiLanguageSchema.optional(),
     expectedProfileConfigVersion: z.number().int().min(1).optional(),
+    // The OpenAI Ads click id the buyer landed with, sent only while they allow
+    // analytics (apps/web/src/chatgpt-ad-click.ts). A malformed one is dropped,
+    // not refused: a paid checkout must never fail over a measurement field.
+    openaiOppref: openAiOpprefSchema,
   })
   .superRefine((input, ctx) => {
     const urlLimit = planUrlLimit(input.plan);
@@ -105,6 +111,12 @@ export interface CreemRouterDeps {
   readonly fetchImpl?: FetchLike;
   /** Test seam; production reads GOOGLE_AI_API_KEY / PERPLEXITY_API_KEY. */
   readonly optInAiProviders?: readonly AiProviderName[];
+  /**
+   * True when OpenAI Ads conversions are configured. Without it a click id the
+   * browser sends is accepted and dropped: there is nothing it could be used
+   * for, so it is not kept.
+   */
+  readonly keepOpenAiOppref?: boolean;
 }
 
 export interface CreemWebhookDeps {
@@ -113,6 +125,8 @@ export interface CreemWebhookDeps {
   readonly now: () => Date;
   readonly enqueueScan?: (scanId: string) => void;
   readonly requestRateLimiter?: RequestRateLimiter;
+  /** Reports a confirmed order to OpenAI Ads; absent while that is not configured. */
+  readonly reportPaidOrder?: ReportPaidOrder;
 }
 
 /**
@@ -192,7 +206,14 @@ export function creemRouter(deps: CreemRouterDeps): Router {
     requestRateLimiter.assertAllowedAll(
       scanActionRules('checkout', accountId, req.ip ?? 'unknown'),
     );
-    const requestHash = checkoutRequestHash(input);
+    // The click id is measurement, not part of what the buyer is paying for, so
+    // it stays out of the draft's hash: a retry of the same draft whose click
+    // id appeared or went away with a consent change in between is still the
+    // same checkout and replays it — keeping the click id the first request
+    // stored — instead of being refused as a different one. It also keeps the
+    // hashes stored before the field existed valid for a retry across a deploy.
+    const { openaiOppref, ...purchase } = input;
+    const requestHash = checkoutRequestHash(purchase);
 
     if (clientKey !== null) {
       const replayed = await replayCheckoutIfAny(deps, accountId, clientKey, requestHash);
@@ -247,6 +268,7 @@ export function creemRouter(deps: CreemRouterDeps): Router {
           aiConsent: input.aiConsent,
           aiLanguage: input.aiLanguage,
           expectedProfileConfigVersion: input.expectedProfileConfigVersion,
+          openaiOppref: deps.keepOpenAiOppref === true ? openaiOppref : undefined,
           clientKey: clientKey ?? undefined,
           // The hash only matters next to its key: a headerless request stores
           // neither, exactly as it did before the contract existed.
@@ -402,6 +424,12 @@ export function creemWebhookHandler(deps: CreemWebhookDeps): RequestHandler {
     // twice.
     for (const scanId of result.createdScanIds) {
       deps.enqueueScan?.(scanId);
+    }
+    // Last, and detached: an ad platform being slow or down must cost a lost
+    // measurement and nothing else. A redelivery confirms nothing new, so it
+    // reports nothing.
+    for (const purchaseId of result.confirmedPurchaseIds) {
+      deps.reportPaidOrder?.(purchaseId);
     }
   };
 }

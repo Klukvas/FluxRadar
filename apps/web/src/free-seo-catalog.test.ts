@@ -25,7 +25,7 @@ describe('locked SEO check catalog matches the real contract', () => {
     expect(FREE_SEO_RULE_IDS).toEqual(
       [...(list?.[1] ?? '').matchAll(/'([^']+)'/g)].map((match) => match[1]),
     );
-    expect(additionalSeoChecks([], 'en')).toHaveLength(21);
+    expect(additionalSeoChecks([], 'en')).toHaveLength(22);
     expect(
       additionalSeoChecks([], 'en').every(
         (check) => !(FREE_SEO_RULE_IDS as readonly string[]).includes(check.id),
@@ -34,7 +34,7 @@ describe('locked SEO check catalog matches the real contract', () => {
   });
 
   it('excludes additional checks already present in a historical report', () => {
-    expect(additionalSeoChecks(['SEO-TECH-004'], 'en')).toHaveLength(20);
+    expect(additionalSeoChecks(['SEO-TECH-004'], 'en')).toHaveLength(21);
     expect(
       additionalSeoChecks(['SEO-TECH-004'], 'en').some((check) => check.id === 'SEO-TECH-004'),
     ).toBe(false);

@@ -1,6 +1,7 @@
 import { apiRequest, type CheckoutSession, type Scan } from './api';
 import type { PendingCheckout } from './Checkout';
 import { trackBeginCheckout } from './checkout-analytics';
+import { chatGptAdClickForCheckout } from './chatgpt-ad-click';
 import { trackScanStarted } from './funnel-analytics';
 import {
   AI_PROCESSING_NOTICE_VERSION,
@@ -95,13 +96,20 @@ export async function requestScan(request: ScanRequest): Promise<Scan | null> {
     trackScanStarted(scan);
     return scan;
   }
+  // The ChatGPT ad click this visitor landed with, only while they allow
+  // analytics: it lets the API credit the ad once the order is confirmed.
+  const openaiOppref = chatGptAdClickForCheckout();
   const session = await apiRequest<CheckoutSession>('/billing/checkout-session', {
     method: 'POST',
     headers:
       request.idempotencyKey === undefined
         ? undefined
         : { 'Idempotency-Key': request.idempotencyKey },
-    body: JSON.stringify({ ...purchase, ...aiConsent }),
+    body: JSON.stringify({
+      ...purchase,
+      ...aiConsent,
+      ...(openaiOppref === null ? {} : { openaiOppref }),
+    }),
   });
   // Creem hosts the checkout page: this tab is sent there, and Creem sends the
   // buyer back to `/checkout/return` when they are done. The record is stored

@@ -284,6 +284,15 @@ model CheckoutSession {
   profileConfigVersion Int @default(1)
   executionConfigJson String?
   aiConsentJson     String?
+  /**
+   * The OpenAI Ads click id (`oppref`) the buyer landed with, passed through
+   * only while they allowed the analytics category. It exists to report one
+   * `order_created` conversion to OpenAI when the order is confirmed, and is
+   * cleared the moment that report is attempted — or by the retention sweep
+   * after 30 days, the same life the browser copy has. Null for every other
+   * checkout, and always null while the integration is not configured.
+   */
+  openaiOppref      String?
   purchaseId        String?   @unique
   expiresAt         DateTime?
   createdAt         DateTime  @default(now())

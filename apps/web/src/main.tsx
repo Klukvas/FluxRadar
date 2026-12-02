@@ -5,6 +5,7 @@ import { App } from './App';
 import { initialPublicRoute } from './app-routes';
 import { matchingPublicSnapshot } from './public-page-routing';
 import { startAnalytics } from './analytics';
+import { startChatGptAdClickCapture } from './chatgpt-ad-click';
 import { startPlausible } from './plausible';
 import { rootErrorHandlers, startErrorMonitoring } from './error-monitoring';
 
@@ -16,6 +17,10 @@ if (!rootElement) {
 // Before the first render, so the first screen's page view finds the tag ready
 // when the visitor has already allowed analytics.
 startAnalytics();
+// Beside it and for the same reason: the landing address is read before the
+// first render can rewrite it. Writes nothing until analytics is allowed
+// (chatgpt-ad-click.ts).
+startChatGptAdClickCapture();
 // The cookieless count, which asks for no consent and so is always ready; a
 // no-op off the production host, and off entirely if the site's script id goes
 // back to the placeholder (apps/web/src/plausible-config.ts).

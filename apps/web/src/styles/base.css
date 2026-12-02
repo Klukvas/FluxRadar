@@ -1459,6 +1459,15 @@ code,
   font: 11px/1.35 var(--mono-font);
   overflow-wrap: anywhere;
 }
+/* What a customer can find on the site: one line per link found. */
+.business-signals {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.business-signals__item {
+  display: block;
+}
 /* One block per provider, so two models' answers to the same questions read as
    two answers rather than one interleaved list. */
 .geo-observations__provider {
@@ -1972,6 +1981,26 @@ code,
   flex: none;
 }
 .launch-form__blocked {
+  margin: 0;
+}
+
+/* Services or industry, asked above the pay button (MarketContextFields). */
+.market-context {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--plat-300);
+}
+
+.market-context__heading {
+  padding: 0;
+  font-weight: 700;
+}
+
+.market-context > p {
   margin: 0;
 }
 
