@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What belongs in a sitemap and what does not | FluxRadar</title>
+    <meta
+      name="description"
+      content="Which addresses to list in a sitemap, why redirects, 404s and noindex pages do not belong there, how to keep lastmod honest, and when you need a sitemap index."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/what-belongs-in-sitemap" />
+    <link
+      rel="alternate"
+      hreflang="uk"
+      href="https://fluxradar.net/blog/uk/shcho-maie-buty-v-sitemap"
+    />
+    <link rel="alternate" hreflang="en" href="https://fluxradar.net/blog/what-belongs-in-sitemap" />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/what-belongs-in-sitemap"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="What belongs in a sitemap and what does not" />
+    <meta
+      property="og:description"
+      content="Which addresses to list in a sitemap, why redirects, 404s and noindex pages do not belong there, how to keep lastmod honest, and when you need a sitemap index."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/what-belongs-in-sitemap" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "What belongs in a sitemap and what does not",
+            "description": "Which addresses to list in a sitemap, why redirects, 404s and noindex pages do not belong there, how to keep lastmod honest, and when you need a sitemap index.",
+            "inLanguage": "en",
+            "datePublished": "2026-12-03",
+            "dateModified": "2026-12-03",
+            "mainEntityOfPage": "https://fluxradar.net/blog/what-belongs-in-sitemap",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "What belongs in a sitemap and what does not",
+                "item": "https://fluxradar.net/blog/what-belongs-in-sitemap"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Site menu">
+      <a class="menubar__apple" href="/"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Close menu"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Navigate</span
+          ><a class="menubar__item" href="/" data-t="nav.home">Home</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Your saved sites and their check history."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            My sites</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Set up and start a new audit."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Scan</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Completed and in-progress audit results."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Reports</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Optional data connections. The public-site scan works without them."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Integrations</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">System</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Language</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>English</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="en"
+                aria-selected="true"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="uk"
+                aria-selected="false"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a> / <a href="/blog">Blog</a> /
+          <span>What belongs in a sitemap and what does not</span>
+        </nav>
+        <header>
+          <p class="kicker">SITEMAP · IN ENGLISH</p>
+          <h1>What belongs in a sitemap and what does not</h1>
+          <p class="lede">
+            A sitemap is the list of pages you want to see in search. What goes in it, which entries
+            work against it, and how to check that it does not contradict the site itself.
+          </p>
+          <p class="content-date">
+            Published and checked: <time datetime="2026-12-03">December 3, 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            A sitemap is usually generated by the CMS or a plugin and forgotten after launch.
+            Meanwhile the site keeps changing: pages are removed, moved or excluded from indexing,
+            and the sitemap goes on announcing them to search engines. Google describes a sitemap as
+            the list of URLs you would prefer to show in search results, so every entry in it is a
+            statement you are making. This article covers what belongs in a sitemap and what works
+            against it, and how to spot the places where the sitemap contradicts the rest of the
+            site.
+          </p>
+          <nav class="article-toc" aria-label="Contents">
+            <h2>In this article</h2>
+            <ul>
+              <li><a href="#section-1">What belongs in a sitemap</a></li>
+              <li><a href="#section-2">What does not belong there</a></li>
+              <li><a href="#section-3">An honest lastmod</a></li>
+              <li><a href="#section-4">Large sites and sitemap index files</a></li>
+              <li><a href="#section-5">When the sitemap contradicts the site</a></li>
+              <li><a href="#section-6">What FluxRadar checks</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>What belongs in a sitemap</h2>
+            <p>
+              The rule is short: list only the pages you want to appear in search, and list each one
+              at the address you consider the main one. Google advises including canonical URLs and,
+              where duplicates exist, listing only the preferred version.
+            </p>
+            <p>A good sitemap entry points at a page that:</p>
+            <ul>
+              <li>answers with status 200 and shows real content, not an error message;</li>
+              <li>carries no noindex, neither in the HTML nor in the response headers;</li>
+              <li>is canonical, meaning its canonical tag points at itself;</li>
+              <li>
+                is written as a full, absolute address with the same protocol and domain as the main
+                version of the site;
+              </li>
+              <li>is not blocked from crawling in robots.txt.</li>
+            </ul>
+            <p>
+              The sitemaps.org protocol adds technical requirements. All addresses in one file must
+              come from a single host, and a subdomain counts as a separate host. A sitemap placed
+              in a subfolder may only list addresses inside that subfolder. The file must be UTF-8
+              encoded, and an <code>&amp;</code> inside an address has to be written as
+              <code>&amp;amp;</code>.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>What does not belong there</h2>
+            <p>
+              Most unwanted entries arrive because the generator takes addresses straight from the
+              database without checking them. These are the usual ones and why they get in the way:
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Entry in the sitemap</th>
+                  <th>Why it is a problem</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>A page that returns 404 or 410</td>
+                  <td>You are announcing an address that no longer exists</td>
+                </tr>
+                <tr>
+                  <td>An address that redirects</td>
+                  <td>The sitemap should list the final address, not the old one</td>
+                </tr>
+                <tr>
+                  <td>A page with noindex</td>
+                  <td>The sitemap asks for the page to be shown while the page forbids indexing</td>
+                </tr>
+                <tr>
+                  <td>
+                    A non-canonical duplicate: parameters, sort order, different case or trailing
+                    slash
+                  </td>
+                  <td>
+                    The sitemap contradicts the canonical tag and muddles the choice of main address
+                  </td>
+                </tr>
+                <tr>
+                  <td>Staging-server or other-domain addresses</td>
+                  <td>They do not belong to this site and should not reach search</td>
+                </tr>
+                <tr>
+                  <td>Utility pages: cart, sign-in, internal search results</td>
+                  <td>They are of no value to someone arriving from search</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              A separate trap is a "not found" page that answers with status 200. Judged by its
+              status code it looks fine, so check what the page says, not only the code it returns.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>An honest lastmod</h2>
+            <p>
+              The <code>lastmod</code> field should say when the page last changed. The sitemaps.org
+              protocol is explicit: it is the date the page was modified, not the date the sitemap
+              was generated. Some generators stamp every entry with today's date whenever the file
+              is rebuilt. Such a sitemap claims every day that everything has changed.
+            </p>
+            <p>
+              Google says it uses <code>lastmod</code> if the value is consistently and verifiably
+              accurate. If the dates do not match real changes, the hint stops being useful. Google
+              ignores <code>priority</code> and <code>changefreq</code> altogether, so there is no
+              point spending time tuning them.
+            </p>
+            <p>
+              What counts as a change? A reasonable guide is a change to the main content: the text,
+              a price, the specifications. A new year in the footer or a refreshed site-wide banner
+              is not a meaningful change to an individual page.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Large sites and sitemap index files</h2>
+            <p>
+              Under Google's rules a single sitemap file may hold up to 50,000 addresses and be up
+              to 50 MB uncompressed. A larger site splits the sitemap into several files and ties
+              them together with a sitemap index file, which may itself list up to 50,000 sitemaps.
+            </p>
+            <p>A few rules that are easy to forget:</p>
+            <ul>
+              <li>
+                an index may only point at ordinary sitemap files, as Google does not support nested
+                index files;
+              </li>
+              <li>
+                the sitemaps listed in an index must live on the same site as the index, in the same
+                folder or deeper;
+              </li>
+              <li>
+                splitting by page type works well: products, categories and articles in separate
+                files. That makes it easier to notice when one generator starts producing entries it
+                should not.
+              </li>
+            </ul>
+            <p>
+              You can tell search engines about the sitemap in Search Console's Sitemaps report or
+              with a <code>Sitemap:</code> line holding the file's full address in robots.txt.
+              Google stresses that this is only a hint: a submitted sitemap does not guarantee that
+              every page will be crawled or indexed.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>When the sitemap contradicts the site</h2>
+            <p>
+              The most useful part of a sitemap check is finding contradictions between the sitemap
+              and the rest of the site. They come in three common kinds:
+            </p>
+            <ul>
+              <li>
+                <strong>Sitemap versus directives.</strong> A page is in the sitemap but has
+                noindex, is blocked in robots.txt, or its canonical tag points elsewhere.
+              </li>
+              <li>
+                <strong>Sitemap versus navigation.</strong> A page is in the sitemap but no page on
+                the site links to it. A visitor cannot reach it through the navigation, and for a
+                crawler the sitemap is the only route in. Our article on
+                <a href="/blog/internal-links-important-pages">internal links</a> covers this in
+                more detail.
+              </li>
+              <li>
+                <strong>Sitemap versus what actually exists.</strong> An important new page is live
+                but missing from the sitemap. Fix the source that generates the file rather than
+                adding the address by hand.
+              </li>
+            </ul>
+            <p>
+              If the site builds its links with scripts, compare the sitemap with what a bot sees
+              without running JavaScript. Our article on
+              <a href="/blog/javascript-sites-crawlers">JavaScript-rendered sites</a> explains how.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>What FluxRadar checks</h2>
+            <p>
+              FluxRadar looks for the sitemap in the <code>Sitemap:</code> lines of robots.txt and,
+              if there are none, at the standard <code>/sitemap.xml</code> address. A sitemap index
+              is expanded one level deep: nested indexes are not expanded, and child sitemaps on
+              another domain are not fetched. Up to 1,000 addresses are read from sitemaps per scan.
+              Addresses from the sitemap join the crawl alongside those found through links, within
+              the scan scope and the page limit.
+            </p>
+            <p>Sitemap-related findings in the report:</p>
+            <ul>
+              <li>
+                <strong>"No sitemap search engines can read"</strong>: the sitemap produced no
+                addresses, because it is missing, unreachable or empty.
+              </li>
+              <li>
+                <strong>"Noindex page is still in the sitemap or linked to"</strong>: noindex counts
+                both in the HTML and in the X-Robots-Tag header.
+              </li>
+              <li>
+                <strong>"Page only the sitemap links to"</strong>: the address is in the sitemap,
+                but none of the crawled pages links to it.
+              </li>
+            </ul>
+            <p>
+              Pages from the sitemap also go through the general checks, such as "Page does not
+              answer with HTTP 200", "Redirect chain or redirect loop" and "Canonical URL is missing
+              or wrong". So an entry that leads to an error or a redirect shows up in the report
+              even if no link points at it.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Related reading</h2>
+            <ul>
+              <li>
+                <a href="/blog/uk/shcho-maie-buty-v-sitemap" hreflang="uk">Українська версія</a>
+              </li>
+              <li>
+                <a href="/blog/internal-links-important-pages"
+                  >Internal links that get important pages found</a
+                >
+              </li>
+              <li>
+                <a href="/blog/javascript-sites-crawlers"
+                  >JavaScript-rendered sites — what search and AI crawlers see</a
+                >
+              </li>
+              <li>
+                <a href="/blog/redirects-404-after-cleanup"
+                  >Redirect chains and 404s after a content clean-up</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Sources and verification</h2>
+            <ul>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap"
+                  >Google: Build and submit a sitemap</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps"
+                  >Google: Manage your sitemaps with a sitemap index file</a
+                >
+              </li>
+              <li>
+                <a href="https://www.sitemaps.org/protocol.html"
+                  >sitemaps.org: Sitemaps XML format</a
+                >
+              </li>
+            </ul>
+            <p>
+              External guidance checked on December 3, 2026. The examples are illustrative: they do
+              not describe client results and do not promise search positions.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/">Check your site</a> ·
+          <a href="/knowledge-base">Practical guides (in Ukrainian)</a> ·
+          <a href="/blog">Articles for site owners</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; All notes</a>
+          <a href="/knowledge-base">Knowledge base (in Ukrainian)</a
+          ><a href="/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Created by FluxLab (opens in a new tab)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Created by FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>
