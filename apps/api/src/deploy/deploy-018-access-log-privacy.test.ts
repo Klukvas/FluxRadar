@@ -169,7 +169,7 @@ describe('the production access log', () => {
       .filter((line) => line.startsWith('delete '))
       .map((line) => line.split(/\s+/)[1]);
 
-    expect(mailedLinkKeys.sort()).toEqual(['reset_token', 'verify_email']);
+    expect(mailedLinkKeys.sort()).toEqual(['reset_token', 'sign_in_token', 'verify_email']);
     expect(verifyCallKeys).toEqual(['token']);
     for (const key of [...mailedLinkKeys, ...verifyCallKeys, ...STANDARD_SECRET_QUERY_KEYS]) {
       expect(deleted).toContain(key);
