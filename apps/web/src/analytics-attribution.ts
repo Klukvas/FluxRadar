@@ -4,7 +4,9 @@ export const APPROVED_CAMPAIGN_PAIRS = {
   // Organic is the link in a profile or an answer; cpc is the Search campaign.
   google: ['organic', 'cpc'],
   bing: ['organic'],
-  chatgpt: ['referral'],
+  // Referral is a link in an answer; paid is the OpenAI Ads campaign, whose
+  // landing URL Ads Manager tags utm_source=chatgpt&utm_medium=paid.
+  chatgpt: ['referral', 'paid'],
   perplexity: ['referral'],
   claude: ['referral'],
   newsletter: ['email'],

@@ -11,7 +11,7 @@
       instagram: ['social'],
       google: ['organic', 'cpc'],
       bing: ['organic'],
-      chatgpt: ['referral'],
+      chatgpt: ['referral', 'paid'],
       perplexity: ['referral'],
       claude: ['referral'],
       newsletter: ['email'],

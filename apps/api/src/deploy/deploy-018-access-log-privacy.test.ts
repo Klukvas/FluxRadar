@@ -255,6 +255,56 @@ describe('the production access log', () => {
   });
 });
 
+// Caddy's own log goes to the container's stdout, which Docker keeps. A proxy
+// warning — a visitor who left before a response finished — writes the whole
+// request into it, so without its own filter the ad click id, a reset token
+// and the visitor's full address all land there. Nothing reads it for traffic,
+// so it keeps no query string at all.
+describe("Caddy's own log", () => {
+  const defaultLog = blockOf(caddyLines, 'log default {');
+  const filterLine = (field: string): string | undefined =>
+    defaultLog.find((line) => line.startsWith(`${field} `));
+
+  it('is filtered JSON on stderr', () => {
+    expect(defaultLog).toContain('output stderr');
+    expect(defaultLog).toContain('format filter {');
+    expect(defaultLog).toContain('wrap json');
+  });
+
+  it.each(['request>uri', 'request>headers>Referer', 'resp_headers>Location'])(
+    'drops the whole query string from %s',
+    (field) => {
+      const match = /^\S+ regexp "([^"]*)" "([^"]*)"$/.exec(filterLine(field) ?? '');
+      if (match?.[1] === undefined || match[2] === undefined) {
+        expect.unreachable(`${field} has no quoted \`regexp "pattern" "replacement"\` filter`);
+      }
+
+      expect(
+        '/uk?utm_source=chatgpt&oppref=abc&reset_token=t'.replace(
+          new RegExp(match[1], 'g'),
+          match[2],
+        ),
+      ).toBe('/uk');
+    },
+  );
+
+  it.each(['request>remote_ip', 'request>client_ip'])('masks %s', (field) => {
+    expect(blockOf(defaultLog, `${field} ip_mask {`)).toEqual(
+      expect.arrayContaining(['ipv4 24', 'ipv6 48']),
+    );
+  });
+
+  it.each([
+    'request>headers>Cookie',
+    'request>headers>Authorization',
+    'request>headers>Proxy-Authorization',
+    'request>headers>X-Forwarded-For',
+    'resp_headers>Set-Cookie',
+  ])('deletes %s outright', (field) => {
+    expect(filterLine(field)).toBe(`${field} delete`);
+  });
+});
+
 describe('access log retention', () => {
   // Caddy 2.10 rolls by size only. An entry waits in the live file until it
   // fills (F), is rolled, and the rolled file is deleted by the first roll or
