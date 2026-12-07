@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JavaScript sites and what crawlers see | FluxRadar</title>
+    <meta
+      name="description"
+      content="Initial HTML versus the rendered page: which crawlers run JavaScript, what belongs in the server&#x27;s first response, and how to check it yourself."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/javascript-sites-crawlers" />
+    <link rel="alternate" hreflang="uk" href="https://fluxradar.net/blog/uk/sait-na-javascript" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://fluxradar.net/blog/javascript-sites-crawlers"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/javascript-sites-crawlers"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="JavaScript-rendered sites — what search and AI crawlers see"
+    />
+    <meta
+      property="og:description"
+      content="Initial HTML versus the rendered page: which crawlers run JavaScript, what belongs in the server&#x27;s first response, and how to check it yourself."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/javascript-sites-crawlers" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "JavaScript-rendered sites — what search and AI crawlers see",
+            "description": "Initial HTML versus the rendered page: which crawlers run JavaScript, what belongs in the server's first response, and how to check it yourself.",
+            "inLanguage": "en",
+            "datePublished": "2026-12-07",
+            "dateModified": "2026-12-07",
+            "mainEntityOfPage": "https://fluxradar.net/blog/javascript-sites-crawlers",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "JavaScript-rendered sites — what search and AI crawlers see",
+                "item": "https://fluxradar.net/blog/javascript-sites-crawlers"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Site menu">
+      <a class="menubar__apple" href="/"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Close menu"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Navigate</span
+          ><a class="menubar__item" href="/" data-t="nav.home">Home</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Your saved sites and their check history."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            My sites</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Set up and start a new audit."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Scan</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Completed and in-progress audit results."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Reports</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Optional data connections. The public-site scan works without them."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Integrations</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">System</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Language</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>English</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="en"
+                aria-selected="true"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="uk"
+                aria-selected="false"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a> / <a href="/blog">Blog</a> /
+          <span>JavaScript-rendered sites — what search and AI crawlers see</span>
+        </nav>
+        <header>
+          <p class="kicker">JAVASCRIPT · IN ENGLISH</p>
+          <h1>JavaScript-rendered sites — what search and AI crawlers see</h1>
+          <p class="lede">
+            A visitor sees a finished page; a crawler may receive an empty shell. How the two
+            documents differ, and which signals are worth sending in the HTML from the start.
+          </p>
+          <p class="content-date">
+            Published and checked: <time datetime="2026-12-07">December 7, 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Many modern sites assemble the page in the browser. The server sends a minimal HTML
+            document and scripts add the text, the menu and the product cards. A visitor never
+            notices. A crawler might: some systems run JavaScript and some read only the
+            server&#x27;s first response. This article explains how to find out what a crawler
+            actually receives and what to move into the HTML so you do not depend on rendering. Our
+            own experience with this is written up separately, in the case study about opening
+            FluxRadar&#x27;s text to readers without JavaScript (in Ukrainian).
+          </p>
+          <nav class="article-toc" aria-label="Contents">
+            <h2>In this article</h2>
+            <ul>
+              <li><a href="#section-1">Two documents behind one page</a></li>
+              <li><a href="#section-2">Which crawlers run JavaScript</a></li>
+              <li><a href="#section-3">What belongs in the server&#x27;s first response</a></li>
+              <li><a href="#section-4">Common traps in single-page apps</a></li>
+              <li><a href="#section-5">How to check what a crawler receives</a></li>
+              <li><a href="#section-6">What FluxRadar shows</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Two documents behind one page</h2>
+            <p>
+              Every page that scripts build has, in effect, two versions. The first is the
+              <strong>initial HTML</strong>: what the server returns when the address is requested.
+              The second is the <strong>rendered DOM</strong>: what the browser has built once the
+              scripts have run. The second is what you see on screen and in the developer tools.
+            </p>
+            <p>
+              web.dev gives these approaches names. Server-side rendering means the server sends
+              HTML rather than JavaScript. Client-side rendering means the browser assembles the
+              page by changing the DOM with scripts. There are options in between: static pages
+              generated at build time, and prerendering, where a client-side app is captured as HTML
+              in advance.
+            </p>
+            <p>
+              For a site owner the practical question is simple: is the main content of the page in
+              the server's first response? If it is, any crawler that is allowed in can read it. If
+              it is not, everything depends on whether a particular crawler runs your scripts.
+            </p>
+            <p>
+              An illustrative example: a restaurant site loads its menu and prices with a script
+              from a separate service. In the browser the Menu page is complete. In the initial HTML
+              there is only a heading and an empty block. A crawler that does not run scripts sees a
+              menu page without a single dish, and a search crawler that renders pages gets the
+              dishes later, and only if the menu service answered in time.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Which crawlers run JavaScript</h2>
+            <p>
+              Google describes processing JavaScript pages in three phases: crawling, rendering and
+              indexing. A page that returns 200 goes into a rendering queue. Google says it may stay
+              there for a few seconds, or longer. After rendering, Google parses the resulting HTML
+              again, picks up links from it and uses it to index the page.
+            </p>
+            <p>
+              The same documentation says that not all bots can run JavaScript, which is why
+              server-side rendering or prerendering is still a good idea: it makes the site faster
+              for people and crawlers alike.
+            </p>
+            <p>
+              Be careful about conclusions for AI crawlers. OpenAI's page about its bots, for
+              example, describes OAI-SearchBot, GPTBot and ChatGPT-User and what each is for, but
+              says nothing about whether they run JavaScript. When a crawler's operator does not
+              document rendering, the safer planning assumption is that it may read only the initial
+              HTML. That is not a claim about any specific bot, just a sensible default.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>What belongs in the server&#x27;s first response</h2>
+            <p>
+              Even if Google eventually renders the page, some signals are more reliable when they
+              are in the HTML from the start. Here is what Google says, and why it matters:
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Signal</th>
+                  <th>Why it belongs in the initial HTML</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Main text and heading</td>
+                  <td>Systems that do not run scripts can still read it.</td>
+                </tr>
+                <tr>
+                  <td>Links to other pages</td>
+                  <td>
+                    Google reliably finds links in <code>&lt;a&gt;</code> elements with an
+                    <code>href</code> attribute. Without <code>href</code> the address may not be
+                    found.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Robots meta tag with noindex</td>
+                  <td>
+                    When Google sees noindex it may skip rendering. A script that removes noindex
+                    later may not work.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Canonical</td>
+                  <td>
+                    Google recommends setting the canonical in HTML. If a script injects one, it
+                    must match the original, and there must be only one canonical tag.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Status code</td>
+                  <td>
+                    Pages that do not return 200 may skip rendering. The code should match the
+                    content.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              The title, the description and language alternates are also better in the HTML, so
+              they do not depend on whether the page ever reaches rendering.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Common traps in single-page apps</h2>
+            <p>
+              A single-page app switches between "pages" without a new request to the server. That
+              causes a few familiar problems:
+            </p>
+            <ul>
+              <li>
+                <strong>A "not found" page that returns 200.</strong> The route does not exist, but
+                the server returns the same shell with a 200 and a script draws the error message.
+                Google calls this a soft 404 and suggests two fixes: redirect with JavaScript to an
+                address where the server answers 404, or add a noindex robots meta tag with
+                JavaScript.
+              </li>
+              <li>
+                <strong>Navigation without real addresses.</strong> Buttons and elements that only
+                react to a click have no <code>href</code>. A person can follow them; a crawler
+                cannot see where they lead.
+              </li>
+              <li>
+                <strong>Opening an address directly.</strong> An inner page opens fine from the
+                menu, but a direct request returns an error or the home page. Crawlers always arrive
+                with a direct request.
+              </li>
+              <li>
+                <strong>Blocked scripts.</strong> Google does not render JavaScript from files or
+                pages that robots.txt disallows. If the main bundle is blocked, rendering will not
+                reveal the content.
+              </li>
+            </ul>
+          </section>
+          <section id="section-5">
+            <h2>How to check what a crawler receives</h2>
+            <p>A first check needs no special tools:</p>
+            <ol>
+              <li>
+                Open the page and view its <strong>page source</strong> (not the element inspector).
+                Look for the main heading, a few sentences of the main text and the menu links.
+              </li>
+              <li>
+                Compare that with what you see on screen. Anything missing from the source is added
+                by scripts.
+              </li>
+              <li>
+                Open an inner address directly in a new tab, and also an address that does not
+                exist. Note the status codes the server returns.
+              </li>
+              <li>
+                Check the title, canonical and robots tags in the source and in the DOM. They should
+                agree.
+              </li>
+              <li>
+                If you have Search Console access, use URL Inspection to see the page as Google
+                rendered it.
+              </li>
+            </ol>
+            <p>
+              A developer can do the same with a command-line request and compare the response with
+              the DOM. Check while signed out and without stored cookies: a crawler arrives as a
+              first-time visitor.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>What FluxRadar shows</h2>
+            <p>
+              FluxRadar can read pages in two ways. By default a scan analyses the HTML the server
+              returns. In the scan settings you can turn rendering on: pages are then opened in a
+              browser and the rules read the DOM after the scripts have run. If the browser
+              environment is unavailable, the report says so instead of presenting static HTML as a
+              rendered page. The report also counts pages that were built without some of their
+              resources because of the scan's limits, so that such a DOM is not treated as complete.
+            </p>
+            <p>
+              The most useful exercise is to run the same sample of pages in both modes and compare
+              the findings for headings, canonicals and links. Whatever appears only with rendering
+              on depends on JavaScript. The knowledge base explains how to set up such a run (in
+              Ukrainian).
+            </p>
+            <p>
+              Once you have found the difference, decide with your developer what to move into the
+              HTML first. Usually that is the main heading, the main text, the navigation links, the
+              title, the canonical and the robots tag. Interactive parts such as filters or a
+              calculator can keep running on scripts, as long as the page's main content is
+              available without them. Full HTML does not guarantee indexing or citations in AI
+              answers, but it removes one technical obstacle.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Related reading</h2>
+            <ul>
+              <li><a href="/blog/uk/sait-na-javascript" hreflang="uk">Українська версія</a></li>
+              <li>
+                <a href="/blog/ai-crawler-readiness">What AI crawler readiness actually means</a>
+              </li>
+              <li>
+                <a href="/blog/internal-links-important-pages"
+                  >Internal links that get important pages found</a
+                >
+              </li>
+              <li>
+                <a href="/blog/sitemap-what-belongs">What belongs in a sitemap and what does not</a>
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Sources and verification</h2>
+            <ul>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+                  >Google: Understand JavaScript SEO basics</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+                  >Google: SEO link best practices</a
+                >
+              </li>
+              <li>
+                <a href="https://web.dev/articles/rendering-on-the-web"
+                  >web.dev: Rendering on the Web</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.openai.com/api/docs/bots"
+                  >OpenAI: Overview of OpenAI crawlers</a
+                >
+              </li>
+            </ul>
+            <p>
+              External guidance checked on December 7, 2026. The examples are illustrative: they do
+              not describe client results and do not promise search positions.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/">Check your site</a> ·
+          <a href="/knowledge-base">Practical guides (in Ukrainian)</a> ·
+          <a href="/blog">Articles for site owners</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; All notes</a>
+          <a href="/knowledge-base">Knowledge base (in Ukrainian)</a
+          ><a href="/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Created by FluxLab (opens in a new tab)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Created by FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>

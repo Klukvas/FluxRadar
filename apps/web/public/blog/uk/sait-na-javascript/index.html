@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Сайт на JavaScript і що бачать краулери | FluxRadar</title>
+    <meta
+      name="description"
+      content="Початковий HTML і сторінка після скриптів: хто з краулерів виконує JavaScript, що має бути в першій відповіді сервера і як це перевірити самостійно."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/uk/sait-na-javascript" />
+    <link rel="alternate" hreflang="uk" href="https://fluxradar.net/blog/uk/sait-na-javascript" />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://fluxradar.net/blog/javascript-sites-crawlers"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/javascript-sites-crawlers"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Сайт на JavaScript — що бачать пошукові та AI-краулери" />
+    <meta
+      property="og:description"
+      content="Початковий HTML і сторінка після скриптів: хто з краулерів виконує JavaScript, що має бути в першій відповіді сервера і як це перевірити самостійно."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/uk/sait-na-javascript" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Сайт на JavaScript — що бачать пошукові та AI-краулери",
+            "description": "Початковий HTML і сторінка після скриптів: хто з краулерів виконує JavaScript, що має бути в першій відповіді сервера і як це перевірити самостійно.",
+            "inLanguage": "uk",
+            "datePublished": "2026-12-07",
+            "dateModified": "2026-12-07",
+            "mainEntityOfPage": "https://fluxradar.net/blog/uk/sait-na-javascript",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Блог",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Сайт на JavaScript — що бачать пошукові та AI-краулери",
+                "item": "https://fluxradar.net/blog/uk/sait-na-javascript"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Меню сайту">
+      <a class="menubar__apple" href="/uk"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Відкрити меню"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Закрити меню"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Навігація</span
+          ><a class="menubar__item" href="/uk" data-t="nav.home">Головна</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Ваші збережені сайти та історія їхніх перевірок."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            Мої сайти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Налаштуйте та запустіть нову перевірку."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Перевірка</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Готові та поточні результати перевірок."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Звіти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Необовʼязкові підключення даних. Публічна перевірка працює без них."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Інтеграції</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">Система</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Мова</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>Українська</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="en"
+                aria-selected="false"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="uk"
+                aria-selected="true"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Навігаційний ланцюжок">
+          <a href="/uk">Головна</a> / <a href="/blog">Блог</a> /
+          <span>Сайт на JavaScript — що бачать пошукові та AI-краулери</span>
+        </nav>
+        <header>
+          <p class="kicker">JAVASCRIPT · УКРАЇНСЬКОЮ</p>
+          <h1>Сайт на JavaScript — що бачать пошукові та AI-краулери</h1>
+          <p class="lede">
+            Людина бачить готову сторінку, а краулер може отримати лише порожню оболонку.
+            Розбираємо, чим відрізняються ці два документи і які сигнали варто віддавати одразу в
+            HTML.
+          </p>
+          <p class="content-date">
+            Опубліковано й перевірено: <time datetime="2026-12-07">7 грудня 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Сучасний сайт часто збирає сторінку в браузері: сервер віддає мінімальний HTML, а текст,
+            меню й картки товарів додають скрипти. Для відвідувача різниці немає. Для робота, який
+            читає сторінку, різниця може бути принциповою: одні системи виконують JavaScript, інші
+            читають лише першу відповідь сервера. Ця стаття про те, як дізнатися, що саме отримує
+            краулер, і що перенести в HTML, щоб не залежати від рендерингу. Наш власний досвід із
+            цим описано окремо, у кейсі про FluxRadar без JavaScript.
+          </p>
+          <nav class="article-toc" aria-label="Зміст">
+            <h2>У цьому матеріалі</h2>
+            <ul>
+              <li><a href="#section-1">Два документи однієї сторінки</a></li>
+              <li><a href="#section-2">Хто виконує JavaScript, а хто ні</a></li>
+              <li><a href="#section-3">Що має бути в першій відповіді сервера</a></li>
+              <li><a href="#section-4">Типові пастки односторінкових застосунків</a></li>
+              <li><a href="#section-5">Як перевірити, що отримує краулер</a></li>
+              <li><a href="#section-6">Що показує FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Два документи однієї сторінки</h2>
+            <p>
+              У кожної сторінки, яку будують скрипти, фактично є дві версії. Перша —
+              <strong>початковий HTML</strong>: те, що сервер повертає на запит адреси. Друга —
+              <strong>DOM після рендерингу</strong>: те, що браузер збудував після виконання
+              скриптів. Саме другу версію ви бачите на екрані та в інструментах розробника.
+            </p>
+            <p>
+              У документації web.dev ці підходи мають назви. Рендеринг на сервері означає, що сервер
+              надсилає готовий HTML, а не JavaScript. Рендеринг на клієнті означає, що сторінку
+              збирає браузер, змінюючи DOM скриптами. Є й проміжні варіанти: статичні сторінки,
+              створені під час збірки, та prerender, коли клієнтський застосунок заздалегідь
+              зберігають як HTML.
+            </p>
+            <p>
+              Для власника сайту практичне питання просте: чи є основний зміст сторінки в першій
+              відповіді сервера? Якщо так, його прочитає будь-який краулер, якому дозволено доступ.
+              Якщо ні, усе залежить від того, чи виконає конкретний краулер ваші скрипти.
+            </p>
+            <p>
+              Навчальний приклад: сайт ресторану, де меню й ціни підвантажуються скриптом із
+              окремого сервісу. У браузері сторінка «Меню» повна. У початковому HTML є лише
+              заголовок і порожній блок. Краулер, що не виконує скрипти, побачить сторінку меню без
+              жодної страви, а пошуковий робот, що рендерить сторінку, отримає страви пізніше й лише
+              за умови, що сервіс меню відповів вчасно.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Хто виконує JavaScript, а хто ні</h2>
+            <p>
+              Google описує обробку JavaScript-сторінок у три етапи: сканування, рендеринг та
+              індексацію. Сторінка з кодом 200 потрапляє в чергу на рендеринг. За словами Google,
+              вона може пробути там кілька секунд, а може й довше. Після рендерингу Google ще раз
+              читає отриманий HTML, знаходить у ньому посилання й використовує його для індексації.
+            </p>
+            <p>
+              Водночас у тій самій документації сказано, що не всі боти можуть виконувати
+              JavaScript, і тому рендеринг на сервері або prerender залишаються доброю ідеєю: вони
+              пришвидшують сайт і для людей, і для краулерів.
+            </p>
+            <p>
+              Щодо AI-краулерів варто бути обережним із висновками. Наприклад, сторінка OpenAI про
+              її ботів описує OAI-SearchBot, GPTBot і ChatGPT-User та їхнє призначення, але нічого
+              не каже про те, чи виконують вони JavaScript. Коли оператор краулера не документує
+              рендеринг, безпечніше виходити з того, що він може прочитати лише початковий HTML. Це
+              не твердження про конкретного бота, а розумне припущення для планування.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>Що має бути в першій відповіді сервера</h2>
+            <p>
+              Навіть якщо Google зрештою відрендерить сторінку, деякі сигнали надійніше віддавати
+              одразу в HTML. Ось що з цього приводу пише Google і чому це важливо:
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Сигнал</th>
+                  <th>Чому в початковому HTML</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Основний текст і заголовок</td>
+                  <td>Його прочитають і ті системи, що не виконують скрипти.</td>
+                </tr>
+                <tr>
+                  <td>Посилання на інші сторінки</td>
+                  <td>
+                    Google надійно знаходить посилання в елементах <code>&lt;a&gt;</code> з
+                    атрибутом <code>href</code>. Без <code>href</code> адресу можуть не знайти.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Мета-тег robots з noindex</td>
+                  <td>
+                    Побачивши noindex, Google може пропустити рендеринг. Якщо скрипт потім прибере
+                    noindex, це може не спрацювати.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Canonical</td>
+                  <td>
+                    Google радить задавати canonical у HTML. Якщо скрипт додає canonical, він має
+                    збігатися з початковим, і на сторінці має бути лише один такий тег.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Код відповіді</td>
+                  <td>
+                    Сторінки з кодом, відмінним від 200, можуть не потрапити на рендеринг. Код має
+                    відповідати змісту.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Title, опис і мовні альтернативи теж краще мати в HTML: тоді вони не залежать від
+              того, чи дійде сторінка до рендерингу.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Типові пастки односторінкових застосунків</h2>
+            <p>
+              Односторінковий застосунок перемикає «сторінки» без нового запиту до сервера. Через це
+              виникає кілька знайомих проблем:
+            </p>
+            <ul>
+              <li>
+                <strong>Сторінка «не знайдено» з кодом 200.</strong> Маршрут не існує, але сервер
+                повертає ту саму оболонку з кодом 200, а повідомлення про помилку малює скрипт.
+                Google називає таке м’якою 404 і пропонує два виходи: перенаправити скриптом на
+                адресу, де сервер відповідає 404, або додати скриптом мета-тег noindex.
+              </li>
+              <li>
+                <strong>Навігація без справжніх адрес.</strong> Кнопки й елементи, що реагують лише
+                на клік, не мають <code>href</code>. Людина переходить, а краулер не бачить, куди
+                веде посилання.
+              </li>
+              <li>
+                <strong>Пряме відкриття адреси.</strong> Внутрішня сторінка відкривається з меню,
+                але при прямому запиті сервер повертає помилку або головну. Краулер завжди приходить
+                саме прямим запитом.
+              </li>
+              <li>
+                <strong>Заблоковані скрипти.</strong> Google не рендерить JavaScript із файлів чи
+                сторінок, заборонених у robots.txt. Якщо основний бандл закритий, рендеринг не
+                покаже зміст.
+              </li>
+            </ul>
+          </section>
+          <section id="section-5">
+            <h2>Як перевірити, що отримує краулер</h2>
+            <p>Для першої перевірки не потрібні спеціальні інструменти:</p>
+            <ol>
+              <li>
+                Відкрийте сторінку й перегляньте її <strong>вихідний код</strong> (а не інспектор
+                елементів). Знайдіть у ньому головний заголовок, кілька речень основного тексту та
+                посилання меню.
+              </li>
+              <li>
+                Порівняйте з тим, що бачите на екрані. Усе, чого немає у вихідному коді, з’являється
+                завдяки скриптам.
+              </li>
+              <li>
+                Відкрийте внутрішню адресу в новій вкладці напряму, а також неіснуючу адресу.
+                Подивіться, які коди повертає сервер.
+              </li>
+              <li>
+                Перевірте title, canonical і robots у вихідному коді та в DOM. Вони мають збігатися.
+              </li>
+              <li>
+                Якщо маєте доступ до Search Console, скористайтеся перевіркою URL, щоб побачити
+                сторінку так, як її відрендерив Google.
+              </li>
+            </ol>
+            <p>
+              Розробник може зробити те саме запитом через командний рядок і порівняти відповідь із
+              DOM. Важливо перевіряти без входу в акаунт і без збережених cookies: краулер приходить
+              як новий відвідувач.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>Що показує FluxRadar</h2>
+            <p>
+              FluxRadar може читати сторінки двома способами. За замовчуванням перевірка аналізує
+              HTML, який повертає сервер. У налаштуваннях перевірки можна увімкнути рендеринг: тоді
+              сторінки відкриваються в браузері, і правила читають DOM після виконання скриптів.
+              Якщо браузерне середовище недоступне, звіт так і повідомляє, а не видає статичний HTML
+              за відрендерену сторінку. Звіт також окремо рахує сторінки, які зібралися без частини
+              ресурсів через обмеження перевірки, щоб такий DOM не вважали повним.
+            </p>
+            <p>
+              Найкорисніше — запустити ту саму вибірку сторінок в обох режимах і порівняти знахідки
+              щодо заголовків, canonical і посилань. Те, що є лише в режимі з рендерингом, залежить
+              від JavaScript. Як налаштувати такий запуск, описано в базі знань.
+            </p>
+            <p>
+              Коли різницю знайдено, вирішіть разом із розробником, що перенести в HTML насамперед.
+              Зазвичай це головний заголовок, основний текст, посилання навігації, title, canonical
+              і robots. Інтерактивні частини, як-от фільтри чи калькулятор, можуть і далі працювати
+              на скриптах, якщо основний зміст сторінки доступний без них. Повний HTML не гарантує
+              індексацію чи цитування в AI-відповідях, але прибирає одну технічну перешкоду.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Читайте також</h2>
+            <ul>
+              <li><a href="/blog/javascript-sites-crawlers" hreflang="en">English version</a></li>
+              <li>
+                <a href="/blog/uk/fluxradar-html-bez-javascript"
+                  >Як ми відкрили текст FluxRadar для читання без JavaScript</a
+                >
+              </li>
+              <li>
+                <a href="/knowledge-base/javascript-audyt"
+                  >Як перевірити сайт, який рендерить контент JavaScript</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/sitemap-bez-zaivoho"
+                  >Що має бути в sitemap, а чого там бути не повинно</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Джерела та перевірка</h2>
+            <ul>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+                  >Google: основи JavaScript SEO</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+                  >Google: посилання, доступні для сканування</a
+                >
+              </li>
+              <li>
+                <a href="https://web.dev/articles/rendering-on-the-web"
+                  >web.dev: рендеринг у вебі</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.openai.com/api/docs/bots"
+                  >OpenAI: краулери та user agents</a
+                >
+              </li>
+            </ul>
+            <p>
+              Зовнішні настанови перевірено 7 грудня 2026 року. Навчальні приклади не описують
+              результати клієнтів і не обіцяють позицій у пошуку.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/uk">Перевірте свій сайт</a> ·
+          <a href="/knowledge-base">Практичні інструкції</a> ·
+          <a href="/blog">Статті для власників сайтів</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; Усі нотатки</a> <a href="/knowledge-base">База знань</a
+          ><a href="/uk/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Створено FluxLab (відкривається в новій вкладці)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Створено FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>

@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Що має бути в sitemap, а чого не повинно | FluxRadar</title>
+    <meta
+      name="description"
+      content="Які сторінки включати в sitemap, а які прибрати: канонічні адреси з кодом 200, правдивий lastmod, індекс карт і записи, що суперечать noindex чи canonical."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/uk/sitemap-bez-zaivoho" />
+    <link rel="alternate" hreflang="uk" href="https://fluxradar.net/blog/uk/sitemap-bez-zaivoho" />
+    <link rel="alternate" hreflang="en" href="https://fluxradar.net/blog/sitemap-what-belongs" />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/sitemap-what-belongs"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Що має бути в sitemap, а чого там бути не повинно" />
+    <meta
+      property="og:description"
+      content="Які сторінки включати в sitemap, а які прибрати: канонічні адреси з кодом 200, правдивий lastmod, індекс карт і записи, що суперечать noindex чи canonical."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/uk/sitemap-bez-zaivoho" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Що має бути в sitemap, а чого там бути не повинно",
+            "description": "Які сторінки включати в sitemap, а які прибрати: канонічні адреси з кодом 200, правдивий lastmod, індекс карт і записи, що суперечать noindex чи canonical.",
+            "inLanguage": "uk",
+            "datePublished": "2026-12-07",
+            "dateModified": "2026-12-07",
+            "mainEntityOfPage": "https://fluxradar.net/blog/uk/sitemap-bez-zaivoho",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Блог",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Що має бути в sitemap, а чого там бути не повинно",
+                "item": "https://fluxradar.net/blog/uk/sitemap-bez-zaivoho"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Меню сайту">
+      <a class="menubar__apple" href="/uk"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Відкрити меню"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Закрити меню"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Навігація</span
+          ><a class="menubar__item" href="/uk" data-t="nav.home">Головна</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Ваші збережені сайти та історія їхніх перевірок."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            Мої сайти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Налаштуйте та запустіть нову перевірку."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Перевірка</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Готові та поточні результати перевірок."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Звіти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Необовʼязкові підключення даних. Публічна перевірка працює без них."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Інтеграції</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">Система</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Мова</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>Українська</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="en"
+                aria-selected="false"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="uk"
+                aria-selected="true"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Навігаційний ланцюжок">
+          <a href="/uk">Головна</a> / <a href="/blog">Блог</a> /
+          <span>Що має бути в sitemap, а чого там бути не повинно</span>
+        </nav>
+        <header>
+          <p class="kicker">SITEMAP · УКРАЇНСЬКОЮ</p>
+          <h1>Що має бути в sitemap, а чого там бути не повинно</h1>
+          <p class="lede">
+            Карта сайту — це список адрес, які ви пропонуєте пошуковику. Пояснюємо, як вирішити, що
+            до нього потрапляє, і як помітити записи, що суперечать іншим сигналам сторінки.
+          </p>
+          <p class="content-date">
+            Опубліковано й перевірено: <time datetime="2026-12-07">7 грудня 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Sitemap часто генерує CMS або плагін, і власник сайту роками не заглядає в нього. Тим
+            часом туди потрапляють адреси, що перенаправляють, сторінки з noindex, тестові розділи
+            та дублікати з параметрами. Пошуковик не зобов’язаний слідувати карті, але суперечливі
+            сигнали ускладнюють йому вибір. Ця стаття допоможе вирішити, що має бути в карті, а що
+            варто прибрати. Покрокову перевірку самого файлу описано в базі знань.
+          </p>
+          <nav class="article-toc" aria-label="Зміст">
+            <h2>У цьому матеріалі</h2>
+            <ul>
+              <li><a href="#section-1">Для чого sitemap і чого від нього не чекати</a></li>
+              <li><a href="#section-2">Що включати: правило трьох «так»</a></li>
+              <li><a href="#section-3">Що прибрати з карти</a></li>
+              <li><a href="#section-4">Правдивий lastmod і поля, які Google не читає</a></li>
+              <li><a href="#section-5">Великий сайт: кілька карт та індекс</a></li>
+              <li><a href="#section-6">Як перевірити карту, зокрема у FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Для чого sitemap і чого від нього не чекати</h2>
+            <p>
+              Sitemap — це XML-файл зі списком адрес. Google прямо називає подання карти лише
+              підказкою: воно не гарантує, що Google завантажить карту чи використає її для
+              сканування. Карта також не замінює внутрішні посилання. Сторінка, про яку знає лише
+              sitemap, залишається погано пов’язаною з рештою сайту.
+            </p>
+            <p>
+              Водночас карта корисна. Вона допомагає швидше дізнатися про нові та оновлені сторінки,
+              особливо на великому сайті або на сайті зі слабкою навігацією. А для Google включення
+              адреси в sitemap — слабкий сигнал на користь того, щоб саме ця адреса вважалася
+              канонічною. Тому склад карти має значення.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Що включати: правило трьох «так»</h2>
+            <p>
+              Google радить включати в карту адреси, які ви хочете бачити в результатах пошуку. На
+              практиці кожна адреса в sitemap має пройти три перевірки:
+            </p>
+            <ol>
+              <li>
+                <strong>Відповідає кодом 200.</strong> Не перенаправляє, не повертає 404 чи помилку
+                сервера.
+              </li>
+              <li>
+                <strong>Дозволена до індексації.</strong> Не має noindex у мета-тегу чи заголовку
+                X-Robots-Tag і не закрита в robots.txt.
+              </li>
+              <li>
+                <strong>Є канонічною.</strong> Canonical сторінки вказує на неї саму, а не на іншу
+                адресу.
+              </li>
+            </ol>
+            <p>
+              Адреси вказуються повністю, з протоколом і доменом. Файл має бути в кодуванні UTF-8, а
+              спецсимволи в адресах — екрановані, як вимагає протокол sitemaps.org.
+            </p>
+            <p>
+              Складніші випадки — сторінки категорій, відфільтровані списки, теги блогу — вирішуйте
+              за тим самим правилом. Якщо сторінка має власний корисний зміст, відповідає кодом 200
+              і є канонічною, їй місце в карті. Якщо вона лише повторює іншу сторінку в іншому
+              порядку, у карту варто внести тільки основну версію. Рішення варто ухвалити один раз
+              для кожного типу сторінок і закласти в генератор карти, а не правити файл вручну.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>Що прибрати з карти</h2>
+            <p>Ось записи, які найчастіше потрапляють у sitemap без потреби, і що з ними робити:</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Запис у карті</th>
+                  <th>Що зробити</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Адреса, що перенаправляє</td>
+                  <td>Замінити на кінцеву адресу.</td>
+                </tr>
+                <tr>
+                  <td>Сторінка 404 або 410</td>
+                  <td>Прибрати з карти.</td>
+                </tr>
+                <tr>
+                  <td>Сторінка з noindex</td>
+                  <td>Вирішити: або прибрати noindex, або прибрати сторінку з карти.</td>
+                </tr>
+                <tr>
+                  <td>Дублікат із параметрами чи іншим варіантом адреси</td>
+                  <td>Залишити лише канонічну версію.</td>
+                </tr>
+                <tr>
+                  <td>Адреса, закрита в robots.txt</td>
+                  <td>Узгодити: або відкрити доступ, або прибрати з карти.</td>
+                </tr>
+                <tr>
+                  <td>Пошук по сайту, кошик, особистий кабінет</td>
+                  <td>Не включати: такі сторінки не призначені для результатів пошуку.</td>
+                </tr>
+                <tr>
+                  <td>Адреси тестового середовища чи іншого домену</td>
+                  <td>Прибрати: усі адреси в карті мають належати одному хосту.</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Google окремо попереджає: не вказуйте різні канонічні адреси для однієї сторінки
+              різними способами. Якщо в карті одна адреса, а в canonical інша, сигнали суперечать
+              одне одному.
+            </p>
+            <p>
+              Навчальний приклад: після редизайну сторінки послуг переїхали з /services/ на
+              /poslugy/, редиректи налаштовано, але плагін і далі бере адреси зі старої таблиці. У
+              карті опиняються сотні адрес, що перенаправляють. Виправити варто джерело, з якого
+              плагін бере адреси, і потім перевірити карту ще раз.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Правдивий lastmod і поля, які Google не читає</h2>
+            <p>
+              Поле lastmod — це дата останньої зміни сторінки. Протокол sitemaps.org уточнює: це
+              дата зміни самої сторінки, а не дата створення карти. Google використовує lastmod,
+              лише якщо значення стабільно й перевірювано точні. Плагін, який щодня ставить усім
+              сторінкам сьогоднішню дату, робить поле марним.
+            </p>
+            <p>
+              Значущою зміною вважайте зміну основного змісту: новий розділ, оновлену ціну чи умови.
+              Новий рік у футері чи інший банер не є приводом змінювати lastmod. Якщо CMS не вміє
+              давати правдиву дату, краще не вказувати її взагалі.
+            </p>
+            <p>
+              Поля priority і changefreq Google ігнорує. Налаштовувати їх для Google немає сенсу.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Великий сайт: кілька карт та індекс</h2>
+            <p>
+              Один файл sitemap може містити не більше 50 000 адрес і важити не більше 50 МБ без
+              стиснення. Більший сайт ділять на кілька карт, наприклад за типами сторінок:
+              категорії, товари, статті. Їх перелічують в індексному файлі sitemap.
+            </p>
+            <p>Кілька правил, про які часто забувають:</p>
+            <ul>
+              <li>
+                Індекс може перелічувати лише звичайні карти. Вкладені індекси Google не підтримує.
+              </li>
+              <li>
+                Карти з індексу мають бути на тому самому сайті, що й індекс, якщо не налаштовано
+                подання між сайтами.
+              </li>
+              <li>
+                Без подання через Search Console карта охоплює лише адреси у своїй теці та нижче.
+                Тому карту зазвичай кладуть у корінь сайту.
+              </li>
+              <li>
+                Адресу карти варто вказати в robots.txt рядком Sitemap або подати через Search
+                Console.
+              </li>
+            </ul>
+            <p>
+              Ділення за типами сторінок має ще одну перевагу: у Search Console легше побачити, в
+              якому шаблоні проблема.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>Як перевірити карту, зокрема у FluxRadar</h2>
+            <p>
+              Почніть із вибірки: візьміть по кілька адрес кожного типу з карти й перевірте код
+              відповіді, canonical і robots. Потім навпаки: оберіть важливі сторінки сайту й
+              переконайтеся, що вони є в карті.
+            </p>
+            <p>
+              FluxRadar шукає карту в директивах Sitemap у robots.txt, а якщо їх немає — за
+              стандартною адресою /sitemap.xml. Індекс карт розгортається на один рівень, а карти з
+              інших хостів не читаються. З усіх карт перевірка бере до 1000 адрес і додає їх до
+              обходу, тож до них застосовуються звичайні перевірки сторінок, зокрема коду відповіді.
+              Окремо звіт показує три ситуації: карту не вдалося прочитати або вона порожня;
+              сторінка з noindex є в карті або на неї ведуть посилання; на сторінку з карти не веде
+              жодна з прочитаних сторінок.
+            </p>
+            <p>
+              Остання знахідка важлива: вона показує, що карта знає про сторінку, а навігація — ні.
+              Виправлення тут — посилання з відповідного розділу, а не ще один запис у карті.
+            </p>
+            <p>
+              Після виправлень відкрийте карту ще раз і переконайтеся, що кеш сервера чи CDN не
+              віддає стару версію. Якщо маєте доступ до Search Console, подивіться звіт про файли
+              sitemap: він покаже, чи вдалося прочитати карту. Пам’ятайте, що успішно прочитана
+              карта не означає, що кожна адреса з неї потрапить в індекс.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Читайте також</h2>
+            <ul>
+              <li><a href="/blog/sitemap-what-belongs" hreflang="en">English version</a></li>
+              <li>
+                <a href="/knowledge-base/sitemap-perevirka"
+                  >Як перевірити sitemap і знайти зайві або пропущені URL</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/sait-na-javascript"
+                  >Сайт на JavaScript — що бачать пошукові та AI-краулери</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/redyrekty-pislia-chystky"
+                  >Ланцюжки редиректів і 404 після чистки контенту</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Джерела та перевірка</h2>
+            <ul>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap"
+                  >Google: створення та подання sitemap</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps"
+                  >Google: індексні файли sitemap</a
+                >
+              </li>
+              <li><a href="https://www.sitemaps.org/protocol.html">Sitemaps.org: протокол</a></li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls"
+                  >Google: як вказати канонічну адресу</a
+                >
+              </li>
+            </ul>
+            <p>
+              Зовнішні настанови перевірено 7 грудня 2026 року. Навчальні приклади не описують
+              результати клієнтів і не обіцяють позицій у пошуку.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/uk">Перевірте свій сайт</a> ·
+          <a href="/knowledge-base">Практичні інструкції</a> ·
+          <a href="/blog">Статті для власників сайтів</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; Усі нотатки</a> <a href="/knowledge-base">База знань</a
+          ><a href="/uk/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Створено FluxLab (відкривається в новій вкладці)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Створено FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>
