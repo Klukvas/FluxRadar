@@ -89,6 +89,7 @@ const sessionLoginSchema = loginInputSchema.extend({ rememberMe: z.boolean().def
 const sessionRegisterSchema = registerInputSchema.extend({
   rememberMe: z.boolean().default(false),
 });
+const guestAccountSchema = z.object({ email: z.email().max(254) });
 const resetConfirmSchema = z.object({
   token: z.string().min(20).max(200),
   password: registerInputSchema.shape.password,
@@ -150,9 +151,11 @@ async function attachSessionCookie(
 export function authRouter(deps: AuthRouterDeps): Router {
   const router = Router();
   const { prisma } = deps;
-  router.use(googleAuthRouter(deps, (res, accountId, rememberMe) =>
-    attachSessionCookie(deps, res, accountId, rememberMe),
-  ));
+  router.use(
+    googleAuthRouter(deps, (res, accountId, rememberMe) =>
+      attachSessionCookie(deps, res, accountId, rememberMe),
+    ),
+  );
   const requestRateLimiter = deps.requestRateLimiter ?? new RequestRateLimiter();
 
   router.post('/auth/register', async (req, res) => {
@@ -184,6 +187,40 @@ export function authRouter(deps: AuthRouterDeps): Router {
         },
         { status: 201 },
       );
+    } catch (error) {
+      if (isUniqueViolation(error, 'email')) {
+        throw conflict('EMAIL_TAKEN', 'an account with this email already exists');
+      }
+      throw error;
+    }
+  });
+
+  // A guest account: an email and nothing else, so a visitor can buy a report
+  // before choosing a password. It signs the caller in at once (with a cookie
+  // that outlives the browser session, since the next stop is Creem's hosted
+  // checkout and the way back is a redirect), and it can never sign anyone into
+  // an account that already exists: any existing email — password or Google —
+  // is the same 409 `register` gives. No verification email is sent here; the
+  // purchase email proves the address, and an unpaid guest is removed by
+  // retention. Password sign-in stays impossible until one is set through the
+  // reset link, which also ends the guest's sessions.
+  router.post('/auth/guest', async (req, res) => {
+    const input = parseInput(guestAccountSchema, req.body);
+    const email = input.email.toLowerCase();
+    // The same buckets as `register`: both create accounts, so a flood cannot
+    // double its allowance by alternating between the two endpoints.
+    requestRateLimiter.assertAllowedAll([
+      {
+        key: `register:ip:${req.ip ?? 'unknown'}`,
+        limit: REGISTER_LIMIT,
+        windowMs: REGISTER_WINDOW_MS,
+      },
+      { key: `register:email:${email}`, limit: REGISTER_EMAIL_LIMIT, windowMs: REGISTER_WINDOW_MS },
+    ]);
+    try {
+      const account = await prisma.account.create({ data: { email } });
+      await attachSessionCookie(deps, res, account.id, true);
+      sendOk(res, accountDto(account, deps.internalFreeEmails), { status: 201 });
     } catch (error) {
       if (isUniqueViolation(error, 'email')) {
         throw conflict('EMAIL_TAKEN', 'an account with this email already exists');
