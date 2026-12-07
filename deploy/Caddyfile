@@ -1,5 +1,38 @@
 {
     acme_ca https://acme-v02.api.letsencrypt.org/directory
+
+    # Caddy's own log, which Docker keeps as the container's stdout. It is not
+    # the access log below, but a proxy warning ("aborting with incomplete
+    # response", a visitor who left mid-download) writes the whole request
+    # into it: full URI, full Referer, unmasked address. The access log's
+    # filter does not reach it, so a ChatGPT ad's `oppref` and a reset link's
+    # token both turned up here. Nothing reads this log for traffic, so it
+    # keeps no query string at all rather than a list of keys to delete.
+    # DEPLOY-018 pins it.
+    log default {
+        output stderr
+        format filter {
+            wrap json
+            request>remote_ip ip_mask {
+                ipv4 24
+                ipv6 48
+            }
+            request>client_ip ip_mask {
+                ipv4 24
+                ipv6 48
+            }
+            request>uri regexp "[?].*" ""
+            request>headers>Referer regexp "[?].*" ""
+            resp_headers>Location regexp "[?].*" ""
+            request>headers>Cookie delete
+            request>headers>Authorization delete
+            request>headers>Proxy-Authorization delete
+            request>headers>Forwarded delete
+            request>headers>X-Forwarded-For delete
+            request>headers>X-Real-Ip delete
+            resp_headers>Set-Cookie delete
+        }
+    }
 }
 
 fluxradar.net {
