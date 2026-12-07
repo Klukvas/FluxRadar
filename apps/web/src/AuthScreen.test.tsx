@@ -80,9 +80,21 @@ describe('the sign-in dialog', () => {
     const field = screen.getByLabelText('Password') as HTMLInputElement;
     expect(field.type).toBe('password');
 
-    screen.getByRole('checkbox', { name: 'Show password' }).click();
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
 
     expect((screen.getByLabelText('Password') as HTMLInputElement).type).toBe('text');
+    expect(screen.queryByRole('checkbox', { name: 'Show password' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect((screen.getByLabelText('Password') as HTMLInputElement).type).toBe('password');
+  });
+
+  it('opens account creation on the form, with no pitch and the fine print last', () => {
+    renderAuth({ language: 'uk' });
+
+    expect(screen.queryByText(/Один акаунт тримає разом ваші сайти/)).not.toBeInTheDocument();
+    const legal = screen.getByText(/Створюючи акаунт, ви погоджуєтеся/);
+    const submit = screen.getByRole('button', { name: 'Створити акаунт' });
+    expect(submit.compareDocumentPosition(legal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('names the site a visitor typed on the home page', () => {

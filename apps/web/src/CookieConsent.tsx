@@ -180,7 +180,9 @@ export function CookieConsent({ language }: CookieConsentProps): React.JSX.Eleme
                   <h2 id={titleId}>{text.title}</h2>
                   <p>{text.description}</p>
                   <p className="cookie-consent__meta">
-                    {text.duration} <a href={publicPagePath('cookies', language)}>{text.details}</a>{' · '}
+                    <span className="cookie-consent__duration">{text.duration} </span>
+                    <a href={publicPagePath('cookies', language)}>{text.details}</a>
+                    {' · '}
                     <button
                       className="cookie-consent__customize"
                       type="button"

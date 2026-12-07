@@ -520,6 +520,12 @@ export function Field(props: {
   technical?: boolean;
   /** Held by something the form is doing — a real `disabled`, not a styled hint. */
   disabled?: boolean;
+  /**
+   * A small control drawn inside the input's right edge, such as a password's
+   * show/hide toggle. It sits after the input, so the label still names the
+   * input and only the input.
+   */
+  trailing?: ReactNode;
   'data-tour-target'?: string;
 }) {
   // A rejected value was red text and nothing else: a screen reader was told
@@ -537,29 +543,56 @@ export function Field(props: {
   // to point at: a field with no error describes nothing, as before.
   const invalid = props.error !== undefined && props.error !== '';
   const errorId = useId();
-  return (
-    <label className="field" data-tour-target={props['data-tour-target']}>
-      <span className="field__label">{props.label}</span>
-      <input
-        className={controlClass({ technical: props.technical, error: invalid })}
-        type={props.type ?? 'text'}
-        name={props.name}
-        value={props.value}
-        onChange={(event) => props.onChange(event.target.value)}
-        placeholder={props.placeholder}
-        autoComplete={props.autoComplete}
-        inputMode={props.inputMode}
-        maxLength={props.maxLength}
-        disabled={props.disabled}
-        aria-invalid={invalid ? true : undefined}
-        aria-describedby={invalid ? errorId : undefined}
-      />
+  const inputId = useId();
+  const input = (
+    <input
+      id={props.trailing === undefined ? undefined : inputId}
+      className={controlClass({ technical: props.technical, error: invalid })}
+      type={props.type ?? 'text'}
+      name={props.name}
+      value={props.value}
+      onChange={(event) => props.onChange(event.target.value)}
+      placeholder={props.placeholder}
+      autoComplete={props.autoComplete}
+      inputMode={props.inputMode}
+      maxLength={props.maxLength}
+      disabled={props.disabled}
+      aria-invalid={invalid ? true : undefined}
+      aria-describedby={invalid ? errorId : undefined}
+    />
+  );
+  const notes = (
+    <>
       {props.hint ? <span className="field__hint">{props.hint}</span> : null}
       {invalid ? (
         <span className="field__error" id={errorId} role="alert">
           {props.error}
         </span>
       ) : null}
+    </>
+  );
+  if (props.trailing !== undefined) {
+    // A button inside a <label> is named by that label too, so the field is
+    // laid out without one wrapping both: the label points at the input by id
+    // and the button keeps only its own name.
+    return (
+      <div className="field" data-tour-target={props['data-tour-target']}>
+        <label className="field__label" htmlFor={inputId}>
+          {props.label}
+        </label>
+        <span className="field__control">
+          {input}
+          {props.trailing}
+        </span>
+        {notes}
+      </div>
+    );
+  }
+  return (
+    <label className="field" data-tour-target={props['data-tour-target']}>
+      <span className="field__label">{props.label}</span>
+      {input}
+      {notes}
     </label>
   );
 }
