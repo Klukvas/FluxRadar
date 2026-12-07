@@ -242,11 +242,54 @@
   .cookie-consent__quick-actions {
     width: 100%;
   }
+
+  /* On a phone the open banner was half the first screen: heading, two lines
+     of text, the 180-day note and two tall buttons stacked over the page an
+     ad visitor had just opened. It is now a strip flush with the bottom edge:
+     the heading is kept for screen readers only, the retention note lives on
+     the cookie policy page it links to, and both choices sit side by side. */
+  .cookie-consent-layer {
+    padding: 0;
+  }
+
+  .cookie-consent {
+    border-width: 1px 0 0;
+    box-shadow: 0 -2px 0 rgb(0 0 0 / 20%);
+    font-size: 12px;
+  }
+
+  .cookie-consent__body {
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    padding-bottom: max(var(--sp-2), env(safe-area-inset-bottom));
+  }
+
+  .cookie-consent__intro h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .cookie-consent__intro p {
+    margin: 0;
+    line-height: 1.4;
+  }
+
+  .cookie-consent__intro .cookie-consent__meta {
+    margin-top: 2px;
+  }
+
+  .cookie-consent__duration {
+    display: none;
+  }
 }
 
 @media (max-width: 380px) {
-  .cookie-consent-dock,
-  .cookie-consent-layer {
+  .cookie-consent-dock {
     padding: var(--sp-2);
     padding-bottom: max(var(--sp-2), env(safe-area-inset-bottom));
   }

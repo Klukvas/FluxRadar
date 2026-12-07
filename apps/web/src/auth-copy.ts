@@ -20,7 +20,6 @@ export type AuthCopy = {
   };
   readonly leads: {
     readonly login: string;
-    readonly register: string;
     readonly registerForSite: (domain: string) => string;
     readonly forgot: string;
     readonly forgotSent: string;
@@ -37,6 +36,7 @@ export type AuthCopy = {
   readonly newPassword: string;
   readonly passwordPlaceholder: string;
   readonly showPassword: string;
+  readonly hidePassword: string;
   readonly cookieNote: string;
   readonly consentNote: string;
   readonly working: string;
@@ -88,8 +88,6 @@ export const authCopy: Record<Language, AuthCopy> = {
     },
     leads: {
       login: 'Sign in to your sites, reports and issue history.',
-      register:
-        'One account keeps your sites, reports and issue history together. The first homepage check is free.',
       registerForSite: (domain) =>
         `Create an account and FluxRadar checks the homepage of ${domain} straight away — free, no card.`,
       forgot: 'Enter your account email. We never reveal whether an address is registered.',
@@ -108,6 +106,7 @@ export const authCopy: Record<Language, AuthCopy> = {
     newPassword: 'New password',
     passwordPlaceholder: '8+ characters',
     showPassword: 'Show password',
+    hidePassword: 'Hide password',
     cookieNote: 'Sign-in uses a necessary cookie that lasts for this browser session. Learn more: ',
     consentNote: 'By creating an account, you agree to the terms and acknowledge the policies: ',
     working: 'Working…',
@@ -165,8 +164,6 @@ export const authCopy: Record<Language, AuthCopy> = {
     },
     leads: {
       login: 'Увійдіть до своїх сайтів, звітів та історії проблем.',
-      register:
-        'Один акаунт тримає разом ваші сайти, звіти та історію проблем. Перша перевірка головної сторінки — безкоштовна.',
       registerForSite: (domain) =>
         `Створіть акаунт — і FluxRadar одразу перевірить головну сторінку ${domain}. Безкоштовно, без картки.`,
       forgot: 'Введіть email акаунта. Ми ніколи не повідомляємо, чи зареєстрована адреса.',
@@ -185,6 +182,7 @@ export const authCopy: Record<Language, AuthCopy> = {
     newPassword: 'Новий пароль',
     passwordPlaceholder: 'від 8 символів',
     showPassword: 'Показати пароль',
+    hidePassword: 'Сховати пароль',
     cookieNote:
       'Вхід використовує необхідний cookie, який діє протягом цієї сесії браузера. Докладніше: ',
     consentNote:
@@ -244,8 +242,6 @@ export const authCopy: Record<Language, AuthCopy> = {
     },
     leads: {
       login: 'Войдите к своим сайтам, отчётам и истории проблем.',
-      register:
-        'Один аккаунт держит вместе ваши сайты, отчёты и историю проблем. Первая проверка главной страницы доступна сразу.',
       registerForSite: (domain) =>
         `Создайте аккаунт, и FluxRadar сразу проверит главную страницу ${domain}.`,
       forgot: 'Введите email аккаунта. Мы никогда не сообщаем, зарегистрирован ли адрес.',
@@ -264,6 +260,7 @@ export const authCopy: Record<Language, AuthCopy> = {
     newPassword: 'Новый пароль',
     passwordPlaceholder: 'от 8 символов',
     showPassword: 'Показать пароль',
+    hidePassword: 'Скрыть пароль',
     cookieNote:
       'Вход использует необходимый cookie, который действует в течение этой сессии браузера. Подробнее: ',
     consentNote:

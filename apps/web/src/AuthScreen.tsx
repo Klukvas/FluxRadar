@@ -22,7 +22,7 @@ import { prepareGoogleReturn } from './google-auth-return';
 import { readInitialRoute } from './app-routes';
 import { authCopy } from './auth-copy';
 import { authFormProblem } from './auth-validation';
-import { AlertDialog, Button, Checkbox, Field, Window } from './components';
+import { AlertDialog, Button, Field, Window } from './components';
 import { copy, type Language } from './i18n';
 import { plausibleGoal } from './plausible';
 import { publicPagePath } from './public-page-routing';
@@ -226,7 +226,7 @@ export function AuthScreen(props: {
         : mode === 'register'
           ? props.pendingSite
             ? t.leads.registerForSite(props.pendingSite)
-            : t.leads.register
+            : null
           : t.leads.login;
   const signingIn = !isVerification && !isReset && !forgotPassword && !sent;
   const choosingPassword = (signingIn || (isReset && !resetDone)) && !isVerification;
@@ -242,11 +242,17 @@ export function AuthScreen(props: {
       {/* noValidate: the browser's own bubble speaks the browser's language, not
           the page's; authFormProblem says the same things in the reader's. */}
       <form className="stack" onSubmit={submit} noValidate>
+        {/* Creating an account shows no heading or pitch: the window title
+            already says what this is, and on a phone the two lines pushed the
+            form itself below the fold. The heading stays for screen readers. */}
         <div>
-          <h1 id="auth-title" className="section-heading">
+          <h1
+            id="auth-title"
+            className={mode === 'register' && signingIn ? 'sr-only' : 'section-heading'}
+          >
             {heading}
           </h1>
-          <p className="muted">{lead}</p>
+          {lead === null ? null : <p className="muted">{lead}</p>}
         </div>
         {signingIn ? (
           <div className="stack">
@@ -289,25 +295,14 @@ export function AuthScreen(props: {
               onChange={setPassword}
               type={passwordType}
               placeholder={t.passwordPlaceholder}
+              trailing={
+                <PasswordVisibilityToggle
+                  isVisible={showPassword}
+                  label={showPassword ? t.hidePassword : t.showPassword}
+                  onToggle={() => setShowPassword(!showPassword)}
+                />
+              }
             />
-            <Checkbox
-              name="show-password"
-              label={t.showPassword}
-              checked={showPassword}
-              onChange={setShowPassword}
-            />
-          </>
-        ) : null}
-        {signingIn ? (
-          <>
-            <p className="muted">
-              {mode === 'login' ? t.cookieNote : t.consentNote}
-              <a href={publicPagePath('terms', props.language)}>{legal.terms.title}</a>
-              {' · '}
-              <a href={publicPagePath('privacy', props.language)}>{legal.privacy.title}</a>
-              {' · '}
-              <a href={publicPagePath('cookies', props.language)}>{legal.cookies.title}</a>
-            </p>
           </>
         ) : null}
         <div className="button-row">
@@ -352,6 +347,17 @@ export function AuthScreen(props: {
             {t.forgotLink}
           </button>
         ) : null}
+        {/* The fine print closes the form, under the buttons it applies to. */}
+        {signingIn ? (
+          <p className="muted auth__legal">
+            {mode === 'login' ? t.cookieNote : t.consentNote}
+            <a href={publicPagePath('terms', props.language)}>{legal.terms.title}</a>
+            {' · '}
+            <a href={publicPagePath('privacy', props.language)}>{legal.privacy.title}</a>
+            {' · '}
+            <a href={publicPagePath('cookies', props.language)}>{legal.cookies.title}</a>
+          </p>
+        ) : null}
         {props.error ? (
           <AlertDialog
             message={props.error}
@@ -361,6 +367,41 @@ export function AuthScreen(props: {
         ) : null}
       </form>
     </Window>
+  );
+}
+
+/**
+ * Show or hide the password: an eye inside the field, as people expect from
+ * every other sign-in form, instead of a checkbox row of its own. Its label
+ * says what a press does next (show or hide), so it carries no `aria-pressed`.
+ */
+function PasswordVisibilityToggle(props: {
+  readonly isVisible: boolean;
+  readonly label: string;
+  readonly onToggle: () => void;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className="field__trailing-button"
+      aria-label={props.label}
+      title={props.label}
+      onClick={props.onToggle}
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+        <path
+          d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        {props.isVisible ? (
+          <path d="M4 20 20 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        ) : null}
+      </svg>
+    </button>
   );
 }
 
