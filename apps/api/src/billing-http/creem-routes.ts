@@ -53,6 +53,7 @@ import {
 import { BillingUnavailableError } from '../billing/errors.ts';
 import { openAiOpprefSchema } from '../billing/openai-ads/oppref.ts';
 import type { ReportPaidOrder } from '../billing/openai-ads/report.ts';
+import type { MailPurchaseAccess } from '../billing/purchase-access.ts';
 import { isUniqueViolation } from '../billing/prisma-errors.ts';
 import type { FetchLike } from '../billing/fetch-like.ts';
 import { WEBHOOK_OUTCOMES } from '../billing/webhook-outcomes.ts';
@@ -127,6 +128,8 @@ export interface CreemWebhookDeps {
   readonly requestRateLimiter?: RequestRateLimiter;
   /** Reports a confirmed order to OpenAI Ads; absent while that is not configured. */
   readonly reportPaidOrder?: ReportPaidOrder;
+  /** Mails the buyer a sign-in link to the report they paid for. */
+  readonly mailPurchaseAccess?: MailPurchaseAccess;
 }
 
 /**
@@ -419,16 +422,16 @@ export function creemWebhookHandler(deps: CreemWebhookDeps): RequestHandler {
       pending ? { status: 202 } : {},
     );
     // Answer first: a slow queue must not turn a processed payment into a Creem
-    // retry. Nothing is mailed from here — Creem sends the buyer their own
-    // payment receipt, and a second confirmation from us said the same thing
-    // twice.
+    // retry.
     for (const scanId of result.createdScanIds) {
       deps.enqueueScan?.(scanId);
     }
-    // Last, and detached: an ad platform being slow or down must cost a lost
-    // measurement and nothing else. A redelivery confirms nothing new, so it
-    // reports nothing.
+    // Last, and detached: a mail provider or an ad platform being slow or down
+    // must cost an email or a measurement and nothing else. A redelivery
+    // confirms nothing new, so it sends nothing. The email is access, not a
+    // receipt — Creem sends that — and a guest buyer's only way back in.
     for (const purchaseId of result.confirmedPurchaseIds) {
+      deps.mailPurchaseAccess?.(purchaseId);
       deps.reportPaidOrder?.(purchaseId);
     }
   };

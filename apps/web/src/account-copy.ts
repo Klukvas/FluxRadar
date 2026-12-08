@@ -165,7 +165,12 @@ export const accountCopy: Record<Language, AccountCopy> = {
       heading: 'Emails we send',
       lead: (email) =>
         `FluxRadar writes to ${email} about your account only — payments and refunds appear in Purchases, and a scan's own progress stays in the app:`,
-      items: ['the link that confirms this address', 'the password-reset link you ask for'],
+      items: [
+        'the link that confirms this address',
+        'the password-reset link you ask for',
+        'the sign-in link you ask for',
+        'a sign-in link to each report you buy',
+      ],
     },
     deletion: {
       heading: 'Delete account',
@@ -249,6 +254,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
       items: [
         'посилання, яке підтверджує цю адресу',
         'посилання для зміни пароля, коли ви його запросили',
+        'посилання для входу, коли ви його запросили',
+        'посилання для входу до кожного звіту, який ви купили',
       ],
     },
     deletion: {
@@ -333,6 +340,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
       items: [
         'ссылка, которая подтверждает этот адрес',
         'ссылка для смены пароля, когда вы её запросили',
+        'ссылка для входа, когда вы её запросили',
+        'ссылка для входа к каждому купленному отчёту',
       ],
     },
     deletion: {
