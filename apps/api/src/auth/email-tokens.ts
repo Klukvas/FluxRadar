@@ -21,6 +21,7 @@ export async function issueEmailToken(
   accountId: string,
   kind: EmailTokenKind,
   now: Date,
+  ttlMs: number = EMAIL_TOKEN_TTL_MS[kind],
 ): Promise<string> {
   const token = randomBytes(32).toString('base64url');
   await prisma.$transaction(async (tx) => {
@@ -35,7 +36,7 @@ export async function issueEmailToken(
         accountId,
         kind,
         tokenHash: hashToken(token),
-        expiresAt: new Date(now.getTime() + EMAIL_TOKEN_TTL_MS[kind]),
+        expiresAt: new Date(now.getTime() + ttlMs),
       },
     });
   });

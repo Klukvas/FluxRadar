@@ -64,6 +64,7 @@ import {
 } from './integrations/crawl-egress-monitor.ts';
 import { logEgressUsage, readEgressUsage } from './integrations/crawl-egress-usage.ts';
 import { createMailer, type Mailer } from './email/mailer.ts';
+import { createPurchaseAccessMailer } from './billing/purchase-access.ts';
 import { createDefaultPerformanceRunner } from './integrations/performance/index.ts';
 import { createDefaultAiProvider } from './orchestrator/geo.ts';
 import { createRenderRuntime } from './orchestrator/render-config.ts';
@@ -152,8 +153,9 @@ export interface CreateAppOptions {
   /** Test seam for the OpenAI Ads Conversions API call. */
   readonly openAiAdsFetch?: FetchLike;
   /**
-   * Where detached conversion reports run. `startServer` passes the one it
-   * stops on shutdown; a test passes its own and awaits it.
+   * Where the detached after-purchase work runs: the conversion report and the
+   * purchase access email. `startServer` passes the one it stops on shutdown; a
+   * test passes its own and awaits it.
    */
   readonly conversionRuns?: BackgroundRuns;
   /**
@@ -196,6 +198,7 @@ export function createApp(options: CreateAppOptions): Express {
     options.freeCheckAllowedOrigins ?? resolveFreeCheckAllowedOrigins(logger);
   const requestRateLimiter = options.requestRateLimiter ?? new RequestRateLimiter();
   const mailer = options.mailer ?? createMailer();
+  const afterPurchaseRuns = options.conversionRuns ?? new BackgroundRuns();
   const creem = options.creem ?? readCreemConfig();
   const openAiAds = options.openAiAds ?? readOpenAiAdsConfig();
   const optInAiProviders = options.optInAiProviders ?? availableOptInAiProviders();
@@ -290,8 +293,18 @@ export function createApp(options: CreateAppOptions): Express {
         prisma: options.prisma,
         config: openAiAds,
         logger,
-        runs: options.conversionRuns ?? new BackgroundRuns(),
+        runs: afterPurchaseRuns,
         ...(options.openAiAdsFetch !== undefined ? { fetchImpl: options.openAiAdsFetch } : {}),
+      }),
+      mailPurchaseAccess: createPurchaseAccessMailer({
+        prisma: options.prisma,
+        mailer,
+        runs: afterPurchaseRuns,
+        logger,
+        // The same origin, and the same local default, the account emails use.
+        frontendOrigin:
+          options.corsOrigin ?? process.env.FRONTEND_ORIGIN ?? 'http://localhost:5174',
+        now,
       }),
     }),
   );
