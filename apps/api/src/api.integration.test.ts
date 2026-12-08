@@ -875,6 +875,7 @@ describe('T-12 API happy paths', () => {
     expect(await db.prisma.webhookEvent.count({ where: { accountId: account.id } })).toBe(0);
     expect(await db.prisma.accountDeletionAudit.count()).toBe(1);
     await expect(deleteAccountData(db.prisma, account.id, objectStore)).resolves.toEqual({
+      deleted: false,
       orphanedArtifactCount: 0,
     });
     expect(await db.prisma.accountDeletionAudit.count()).toBe(1);

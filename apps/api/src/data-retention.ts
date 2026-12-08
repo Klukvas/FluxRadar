@@ -5,6 +5,7 @@ import { ACTION_PLAN_LIMITS, readStoredPlan, storedPlanRetentionDays } from '@fl
 import {
   CHECKOUT_STATUS_REASONS,
   abandonedCheckoutSessionWhere,
+  openCheckoutSessionWhere,
 } from './billing/checkout-lifecycle.ts';
 import { CHECKOUT_SESSION_STATUSES } from './billing/constants.ts';
 import { WEBHOOK_OUTCOMES } from './billing/webhook-outcomes.ts';
@@ -325,6 +326,80 @@ export async function clearStaleOpenAiOpprefs(prisma: PrismaClient, now: Date): 
   return count;
 }
 
+/**
+ * How long a guest account that bought nothing is kept.
+ *
+ * `POST /auth/guest` creates an account from a typed email alone, so a visitor
+ * can buy a report before choosing a password. One that never buys, and never
+ * proves the address (a sign-in link or Google), holds an email nobody
+ * confirmed and no way back in: its only session lasts 7 days and does not
+ * slide, and a checkout opened in that time stops being payable 7 days later
+ * (CREEM_CHECKOUT_DEADLINE_DAYS). 14 days is past both, so the account is
+ * retained for nothing and goes, with whatever free check it ran.
+ */
+export const UNPAID_GUEST_RETENTION_DAYS = 14;
+
+/** Guests one sweep may delete; the rest are taken by the next pass. */
+export const UNPAID_GUEST_PURGE_BATCH_LIMIT = 100;
+
+/**
+ * A guest account that is past its retention and has nothing to keep it.
+ *
+ * "Guest" is no password, no Google and no proven address: nothing else
+ * creates such an account, and nothing ever clears a password or a Google
+ * subject, so a customer who registered or signed in with Google never matches.
+ * Any purchase keeps the account, refunded or not — its records are kept for
+ * accounting anyway. The open-checkout and live-session clauses are what the
+ * 14 days already imply, stated so a change to either lifetime cannot make
+ * this delete an account someone can still pay from or is signed in to.
+ */
+export function unpaidGuestWhere(now: Date): Prisma.AccountWhereInput {
+  return {
+    passwordHash: null,
+    googleSubject: null,
+    emailVerifiedAt: null,
+    createdAt: { lt: new Date(now.getTime() - UNPAID_GUEST_RETENTION_DAYS * DAY_MS) },
+    purchases: { none: {} },
+    checkoutSessions: { none: openCheckoutSessionWhere(now) },
+    sessions: { none: { expiresAt: { gt: now } } },
+  };
+}
+
+export interface GuestPurgeResult {
+  readonly deletedGuestAccountCount: number;
+  readonly orphanedArtifactCount: number;
+}
+
+/**
+ * Deletes unpaid guest accounts through `deleteAccountData`, so a guest leaves
+ * exactly what any other erased account leaves: a content-free audit fact.
+ *
+ * Each deletion re-checks the rule with the account row locked, so a guest who
+ * pays, or proves the address, between the candidate query and the delete is
+ * kept: both of those lock or reference the same row.
+ */
+export async function purgeUnpaidGuests(
+  prisma: PrismaClient,
+  now: Date,
+  objectStore: PrivateObjectStore | null = createConfiguredObjectStore(),
+  batchLimit: number = UNPAID_GUEST_PURGE_BATCH_LIMIT,
+): Promise<GuestPurgeResult> {
+  const guests = await prisma.account.findMany({
+    where: unpaidGuestWhere(now),
+    select: { id: true },
+    orderBy: { createdAt: 'asc' },
+    take: batchLimit,
+  });
+  let deletedGuestAccountCount = 0;
+  let orphanedArtifactCount = 0;
+  for (const { id } of guests) {
+    const result = await deleteAccountData(prisma, id, objectStore, unpaidGuestWhere(now));
+    deletedGuestAccountCount += result.deleted ? 1 : 0;
+    orphanedArtifactCount += result.orphanedArtifactCount;
+  }
+  return { deletedGuestAccountCount, orphanedArtifactCount };
+}
+
 export interface RetentionSweepResult {
   readonly deletedScanCount: number;
   readonly orphanedArtifactCount: number;
@@ -336,6 +411,8 @@ export interface RetentionSweepResult {
   readonly expiredCrawlPageCount: number;
   /** Spend-log rows that outlived their scan and stopped counting. */
   readonly deletedActionPlanAttemptCount: number;
+  /** Guest accounts that bought nothing and never proved their address. */
+  readonly deletedGuestAccountCount: number;
 }
 
 /**
@@ -359,15 +436,19 @@ export async function runRetentionSweep(
   // checkpoint never existed.
   const expiredCrawlPageCount = await sweepExpiredCrawlEvidence(prisma, now);
   const deletedActionPlanAttemptCount = await purgeDetachedActionPlanAttempts(prisma, now);
+  // Last: it erases whole accounts, one transaction each, and a failure here
+  // must not hold back the cheaper rules above.
+  const guests = await purgeUnpaidGuests(prisma, now, objectStore);
   return {
     deletedScanCount: scans.deletedScanCount,
-    orphanedArtifactCount: scans.orphanedArtifactCount,
+    orphanedArtifactCount: scans.orphanedArtifactCount + guests.orphanedArtifactCount,
     deletedWebhookEventCount,
     expiredCheckoutSessionCount,
     clearedOpenAiOpprefCount,
     expiredCheckpointCount,
     expiredCrawlPageCount,
     deletedActionPlanAttemptCount,
+    deletedGuestAccountCount: guests.deletedGuestAccountCount,
   };
 }
 
@@ -535,6 +616,8 @@ export async function deletePurchaseRows(
 }
 
 export interface AccountDeletionResult {
+  /** False when the account was already gone, or no longer matched `onlyIf`. */
+  readonly deleted: boolean;
   /** Objects that could not be deleted after their DB rows were removed. */
   readonly orphanedArtifactCount: number;
 }
@@ -547,11 +630,15 @@ export interface AccountDeletionResult {
  * report belonging to an account that still exists. S3 DELETE is idempotent;
  * callers receive the count of cleanup failures so production can emit an
  * operational signal without exposing private object keys to the client.
+ *
+ * `onlyIf` is for deletions the customer did not ask for: it is re-checked with
+ * the account row locked, and an account that no longer matches is left whole.
  */
 export async function deleteAccountData(
   prisma: PrismaClient,
   accountId: string,
   objectStore: PrivateObjectStore | null = createConfiguredObjectStore(),
+  onlyIf?: Prisma.AccountWhereInput,
 ): Promise<AccountDeletionResult> {
   const artifacts = await prisma.exportArtifact.findMany({
     where: { accountId },
@@ -559,11 +646,18 @@ export async function deleteAccountData(
   });
   const deleted = await prisma.$transaction(
     async (tx) => {
-      const account = await tx.account.findUnique({
-        where: { id: accountId },
-        select: { id: true },
-      });
-      if (account === null) return false;
+      // FOR UPDATE: proving the address locks this row too
+      // (auth/email-tokens.ts), and a new purchase must wait on it to reference
+      // the account, so neither can land between the check and the delete.
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Account" WHERE "id" = ${accountId} FOR UPDATE`;
+      if (locked.length === 0) return false;
+      if (
+        onlyIf !== undefined &&
+        (await tx.account.count({ where: { AND: [{ id: accountId }, onlyIf] } })) === 0
+      ) {
+        return false;
+      }
 
       await tx.accountDeletionAudit.upsert({
         where: { accountIdHash: accountDeletionHash(accountId) },
@@ -634,9 +728,10 @@ export async function deleteAccountData(
   );
 
   if (!deleted) {
-    return { orphanedArtifactCount: 0 };
+    return { deleted: false, orphanedArtifactCount: 0 };
   }
   return {
+    deleted: true,
     orphanedArtifactCount: await removeStoredObjects(
       objectStore,
       artifacts.map(({ objectKey }) => objectKey),
