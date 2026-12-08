@@ -198,9 +198,11 @@ describe('Google login HTTP lifecycle', () => {
 
   it('rejects existing password-account email without linking or signing in', async () => {
     const f = fixture();
-    f.account.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: 'password-account' });
+    f.account.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 'password-account',
+      passwordHash: 'bcrypt-hash',
+      googleSubject: null,
+    });
     const attempt = await f.start();
     const result = await request(f.app)
       .get('/auth/google/callback')

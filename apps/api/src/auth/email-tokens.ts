@@ -4,6 +4,9 @@ import type { PrismaClient } from '@prisma/client';
 export const EMAIL_TOKEN_TTL_MS = {
   verification: 24 * 60 * 60 * 1000,
   password_reset: 60 * 60 * 1000,
+  // A mailed sign-in link opens the account outright, so it lives no longer
+  // than a reset link does.
+  sign_in: 60 * 60 * 1000,
 } as const;
 export const EMAIL_TOKEN_MAX_ATTEMPTS = 5;
 
@@ -56,6 +59,64 @@ export async function resetPasswordAndRevokeTokens(
     await tx.emailToken.deleteMany({
       where: { accountId, kind: 'password_reset', usedAt: null },
     });
+  });
+}
+
+/**
+ * Records that the account's owner has just proven the address (a mailed link
+ * or Google), under the same account lock issuance uses. The first proof also
+ * ends every session opened before it: a guest account takes an email on trust,
+ * so until now anyone could have typed this address, and whoever did must not
+ * keep a session in the owner's account. Later proofs end nothing.
+ */
+export async function recordEmailProof(
+  prisma: PrismaClient,
+  accountId: string,
+  now: Date,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<{ emailVerifiedAt: Date | null }[]>`
+      SELECT "emailVerifiedAt" FROM "Account" WHERE "id" = ${accountId} FOR UPDATE`;
+    if (locked === undefined || locked.emailVerifiedAt !== null) return;
+    await tx.account.update({ where: { id: accountId }, data: { emailVerifiedAt: now } });
+    await tx.session.deleteMany({ where: { accountId } });
+  });
+}
+
+/**
+ * Attaches a Google identity to a guest account: one with neither a password
+ * nor a Google identity of its own. Google has proven the address, so this is
+ * the same first proof as a mailed link and ends the guest's earlier sessions
+ * when the address was not yet verified. Checked again under the account lock,
+ * so a password set a moment ago is never bypassed. False when the account is
+ * not (or is no longer) a guest.
+ */
+export async function linkGoogleToGuest(
+  prisma: PrismaClient,
+  accountId: string,
+  googleSubject: string,
+  now: Date,
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<
+      {
+        passwordHash: string | null;
+        googleSubject: string | null;
+        emailVerifiedAt: Date | null;
+      }[]
+    >`
+      SELECT "passwordHash", "googleSubject", "emailVerifiedAt"
+      FROM "Account" WHERE "id" = ${accountId} FOR UPDATE`;
+    if (locked === undefined || locked.passwordHash !== null || locked.googleSubject !== null) {
+      return false;
+    }
+    const isFirstProof = locked.emailVerifiedAt === null;
+    await tx.account.update({
+      where: { id: accountId },
+      data: { googleSubject, ...(isFirstProof ? { emailVerifiedAt: now } : {}) },
+    });
+    if (isFirstProof) await tx.session.deleteMany({ where: { accountId } });
+    return true;
   });
 }
 

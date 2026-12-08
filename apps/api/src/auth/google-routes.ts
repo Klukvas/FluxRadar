@@ -8,6 +8,7 @@ import { ApiError } from '../http/errors.ts';
 import { sendOk } from '../http/envelope.ts';
 import { parseInput } from '../http/validate.ts';
 import { isUniqueViolation } from '../billing/prisma-errors.ts';
+import { linkGoogleToGuest } from './email-tokens.ts';
 import { RequestRateLimiter } from './rate-limit.ts';
 import type { AuthRouterDeps } from './routes.ts';
 import {
@@ -167,21 +168,32 @@ export function googleAuthRouter(deps: GoogleRouterDeps, attachSession: AttachSe
         }
         accountId = known.id;
       } else {
-        // Email is never sufficient to attach a new identity to an existing account.
+        // Email alone never attaches a Google identity to an account that has
+        // its own way in. The one exception is a guest account (no password,
+        // no Google): it took the address on trust, Google has now proven it,
+        // and the guest's earlier sessions end with that first proof.
         const existing = await deps.prisma.account.findUnique({ where: { email: identity.email } });
         if (existing !== null) {
-          fail('email_exists');
-          return;
+          const isGuest = existing.passwordHash === null && existing.googleSubject === null;
+          if (
+            !isGuest ||
+            !(await linkGoogleToGuest(deps.prisma, existing.id, identity.subject, deps.now()))
+          ) {
+            fail('email_exists');
+            return;
+          }
+          accountId = existing.id;
+        } else {
+          const account = await deps.prisma.account.create({
+            data: {
+              email: identity.email,
+              googleSubject: identity.subject,
+              passwordHash: null,
+              emailVerifiedAt: deps.now(),
+            },
+          });
+          accountId = account.id;
         }
-        const account = await deps.prisma.account.create({
-          data: {
-            email: identity.email,
-            googleSubject: identity.subject,
-            passwordHash: null,
-            emailVerifiedAt: deps.now(),
-          },
-        });
-        accountId = account.id;
       }
       await attachSession(res, accountId, attempt.rememberMe);
       res.redirect(303, `${config.frontendOrigin}/profiles?google_auth=success${languageQuery()}`);

@@ -128,12 +128,13 @@ fluxradar.net {
     #   - IPs are cut to their /24 (IPv4) or /48 (IPv6) network before a line
     #     is written. The DNS record is not proxied, so there are no trusted
     #     proxies and client_ip equals remote_ip; both are masked anyway.
-    #   - One-time secrets travel as query parameters: the mailed reset and
-    #     verification links (?reset_token=, ?verify_email=), the API call that
-    #     spends one (?token=), OAuth's callback (?code=, ?state=), and the
-    #     Creem return page, which the hosted checkout sends the buyer back to
-    #     with the checkout, order and customer ids and Creem's signature over
-    #     them (?checkout_id=, ?order_id=, ?signature=...). Those keys are
+    #   - One-time secrets travel as query parameters: the mailed reset,
+    #     verification and sign-in links (?reset_token=, ?verify_email=,
+    #     ?sign_in_token=), the API call that spends one (?token=), OAuth's
+    #     callback (?code=, ?state=), and the Creem return page, which the
+    #     hosted checkout sends the buyer back to with the checkout, order and
+    #     customer ids and Creem's signature over them (?checkout_id=,
+    #     ?order_id=, ?signature=...). Those keys are
     #     deleted from the URI. The Referer carries the whole same-origin URL
     #     and a redirect's Location can carry OAuth state, so both lose their
     #     query string entirely.
@@ -164,6 +165,7 @@ fluxradar.net {
             request>uri query {
                 delete reset_token
                 delete verify_email
+                delete sign_in_token
                 delete token
                 delete code
                 delete state

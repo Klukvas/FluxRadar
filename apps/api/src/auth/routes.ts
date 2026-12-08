@@ -34,11 +34,13 @@ import { SESSION_COOKIE_NAME, createSession, deleteSessionByToken } from './sess
 import {
   consumeEmailToken,
   issueEmailToken,
+  recordEmailProof,
   resetPasswordAndRevokeTokens,
 } from './email-tokens.ts';
 import { createMailer, type Mailer } from '../email/mailer.ts';
 import { renderVerificationEmail } from '../email/verification-email.ts';
 import { renderPasswordResetEmail } from '../email/password-reset-email.ts';
+import { renderSignInLinkEmail } from '../email/sign-in-link-email.ts';
 import type { PrivateObjectStore } from '../integrations/s3.ts';
 import type { ApiLogger } from '../http/logger.ts';
 
@@ -90,6 +92,7 @@ const sessionRegisterSchema = registerInputSchema.extend({
   rememberMe: z.boolean().default(false),
 });
 const guestAccountSchema = z.object({ email: z.email().max(254) });
+const emailTokenSchema = z.object({ token: z.string().min(20).max(200) });
 const resetConfirmSchema = z.object({
   token: z.string().min(20).max(200),
   password: registerInputSchema.shape.password,
@@ -125,6 +128,21 @@ async function deliverPasswordReset(
   const link = `${originFor(deps)}/?reset_token=${encodeURIComponent(token)}`;
   try {
     await mailer.send({ to: account.email, ...renderPasswordResetEmail(link) });
+  } catch {
+    // The request remains deliberately indistinguishable from an unknown email.
+  }
+}
+
+async function deliverSignInLink(
+  deps: AuthRouterDeps,
+  account: { readonly id: string; readonly email: string },
+  now: Date,
+): Promise<void> {
+  const mailer = deps.mailer ?? createMailer();
+  const token = await issueEmailToken(deps.prisma, account.id, 'sign_in', now);
+  const link = `${originFor(deps)}/?sign_in_token=${encodeURIComponent(token)}`;
+  try {
+    await mailer.send({ to: account.email, ...renderSignInLinkEmail(link) });
   } catch {
     // The request remains deliberately indistinguishable from an unknown email.
   }
@@ -325,6 +343,52 @@ export function authRouter(deps: AuthRouterDeps): Router {
     const passwordHash = await hashPassword(input.password);
     await resetPasswordAndRevokeTokens(prisma, consumed.accountId, passwordHash);
     sendOk(res, { status: 'reset' });
+  });
+
+  // Sign-in by a mailed link: the way back into a guest account, which has no
+  // password, and an alternative for every other account. The request answers
+  // the same whether or not the address has an account.
+  router.post('/auth/sign-in-link/request', async (req, res) => {
+    const input = parseInput(emailSchema, req.body);
+    const email = input.email.toLowerCase();
+    requestRateLimiter.assertAllowed(
+      `sign-in-link:${req.ip ?? 'unknown'}:${email}`,
+      EMAIL_ACTION_LIMIT,
+      EMAIL_ACTION_WINDOW_MS,
+    );
+    requestRateLimiter.assertAllowed(
+      `email-action:${req.ip ?? 'unknown'}`,
+      EMAIL_IP_ACTION_LIMIT,
+      EMAIL_ACTION_WINDOW_MS,
+    );
+    const account = await prisma.account.findUnique({ where: { email } });
+    if (account !== null) void deliverSignInLink(deps, account, deps.now()).catch(() => undefined);
+    sendOk(
+      res,
+      { status: 'accepted', message: 'If the account exists, an email will be sent.' },
+      { status: 202 },
+    );
+  });
+
+  // A POST from the page the link opens, never the link itself: mail scanners
+  // fetch links before the recipient does, and a GET would spend the token.
+  router.post('/auth/sign-in-link/consume', async (req, res) => {
+    const input = parseInput(emailTokenSchema, req.body);
+    requestRateLimiter.assertAllowed(
+      `email-token:${req.ip ?? 'unknown'}`,
+      EMAIL_TOKEN_ACTION_LIMIT,
+      EMAIL_ACTION_WINDOW_MS,
+    );
+    const consumed = await consumeEmailToken(prisma, input.token, 'sign_in', deps.now());
+    if (consumed === null)
+      throw conflict('SIGN_IN_LINK_INVALID', 'sign-in link is invalid or expired');
+    // Before the new session, so ending the sessions opened before the first
+    // proof cannot end this one.
+    await recordEmailProof(prisma, consumed.accountId, deps.now());
+    const account = await prisma.account.findUnique({ where: { id: consumed.accountId } });
+    if (account === null) throw unauthorized('account no longer exists');
+    await attachSessionCookie(deps, res, account.id, true);
+    sendOk(res, accountDto(account, deps.internalFreeEmails));
   });
 
   router.post('/auth/logout', async (req, res) => {
