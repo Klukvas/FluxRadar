@@ -634,6 +634,40 @@ describe('CREEM-004 checkout HTTP surface', () => {
     expect(await db.prisma.checkoutSession.count({ where: { status: 'rejected' } })).toBe(2);
   });
 
+  // The public read a page shows before anyone has an account: the same plans
+  // and per-plan yes/no as checkout-config, and nothing about the deployment.
+  it('lists the plans and their availability to a visitor with no session', async () => {
+    const app = buildApp();
+    const prices = await request(app).get('/billing/prices');
+
+    expect(prices.status).toBe(200);
+    expect(prices.body.data).toEqual({
+      plans: [
+        { plan: 'Basic', priceUsd: 39, currency: 'USD', available: true },
+        { plan: 'Complete', priceUsd: 87, currency: 'USD', available: true },
+      ],
+    });
+    expect(prices.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(prices.body)).not.toContain('prod_basic');
+    expect(JSON.stringify(prices.body)).not.toContain('creem-api-key-value');
+  });
+
+  it('marks every plan unavailable when checkout is not configured or is misconfigured', async () => {
+    for (const creem of [
+      { state: 'not_configured' } as const,
+      readCreemConfig({ CREEM_MODE: 'live', CREEM_API_KEY: 'super-secret-value' }),
+    ]) {
+      const prices = await request(buildApp({ creem })).get('/billing/prices');
+      expect(prices.status).toBe(200);
+      expect(prices.body.data.plans).toEqual([
+        { plan: 'Basic', priceUsd: 39, currency: 'USD', available: false },
+        { plan: 'Complete', priceUsd: 87, currency: 'USD', available: false },
+      ]);
+      expect(JSON.stringify(prices.body)).not.toContain('CREEM_');
+      expect(JSON.stringify(prices.body)).not.toContain('super-secret-value');
+    }
+  });
+
   // A deployment may still forward the retired Website Audit product id
   // (deploy.yml); the reader ignores it, so the catalogue does not grow.
   it('lists exactly Basic and Complete even where a retired product id is still set', async () => {
