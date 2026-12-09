@@ -6,9 +6,10 @@
 // from the browser beyond an id the session owner must already own — the binding
 // is written server-side and re-read from our database when the payment lands.
 //
-// The three checkout routes (/billing/checkout-config,
-// /billing/checkout-session, /webhooks/creem) are the browser's one checkout
-// surface; index.ts mounts this router unconditionally.
+// The checkout routes (/billing/checkout-config, /billing/checkout-session,
+// /webhooks/creem) are the browser's one checkout surface, and /billing/prices
+// is the public read of the same plan list; index.ts mounts this router
+// unconditionally.
 
 import { Router } from 'express';
 import type { RequestHandler } from 'express';
@@ -58,7 +59,7 @@ import { isUniqueViolation } from '../billing/prisma-errors.ts';
 import type { FetchLike } from '../billing/fetch-like.ts';
 import { WEBHOOK_OUTCOMES } from '../billing/webhook-outcomes.ts';
 import { assertOptInProvidersAvailable } from '../billing/opt-in-consent.ts';
-import { PAID_PLANS, planPriceUsd, planUrlLimit } from '../billing/plans.ts';
+import { PAID_PLANS, planPriceUsd, planUrlLimit, type PaidPlan } from '../billing/plans.ts';
 import { sendOk } from '../http/envelope.ts';
 import { ApiError, conflict, validationError } from '../http/errors.ts';
 import { requiredParam } from '../http/params.ts';
@@ -185,18 +186,17 @@ export function creemRouter(deps: CreemRouterDeps): Router {
       // once no old tab can still be open.
       checkoutFlow: 'redirect',
       popup: null,
-      // `available` per plan, because a product can exist at the provider for
-      // one plan and not another. A plan without one is still listed with its
-      // price and marked unavailable, so the UI can say it cannot be bought here
-      // rather than silently dropping a product the catalogue advertises.
-      plans: PAID_PLANS.map((plan) => ({
-        plan,
-        priceUsd: planPriceUsd(plan),
-        currency: 'USD',
-        available: config !== null && isCreemPlanPurchasable(config, plan),
-      })),
+      plans: planOffers(deps.creem),
       optInAiProviders,
     });
+  });
+
+  // The same plan list for a visitor with no account yet, so a public page can
+  // say what Basic costs and whether it can be bought before it asks for an
+  // email. Only what the catalogue already advertises plus one yes/no per plan:
+  // no mode, no reason and no AI recipients — those wait for a session.
+  router.get('/billing/prices', (_req, res) => {
+    sendOk(res, { plans: planOffers(deps.creem) });
   });
 
   router.post('/billing/checkout-session', auth, async (req, res) => {
@@ -435,6 +435,30 @@ export function creemWebhookHandler(deps: CreemWebhookDeps): RequestHandler {
       deps.reportPaidOrder?.(purchaseId);
     }
   };
+}
+
+export interface PlanOffer {
+  readonly plan: PaidPlan;
+  readonly priceUsd: number;
+  readonly currency: 'USD';
+  readonly available: boolean;
+}
+
+/**
+ * Every paid plan with its catalogue price and whether this deployment can
+ * open a checkout for it. `available` is per plan because a product can exist
+ * at the provider for one plan and not another. A plan without one is still
+ * listed with its price and marked unavailable, so the UI can say it cannot be
+ * bought here rather than silently dropping a product the catalogue advertises.
+ */
+function planOffers(creem: CreemConfigResult): readonly PlanOffer[] {
+  const config = creem.state === 'configured' ? creem.config : null;
+  return PAID_PLANS.map((plan) => ({
+    plan,
+    priceUsd: planPriceUsd(plan),
+    currency: 'USD',
+    available: config !== null && isCreemPlanPurchasable(config, plan),
+  }));
 }
 
 /**
