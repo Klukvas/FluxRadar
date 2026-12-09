@@ -472,6 +472,11 @@ function UkrainianPrivacy(): JSX.Element {
           <li>Оформлення звітів зберігається, доки ви його не видалите або не видалите акаунт.</li>
           <li>Free і Basic reports — 30 днів від створення scan; Complete reports — 365 днів.</li>
           <li>
+            Акаунт, створений лише за email для купівлі звіту, видаляється з усім вмістом через 14
+            днів, якщо з нього нічого не купили й адресу так і не підтвердили посиланням для входу
+            чи через Google.
+          </li>
+          <li>
             Профілі, конфігурації й інтеграції зберігаються до видалення користувачем або акаунта,
             якщо коротший строк не встановлено для конкретного report artifact.
           </li>
@@ -901,6 +906,11 @@ function EnglishPrivacy(): JSX.Element {
         <ul>
           <li>Report branding is kept until you delete it or delete the account.</li>
           <li>Free and Basic reports: 30 days from scan creation; Complete reports: 365 days.</li>
+          <li>
+            An account created from an email alone, to buy a report, is deleted with everything in
+            it after 14 days if nothing was bought with it and the address was never confirmed by a
+            sign-in link or Google.
+          </li>
           <li>
             Profiles, configurations and integrations remain until deleted by the user or with the
             account, unless a shorter period applies to a particular report artifact.
