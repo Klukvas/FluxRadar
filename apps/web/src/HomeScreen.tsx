@@ -1,16 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button, CreatedByFluxLab, MenuBar } from './components';
 import type { Account } from './api';
 import { AuthScreen } from './AuthScreen';
 import { publicPagePath } from './public-page-routing';
 import { ExampleReport } from './ExampleReport';
+import { ExpressBasicDialog } from './ExpressBasicDialog';
 import { trackFreeCheckRequested } from './funnel-analytics';
 import { HomeHero } from './HomeHero';
 import { copy, type Language } from './i18n';
 import { PricingCards, PricingExplainer, type ChosenPlan } from './Pricing';
 import './styles/home-plain-language.css';
 import { siteChromeCopy } from './site-chrome-copy';
+import { useFormDialog } from './use-form-dialog';
 
 /**
  * The public landing page: the hero, the example report, the pricing block
@@ -47,8 +49,27 @@ export function HomeScreen(props: {
   onAuthError: (value: string | null) => void;
   onAuthed: (account: Account) => Promise<void>;
   onCloseAuth: () => void;
+  /**
+   * A visitor's Basic card opens the Basic dialog instead of registration
+   * (ExpressBasicDialog). Both are given only for a visitor: the account it
+   * creates for them, and the sign-in dialog for an email that has one.
+   */
+  onGuestAccount?: (account: Account) => void;
+  onSignInForPlan?: (site: string | null, plan: ChosenPlan) => void;
 }) {
   const authDialogRef = useRef<HTMLDivElement>(null);
+  // Whether the Basic dialog is open. Local to the page: it has no address and
+  // does not outlive a reload, and once it has made an account it stays open
+  // while the page turns into the signed-in one under it.
+  const [expressBasicOpen, setExpressBasicOpen] = useState(false);
+  const { onGuestAccount, onSignInForPlan } = props;
+  const choosePlan = (plan: ChosenPlan): void => {
+    if (plan === 'Basic' && !props.signedIn && onGuestAccount !== undefined) {
+      setExpressBasicOpen(true);
+      return;
+    }
+    props.onChoosePlan(plan);
+  };
   const t = copy[props.language];
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
   const entrySection = props.scrollTo ?? null;
@@ -60,38 +81,7 @@ export function HomeScreen(props: {
       window.history.replaceState(null, '', publicPagePath('home', props.language));
     document.getElementById(entrySection)?.scrollIntoView({ block: 'start' });
   }, [entrySection]);
-  useEffect(() => {
-    if (!props.authOpen) return undefined;
-    const previousOverflow = document.body.style.overflow;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') props.onCloseAuth();
-      if (event.key !== 'Tab') return;
-      const focusable = authDialogRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), a[href], select:not([disabled])',
-      );
-      if (!focusable || focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
-    };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKeyDown);
-    window.requestAnimationFrame(() =>
-      authDialogRef.current?.querySelector<HTMLElement>('input, button')?.focus(),
-    );
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-      previousFocus?.focus();
-    };
-  }, [props.authOpen, props.onCloseAuth]);
+  useFormDialog(authDialogRef, props.authOpen, props.onCloseAuth);
   return (
     <div className="app-shell home-shell">
       <MenuBar
@@ -220,7 +210,7 @@ export function HomeScreen(props: {
               and three cards cannot answer it — they can only be chosen from
               once it is answered. */}
           <PricingExplainer language={props.language} />
-          <PricingCards language={props.language} onChoose={props.onChoosePlan} />
+          <PricingCards language={props.language} onChoose={choosePlan} />
         </section>
 
         <section className="home__last-call" aria-labelledby="last-call-title">
@@ -287,6 +277,23 @@ export function HomeScreen(props: {
             />
           </div>
         </div>
+      ) : null}
+      {/* Not tied to `onGuestAccount`: the account the dialog makes turns this
+          into the signed-in page, which has none, and the dialog must stay. */}
+      {expressBasicOpen ? (
+        <ExpressBasicDialog
+          language={props.language}
+          onClose={() => setExpressBasicOpen(false)}
+          onAccount={(account) => onGuestAccount?.(account)}
+          onSignIn={(site) => {
+            setExpressBasicOpen(false);
+            onSignInForPlan?.(site, 'Basic');
+          }}
+          onCreateAccount={() => {
+            setExpressBasicOpen(false);
+            props.onChoosePlan('Basic');
+          }}
+        />
       ) : null}
     </div>
   );
