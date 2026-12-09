@@ -134,4 +134,93 @@ test.describe('critical customer journeys', () => {
     ).toBeVisible();
     expect(sessionReads).toBeGreaterThanOrEqual(2);
   });
+  // The ad's promise, "a report from $39, no subscription": a visitor buys Basic
+  // from the pricing cards with a site and an email, and no registration form.
+  test('a visitor buys Basic with a site and an email, without registering', async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    const profile = {
+      id: 'profile-e2e',
+      name: 'shop.example.com',
+      domain: 'https://shop.example.com',
+    };
+    const checkoutUrl = 'https://checkout.creem.example/ch_e2e';
+    const writes: string[] = [];
+    await isolate(page, new URL(baseURL ?? '').origin, async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() !== 'GET') writes.push(`${request.method()} ${path}`);
+      if (path === '/auth/me') return failure(route, 401, 'session required');
+      if (path === '/billing/prices')
+        return response(route, {
+          plans: [
+            { plan: 'Basic', priceUsd: 39, currency: 'USD', available: true },
+            { plan: 'Complete', priceUsd: 87, currency: 'USD', available: true },
+          ],
+        });
+      if (path === '/auth/guest')
+        return response(
+          route,
+          { accountId: 'guest-e2e', email: EMAIL, emailVerified: false, internalFreeAccess: false },
+          201,
+        );
+      if (path === '/profiles/resolve') return response(route, { profile, created: true }, 201);
+      if (path.endsWith('/reachability'))
+        return response(route, {
+          state: 'reachable',
+          checkedAt: new Date().toISOString(),
+          canPurchase: true,
+        });
+      if (path === '/profiles/suggestions')
+        return response(route, { offerings: 'Handmade ceramic mugs for cafes' });
+      if (path === `/profiles/${profile.id}`)
+        return response(route, { ...profile, scanConfigVersion: 1 });
+      if (path === '/billing/checkout-session')
+        return response(
+          route,
+          {
+            reference: 'frcs_e2e',
+            sessionId: 'ch_e2e',
+            checkoutUrl,
+            plan: 'Basic',
+            amount: 3900,
+            currency: 'USD',
+            mode: 'test',
+            expiresAt: null,
+          },
+          201,
+        );
+      return response(route, null);
+    });
+
+    await page.goto('/');
+    await dismissCookies(page);
+    await page.getByRole('button', { name: 'Start with Basic' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Basic report' });
+    await expect(
+      dialog.getByText('$39 for one report on one site. No subscription.'),
+    ).toBeVisible();
+    await dialog.getByLabel('Your website').fill('shop.example.com');
+    await dialog.getByLabel('Email for the report').fill(EMAIL);
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(dialog.getByRole('textbox', { name: /What does your business do/ })).toHaveValue(
+      'Handmade ceramic mugs for cafes',
+    );
+    const pay = dialog.getByRole('button', { name: 'Pay $39 and start' });
+    await expect(pay).toBeEnabled();
+    await page.screenshot({ path: testInfo.outputPath('express-basic-confirm.png') });
+    const leaving = page.waitForRequest(checkoutUrl);
+    await pay.click();
+    await leaving;
+    expect(writes).toEqual([
+      'POST /auth/guest',
+      'POST /profiles/resolve',
+      'POST /profiles/profile-e2e/reachability',
+      'POST /profiles/suggestions',
+      'PATCH /profiles/profile-e2e',
+      'POST /billing/checkout-session',
+    ]);
+  });
 });

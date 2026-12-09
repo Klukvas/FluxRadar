@@ -14,8 +14,17 @@ export function HomeRoute({ app }: { readonly app: AppModel }) {
 }
 
 /** Every call to action a visitor has opens the sign-in dialog over the page. */
-function visitorHandlers({ navigate, setAuthMode, setEmailAction, setError, setIntent }: AppModel) {
+function visitorHandlers(app: AppModel) {
+  const { navigate, setAccount, setAuthMode, setEmailAction, setError, setIntent } = app;
   return {
+    // The Basic dialog made a guest account: the page is now the signed-in one.
+    onGuestAccount: (account: Account) => setAccount(account),
+    onSignInForPlan: (site: string | null, plan: ChosenPlan) => {
+      setError(null);
+      setIntent({ site, plan });
+      setAuthMode('login');
+      navigate('auth');
+    },
     onStart: () => {
       // A new owner starting a free check needs an account first, so the
       // "run a free homepage check" CTA opens registration (not sign in).
@@ -79,6 +88,8 @@ function visitorHome(app: AppModel) {
       onAuthError={setError}
       onAuthed={onAuthed}
       onCloseAuth={handlers.onCloseAuth}
+      onGuestAccount={handlers.onGuestAccount}
+      onSignInForPlan={handlers.onSignInForPlan}
     />
   );
 }

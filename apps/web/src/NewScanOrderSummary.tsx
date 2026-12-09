@@ -1,4 +1,3 @@
-import type { CheckoutConfig } from './api';
 import { Button, FieldRow } from './components';
 import { FreeAiSummary } from './FreeAiSummary';
 import { formatCount } from './format-count';
@@ -19,13 +18,6 @@ import { PLAN_PRICE } from './tariff-prices';
  * yet, the note closes on the policies instead of naming a merchant nothing
  * has confirmed.
  */
-function purchaseTermsMerchant(
-  t: (typeof copy)[Language],
-  config: CheckoutConfig | null,
-): string | null {
-  return config === null ? null : t.newScan.purchaseTermsMerchant;
-}
-
 /** "all, up to 5,000", "up to 200" or "homepage only", in the reader's language. */
 function pagesValue(plan: Plan, maxPages: string, language: Language): string {
   const c = newScanCopy[language].summary;
@@ -97,7 +89,11 @@ export function OrderSummary(props: {
         {showsPurchaseTerms ? (
           <>
             <p className="muted order-summary__note">{c.summary.noSubscription}</p>
-            <PurchaseTerms form={props.form} language={props.language} />
+            <PurchaseTerms
+              plan={props.form.plan}
+              language={props.language}
+              merchantKnown={props.form.checkoutConfig !== null}
+            />
           </>
         ) : null}
       </div>
@@ -157,10 +153,15 @@ function LaunchActions(props: { form: NewScanForm; language: Language }) {
 }
 
 /** The terms the buyer accepts by pressing the button, and who takes the money. */
-function PurchaseTerms(props: { form: NewScanForm; language: Language }) {
+export function PurchaseTerms(props: {
+  plan: NewScanForm['plan'];
+  language: Language;
+  /** Whether the provider that takes the money is known yet, so the note can name it. */
+  merchantKnown: boolean;
+}) {
   const t = copy[props.language];
-  const { checkoutConfig, plan } = props.form;
-  const merchant = purchaseTermsMerchant(t, checkoutConfig);
+  const { plan } = props;
+  const merchant = props.merchantKnown ? t.newScan.purchaseTermsMerchant : null;
   return (
     <p className="muted checkout-legal-note" role="note" aria-label={t.newScan.purchaseTermsLabel}>
       {t.newScan.purchaseTermsPrefix(plan)}{' '}

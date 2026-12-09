@@ -218,7 +218,7 @@ export function PlanStep(props: {
 }
 
 /** The paid-audit notices: who is involved, and a link to the full text. */
-function TermsNotice(props: {
+export function TermsNotice(props: {
   eyebrow: string;
   mode: string;
   note: string;
