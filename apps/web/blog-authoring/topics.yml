@@ -108,7 +108,10 @@ topics:
     related: [/knowledge-base/redyrekty-ta-404, /blog/uk/mihratsiia-saitu-bez-vtrat]
 
   - id: javascript-rendered-sites
-    status: todo
+    status: done
+    published: 2026-12-10
+    uk_slug: sait-na-javascript
+    en_slug: javascript-sites-crawlers
     title_uk: Сайт на JavaScript — що бачать пошукові та AI-краулери
     title_en: JavaScript-rendered sites — what search and AI crawlers see
     angle: >-
@@ -118,7 +121,10 @@ topics:
     related: [/blog/uk/fluxradar-html-bez-javascript, /knowledge-base/javascript-audyt]
 
   - id: sitemap-hygiene
-    status: todo
+    status: done
+    published: 2026-12-10
+    uk_slug: shcho-maie-buty-v-sitemap
+    en_slug: what-belongs-in-sitemap
     title_uk: Що має бути в sitemap, а чого там бути не повинно
     title_en: What belongs in a sitemap and what does not
     angle: >-
