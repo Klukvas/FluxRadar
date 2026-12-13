@@ -22,6 +22,7 @@ import {
   type RevenueLine,
   type StatusCount,
 } from './admin-stats';
+import { AdminProspectScan } from './AdminProspectScan';
 import { AccountsSection } from './AdminAccounts';
 import { DailyCharts } from './AdminDailyChart';
 import { RetryPanel } from './AdminRetryPanel';
@@ -126,6 +127,7 @@ export function AdminStatsScreen() {
         {hasLoaded ? <AccountsSection /> : null}
         {state.kind === 'ready' ? <TestModeNote stats={state.stats} /> : null}
       </Window>
+      {hasLoaded ? <AdminProspectScan /> : null}
     </div>
   );
 }

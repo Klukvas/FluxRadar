@@ -19,26 +19,33 @@ export interface AdminAccessDeps {
 }
 
 /**
- * Whether the session belongs to a listed admin whose address is confirmed.
+ * The confirmed admin account that owns this session, when there is one.
  *
  * The confirmation matters because the list names addresses, not accounts: if
  * the owner's address were ever free to register — never signed up, or the
  * account deleted — whoever registered it first would otherwise hold the key
  * without being able to read a single email sent to it.
  */
-export async function isAdminRequest(deps: AdminAccessDeps, req: Request): Promise<boolean> {
-  if (deps.adminEmails.size === 0) return false;
+export async function adminAccountId(deps: AdminAccessDeps, req: Request): Promise<string | null> {
+  if (deps.adminEmails.size === 0) return null;
   const token = readCookie(req.headers.cookie, SESSION_COOKIE_NAME);
-  if (token === null) return false;
+  if (token === null) return null;
   const accountId = await findSessionAccountId(deps.prisma, token, deps.now());
-  if (accountId === null) return false;
+  if (accountId === null) return null;
   const account = await deps.prisma.account.findUnique({
     where: { id: accountId },
     select: { email: true, emailVerifiedAt: true },
   });
-  return (
-    account !== null &&
-    account.emailVerifiedAt !== null &&
-    isAdminEmail(account.email, deps.adminEmails)
-  );
+  if (
+    account === null ||
+    account.emailVerifiedAt === null ||
+    !isAdminEmail(account.email, deps.adminEmails)
+  )
+    return null;
+  return accountId;
+}
+
+/** Whether this session belongs to a confirmed, allowlisted admin. */
+export async function isAdminRequest(deps: AdminAccessDeps, req: Request): Promise<boolean> {
+  return (await adminAccountId(deps, req)) !== null;
 }
