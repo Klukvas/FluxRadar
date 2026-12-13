@@ -1,6 +1,9 @@
 // Shared metadata for prerendered public documents and client navigation.
 import { PUBLIC_LOCALES, publicPagePath, type PublicPageId } from './public-page-routing';
 export { PUBLIC_PAGE_PATHS, type PublicPageId } from './public-page-routing';
+import { TARIFF_PRICES_USD } from './tariff-prices';
+import { geoAuditCopy } from './geo-audit-copy';
+import { pricingPageCopy } from './pricing-page-copy';
 import { copy, type Language } from './i18n';
 
 export const SITE_ORIGIN = 'https://fluxradar.net';
@@ -89,6 +92,24 @@ export function pageMetadata(page: SeoPageId, language: Language): PageMetadata 
 export function pageStructuredData(page: SeoPageId, language: Language): object | null {
   if (page === 'faq') return faqPageStructuredData(language);
   if (page === 'home') return homeStructuredData(language);
+  if (page === 'pricing' || page === 'geoAudit') {
+    const plans = ['Basic', 'Complete'] as const;
+    const url = publicPageUrl(page, language);
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Service',
+      name: page === 'pricing' ? pricingPageCopy[language].title : geoAuditCopy[language].link,
+      provider: { '@id': SITE_ORIGIN + '/#organization' },
+      url,
+      offers: plans.map((name) => ({
+        '@type': 'Offer',
+        name,
+        price: TARIFF_PRICES_USD[name],
+        priceCurrency: 'USD',
+        url,
+      })),
+    };
+  }
   return null;
 }
 

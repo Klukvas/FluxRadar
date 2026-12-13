@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { publicPageRoute } from './public-page-routing';
+import { PUBLIC_LOCALES, publicPagePath, publicPageRoute } from './public-page-routing';
 import {
   bodyLinks,
   cleanPath,
@@ -89,6 +89,21 @@ function relatedReadingLinks(page: PublicDocument): readonly string[] {
 describe('internal links between blog and knowledge-base pages', () => {
   const pages = sitemapDocuments();
   const contentPages = pages.filter((page) => /^\/(blog|knowledge-base)(\/|$)/.test(page.path));
+
+  it('links to pricing and the GEO audit from at least three other pages in each locale', () => {
+    const inbound = inboundSources(
+      pages.map((page) => ({
+        ...page,
+        html: page.html.replace(/<noscript>[\s\S]*?<\/noscript>/g, ''),
+      })),
+    );
+    for (const language of PUBLIC_LOCALES) {
+      for (const page of ['pricing', 'geoAudit'] as const) {
+        const path = publicPagePath(page, language);
+        expect(inbound.get(path)?.size ?? 0, path).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
 
   it('covers every blog and knowledge-base page in the sitemap', () => {
     expect(contentPages.map((page) => page.path)).toEqual(

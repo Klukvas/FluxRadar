@@ -2,6 +2,8 @@ import { renderToString } from 'react-dom/server';
 
 import { App } from './App';
 import { initialPublicRoute } from './app-routes';
+import { pricingPageCopy } from './pricing-page-copy';
+import { geoAuditCopy } from './geo-audit-copy';
 import type { Language } from './i18n';
 import {
   PUBLIC_LOCALES,
@@ -25,7 +27,9 @@ const NO_SCRIPT_COPY: Readonly<
     {
       readonly notice: string;
       readonly navigation: string;
-      readonly pages: Readonly<Record<'home' | 'checks' | 'exampleReport' | 'faq' | 'bot', string>>;
+      readonly pages: Readonly<
+        Record<'home' | 'checks' | 'exampleReport' | 'faq' | 'bot' | 'pricing' | 'geoAudit', string>
+      >;
       readonly knowledgeBase: string;
     }
   >
@@ -36,6 +40,8 @@ const NO_SCRIPT_COPY: Readonly<
     navigation: 'Site navigation',
     pages: {
       home: 'Home',
+      pricing: pricingPageCopy.en.link,
+      geoAudit: geoAuditCopy.en.link,
       checks: 'Audit coverage',
       exampleReport: 'Example report',
       faq: 'FAQ',
@@ -48,6 +54,8 @@ const NO_SCRIPT_COPY: Readonly<
     navigation: 'Навігація сайтом',
     pages: {
       home: 'Головна',
+      pricing: pricingPageCopy.uk.link,
+      geoAudit: geoAuditCopy.uk.link,
       checks: 'Перелік перевірок',
       exampleReport: 'Приклад звіту',
       faq: 'Питання й відповіді',
@@ -61,6 +69,8 @@ const NO_SCRIPT_COPY: Readonly<
     navigation: 'Навигация по сайту',
     pages: {
       home: 'Главная',
+      pricing: pricingPageCopy.ru.link,
+      geoAudit: geoAuditCopy.ru.link,
       checks: 'Перечень проверок',
       exampleReport: 'Пример отчёта',
       faq: 'Вопросы и ответы',
@@ -72,7 +82,7 @@ const NO_SCRIPT_COPY: Readonly<
 
 function noScriptNavigation(language: Language): string {
   const text = NO_SCRIPT_COPY[language];
-  const links = (['home', 'checks', 'exampleReport', 'faq', 'bot'] as const)
+  const links = (['home', 'checks', 'exampleReport', 'faq', 'bot', 'pricing', 'geoAudit'] as const)
     .map((id) => `<a href="${publicPagePath(id, language)}">${text.pages[id]}</a>`)
     .join('');
   return `<noscript><p>${text.notice}</p><nav class="public-noscript-nav" aria-label="${text.navigation}">${links}<a href="/knowledge-base">${text.knowledgeBase}</a></nav></noscript>`;

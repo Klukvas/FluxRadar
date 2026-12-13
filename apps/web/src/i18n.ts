@@ -306,6 +306,16 @@ const BILINGUAL = {
         description:
           'What FluxRadarBot is, the address it crawls from, the user agent it sends, that it obeys robots.txt, and the Cloudflare rule to allow it through.',
       },
+      pricing: {
+        title: 'Pricing: one-time website audit, Basic and Complete | FluxRadar',
+        description:
+          'Compare Basic and Complete website audits. See the price, checks, crawl limits and report access included with each one-time purchase.',
+      },
+      geoAudit: {
+        title: 'AI visibility audit: does ChatGPT see your site? | FluxRadar',
+        description:
+          'See whether ChatGPT and Claude mention your brand or cite your site. Explore crawler access, page readiness and the evidence included in your audit.',
+      },
       exampleReport: {
         title: 'Example report — what you get, on a made-up salon site | FluxRadar',
         description:
@@ -2433,6 +2443,16 @@ const BILINGUAL = {
         description:
           'Які cookies і browser storage використовує FluxRadar, навіщо вони потрібні, скільки зберігаються та як ними керувати.',
       },
+      pricing: {
+        title: 'Ціни на аудит сайту: Basic і Complete | FluxRadar',
+        description:
+          'Порівняйте вартість разового аудиту сайту в тарифах Basic і Complete. Дізнайтеся, які перевірки входять у ціну і скільки часу доступний звіт.',
+      },
+      geoAudit: {
+        title: 'GEO-аудит сайту: чи бачить ChatGPT ваш сайт | FluxRadar',
+        description:
+          'Дізнайтеся, чи згадують ChatGPT і Claude вашу компанію, які джерела наводять і чи можуть пошукові роботи прочитати сторінки сайту.',
+      },
       exampleReport: {
         title: 'Приклад звіту: що ви отримаєте від аудиту | FluxRadar',
         description:
@@ -2813,7 +2833,7 @@ const BILINGUAL = {
       startInWorkspace:
         'Купити звіт можна після входу: оберіть свій сайт і пакет, і щойно пройде оплата, перевірка почнеться.',
       freeNote:
-        'Є також безкоштовна перевірка головної сторінки: шість перевірок — назва, яку показує Google, опис сторінки, підзаголовки, чи дозволено Google показувати сторінку, превʼю посилання для соцмереж і alt-текст зображень. Це швидка перевірка з оцінкою головної сторінки з 40; перевірено не все. Повний аудит перевіряє весь сайт і оцінює його за шкалою зі 100. Один раз на акаунт і один раз на сайт. Це перший погляд на формат звіту, а не окремий продукт.',
+        'Перед покупкою можна перевірити лише головну сторінку. Є шість перевірок: назва, яку показує Google, опис сторінки, підзаголовки, чи дозволено Google показувати сторінку, превʼю посилання для соцмереж і alt-текст зображень. Це швидка перевірка з оцінкою головної сторінки з 40; перевірено не все. Повний аудит перевіряє весь сайт і оцінює його за шкалою зі 100. Один раз на акаунт і один раз на сайт. Це перший погляд на формат звіту, а не окремий продукт.',
       coverageLink: 'Переглянути всі перевірки →',
       faqLink: 'Читати FAQ →',
       exampleLink: 'Подивитися готовий приклад звіту →',

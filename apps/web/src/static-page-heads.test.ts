@@ -120,6 +120,41 @@ describe('static page heads', () => {
     );
   });
 
+  it.each(['pricing', 'geo-audit'])(
+    'publishes reciprocal sitemap and head alternates for %s',
+    (slug) => {
+      const xml = readFileSync(resolve(WEB_ROOT, 'public/sitemap.xml'), 'utf8');
+      const sitemap = new DOMParser().parseFromString(xml, 'application/xml');
+      const entries = Array.from(sitemap.getElementsByTagName('url'));
+      const expected = {
+        en: `${SITE_ORIGIN}/${slug}`,
+        uk: `${SITE_ORIGIN}/uk/${slug}`,
+        ru: `${SITE_ORIGIN}/ru/${slug}`,
+        'x-default': `${SITE_ORIGIN}/${slug}`,
+      };
+      for (const language of LANGUAGES) {
+        const matches = entries.filter(
+          (entry) => entry.querySelector('loc')?.textContent === expected[language],
+        );
+        expect(matches).toHaveLength(1);
+        const links = Array.from(matches[0]!.getElementsByTagName('xhtml:link'));
+        expect(links).toHaveLength(4);
+        expect(links.every((link) => link.getAttribute('rel') === 'alternate')).toBe(true);
+        expect(
+          Object.fromEntries(
+            links.map((link) => [link.getAttribute('hreflang'), link.getAttribute('href')]),
+          ),
+        ).toEqual(expected);
+        const head = renderStaticPageHead(
+          TEMPLATE,
+          slug === 'pricing' ? 'pricing' : 'geoAudit',
+          language,
+        );
+        expect(alternatesOf(parse(head))).toEqual(expected);
+      }
+    },
+  );
+
   it.each(staticHeadPages())('declares the structured data of %s', (page) => {
     const document = parse(renderStaticPageHead(TEMPLATE, page));
     const own = pageStructuredData(page, 'en');
