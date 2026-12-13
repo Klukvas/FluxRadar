@@ -465,8 +465,8 @@ describe('public legal documents', () => {
   // live as long as we use Plausible, and `noFixedPeriod` keeps the old
   // 25-month promise from creeping back in either language.
   //
-  // Since 2 November 2026 the same measurement also counts three product steps
-  // (plausible.ts), so both documents have to name all three and say that a
+  // The cookieless measurement also counts seven product steps
+  // (plausible.ts), so both documents have to name all seven and say that a
   // counter carries no parameters. That sentence is the one a reader cannot
   // check from outside, so it is pinned in every language the documents have
   // and in both of them: three languages with different facts about one
@@ -495,9 +495,10 @@ describe('public legal documents', () => {
         noStorage: /не встановлює cookies/,
         optOut: /localStorage\.plausible_ignore=true/,
         eu: /зберігаються лише в ЄС/,
-        steps: /три кроки в продукті/,
+        steps: /сім кроків у продукті/,
         // Nominative in the Privacy Policy, accusative in the Cookie Policy.
-        counters: /завершен\S+ реєстраці\S+, запит безкоштовної перевірки та завершен\S+ покупк\S+/,
+        counters:
+          /завершен\S+ реєстраці\S+, запит безкоштовної перевірки, початок безкоштовної перевірки, перегляд повного або часткового безкоштовного звіту, натискання кнопки переходу на платний тариф, початок оформлення реальної покупки та завершен\S+ реальн\S+ покупк\S+/,
         visitDetails: /з тими самими деталями відвідування, що й перегляд сторінки/,
         noParameters:
           /Параметрів немає жодних: ні тарифу, ні ціни, ні того, чи ви увійшли в акаунт/,
@@ -519,8 +520,9 @@ describe('public legal documents', () => {
         eu: /processed and stored in the EU only/,
         // Opens the sentence in the Privacy Policy, mid-sentence in the Cookie
         // Policy, so the leading letter may be either case.
-        steps: /[Tt]hree product steps/,
-        counters: /a completed registration, a free check requested, and a completed purchase/,
+        steps: /[Ss]even product steps/,
+        counters:
+          /a completed registration, a request for a free check, the start of a free check, a view of a completed or partial free report, a click on an upgrade button, the start of a live checkout, and a completed live purchase/,
         visitDetails: /with the same visit details as a page view/,
         noParameters:
           /There are no parameters of any kind: not the plan, not the price, not whether you were signed in/,
@@ -541,8 +543,9 @@ describe('public legal documents', () => {
         optOut: /localStorage\.plausible_ignore=true/,
         // The two documents put the same fact in a different word order.
         eu: /(обрабатываются и хранятся|хранятся и обрабатываются) только в ЕС/,
-        steps: /три шага в продукте/,
-        counters: /завершённ\S+ регистраци\S+, запрос бесплатной проверки и завершённ\S+ покупк\S+/,
+        steps: /семь шагов в продукте/,
+        counters:
+          /завершённ\S+ регистраци\S+, запрос бесплатной проверки, начало бесплатной проверки, просмотр полного или частичного бесплатного отчёта, нажатие кнопки перехода на платный тариф, начало оформления реальной покупки и завершённ\S+ реальн\S+ покупк\S+/,
         visitDetails: /с теми же деталями посещения, что и просмотр страницы/,
         noParameters: /Параметров нет никаких: ни тарифа, ни цены, ни того, вошли ли вы в аккаунт/,
       },
@@ -586,12 +589,20 @@ describe('public legal documents', () => {
     );
   });
 
-  // The counters are a closed list of three, and the list the documents give is
-  // what makes a consent-free measurement a disclosed one. A fourth name added
+  // The counters are a closed list of seven, and the list the documents give is
+  // what makes a consent-free measurement a disclosed one. An additional name added
   // to plausible.ts without a new sentence above would be undisclosed
   // measuring, so the app's own list is read here rather than restated.
-  it('counts exactly the three steps the documents name', () => {
-    expect(PLAUSIBLE_GOALS).toEqual(['sign_up', 'free_check_requested', 'purchase']);
+  it('counts exactly the seven steps the documents name', () => {
+    expect(PLAUSIBLE_GOALS).toEqual([
+      'sign_up',
+      'free_check_requested',
+      'free_check_started',
+      'free_report_viewed',
+      'upgrade_clicked',
+      'checkout_started',
+      'purchase',
+    ]);
   });
 
   // The consent story for GA4 must not be quietly loosened by the arrival of a
