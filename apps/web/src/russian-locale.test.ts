@@ -44,6 +44,8 @@ describe('the Russian locale has its own public addresses', () => {
       '/ru/privacy',
       '/ru/terms',
       '/ru/cookies',
+      '/ru/pricing',
+      '/ru/geo-audit',
     ]);
   });
 
@@ -57,6 +59,8 @@ describe('the Russian locale has its own public addresses', () => {
     ['/ru/privacy', 'privacy'],
     ['/ru/terms', 'terms'],
     ['/ru/cookies', 'cookies'],
+    ['/ru/pricing', 'pricing'],
+    ['/ru/geo-audit', 'geoAudit'],
     ['/ru/bot', 'bot'],
   ])('reads %s back as the Russian %s page', (path, page) => {
     expect(publicPageRoute(path)).toEqual({ page, language: 'ru' });

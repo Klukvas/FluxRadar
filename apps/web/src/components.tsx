@@ -1,4 +1,4 @@
-import { publicPagePath, type PublicPageId } from './public-page-routing';
+import { publicPagePath, publicPageForScreen } from './public-page-routing';
 import {
   useEffect,
   useId,
@@ -163,12 +163,7 @@ const MENU_LABELS: Record<Language, { site: string; app: string; open: string; c
 
 export function MenuBar(props: MenuBarProps) {
   const isPublic = props.variant === 'public';
-  const publicPage: PublicPageId | null =
-    props.active === 'example-report'
-      ? 'exampleReport'
-      : ['home', 'faq', 'checks', 'bot', 'privacy', 'terms', 'cookies'].includes(props.active)
-        ? (props.active as PublicPageId)
-        : null;
+  const publicPage = publicPageForScreen(props.active);
   // A public page learns about a session after it renders; until it does, its
   // workspace tabs look the way they do for a signed-out visitor on the home page.
   const isSignedIn = props.variant === 'public' ? (props.signedIn ?? false) : props.signedIn;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { BuyerPageLinks } from './BuyerPageLinks';
 import { Button, CreatedByFluxLab, MenuBar } from './components';
 import type { Account } from './api';
 import { AuthScreen } from './AuthScreen';
@@ -229,6 +230,7 @@ export function HomeScreen(props: {
         <footer className="home__footer">
           <span>{t.home.footer.brand}</span>
           <span className="home__footer-links">
+            <BuyerPageLinks language={props.language} />
             <a href={publicPagePath('checks', props.language)}>{t.home.footer.coverageLink}</a>
             <a href={publicPagePath('exampleReport', props.language)}>
               {t.home.footer.exampleLink}

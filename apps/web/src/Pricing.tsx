@@ -1,10 +1,7 @@
-import { EXAMPLE_REPORT_PATH } from './app-routes';
+import { publicPagePath } from './public-page-routing';
+import { pricingPageCopy } from './pricing-page-copy';
 import { Button } from './components';
 import { copy, type Language } from './i18n';
-
-// The two one-time products live on the home page: there is no separate plans
-// screen to navigate to, so everything a buyer needs to choose between Basic
-// and Complete has to be readable in one place.
 
 /** A plan chosen on the pricing cards, carried through sign-up to the scan form. */
 export type ChosenPlan = 'Basic' | 'Complete';
@@ -103,7 +100,7 @@ const COMPARISON_ROWS = [
  * stylesheet stacks the rows and each cell names its own plan from `data-label`,
  * the way `.data-table` already does, so nothing scrolls sideways.
  */
-export function PricingExplainer(props: { language: Language }) {
+export function PricingExplainer(props: { language: Language; showPricingLink?: boolean }) {
   const t = copy[props.language].pricing;
   return (
     <section className="home__pricing-explainer" aria-labelledby="pricing-explainer-title">
@@ -139,9 +136,14 @@ export function PricingExplainer(props: { language: Language }) {
         {/* First of the three: somebody choosing between packages is choosing
             between reports, and this is the one place they can read one
             without paying. */}
-        <a href={EXAMPLE_REPORT_PATH}>{t.exampleLink}</a>
-        <a href="/checks">{t.coverageLink}</a>
-        <a href="/faq">{t.faqLink}</a>
+        <a href={publicPagePath('exampleReport', props.language)}>{t.exampleLink}</a>
+        <a href={publicPagePath('checks', props.language)}>{t.coverageLink}</a>
+        <a href={publicPagePath('faq', props.language)}>{t.faqLink}</a>
+        {props.showPricingLink !== false && (
+          <a href={publicPagePath('pricing', props.language)}>
+            {pricingPageCopy[props.language].link}
+          </a>
+        )}
       </p>
     </section>
   );

@@ -129,6 +129,16 @@ export const russianSiteCopy = {
       description:
         'Какие cookies и browser storage использует FluxRadar, зачем они нужны, сколько хранятся и как ими управлять.',
     },
+    pricing: {
+      title: 'Цены на аудит сайта: Basic и Complete | FluxRadar',
+      description:
+        'Сравните цены на разовый аудит сайта в тарифах Basic и Complete. Узнайте, какие проверки входят в стоимость и сколько времени доступен отчёт.',
+    },
+    geoAudit: {
+      title: 'Аудит видимости в ИИ: видит ли ChatGPT ваш сайт? | FluxRadar',
+      description:
+        'Узнайте, упоминают ли ChatGPT и Claude вашу компанию, на какие источники ссылаются и какие страницы сайта доступны поисковым роботам.',
+    },
     exampleReport: {
       title: 'Пример отчёта: что вы получите от аудита | FluxRadar',
       description:

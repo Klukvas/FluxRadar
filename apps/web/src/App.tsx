@@ -13,6 +13,7 @@ import { isPublicDocument, type InitialRoute } from './app-routes';
 import { accountCopy } from './account-copy';
 import { CookieConsent } from './CookieConsent';
 import { DesktopRoute, IntegrationsRoute, ReportsRoute } from './SiteRoutes';
+import { publicPlanActions } from './plan-actions';
 import { HomeRoute } from './HomeRoute';
 import { copy, readInitialLanguage, storeLanguage, type Language } from './i18n';
 import { NotFoundScreen } from './NotFoundScreen';
@@ -95,6 +96,7 @@ function AppContent(props: AppModelProps) {
   if (isPublicDocument(screen)) {
     return (
       <PublicDocument
+        planActions={publicPlanActions(app)}
         screen={screen}
         language={language}
         onLanguageChange={changeLanguage}

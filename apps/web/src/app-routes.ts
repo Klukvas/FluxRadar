@@ -5,7 +5,13 @@
 // rules agreeing with each other, so they sit together here rather than
 // spread through the component that renders the screens.
 
-import { publicPageRoute, hasPrivateEntry, type PublicPageRoute } from './public-page-routing';
+import {
+  PUBLIC_PAGE_PATHS,
+  screenForPublicPage,
+  publicPageRoute,
+  hasPrivateEntry,
+  type PublicPageRoute,
+} from './public-page-routing';
 import { ADMIN_STATS_PATH } from './admin-stats';
 import { isReportReady, type Scan } from './api';
 import { isTerminalScanStatus } from './scan-status';
@@ -29,6 +35,8 @@ export type Screen =
   | 'cookies'
   | 'checks'
   | 'bot'
+  | 'pricing'
+  | 'geo-audit'
   | 'example-report'
   | 'account'
   | 'admin-stats'
@@ -92,6 +100,8 @@ const PUBLIC_DOCUMENTS = [
   'checks',
   'faq',
   'bot',
+  'pricing',
+  'geo-audit',
   'example-report',
 ] as const;
 
@@ -122,6 +132,10 @@ export function pathForScreen(screen: Screen, scanId: string | null): string {
       return '/bot';
     case 'example-report':
       return EXAMPLE_REPORT_PATH;
+    case 'pricing':
+      return PUBLIC_PAGE_PATHS.pricing;
+    case 'geo-audit':
+      return PUBLIC_PAGE_PATHS.geoAudit;
     case 'faq':
       return '/faq';
     case 'privacy':
@@ -272,13 +286,14 @@ function fallbackRoute(
 }
 
 export function initialPublicRoute(route: PublicPageRoute): InitialRoute {
-  return plainRoute(route.page === 'exampleReport' ? 'example-report' : route.page);
+  return plainRoute(screenForPublicPage(route.page));
 }
 
 export function readInitialRoute(): InitialRoute {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const emailAction = emailActionFrom(window.location.search);
-  if (new URLSearchParams(window.location.search).has('google_auth_error')) return plainRoute('auth');
+  if (new URLSearchParams(window.location.search).has('google_auth_error'))
+    return plainRoute('auth');
   const publicRoute = publicPageRoute(path);
   if (
     publicRoute !== null &&
@@ -293,6 +308,8 @@ export function readInitialRoute(): InitialRoute {
   if (path === '/checks') return plainRoute('checks');
   if (path === '/bot') return plainRoute('bot');
   if (path === EXAMPLE_REPORT_PATH) return plainRoute('example-report');
+  if (path === '/pricing') return plainRoute('pricing');
+  if (path === '/geo-audit') return plainRoute('geo-audit');
   if (path === '/faq') return plainRoute('faq');
   if (path === ACCOUNT_PATH) return plainRoute('account');
   if (path === LOGIN_PATH) return plainRoute('auth');
@@ -354,6 +371,10 @@ export function seoPageForScreen(screen: Screen): SeoPageId {
     case 'home':
     case 'auth':
       return 'home';
+    case 'pricing':
+      return 'pricing';
+    case 'geo-audit':
+      return 'geoAudit';
     case 'faq':
       return 'faq';
     case 'checks':

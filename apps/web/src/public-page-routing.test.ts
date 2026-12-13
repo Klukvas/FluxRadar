@@ -15,6 +15,8 @@ describe('public locale routing', () => {
     ],
     ['/uk/checks?lang=uk', null],
     ['/profiles?lang=uk', null],
+    ['/pricing?lang=uk', null],
+    ['/geo-audit?lang=uk', null],
     ['/checks?lang=en', null],
     ['/checks?lang&lang=uk', null],
     ['/checks?lang=uk&lang=en', null],

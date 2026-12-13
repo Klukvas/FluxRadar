@@ -11,12 +11,12 @@ import { staticPublicFiles } from './static-public-render';
 const template = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 describe('public first-response HTML', () => {
   const files = staticPublicFiles(template);
-  // Eight public pages in three locales. The count is spelled out so that a
+  // Ten public pages in three locales. The count is spelled out so that a
   // page or a locale added to the routing and forgotten in the prerender is a
   // failure here, rather than a URL that silently serves the English shell.
   const documents = PUBLIC_LOCALES.length * Object.keys(PUBLIC_PAGE_PATHS).length;
   it(`renders all ${documents} locale documents without a browser or network`, () => {
-    expect(documents).toBe(24);
+    expect(documents).toBe(30);
     expect(files).toHaveLength(documents);
     expect(new Set(files.map((file) => file.fileName)).size).toBe(documents);
     for (const file of files) {
@@ -33,7 +33,7 @@ describe('public first-response HTML', () => {
     }
   });
 
-  // Every locale must reach the same eight documents: a page that exists in
+  // Every locale must reach the same ten documents: a page that exists in
   // two locales and not the third is a dead link in the third one's footer.
   it('writes the same page set in every locale', () => {
     for (const language of PUBLIC_LOCALES) {

@@ -33,6 +33,8 @@
 // page says so above the report, and the rules apply to those words like any
 // others.
 
+import { geoAuditCopy } from './geo-audit-copy';
+import { pricingPageCopy } from './pricing-page-copy';
 import { accountCopy } from './account-copy';
 import { actionPlanCopy } from './action-plan-copy';
 import { auditMethodologyCopy } from './audit-methodology-copy';
@@ -62,6 +64,8 @@ export const UKRAINIAN_ONLY = /[іїєґ]/i;
 
 /** The catalogues whose Russian half is written in Russian. */
 const CATALOGUES = {
+  geoAuditCopy,
+  pricingPageCopy,
   copy,
   accountCopy,
   actionPlanCopy,

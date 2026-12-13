@@ -86,6 +86,18 @@ afterEach(() => {
 });
 
 describe('public page metadata', () => {
+  it('identifies FluxRadar with its logo and social profile in the home template', () => {
+    const template = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+    const doc = new DOMParser().parseFromString(template, 'text/html');
+    const nodes = Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).flatMap(
+      (script) => JSON.parse(script.textContent ?? '{}')['@graph'] ?? [],
+    );
+    expect(nodes.find((node) => node['@type'] === 'Organization')).toMatchObject({
+      name: 'FluxRadar',
+      logo: { url: 'https://fluxradar.net/logo.png' },
+      sameAs: ['https://www.instagram.com/fluxradar_ua/'],
+    });
+  });
   it('gives every public page its own URL in every locale', () => {
     expect(publicPageUrl('home', 'en')).toBe('https://fluxradar.net/');
     expect(publicPageUrl('home', 'uk')).toBe('https://fluxradar.net/uk');
@@ -101,7 +113,18 @@ describe('public page metadata', () => {
   it('gives each public page a distinct title and description in every locale', () => {
     for (const language of PUBLIC_LOCALES) {
       const titles = (
-        ['home', 'faq', 'checks', 'bot', 'exampleReport', 'privacy', 'terms'] as const
+        [
+          'home',
+          'faq',
+          'checks',
+          'bot',
+          'exampleReport',
+          'pricing',
+          'geoAudit',
+          'privacy',
+          'terms',
+          'cookies',
+        ] as const
       ).map((page) => pageMetadata(page, language).title);
       expect(new Set(titles).size).toBe(titles.length);
       for (const title of titles) expect(title.length).toBeGreaterThan(10);
@@ -127,6 +150,8 @@ describe('public page metadata', () => {
       'checks',
       'bot',
       'exampleReport',
+      'pricing',
+      'geoAudit',
       'privacy',
       'terms',
       'cookies',

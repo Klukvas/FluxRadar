@@ -583,7 +583,7 @@ describe('nothing on it acts', () => {
     // and on where the links go, not on the word.
     expect(cta.textContent).not.toMatch(/\$\d|\bUSD\b|\b\d+ USD\b/);
     for (const link of within(cta).getAllByRole('link')) {
-      expect(link.getAttribute('href')).toMatch(/^\/(checks|faq)?$/);
+      expect(link.getAttribute('href')).toMatch(/^\/(checks|faq|pricing|geo-audit)?$/);
     }
   });
 });
