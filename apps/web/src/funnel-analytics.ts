@@ -9,10 +9,8 @@
 // scan id — scan ids are only held here, in memory, to report a step once per
 // page load.
 //
-// `free_check_requested` is also one of the three milestones the cookieless
-// count reports (plausible.ts), so that step is counted for every visitor and
-// not only for the ones who accepted cookies. What Plausible is told is the
-// name alone: no `signed_in`, no parameter at all.
+// Plausible counts requests, Free scan starts, readable Free reports and upgrade
+// clicks independently of GA4 consent. Only the milestone name is sent.
 //
 // | event                  | when                                              | params            |
 // | ---------------------- | ------------------------------------------------- | ----------------- |
@@ -30,7 +28,7 @@ import { useEffect } from 'react';
 import { trackEvent } from './analytics';
 import { plausibleGoal } from './plausible';
 import { PLAN_ORDER, type PaidPlan, type Plan } from './plan-modules';
-import { TERMINAL_SCAN_STATUSES } from './scan-status';
+import { hasReadableReport, TERMINAL_SCAN_STATUSES } from './scan-status';
 
 /** Where an upgrade button sits. */
 export type UpgradeSource =
@@ -52,6 +50,8 @@ export const PLAN_SETTLE_MS = 1000;
 type TerminalStatus = (typeof TERMINAL_SCAN_STATUSES)[number];
 
 const startedScans = new Set<string>();
+const startedFreeChecks = new Set<string>();
+const viewedFreeReports = new Set<string>();
 const viewedReports = new Set<string>();
 const selectedPlans = new Set<Plan>();
 
@@ -74,6 +74,13 @@ export function trackFreeCheckRequested(signedIn: boolean): void {
   plausibleGoal('free_check_requested');
 }
 
+/** Once per Free scan the server created, whichever path created it; the id is only held in memory to dedupe. */
+export function trackFreeCheckStarted(scanId: string): void {
+  if (startedFreeChecks.has(scanId)) return;
+  startedFreeChecks.add(scanId);
+  plausibleGoal('free_check_started');
+}
+
 /** Once per scan: a confirmation seen twice (a poll and a button) is still one start. */
 export function trackScanStarted(scan: { readonly id: string; readonly plan: string }): void {
   const plan = knownPlan(scan.plan);
@@ -83,6 +90,7 @@ export function trackScanStarted(scan: { readonly id: string; readonly plan: str
 
 export function trackUpgradeClicked(plan: PaidPlan, source: UpgradeSource): void {
   trackEvent('upgrade_clicked', { plan, source });
+  plausibleGoal('upgrade_clicked');
 }
 
 /** Reports a finished report once per scan per page load, however often the screen renders. */
@@ -93,7 +101,12 @@ export function useReportViewed(
   const plan = scan === null ? null : knownPlan(scan.plan);
   const status = scan === null ? null : terminalStatus(scan.status);
   useEffect(() => {
-    if (id === null || plan === null || status === null || viewedReports.has(id)) return;
+    if (id === null || plan === null || status === null) return;
+    if (plan === 'Free' && hasReadableReport(status) && !viewedFreeReports.has(id)) {
+      viewedFreeReports.add(id);
+      plausibleGoal('free_report_viewed');
+    }
+    if (viewedReports.has(id)) return;
     if (trackEvent('report_viewed', { plan, status })) viewedReports.add(id);
   }, [id, plan, status]);
 }
@@ -118,6 +131,8 @@ export function usePlanSelected(plan: Plan, offered: boolean): void {
 /** Test seam: forgets which steps this page load already reported. */
 export function resetFunnelAnalyticsForTests(): void {
   startedScans.clear();
+  startedFreeChecks.clear();
+  viewedFreeReports.clear();
   viewedReports.clear();
   selectedPlans.clear();
 }

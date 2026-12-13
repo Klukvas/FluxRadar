@@ -16,23 +16,18 @@
 // while the row is still Pending hands the claim back instead, because nothing
 // was sent (late-free-preview-state.ts `releaseLatePreview`).
 
-import { isSiteRead, siteReachStatusReason } from '@fluxradar/contracts';
 import type { Plan } from '@fluxradar/contracts';
 import { AiQuotaTracker } from '@fluxradar/ai';
-import { crawl } from '@fluxradar/crawler';
-import type { CrawlResult } from '@fluxradar/crawler';
 import { assessAiCrawlerReadiness, createSiteContext } from '@fluxradar/rules';
 import type { Scan, SiteProfile } from '@prisma/client';
 
 import { readFreeCheckAllowlist } from '../billing/free-check-allowlist.ts';
-import { logEgressUsage, recordEgressUsage } from '../integrations/crawl-egress-usage.ts';
 import { competitorsFromJson } from '../profiles/competitors.ts';
 import { executionProfile, storedExecutionConfig } from '../profiles/execution-config.ts';
-import { uncountedCrawlBytes } from './crawl-egress-bytes.ts';
-import { buildCrawlSummary } from './crawl-summary.ts';
 import type { WorkerDeps } from './deps.ts';
 import { freePreviewFacts, runFreeGeoPreview } from './free-geo.ts';
 import { buildScanEvidence } from './geo-evidence.ts';
+import { readFreeHomepage, type HomepageRead } from './homepage-read.ts';
 import { freePreviewSkippedRow } from './geo-module-row.ts';
 import { LATE_PREVIEW_MODULE, lateRunDecision } from './late-free-preview-job.ts';
 import {
@@ -46,13 +41,7 @@ import {
 } from './late-free-preview-state.ts';
 import { setModule } from './module-persistence.ts';
 import { scanScopeOf } from './run-context.ts';
-import {
-  CRAWLER_USER_AGENT,
-  buildCrawlScope,
-  loadConsent,
-  persistGeoModule,
-  usableEgress,
-} from './run-attempt.ts';
+import { loadConsent, persistGeoModule } from './run-attempt.ts';
 
 const FREE: Plan = 'Free';
 
@@ -60,56 +49,6 @@ type LateScan = Scan & {
   readonly siteProfile: SiteProfile;
   readonly aiConsent: { providersJson: string; noticeVersion: string } | null;
 };
-
-/** The homepage as the scan read it: same origin, scope, robots rule and egress. */
-interface HomepageRead {
-  readonly origin: string;
-  readonly crawl: CrawlResult;
-  readonly isRead: boolean;
-  /** Why it could not be read, in the scan's own reason vocabulary. */
-  readonly unreadReason: string;
-}
-
-/**
- * Re-reads the homepage through the crawler the check used. A finished scan
- * keeps no crawl pages (crawl-store.ts `clearCrawlEvidence`), and the answer's
- * evaluation needs the homepage as it is now, not a stale or invented copy.
- */
-async function readHomepage(deps: WorkerDeps, scan: LateScan): Promise<HomepageRead> {
-  const profile = executionProfile(scan, scan.siteProfile);
-  const scope = scanScopeOf(scan);
-  const origin = deps.crawl?.originOverride?.(scan) ?? profile.domain;
-  const egress = await usableEgress(deps, scope);
-  const crawlScope = buildCrawlScope(origin, scope, FREE);
-  const result = await crawl(crawlScope, {
-    ...(deps.crawl?.fetcher !== undefined ? { fetcher: deps.crawl.fetcher } : {}),
-    ...(egress.proxy === null ? {} : { egressProxy: egress.proxy }),
-    ...(deps.crawl?.dangerouslyAllowLoopback === true ? { dangerouslyAllowLoopback: true } : {}),
-    ...(deps.crawl?.limiter !== undefined ? { limiter: deps.crawl.limiter } : {}),
-    probeMedia: false,
-    logger: { warn: (message, context) => deps.logger.warn(message, context) },
-    userAgent: scope.userAgent === 'mobile' ? `${CRAWLER_USER_AGENT} Mobile` : CRAWLER_USER_AGENT,
-  });
-  if (egress.location !== null) {
-    // The bytes crossed the location's proxy whatever happens next.
-    logEgressUsage(
-      deps.logger,
-      await recordEgressUsage(
-        deps.prisma,
-        egress.location.location,
-        uncountedCrawlBytes(result, []),
-        deps.now?.() ?? new Date(),
-      ),
-    );
-  }
-  const summary = buildCrawlSummary(result, origin, scope, FREE, crawlScope.maxPages);
-  return {
-    origin,
-    crawl: result,
-    isRead: isSiteRead(summary),
-    unreadReason: siteReachStatusReason(summary) ?? 'SiteUnreachable',
-  };
-}
 
 async function askAndPersist(deps: WorkerDeps, scan: LateScan, read: HomepageRead): Promise<void> {
   const profile = executionProfile(scan, scan.siteProfile);
@@ -189,7 +128,9 @@ export async function runLateFreePreview(
   })) as LateScan | null;
   // Deleted by retention or with its profile while queued: nothing to ask about.
   if (scan === null) return 'settled';
-  const read = await readHomepage(deps, scan);
+  const origin =
+    deps.crawl?.originOverride?.(scan) ?? executionProfile(scan, scan.siteProfile).domain;
+  const read = await readFreeHomepage(deps, origin, scanScopeOf(scan));
   if (!read.isRead) {
     const released = await releaseLatePreview(prisma, {
       scanId,

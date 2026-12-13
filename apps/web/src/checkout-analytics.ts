@@ -5,11 +5,8 @@
 // mode every order is a test card, and a test purchase sent to GA becomes
 // revenue in the property that can never be taken out again.
 //
-// A confirmed live purchase is also one of the three milestones the cookieless
-// count reports (plausible.ts), so it is counted for every buyer and not only
-// for the ones who accepted cookies. It travels there as a bare name: no
-// transaction id, no plan, no price. The test-mode rule above covers it too —
-// it is counted from inside the same guard.
+// Plausible also counts live checkout starts and confirmed purchases, each
+// as a bare milestone name regardless of GA4 consent.
 
 import { trackEvent } from './analytics';
 import type { CheckoutConfig, CheckoutSession, CheckoutStatus } from './api';
@@ -18,6 +15,7 @@ import { plausibleGoal } from './plausible';
 // What this page load already reported. A purchase seen again after a reload is
 // left to GA's transaction_id deduplication; within one page these keep a second
 // poll or a re-render from sending it twice.
+const countedCheckouts = new Set<string>();
 const reportedCheckouts = new Set<string>();
 const reportedPurchases = new Set<string>();
 
@@ -62,6 +60,10 @@ export const BEGIN_CHECKOUT_DELIVERY_MS = 400;
  * sent (no consent, another host, a test-mode store, a session already reported).
  */
 export function trackBeginCheckout(session: CheckoutSession, proceed: () => void): void {
+  if (session.mode === 'live' && !countedCheckouts.has(session.reference)) {
+    countedCheckouts.add(session.reference);
+    plausibleGoal('checkout_started');
+  }
   let proceeded = false;
   let fallback: ReturnType<typeof setTimeout> | undefined;
   const proceedOnce = (): void => {
@@ -137,6 +139,7 @@ export function reportPurchaseWhenConfigReady(
 /** Test seam: forgets which checkouts and purchases this page load reported. */
 export function resetCheckoutAnalyticsForTests(): void {
   reportedCheckouts.clear();
+  countedCheckouts.clear();
   reportedPurchases.clear();
   countedPurchases.clear();
 }

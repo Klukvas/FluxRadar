@@ -187,3 +187,29 @@
 .admin-stats__skeleton-chart {
   min-height: 160px;
 }
+
+/* Keep the operator's form compact and preserve line breaks in copied evidence. */
+.admin-stats__prospect-form {
+  display: grid;
+  gap: var(--sp-3);
+  max-width: 36rem;
+}
+.admin-stats__prospect-form label {
+  display: grid;
+  gap: var(--sp-1);
+}
+.admin-stats__prospect-result article {
+  display: grid;
+  gap: var(--sp-2);
+}
+.admin-stats__prospect-form button,
+.admin-stats__prospect-result article button {
+  justify-self: start;
+}
+.admin-stats__prospect-result {
+  overflow-wrap: anywhere;
+}
+.admin-stats__prospect-result pre {
+  white-space: pre-wrap;
+  font: inherit;
+}

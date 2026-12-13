@@ -157,7 +157,9 @@ In `topics.yml`, change each written topic to `status: done` and fill in
 `published`, `uk_slug` and `en_slug`. If fewer than six `todo` topics remain
 afterwards, add up to six new ones with `status: proposed`. Proposed topics must
 not repeat an existing article. The agent never writes a `proposed` topic. The
-owner promotes them to `todo`.
+owner promotes them to `todo`. Propose in pairs, like the queue: one problem or
+commercial topic, then one vertical topic (clinics, dentistry, beauty, legal, real
+estate). Do not propose developer-hygiene topics.
 
 ## Verify
 

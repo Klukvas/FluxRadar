@@ -18,9 +18,9 @@
 // reports `props.url`: the clicked href whole. A report page links out to the
 // audited site. Both halves of the answer are asserted below — the four
 // captures turned off through `init`, and `transformRequest` refusing every
-// event whose name is not one of the four this app may send.
+// event whose name is not one of the eight this app may send.
 //
-// Those four are `pageview` and the three counters in PLAUSIBLE_GOALS. A
+// Those eight are `pageview` and the seven counters in PLAUSIBLE_GOALS. A
 // counter is the second sharp edge: the tracker builds its payload from the
 // page the visitor is actually on and from whatever the dashboard's
 // `customProperties` setting attaches, so what is asserted below is that
@@ -342,14 +342,14 @@ describe('a configured build', () => {
 
   // The second half of the capture promise, and the half that holds even if a
   // setting is switched back on in the dashboard: a null answer makes the
-  // tracker drop the request unsent, and only the four names this app sends
+  // tracker drop the request unsent, and only the eight names this app sends
   // are ever not null.
   //
   // An allowlist rather than a list of refusals, so a capture Plausible has not
   // invented yet is refused on arrival instead of after somebody notices it in
   // the dashboard. `login` and `scan_started` are in the refused list on
   // purpose: both are real GA4 events of this app, and neither is one of the
-  // three the owner asked Plausible for.
+  // seven the owner asked Plausible for.
   //
   // Engagement is not caught by this. The script takes the address for those
   // from the page view's payload AFTER this hook returned it, and posts them
@@ -371,7 +371,7 @@ describe('a configured build', () => {
       // sign-in is a returning account, not a new one.
       ['a sign-in', { n: 'login', p: { method: 'email' } }],
       // Another real GA4 step, and the one most likely to be added here by
-      // habit. It is not one of the three.
+      // habit. It is not one of the seven.
       ['a started scan', { n: 'scan_started', p: { plan: 'Complete' } }],
       ['a name nothing in this app sends', { n: 'Whatever Comes Next', p: { url: 'x' } }],
       ['an event with no name at all', { u: `${PRODUCTION}/` }],
@@ -396,11 +396,19 @@ describe('a configured build', () => {
       expect(transform({ n: name, u: `${PRODUCTION}/` })).not.toBeNull();
     });
 
-    // The allowlist is exactly four names: the page view, and the three the
-    // owner approved. A fourth counter added to PLAUSIBLE_GOALS without a
+    // The allowlist is exactly eight names: the page view, and the seven the
+    // owner approved. An additional counter added to PLAUSIBLE_GOALS without a
     // policy change would fail here.
-    it('allows exactly the page view and the three approved counters', () => {
-      expect(PLAUSIBLE_GOALS).toEqual(['sign_up', 'free_check_requested', 'purchase']);
+    it('allows exactly the page view and the seven approved counters', () => {
+      expect(PLAUSIBLE_GOALS).toEqual([
+        'sign_up',
+        'free_check_requested',
+        'free_check_started',
+        'free_report_viewed',
+        'upgrade_clicked',
+        'checkout_started',
+        'purchase',
+      ]);
     });
   });
 

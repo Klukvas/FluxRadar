@@ -1,7 +1,7 @@
 import type { Account } from './api';
 import type { AppModel } from './app-model';
 import { HomeScreen } from './HomeScreen';
-import type { ChosenPlan } from './Pricing';
+import { visitorHandlers, ownerPlanHandlers } from './plan-actions';
 
 /**
  * The home page, for a visitor or for a signed-in owner. Both are the same
@@ -11,57 +11,6 @@ import type { ChosenPlan } from './Pricing';
  */
 export function HomeRoute({ app }: { readonly app: AppModel }) {
   return app.account === null ? visitorHome(app) : ownerHome(app, app.account);
-}
-
-/** Every call to action a visitor has opens the sign-in dialog over the page. */
-function visitorHandlers(app: AppModel) {
-  const { navigate, setAccount, setAuthMode, setEmailAction, setError, setIntent } = app;
-  return {
-    // The Basic dialog made a guest account: the page is now the signed-in one.
-    onGuestAccount: (account: Account) => setAccount(account),
-    onSignInForPlan: (site: string | null, plan: ChosenPlan) => {
-      setError(null);
-      setIntent({ site, plan });
-      setAuthMode('login');
-      navigate('auth');
-    },
-    onStart: () => {
-      // A new owner starting a free check needs an account first, so the
-      // "run a free homepage check" CTA opens registration (not sign in).
-      setError(null);
-      setIntent(null);
-      setAuthMode('register');
-      navigate('auth');
-    },
-    onStartSite: (site: string | null) => {
-      setError(null);
-      setIntent(site === null ? null : { site, plan: null });
-      setAuthMode('register');
-      navigate('auth');
-    },
-    onChoosePlan: (plan: ChosenPlan) => {
-      setError(null);
-      setIntent({ site: null, plan });
-      setAuthMode('register');
-      navigate('auth');
-    },
-    onLogin: () => {
-      setError(null);
-      setAuthMode('login');
-      navigate('auth');
-    },
-    onRegister: () => {
-      setError(null);
-      setAuthMode('register');
-      navigate('auth');
-    },
-    onCloseAuth: () => {
-      setError(null);
-      setEmailAction(null);
-      setIntent(null);
-      navigate('home');
-    },
-  };
 }
 
 function visitorHome(app: AppModel) {
@@ -96,7 +45,7 @@ function visitorHome(app: AppModel) {
 
 function ownerHome(app: AppModel, account: Account) {
   const { changeLanguage, entryRoute, followIntent, language, navigate, onAuthed } = app;
-  const { setError, setNewScanPlan } = app;
+  const { setError } = app;
   return (
     <HomeScreen
       signedIn
@@ -109,10 +58,7 @@ function ownerHome(app: AppModel, account: Account) {
         }
         void followIntent({ site, plan: null }, account);
       }}
-      onChoosePlan={(plan) => {
-        setNewScanPlan(plan);
-        navigate('new-scan');
-      }}
+      onChoosePlan={ownerPlanHandlers(app).onChoosePlan}
       onLogin={() => undefined}
       onRegister={() => undefined}
       onOpenWorkspace={() => navigate('desktop')}

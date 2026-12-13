@@ -7,6 +7,10 @@ import type { Language } from '../i18n';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
+ * 13 December 2026 (effective date deliberately kept at 1 December 2026):
+ * added Free check starts, Free report views, upgrade clicks
+ * and live checkout starts to the cookieless counter disclosure.
+ *
  * 1 December 2026: the analytics category grew to cover ads in ChatGPT. With
  * analytics allowed, a visit from one keeps OpenAI's click identifier (oppref)
  * in localStorage under fluxradar.chatgptAdClick for up to 30 days — a new row
@@ -271,15 +275,17 @@ function UkrainianCookiePolicy(): JSX.Element {
           Передається адреса сторінки без query string та ідентифікаторів перевірок, сайт, з якого
           ви перейшли, країна, регіон і місто за IP‑адресою, тип пристрою, браузер, операційна
           система й розмір екрана, а також час на сторінці та глибина прокручування. Окрім
-          переглядів сторінок, Plausible підраховує три кроки в продукті: завершену реєстрацію,
-          запит безкоштовної перевірки та завершену покупку. Кожен із них передається як назва кроку
-          й сторінка, на якій він стався, з тими самими деталями відвідування, що й перегляд
-          сторінки. Параметрів немає жодних: ні тарифу, ні ціни, ні того, чи ви увійшли в акаунт, ні
-          будь‑чого про вас. IP‑адреса й user agent потрібні лише щоб обчислити денний ідентифікатор
-          як хеш із секретною сіллю; сама сіль знищується кожні 24 години, а ні IP‑адреса, ні user
-          agent не зберігаються. Тому та сама людина наступного дня вже не розпізнається, і між
-          сайтами чи пристроями її не відслідковують. Ідентифікатор кліку Google (gclid) та
-          ідентифікатор кліку OpenAI (oppref) до Plausible не передаються.
+          переглядів сторінок, Plausible підраховує сім кроків у продукті: завершену реєстрацію,
+          запит безкоштовної перевірки, початок безкоштовної перевірки, перегляд повного або
+          часткового безкоштовного звіту, натискання кнопки переходу на платний тариф, початок
+          оформлення реальної покупки та завершену реальну покупку. Кожен із них передається як
+          назва кроку й сторінка, на якій він стався, з тими самими деталями відвідування, що й
+          перегляд сторінки. Параметрів немає жодних: ні тарифу, ні ціни, ні того, чи ви увійшли в
+          акаунт, ні будь‑чого про вас. IP‑адреса й user agent потрібні лише щоб обчислити денний
+          ідентифікатор як хеш із секретною сіллю; сама сіль знищується кожні 24 години, а ні
+          IP‑адреса, ні user agent не зберігаються. Тому та сама людина наступного дня вже не
+          розпізнається, і між сайтами чи пристроями її не відслідковують. Ідентифікатор кліку
+          Google (gclid) та ідентифікатор кліку OpenAI (oppref) до Plausible не передаються.
         </p>
         <p>
           Правовою підставою є наш законний інтерес за пунктом (f) частини 1 статті 6 GDPR: ми
@@ -551,16 +557,17 @@ function EnglishCookiePolicy(): JSX.Element {
           What is sent is the page address without query strings or check identifiers, the referring
           site, the country, region and city derived from your IP address, the device type, browser,
           operating system and screen size, and the time on the page and how far down it you
-          scrolled. Besides page views, Plausible counts three product steps: a completed
-          registration, a free check requested, and a completed purchase. Each one is sent as the
-          name of the step and the page it happened on, with the same visit details as a page view.
-          There are no parameters of any kind: not the plan, not the price, not whether you were
-          signed in, nothing about you. The IP address and user agent are needed only to compute a
-          daily identifier as a salted hash; the salt itself is destroyed every 24 hours, and
-          neither the IP address nor the user agent is stored. The same person is therefore no
-          longer recognisable the next day, and is not followed across sites or devices. Neither the
-          Google click identifier (gclid) nor the OpenAI click identifier (oppref) is ever passed to
-          Plausible.
+          scrolled. Besides page views, Plausible counts seven product steps: a completed
+          registration, a request for a free check, the start of a free check, a view of a completed
+          or partial free report, a click on an upgrade button, the start of a live checkout, and a
+          completed live purchase. Each one is sent as the name of the step and the page it happened
+          on, with the same visit details as a page view. There are no parameters of any kind: not
+          the plan, not the price, not whether you were signed in, nothing about you. The IP address
+          and user agent are needed only to compute a daily identifier as a salted hash; the salt
+          itself is destroyed every 24 hours, and neither the IP address nor the user agent is
+          stored. The same person is therefore no longer recognisable the next day, and is not
+          followed across sites or devices. Neither the Google click identifier (gclid) nor the
+          OpenAI click identifier (oppref) is ever passed to Plausible.
         </p>
         <p>
           The lawful basis is our legitimate interest under GDPR Article 6(1)(f): we want to know

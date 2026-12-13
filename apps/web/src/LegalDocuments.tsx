@@ -1,3 +1,4 @@
+import { BuyerPageLinks } from './BuyerPageLinks';
 import { publicPagePath } from './public-page-routing';
 import { useEffect } from 'react';
 import type { JSX, MouseEvent } from 'react';
@@ -121,6 +122,7 @@ export function LegalDocumentScreen(props: LegalDocumentScreenProps): JSX.Elemen
             {t.questions} <SupportLink />
           </span>
           <span>
+            <BuyerPageLinks language={props.language} separator=" · " />
             <a
               href={publicPagePath('faq', props.language)}
               title={copy[props.language].nav.descriptions.faq}

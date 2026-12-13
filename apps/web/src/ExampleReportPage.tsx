@@ -1,3 +1,4 @@
+import { BuyerPageLinks } from './BuyerPageLinks';
 import { publicPagePath } from './public-page-routing';
 // The public example report (/example-report).
 //
@@ -706,6 +707,7 @@ function CallToActionBlock({ language }: { language: Language }) {
         <a className="button button--primary" href={publicPagePath('home', language)}>
           {t.ctaFree}
         </a>
+        <BuyerPageLinks language={language} />
         <a href={publicPagePath('checks', language)}>{t.ctaCoverage}</a>
         <a href={publicPagePath('faq', language)}>{t.ctaFaq}</a>
       </p>

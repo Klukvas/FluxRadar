@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CheckoutConfig, CheckoutSession, CheckoutStatus } from './api';
-import { trackBeginCheckout, trackPurchase } from './checkout-analytics';
+import {
+  resetCheckoutAnalyticsForTests,
+  trackBeginCheckout,
+  trackPurchase,
+} from './checkout-analytics';
 
 const trackEvent = vi.hoisted(() => vi.fn());
 vi.mock('./analytics', () => ({ trackEvent }));
+
+const plausibleGoal = vi.hoisted(() => vi.fn());
+vi.mock('./plausible', () => ({ plausibleGoal }));
 
 function config(mode: 'test' | 'live'): CheckoutConfig {
   return {
@@ -43,7 +50,9 @@ function session(mode: 'test' | 'live'): CheckoutSession {
 }
 
 beforeEach(() => {
-  trackEvent.mockClear();
+  resetCheckoutAnalyticsForTests();
+  plausibleGoal.mockClear();
+  trackEvent.mockReset();
 });
 
 describe('checkout milestones sent to analytics', () => {
@@ -64,6 +73,7 @@ describe('checkout milestones sent to analytics', () => {
     trackBeginCheckout(session('test'), () => undefined);
 
     expect(trackEvent).not.toHaveBeenCalled();
+    expect(plausibleGoal).not.toHaveBeenCalled();
   });
 
   it('waits for the config and for a purchase id before reporting anything', () => {
@@ -72,6 +82,28 @@ describe('checkout milestones sent to analytics', () => {
 
     expect(trackEvent).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    'counts each live reference before redirect when GA accepts = %s',
+    (accepted) => {
+      trackEvent.mockImplementation((_name, _params, { onDelivered }) => {
+        if (accepted) onDelivered();
+        return accepted;
+      });
+      const proceed = vi.fn();
+      for (const reference of ['first', 'first', 'second']) {
+        trackBeginCheckout({ ...session('live'), reference }, proceed);
+      }
+      expect(plausibleGoal.mock.calls).toEqual([['checkout_started'], ['checkout_started']]);
+      expect(proceed).toHaveBeenCalledTimes(3);
+      expect(plausibleGoal.mock.invocationCallOrder[0]).toBeLessThan(
+        proceed.mock.invocationCallOrder[0]!,
+      );
+      expect(plausibleGoal.mock.invocationCallOrder[1]).toBeLessThan(
+        proceed.mock.invocationCallOrder[2]!,
+      );
+    },
+  );
 
   it('reports a live checkout start with the quoted amount', () => {
     trackBeginCheckout(session('live'), () => undefined);

@@ -13,13 +13,13 @@ const FAQ = { en: faqCopyEn, uk: faqCopyUk, ru: faqCopyRu } as const;
 
 const WHAT_IS_SENT = {
   en: 'The free homepage check asks Anthropic (Claude) one closed-book question about your business',
-  uk: 'Безкоштовна перевірка головної ставить Anthropic (Claude) одне питання про ваш бізнес',
+  uk: 'Перевірка головної сторінки до покупки ставить Anthropic (Claude) одне питання про ваш бізнес',
   ru: 'Проверка главной страницы по тарифу Free задаёт Anthropic (Claude) один вопрос о вашем бизнесе',
 } as const;
 
 const DEFAULT_AND_UNTICK = {
   en: 'The box for it on the scan form is ticked by default: untick it and the free check sends nothing to any AI provider.',
-  uk: 'Галочку для цього у формі перевірки поставлено за замовчуванням: якщо її зняти, безкоштовна перевірка нічого не надсилає жодному AI-провайдеру.',
+  uk: 'Галочку для цього у формі перевірки поставлено за замовчуванням: якщо її зняти, ця перевірка нічого не надсилає жодному AI-провайдеру.',
   ru: 'Галочка для этого в форме проверки стоит по умолчанию: если её снять, проверка Free ничего не отправляет ни одному ИИ-провайдеру.',
 } as const;
 
@@ -31,7 +31,7 @@ const ADDED_LATER = {
 
 const ONLY_ANTHROPIC = {
   en: 'No other AI provider receives anything from a free check.',
-  uk: 'Жоден інший AI-провайдер нічого не отримує від безкоштовної перевірки.',
+  uk: 'Жоден інший AI-провайдер нічого не отримує від перевірки головної сторінки.',
   ru: 'Ни один другой ИИ-провайдер ничего не получает от проверки Free.',
 } as const;
 

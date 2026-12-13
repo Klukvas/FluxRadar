@@ -24,7 +24,7 @@
 // (FreeAiAsk.tsx), and the report keeps its own "add the answer" button.
 
 import { apiRequest, type Account, type Scan, type SiteProfile } from './api';
-import { trackScanStarted } from './funnel-analytics';
+import { trackFreeCheckStarted, trackScanStarted } from './funnel-analytics';
 import { copy, type Language } from './i18n';
 import { codedLaunchRefusal } from './launch-errors';
 import { reachVerdictCopy } from './SiteReachability';
@@ -152,6 +152,7 @@ export async function startFreeCheckForSite(
   }
   // Outside the try: a check that started is reported as started, whatever
   // the analytics call does.
+  trackFreeCheckStarted(scan.id);
   trackScanStarted(scan);
   return { kind: 'started', profile, scan };
 }

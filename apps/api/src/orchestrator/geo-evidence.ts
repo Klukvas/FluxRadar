@@ -76,7 +76,17 @@ export function geoEvidencePages(ctx: SiteContext): readonly GeoEvidencePage[] {
 /** The one snapshot every evaluator of this scan is handed, unchanged. */
 export function buildScanEvidence(
   ctx: SiteContext,
-  profile: SiteProfile,
+  profile: Pick<
+    SiteProfile,
+    | 'name'
+    | 'industry'
+    | 'region'
+    | 'language'
+    | 'businessDescription'
+    | 'offerings'
+    | 'targetLanguages'
+    | 'targetAudience'
+  >,
   siteHostname: string,
 ): GeoEvidenceSnapshot {
   return buildGeoEvidenceSnapshot({
