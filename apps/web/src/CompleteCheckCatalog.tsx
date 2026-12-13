@@ -29,7 +29,6 @@ export function CompleteCheckCatalog(props: CatalogProps) {
         <h3 id="complete-catalog-title">{t.heading}</h3>
         {props.onUpgrade === undefined ? null : (
           <Button
-            variant="primary"
             onClick={() => {
               trackUpgradeClicked('Complete', 'free_locked_preview');
               props.onUpgrade?.('Complete');

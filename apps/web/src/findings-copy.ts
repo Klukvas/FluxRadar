@@ -162,7 +162,7 @@ export type FindingsCopy = {
     readonly working: string;
   };
   /**
-   * The Free report's last block, which sells Complete. Its lead states what this
+   * The Free report's last block, which offers Basic. Its lead states what this
    * free check found on the homepage, and nothing about the rest of the site:
    * no page past the homepage was read, so there is nothing to count there.
    */
@@ -383,15 +383,14 @@ export const findingsCopy: Readonly<Record<Language, FindingsCopy>> = {
       },
       basic: `Basic — ${BASIC_PRICE}: SEO and AI/GEO for search and AI visibility, plus an AI action plan.`,
       basicAction: `Choose Basic for ${BASIC_PRICE}`,
-      difference: `Complete adds the checks below, exports and history for $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} more than Basic. Both plans include SEO and AI/GEO.`,
-      listIntro: 'Complete adds to Basic:',
+      difference: `Complete adds security, performance and other checks, exports and history for $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} more than Basic. Both plans include SEO and AI/GEO.`,
+      listIntro: 'What Basic checks',
       points: [
-        'Security, performance and accessibility checks',
-        'Reliability, content quality and privacy checks',
-        'UX/conversion and analytics checks; connected data is required where applicable',
-        'Report exports, scan history and issue history for tracking fixes across scans',
+        'SEO issues on the pages the crawler can read',
+        'How AI assistants describe your business',
+        'Fixes you can request in an AI action plan',
       ],
-      price: `Complete — ${COMPLETE_PRICE}, paid once, no subscription.`,
+      price: `Basic — ${BASIC_PRICE}, paid once, no subscription.`,
       action: `Run the complete verification for ${COMPLETE_PRICE}`,
       compare: 'Compare all plan features',
     },
@@ -563,15 +562,14 @@ export const findingsCopy: Readonly<Record<Language, FindingsCopy>> = {
       },
       basic: `Basic — ${BASIC_PRICE}: SEO та AI/GEO для пошуку й видимості в ШІ, а також AI-план дій.`,
       basicAction: `Обрати Basic за ${BASIC_PRICE}`,
-      difference: `Complete додає перелічені нижче перевірки, експорт та історію за додаткові $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} до Basic. Обидва тарифи включають SEO та AI/GEO.`,
-      listIntro: 'Complete додає до Basic:',
+      difference: `Complete додає перевірки безпеки, швидкодії та інших аспектів, експорт та історію за додаткові $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} до Basic. Обидва тарифи включають SEO та AI/GEO.`,
+      listIntro: 'Що перевіряє Basic',
       points: [
-        'Перевірки безпеки, швидкодії та доступності',
-        'Перевірки надійності, якості контенту й приватності',
-        'Перевірки UX/конверсії та аналітики; де потрібно, необхідні підключені дані',
-        'Експорт звітів, історію сканувань і проблем для відстеження виправлень між скануваннями',
+        'SEO-проблеми на сторінках, доступних сканеру',
+        'Як ШІ-асистенти описують ваш бізнес',
+        'Що виправити — в AI-плані дій за запитом',
       ],
-      price: `Complete — ${COMPLETE_PRICE}, оплата один раз, без підписки.`,
+      price: `Basic — ${BASIC_PRICE}, оплата один раз, без підписки.`,
       action: `Запустити повну перевірку за ${COMPLETE_PRICE}`,
       compare: 'Порівняти всі можливості тарифів',
     },

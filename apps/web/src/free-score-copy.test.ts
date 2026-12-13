@@ -53,7 +53,7 @@ describe('Free score mirrors of the contract', () => {
     expect(FULL_SCORE_MAX).toBe(contractNumber('FULL_SCORE_MAX'));
   });
 
-  it('sends the score call to action to the primary Complete audit', () => {
+  it('sends the score call to action to the primary Basic audit', () => {
     expect(FREE_SCORE_UPGRADE_PLAN).toBe(FREE_UPSELL_PLAN);
   });
 });

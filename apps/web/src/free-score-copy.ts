@@ -26,8 +26,8 @@ export const FREE_SCORE_MAX = 40;
 /** Mirrors `FREE_CHECK_RULE_IDS.length` in packages/contracts/src/tariffs.ts. */
 export const FREE_CHECK_COUNT = 6;
 
-/** Where the call to action beside a Free score leads: the whole-site audit. */
-export const FREE_SCORE_UPGRADE_PLAN: PaidPlan = 'Complete';
+/** The primary upgrade beside a Free score is Basic. */
+export const FREE_SCORE_UPGRADE_PLAN: PaidPlan = 'Basic';
 
 /** Whether the API showed this score on the Free scale (out of 40). */
 export function isFreeScale(scoreMax: number | undefined): boolean {
@@ -96,11 +96,11 @@ export interface FreeScoreCopy {
    */
   readonly capRule: (checks: number, max: number, fullMax: number) => string;
   /**
-   * The one short line inside the dial. The owner found the full statement too
-   * long there; the button under the dial carries the full-audit promise.
+   * The short scope disclosure inside the dial. Below it, Basic is the primary
+   * upgrade and the secondary Complete button describes the full audit.
    */
   readonly capDisclosure: (checks: number) => string;
-  /** The primary call to action under the dial; `fullMax` is the full audit's scale. */
+  /** The Complete call to action under the dial; `fullMax` is the full audit's scale. */
   readonly upgrade: (fullMax: number) => string;
   /** Help text for a homepage score not on the Free scale (an older API). */
   readonly homepageOnly: string;

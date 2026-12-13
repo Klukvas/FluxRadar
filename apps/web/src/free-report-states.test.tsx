@@ -112,7 +112,7 @@ describe.each(['en', 'uk', 'ru'] as const)('Free report truthfulness in %s', (la
     expect(screen.getByText(freeScoreCopy[language].capDisclosure(6))).toBeInTheDocument();
   });
 
-  it('offers Basic separately and explains the actual $48 Complete difference', () => {
+  it('offers Basic first and explains the actual $48 Complete difference', () => {
     const onUpgrade = vi.fn();
     const t = findingsCopy[language].upsell;
     render(
@@ -126,7 +126,9 @@ describe.each(['en', 'uk', 'ru'] as const)('Free report truthfulness in %s', (la
     expect(screen.getByText(t.basic)).toHaveTextContent('$39');
     expect(screen.getByText(t.difference)).toHaveTextContent('$48');
     expect(screen.getByText(t.difference)).toHaveTextContent('SEO');
-    fireEvent.click(screen.getByRole('button', { name: t.basicAction }));
+    const basic = screen.getByRole('button', { name: t.basicAction });
+    expect(basic).toHaveClass('button--primary');
+    fireEvent.click(basic);
     expect(onUpgrade).toHaveBeenLastCalledWith('Basic');
     fireEvent.click(screen.getByRole('button', { name: t.action }));
     expect(onUpgrade).toHaveBeenLastCalledWith('Complete');

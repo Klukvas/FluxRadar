@@ -1,7 +1,4 @@
-// A Free report's score: the homepage number out of 40, one short line saying
-// this is a quick check, and a primary button to the whole-site audit scored
-// out of 100 — kept together so the note is read with the number (D-237). Paid
-// reports use `ScoreDial` directly and see none of this.
+// The Free homepage score and its paid audit choices.
 
 import { freeReportCopy } from './free-report-copy';
 import type { Dashboard, ScanModule } from './api';
@@ -82,9 +79,6 @@ export function FreeScore(props: {
       ) : null}
       {freeScale && onUpgrade !== undefined ? (
         <div className="free-score__cta">
-          {/* Primary: the dial's note is now one short line, so this button
-              carries the full-audit promise and has to stand out (owner
-              decision, D-237, reversing the earlier default variant). */}
           <Button
             variant="primary"
             onClick={() => {
@@ -92,15 +86,15 @@ export function FreeScore(props: {
               onUpgrade(FREE_SCORE_UPGRADE_PLAN);
             }}
           >
-            {freeScoreCopy[props.language].upgrade(FULL_SCORE_MAX)}
+            {freeReportCopy[props.language].basicAction(BASIC_PRICE)}
           </Button>
           <Button
             onClick={() => {
-              trackUpgradeClicked('Basic', 'free_score');
-              onUpgrade('Basic');
+              trackUpgradeClicked('Complete', 'free_score');
+              onUpgrade('Complete');
             }}
           >
-            {freeReportCopy[props.language].basicAction(BASIC_PRICE)}
+            {freeScoreCopy[props.language].upgrade(FULL_SCORE_MAX)}
           </Button>
         </div>
       ) : null}

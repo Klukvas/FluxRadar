@@ -9,8 +9,8 @@ import type { Language } from './i18n';
 import type { PaidPlan } from './plan-modules';
 import { displayDomain } from './scan-status';
 
-/** The plan this block sells, preselected on the scan form its button opens. */
-export const FREE_UPSELL_PLAN: PaidPlan = 'Complete';
+/** The primary paid plan offered after a Free check. */
+export const FREE_UPSELL_PLAN: PaidPlan = 'Basic';
 
 export function FreeUpsell(props: {
   scan: Scan;
@@ -38,19 +38,19 @@ export function FreeUpsell(props: {
       <h3 id="upsell-heading">{f.heading}</h3>
       <p>{f.lead(displayDomain(props.scan.domain), props.openProblems, props.checks, rest)}</p>
       <p>{f.basic}</p>
-      <p>{f.difference}</p>
       <p className="upsell__intro">{f.listIntro}</p>
       <ul>
         {f.points.map((point) => (
           <li key={point}>{point}</li>
         ))}
       </ul>
+      <p>{f.difference}</p>
       <p className="upsell__price">{f.price}</p>
       <div className="button-row">
         <Button variant="primary" onClick={() => props.onUpgrade(FREE_UPSELL_PLAN)}>
-          {f.action}
+          {f.basicAction}
         </Button>
-        <Button onClick={() => props.onUpgrade('Basic')}>{f.basicAction}</Button>
+        <Button onClick={() => props.onUpgrade('Complete')}>{f.action}</Button>
         <a href="/plans">{f.compare}</a>
       </div>
     </section>

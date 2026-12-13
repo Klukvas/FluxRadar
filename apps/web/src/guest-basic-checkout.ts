@@ -19,8 +19,9 @@ import { expressBasicCopy } from './express-basic-copy';
 import type { Language } from './i18n';
 import { codedLaunchRefusal } from './launch-errors';
 import { OFFERINGS_MAX_LENGTH } from './market-context-gate';
-import { requestScan } from './new-scan-request';
+import { requestScan, type ScanRequest } from './new-scan-request';
 import { reportLanguage } from './report-language';
+import type { AiLanguage } from './site-language';
 import { clampScopeToPlan, DEFAULT_SCOPE_FORM, scanScopeFrom } from './scan-scope';
 
 /** What `GET /billing/prices` says about Basic, or null when it could not be read. */
@@ -162,12 +163,15 @@ export async function payForBasic(input: {
   readonly account: Account;
   readonly profile: SiteProfile;
   readonly offerings: string;
+  readonly knownSite: boolean;
   readonly language: Language;
+  readonly aiLanguage?: AiLanguage;
+  readonly onCheckoutStarted?: ScanRequest['onCheckoutStarted'];
   readonly idempotencyKey: string;
 }): Promise<PaymentResult> {
   const { account, profile, language } = input;
   try {
-    await apiRequest<SiteProfile>(`/profiles/${encodeURIComponent(profile.id)}`, {
+    const saved = await apiRequest<SiteProfile>(`/profiles/${encodeURIComponent(profile.id)}`, {
       method: 'PATCH',
       body: JSON.stringify({ offerings: input.offerings.trim() }),
     });
@@ -176,12 +180,12 @@ export async function payForBasic(input: {
       profileId: profile.id,
       plan: 'Basic',
       scope: scanScopeFrom(clampScopeToPlan(DEFAULT_SCOPE_FORM, 'Basic'), 'Basic', null),
-      expectedProfileConfigVersion: undefined,
+      expectedProfileConfigVersion: input.knownSite ? saved.scanConfigVersion : undefined,
       optInAiProviders: [],
-      aiLanguage: language,
+      aiLanguage: input.aiLanguage ?? language,
       internalFreeAccess: false,
       idempotencyKey: input.idempotencyKey,
-      onCheckoutStarted: storePendingCheckout,
+      onCheckoutStarted: input.onCheckoutStarted ?? storePendingCheckout,
     });
     return { kind: 'redirecting' };
   } catch (caught) {
