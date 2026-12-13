@@ -47,7 +47,7 @@ export function useAppModel({
 
   usePageMetadata(screen, language, selectedScan?.id ?? null);
   const openScanById = useOpenScanById(state);
-  useSessionBoot({ ...state, openScanById, confirmEmailSignedIn });
+  useSessionBoot({ ...state, language, openScanById, confirmEmailSignedIn });
   const checkout = usePendingCheckout(state);
   const navigate = useNavigate(state, language);
   useBackAndForward(state, openScanById, changeLanguage);

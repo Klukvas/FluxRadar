@@ -96,8 +96,9 @@ function stubFetch(): void {
 /**
  * Every 100 in `text` that is not inside one of the exact sanctioned sentences:
  * the disclosure, the help's rule and the call to action (each names the full
- * audit's scale), and the coverage line (which measures how much ran, not the
- * score). A "/ 100" denominator is not sanctioned on a Free report.
+ * audit's scale), the coverage line (which measures how much ran, not the
+ * score) and the coverage strip's line (it counts the full audit's items, which
+ * can happen to be 100). A "/ 100" denominator is not sanctioned on a Free report.
  */
 function hundredsAsValues(text: string, language: Language): readonly string[] {
   const t = freeScoreCopy[language];
@@ -105,7 +106,8 @@ function hundredsAsValues(text: string, language: Language): readonly string[] {
     t.capRule(FREE_CHECK_COUNT, 40, 100),
     t.upgrade(100),
     copy[language].report.coverageValue.replace('{percent}', '100'),
-  ];
+    document.querySelector('.free-coverage__line')?.textContent ?? '',
+  ].filter((sentence) => sentence !== '');
   const stripped = sanctioned.reduce((rest, sentence) => rest.replaceAll(sentence, ' '), text);
   return stripped.match(/.{0,30}\b100\b.{0,30}/g) ?? [];
 }
