@@ -178,8 +178,8 @@ export function AuthScreen(props: {
       trackEvent(mode === 'register' ? 'sign_up' : 'login', { method: 'email' });
       // The same milestone in the cookieless count, which asks for no consent
       // and so counts the registrations GA4 never sees. Registrations only: a
-      // sign-in is a returning account, and `login` is not one of the three
-      // names Plausible is given.
+      // sign-in is a returning account, and `login` is not one of the names in
+      // PLAUSIBLE_GOALS.
       if (mode === 'register') plausibleGoal('sign_up');
       await props.onAuthed(account);
     } catch (caught) {

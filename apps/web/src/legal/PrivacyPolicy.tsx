@@ -5,6 +5,10 @@ import { RussianPrivacy } from './PrivacyPolicy.ru';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
+ * 13 December 2026 (effective date deliberately kept at 1 December 2026):
+ * added Free check starts, Free report views, upgrade clicks
+ * and live checkout starts to the cookieless counter disclosure.
+ *
  * 1 December 2026: allowing analytics now also covers ads in ChatGPT. A visit
  * from one lands with OpenAI's click identifier (`oppref`) in the address; the
  * browser keeps it for up to 30 days (apps/web/src/chatgpt-ad-click.ts) and a
@@ -188,15 +192,17 @@ function UkrainianPrivacy(): JSX.Element {
             сторінка fluxradar.net (без query string та ідентифікаторів перевірок), сайт, з якого ви
             перейшли, країна, регіон і місто за IP‑адресою, тип пристрою, браузер, операційна
             система й розмір екрана, а також час на сторінці та глибина прокручування. Так само
-            підраховуються три кроки в продукті: завершена реєстрація, запит безкоштовної перевірки
-            та завершена покупка. Кожен із них передається як назва кроку й сторінка, на якій він
-            стався, з тими самими деталями відвідування, що й перегляд сторінки. Параметрів немає
-            жодних: ні тарифу, ні ціни, ні того, чи ви увійшли в акаунт, ні будь‑чого про вас. Цю
-            статистику веде Plausible (розділ 06). Вона не питає згоди, бо не встановлює cookies і
-            нічого не записує у ваш браузер. IP‑адреса та user agent потрібні їй лише щоб обчислити
-            денний ідентифікатор як хеш із секретною сіллю, і сама сіль знищується кожні 24 години;
-            ні IP‑адреса, ні user agent не зберігаються. Ідентифікатор кліку Google до Plausible не
-            передається.
+            підраховуються сім кроків у продукті: завершена реєстрація, запит безкоштовної
+            перевірки, початок безкоштовної перевірки, перегляд повного або часткового безкоштовного
+            звіту, натискання кнопки переходу на платний тариф, початок оформлення реальної покупки
+            та завершена реальна покупка. Кожен із них передається як назва кроку й сторінка, на
+            якій він стався, з тими самими деталями відвідування, що й перегляд сторінки. Параметрів
+            немає жодних: ні тарифу, ні ціни, ні того, чи ви увійшли в акаунт, ні будь‑чого про вас.
+            Цю статистику веде Plausible (розділ 06). Вона не питає згоди, бо не встановлює cookies
+            і нічого не записує у ваш браузер. IP‑адреса та user agent потрібні їй лише щоб
+            обчислити денний ідентифікатор як хеш із секретною сіллю, і сама сіль знищується кожні
+            24 години; ні IP‑адреса, ні user agent не зберігаються. Ідентифікатор кліку Google до
+            Plausible не передається.
           </li>
         </ul>
         <p>
@@ -624,15 +630,17 @@ function EnglishPrivacy(): JSX.Element {
             fluxradar.net (without query strings or check identifiers), the referring site, the
             country, region and city derived from your IP address, the device type, browser,
             operating system and screen size, and the time on the page and how far down it you
-            scrolled. Three product steps are counted the same way: a completed registration, a free
-            check requested, and a completed purchase. Each one is sent as the name of the step and
-            the page it happened on, with the same visit details as a page view. There are no
-            parameters of any kind: not the plan, not the price, not whether you were signed in,
-            nothing about you. Plausible keeps these statistics (section 06). It asks for no consent
-            because it sets no cookies and writes nothing to your browser. It needs your IP address
-            and user agent only to compute a daily identifier as a salted hash, and the salt itself
-            is destroyed every 24 hours; neither the IP address nor the user agent is stored. The
-            Google click identifier is never passed to Plausible.
+            scrolled. Seven product steps are counted the same way: a completed registration, a
+            request for a free check, the start of a free check, a view of a completed or partial
+            free report, a click on an upgrade button, the start of a live checkout, and a completed
+            live purchase. Each one is sent as the name of the step and the page it happened on,
+            with the same visit details as a page view. There are no parameters of any kind: not the
+            plan, not the price, not whether you were signed in, nothing about you. Plausible keeps
+            these statistics (section 06). It asks for no consent because it sets no cookies and
+            writes nothing to your browser. It needs your IP address and user agent only to compute
+            a daily identifier as a salted hash, and the salt itself is destroyed every 24 hours;
+            neither the IP address nor the user agent is stored. The Google click identifier is
+            never passed to Plausible.
           </li>
         </ul>
         <p>

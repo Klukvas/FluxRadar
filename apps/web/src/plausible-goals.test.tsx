@@ -1,5 +1,5 @@
-// Where each of the three cookieless counters is sent from, through the real
-// call sites: the sign-up form, the home hero and the payment confirmation.
+// Where each of the cookieless counters is sent from, through the real
+// call sites: account creation through purchase confirmation.
 //
 // `plausible.test.ts` holds what a counter may carry. This file holds the other
 // half, which is the half that decides whether the owner's numbers mean
@@ -8,15 +8,18 @@
 //
 // So every test here runs with cookies REFUSED. GA4 sends nothing in that
 // state, and the count has to be complete anyway — that is the whole reason
-// these three exist beside the GA4 events, which keep their own consent gate
+// these counters exist beside the GA4 events, which keep their own consent gate
 // and are left alone.
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetAnalyticsForTests, startAnalytics } from './analytics';
 import { ANALYTICS_HOSTNAME } from './analytics-config';
 import type { CheckoutConfig, CheckoutStatus } from './api';
+import { startFreeCheckForSite } from './auto-free-check';
+import { requestScan } from './new-scan-request';
+import { FREE_FIXED_SCOPE } from './scan-scope';
 import { AuthScreen } from './AuthScreen';
 import { NECESSARY_ONLY, saveCookieConsent } from './browser-consent';
 import {
@@ -27,6 +30,7 @@ import {
   resetFunnelAnalyticsForTests,
   trackFreeCheckRequested,
   trackScanStarted,
+  useReportViewed,
   trackUpgradeClicked,
 } from './funnel-analytics';
 import { HomeScreen } from './HomeScreen';
@@ -159,7 +163,7 @@ describe('sign_up from the account form', () => {
   });
 
   // A sign-in is a returning account, not a new one, and `login` is not one of
-  // the three names Plausible is given.
+  // the names Plausible is given.
   it('counts nothing when the same form signs an account in', async () => {
     const onAuthed = renderAuth('login');
 
@@ -386,15 +390,72 @@ describe('purchase from the payment confirmation', () => {
   });
 });
 
-describe('the funnel steps that are not counters', () => {
-  // The three are a closed list the Privacy Policy names, and the funnel they
-  // sit in has five more steps. Those stay GA4-only: a step wired up here
-  // without a policy change would show up as a fourth name.
-  it('sends nothing to Plausible for the GA4-only steps beside them', () => {
-    trackScanStarted({ id: 'scan_1', plan: 'Complete' });
-    trackUpgradeClicked('Complete', 'dashboard');
-    trackFreeCheckRequested(false);
+describe('Free checks and upgrades without GA consent', () => {
+  it('counts each scan created by either Free launch path once', async () => {
+    let scanId = 'auto';
+    stubApi((path) => {
+      if (path.endsWith('/resolve')) return { profile: { id: 'profile' }, created: true };
+      if (path.endsWith('/reachability')) return { state: 'reachable', canPurchase: true };
+      if (path.endsWith('/free-check')) return { id: scanId, plan: 'Free' };
+      throw new Error(path);
+    });
+    const auto = await startFreeCheckForSite('example.com', 'en', { freeCheckUsed: false });
+    expect(auto.kind).toBe('started');
+    expect(counters(calls)).toEqual([['free_check_started', PRODUCTION + '/']]);
+    const launch = () =>
+      requestScan({
+        accountId: 'account',
+        profileId: 'profile',
+        plan: 'Free',
+        aiLanguage: 'en',
+        scope: { ...FREE_FIXED_SCOPE, userAgent: 'desktop' },
+        expectedProfileConfigVersion: undefined,
+        optInAiProviders: [],
+        internalFreeAccess: false,
+        onCheckoutStarted: vi.fn(),
+      });
+    await launch();
+    expect(counters(calls)).toEqual([['free_check_started', PRODUCTION + '/']]);
+    scanId = 'manual';
+    await launch();
+    expect(counters(calls)).toHaveLength(2);
+    expect(counters(calls)[1]).toEqual(['free_check_started', PRODUCTION + '/']);
+  });
 
-    expect(counters(calls).map(([name]) => name)).toEqual(['free_check_requested']);
+  it('counts only readable Free reports, once per scan across remounts', () => {
+    for (const [id, plan, status] of [
+      ['a', 'Free', 'Failed'],
+      ['a', 'Free', 'Cancelled'],
+      ['a', 'Free', 'Running'],
+      ['b', 'Basic', 'Completed'],
+    ] as const) {
+      renderHook(() => useReportViewed({ id, plan, status })).unmount();
+    }
+    expect(counters(calls)).toEqual([]);
+    for (const [id, status] of [
+      ['a', 'Partial'],
+      ['a', 'Completed'],
+      ['c', 'Completed'],
+    ] as const) {
+      renderHook(() => useReportViewed({ id, plan: 'Free', status })).unmount();
+    }
+    expect(counters(calls).map(([name]) => name)).toEqual([
+      'free_report_viewed',
+      'free_report_viewed',
+    ]);
+  });
+
+  it('keeps paid scan starts exclusive to GA4', () => {
+    trackScanStarted({ id: 'paid', plan: 'Complete' });
+    expect(counters(calls)).toEqual([]);
+  });
+
+  it('counts each upgrade click without sending the plan or source', () => {
+    trackUpgradeClicked('Complete', 'dashboard');
+    trackUpgradeClicked('Basic', 'free_report');
+    expect(calls.filter(([name]) => name !== 'pageview')).toEqual([
+      ['upgrade_clicked', { url: PRODUCTION + '/' }],
+      ['upgrade_clicked', { url: PRODUCTION + '/' }],
+    ]);
   });
 });

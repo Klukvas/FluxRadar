@@ -8,14 +8,13 @@
 // gate here — only the same production-host check GA4 makes, which is also what
 // keeps the tracker out of tests, `vite dev` and a local Docker build.
 //
-// Four event names exist here and no others: `pageview`, and the three product
-// milestones in PLAUSIBLE_GOALS — `sign_up`, `free_check_requested`,
-// `purchase`. The three are bare counters, which is the whole reason they are
-// here: GA4 already reports the same milestones with parameters, but only for
-// the visitors who accepted cookies, so its sign-up count is a fraction of the
-// real one. A counter carries no props, no revenue and nothing about the
-// person — only its name and the cleaned page it happened on, so the owner can
-// read /ru against /uk without any of it being about a reader.
+// Only page views and the product milestones in PLAUSIBLE_GOALS may be sent.
+// They are here because GA4 reports the same steps with parameters, but only
+// for the visitors who accepted cookies, so its counts are a fraction of the
+// real ones. Each milestone is a bare counter: no props, no revenue and
+// nothing about the person, only its name and the cleaned page it happened
+// on, so the owner can read /ru against /uk without any of it being about a
+// reader.
 //
 // What reaches Plausible is shaped here rather than left to the script's
 // defaults, and for the same reasons as in `analytics.ts`:
@@ -42,7 +41,7 @@
 //   outbound-link click reports `props.url`, which is `link.href` whole, query
 //   string included. On a report page that is an audited customer's domain, and
 //   on a mailed link it is a one-time token.
-// - Nothing outside those four names is sent at all. `transformRequest` answers
+// - Nothing outside the allowed names is sent at all. `transformRequest` answers
 //   null for every other event name and the tracker drops the request instead
 //   of posting it. That is the backstop for the bullet above: a capture
 //   switched on in the dashboard, now or in a year, still cannot post anything
@@ -50,8 +49,8 @@
 //   hold. Engagement is unaffected, for the reason the next paragraph gives.
 // - A counter is rebuilt from a keep-list rather than cleaned field by field,
 //   so the props slot is empty however it was filled. `customProperties` is a
-//   dashboard setting too, and it attaches `p` to EVERY event including these
-//   three; rebuilding drops it, and drops whatever field a later tracker
+//   dashboard setting too, and it attaches `p` to EVERY event including every
+//   counter in PLAUSIBLE_GOALS; rebuilding drops it, and drops whatever field a later tracker
 //   version adds, without this file having to learn its name first.
 //
 // Plausible's own engagement measurements need no help: the script attaches
@@ -80,12 +79,20 @@ export const PLAUSIBLE_SCRIPT_ID = 'fluxradar-plausible';
  * The product milestones counted without consent, and the only custom event
  * names this app may send. Each one is a bare count: the name and the cleaned
  * page, never a parameter and never anything about the person who reached it.
- * The same three are reported to GA4 with parameters, where they are consent
- * gated and so count only part of the visitors.
+ * The corresponding funnel events are reported to GA4 with parameters, where
+ * they are consent gated and so count only part of the visitors.
  */
-export const PLAUSIBLE_GOALS = ['sign_up', 'free_check_requested', 'purchase'] as const;
+export const PLAUSIBLE_GOALS = [
+  'sign_up',
+  'free_check_requested',
+  'free_check_started',
+  'free_report_viewed',
+  'upgrade_clicked',
+  'checkout_started',
+  'purchase',
+] as const;
 
-/** One of the three counters, by name: nothing else type-checks. */
+/** One of the approved counters, by name: nothing else type-checks. */
 export type PlausibleGoal = (typeof PLAUSIBLE_GOALS)[number];
 
 /** Every event name that may leave this app; `transformRequest` drops the rest. */
@@ -234,7 +241,7 @@ function withCleanReferrer(payload: PlausiblePayload): PlausiblePayload {
  * Last stop before an event leaves the browser, and the only place that can
  * refuse one: a null answer makes the tracker drop the request unsent.
  *
- * Four names pass — a page view and the three counters in PLAUSIBLE_GOALS —
+ * Eight names pass — a page view and the seven counters in PLAUSIBLE_GOALS —
  * and everything else is refused by name rather than cleaned. Anything else
  * arriving here was captured automatically by the script: an outbound-link
  * click, a file download, a form submission. Those captures are configured in
@@ -333,7 +340,7 @@ export function trackPlausiblePageView(): void {
 /**
  * Counts one product milestone: a bare +1 against the cleaned page it happened
  * on, with no parameter of any kind and nothing about the person who reached
- * it. GA4 reports the same three milestones with parameters, but only for the
+ * it. GA4 reports corresponding funnel steps with parameters, but only for the
  * visitors who accepted cookies; this is the count of everyone.
  *
  * Deliberately not consent gated, for the reason the whole module is not: there

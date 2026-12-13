@@ -2,7 +2,7 @@ import { apiRequest, type CheckoutSession, type Scan } from './api';
 import type { PendingCheckout } from './Checkout';
 import { trackBeginCheckout } from './checkout-analytics';
 import { chatGptAdClickForCheckout } from './chatgpt-ad-click';
-import { trackScanStarted } from './funnel-analytics';
+import { trackFreeCheckStarted, trackScanStarted } from './funnel-analytics';
 import {
   AI_PROCESSING_NOTICE_VERSION,
   AI_PROCESSING_PROVIDERS,
@@ -64,6 +64,7 @@ export async function requestScan(request: ScanRequest): Promise<Scan | null> {
         ...(request.freeAiConsent === true ? { aiConsent: freeAiConsentRecord() } : {}),
       }),
     });
+    trackFreeCheckStarted(scan.id);
     trackScanStarted(scan);
     return scan;
   }
