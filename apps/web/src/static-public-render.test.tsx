@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Window } from 'happy-dom';
+import { geoAuditCopy } from './geo-audit-copy';
+import { copy } from './i18n';
+import { pricingPageCopy } from './pricing-page-copy';
 import { exampleReportContent } from './example-report-content';
 import { russianExampleNote } from './example-report-copy.ru';
 import { EXAMPLE_RULE_IDS } from './example-report-fixture';
@@ -32,6 +36,45 @@ describe('public first-response HTML', () => {
       expect(file.html).toContain(`href="${publicPagePath('checks', locale)}"`);
     }
   });
+
+  const { DOMParser } = new Window();
+  const parser = new DOMParser();
+  const buyerPages = [
+    ['pricing', pricingPageCopy],
+    ['geo-audit', geoAuditCopy],
+  ] as const;
+  const buyerDocuments = buyerPages.flatMap(([slug, titles]) =>
+    PUBLIC_LOCALES.map((language) => {
+      const path = language === 'en' ? slug : `${language}/${slug}`;
+      const file = files.find((item) => item.fileName === `${path}/index.html`);
+      if (!file) throw new Error(`Missing prerender for /${path}`);
+      const main = parser.parseFromString(file.html, 'text/html').querySelector('main');
+      if (!main) throw new Error(`Missing main content for /${path}`);
+      return { path, language, main, title: titles[language].title };
+    }),
+  );
+
+  it.each(buyerDocuments)(
+    'renders the localized H1 and both purchase buttons at /$path',
+    ({ language, main, title }) => {
+      expect(Array.from(main.querySelectorAll('h1'), (h1) => h1.textContent)).toEqual([title]);
+      const labels = Array.from(main.querySelectorAll('button'), (button) => button.textContent);
+      for (const label of [
+        copy[language].pricing.chooseBasic,
+        copy[language].pricing.chooseComplete,
+      ]) {
+        expect(labels.some((text) => text.includes(label))).toBe(true);
+      }
+    },
+  );
+
+  // Buyer pages never sell with the word "free": the free check is named by what it does.
+  it.each(buyerDocuments.filter(({ language }) => language !== 'en'))(
+    'avoids prohibited wording in /$path copy',
+    ({ language, main }) => {
+      expect(main.textContent).not.toMatch(language === 'uk' ? /безкоштовн/iu : /бесплатн/iu);
+    },
+  );
 
   // Every locale must reach the same ten documents: a page that exists in
   // two locales and not the third is a dead link in the third one's footer.

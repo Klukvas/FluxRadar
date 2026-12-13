@@ -30,6 +30,20 @@ describe('public locale routing', () => {
     expect(legacyPublicRedirect(input)).toBe(expected);
   });
   it.each([
+    ['/pr%69cing/', 'pricing', 'en'],
+    ['/uk/pricing/', 'pricing', 'uk'],
+    ['/ru/%70ricing', 'pricing', 'ru'],
+    ['/geo%2Daudit/', 'geoAudit', 'en'],
+    ['/%75k/geo-audit', 'geoAudit', 'uk'],
+    ['/ru/geo-audit/', 'geoAudit', 'ru'],
+  ] as const)('hydrates the buyer document at %s in its path language', (path, page, language) => {
+    expect(matchingPublicSnapshot(`${page}:${language}`, path, '?lang=uk')).toEqual({
+      page,
+      language,
+    });
+    expect(legacyPublicRedirect(`${path}?lang=uk`)).toBeNull();
+  });
+  it.each([
     '/%63hecks',
     '//checks',
     '/./checks',

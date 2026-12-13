@@ -52,6 +52,7 @@ describe('llms.txt', () => {
     const published = new Set(sitemapPaths());
     const links = linkedPaths(LLMS_TXT);
     expect(links.length).toBeGreaterThan(5);
+    expect(links).toEqual(expect.arrayContaining(['/pricing', '/geo-audit']));
     expect(links.filter((path) => !published.has(path))).toEqual([]);
   });
 });
