@@ -50,3 +50,27 @@
   font: 11px/1.45 var(--mono-font);
   text-align: center;
 }
+
+/* Coverage strip: the checked part is solid, the rest a neutral hatch. No
+   warning colours, since nothing here failed or lost points (D-237). */
+.free-coverage {
+  display: grid;
+  gap: var(--sp-1);
+}
+.free-coverage__bar {
+  display: flex;
+  height: 10px;
+  border: 1px solid var(--plat-400);
+  background: repeating-linear-gradient(135deg, var(--plat-50) 0 4px, var(--plat-100) 4px 8px);
+}
+.free-coverage__checked {
+  display: block;
+  height: 100%;
+  background: var(--plat-600);
+}
+.free-coverage__line {
+  margin: 0;
+  color: var(--plat-600);
+  font: 11px/1.45 var(--mono-font);
+  text-align: center;
+}

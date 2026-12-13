@@ -6,9 +6,12 @@
 import { freeReportCopy } from './free-report-copy';
 import type { Dashboard, ScanModule } from './api';
 import { Button, ScoreDial } from './components';
+import { FreeCoverageStrip } from './FreeCoverageStrip';
+import { uncheckedCatalogItemCount } from './free-coverage';
 import {
   FREE_SCORE_UPGRADE_PLAN,
   FULL_SCORE_MAX,
+  freeCheckCountOf,
   freeDialProps,
   freeIssueCheckCountOf,
   freeScoreCopy,
@@ -40,6 +43,7 @@ export function FreeScore(props: {
       : undefined;
   const issues = freeIssueCheckCountOf(props.modules);
   const freeScale = isFreeScale(overall.scoreMax);
+  const checked = freeCheckCountOf(props.modules);
   return (
     <div className="free-score">
       <ScoreDial
@@ -69,6 +73,13 @@ export function FreeScore(props: {
               }
         }
       />
+      {freeScale ? (
+        <FreeCoverageStrip
+          checked={checked}
+          total={checked + uncheckedCatalogItemCount(props.modules)}
+          language={props.language}
+        />
+      ) : null}
       {freeScale && onUpgrade !== undefined ? (
         <div className="free-score__cta">
           {/* Primary: the dial's note is now one short line, so this button
