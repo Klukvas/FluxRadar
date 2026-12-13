@@ -20,6 +20,11 @@ import { authCopy } from './auth-copy';
 import { startFreeCheckForSite } from './auto-free-check';
 import { consumeGoogleReturn } from './google-auth-return';
 import { isLanguage, readStoredLanguage, type Language } from './i18n';
+import {
+  SIGN_IN_LINK_FAILED,
+  spendSignInLinkFromAddress,
+  type SignInLinkOutcome,
+} from './sign-in-link';
 
 type ConfirmEmailSignedIn = (token: string, current: Account) => Promise<void>;
 
@@ -42,6 +47,7 @@ type SessionBoot = Pick<
   | 'setStartingCheckFor'
   | 'freeCheckStarting'
 > & {
+  readonly language: Language;
   readonly openScanById: OpenScanById;
   readonly confirmEmailSignedIn: ConfirmEmailSignedIn;
 };
@@ -95,7 +101,7 @@ export function useConfirmEmailSignedIn(
  */
 export function useSessionBoot(boot: SessionBoot): void {
   const { entryRoute, setAccount, setBooting, setScreen, setSessionError, sessionAttempt } = boot;
-  const { openScanById, confirmEmailSignedIn } = boot;
+  const { openScanById, confirmEmailSignedIn, language, setError } = boot;
   useEffect(() => {
     if (entryRoute.screen === 'not-found') {
       // A missing page needs no session, and a signed-in owner must not be moved
@@ -103,12 +109,23 @@ export function useSessionBoot(boot: SessionBoot): void {
       setBooting(false);
       return;
     }
+    // A sign-in link is spent first, so the session read below is the one it
+    // opened. With no link the session is read at once, as it always was.
+    const signIn = spendSignInLinkFromAddress();
+    let linkOutcome: SignInLinkOutcome | null = null;
+    const readSession = (): Promise<Account> =>
+      signIn === null
+        ? apiRequest<Account>('/auth/me')
+        : signIn.then((outcome) => {
+            linkOutcome = outcome;
+            return apiRequest<Account>('/auth/me');
+          });
     if (isPublicDocument(entryRoute.screen)) {
       // A public document renders at once for anyone and never waits on the API.
       // The session is read alongside only so its header can offer the workspace
       // to a signed-in reader, as the header on every other page does.
       setBooting(false);
-      apiRequest<Account>('/auth/me')
+      readSession()
         .then(setAccount)
         .catch((caught: unknown) => {
           // Either way the header keeps its visitor state. A visitor with no
@@ -118,13 +135,21 @@ export function useSessionBoot(boot: SessionBoot): void {
         });
       return;
     }
-    apiRequest<Account>('/auth/me')
+    readSession()
       .then((value) => restoreSignedInSession(value, boot))
       .catch((caught: unknown) => {
         // Authentication is required before any workspace screen is fetched. The
         // same home surface then presents the login modal without exposing
         // whether another account owns the requested scan.
         if (caught instanceof ApiRequestError && caught.status === 401) {
+          // A link that no longer works says so where the visitor can sign in
+          // instead. Someone it failed for who is still signed in hears nothing:
+          // they are where the link was taking them.
+          if (linkOutcome === 'failed') {
+            setError(SIGN_IN_LINK_FAILED[language]);
+            setScreen('auth');
+            return;
+          }
           if (entryRoute.scanId !== null || isWorkspaceScreen(entryRoute.screen)) setScreen('auth');
           return;
         }

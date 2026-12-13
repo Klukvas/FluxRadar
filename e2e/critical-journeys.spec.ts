@@ -134,4 +134,40 @@ test.describe('critical customer journeys', () => {
     ).toBeVisible();
     expect(sessionReads).toBeGreaterThanOrEqual(2);
   });
+  // The link in a purchase or sign-in email. A spent one must say so where the
+  // visitor can sign in, and the token must not stay in the address bar.
+  test('a sign-in link that no longer works opens the sign-in dialog and says why', async ({
+    page,
+    baseURL,
+  }) => {
+    const calls: string[] = [];
+    await isolate(page, new URL(baseURL ?? '').origin, async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      calls.push(`${route.request().method()} ${path}`);
+      if (path === '/auth/sign-in-link/consume')
+        return route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: false,
+            data: null,
+            error: { code: 'SIGN_IN_LINK_INVALID', message: 'used' },
+          }),
+        });
+      if (path === '/auth/me') return failure(route, 401, 'session required');
+      return failure(route, 404, `unexpected API request: ${path}`);
+    });
+
+    await page.goto('/scans/paid-scan?sign_in_token=used-token-value-123');
+    await expect(
+      page.getByText(/That sign-in link has expired or has already been used/),
+    ).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(new URL(page.url()).search).not.toContain('sign_in_token');
+    // The link is spent before the session is read (other widgets' calls aside).
+    expect(calls.filter((call) => call.includes('/auth/')).slice(0, 2)).toEqual([
+      'POST /auth/sign-in-link/consume',
+      'GET /auth/me',
+    ]);
+  });
 });

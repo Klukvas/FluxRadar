@@ -106,7 +106,7 @@ describe('Google return through the actual session and scan hooks', () => {
       const hook = renderHook(() => {
         const state = useAppState();
         const openScanById = useOpenScanById(state);
-        useSessionBoot({ ...state, openScanById, confirmEmailSignedIn });
+        useSessionBoot({ ...state, language: 'en', openScanById, confirmEmailSignedIn });
         return state;
       });
       await waitFor(() => expect(hook.result.current.booting).toBe(false));
@@ -128,7 +128,7 @@ describe('Google return with an address typed on the public page', () => {
     return renderHook(() => {
       const state = useAppState();
       const openScanById = useOpenScanById(state);
-      useSessionBoot({ ...state, openScanById, confirmEmailSignedIn });
+      useSessionBoot({ ...state, language: 'en', openScanById, confirmEmailSignedIn });
       return state;
     });
   }
@@ -347,7 +347,7 @@ describe('Google return preserves production selected-profile navigation', () =>
     const hook = renderHook(() => {
       const state = useAppState();
       const openScanById = useOpenScanById(state);
-      useSessionBoot({ ...state, openScanById, confirmEmailSignedIn });
+      useSessionBoot({ ...state, language: 'en', openScanById, confirmEmailSignedIn });
       return state;
     });
     await waitFor(() => expect(hook.result.current.booting).toBe(false));
