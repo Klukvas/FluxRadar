@@ -260,4 +260,94 @@ test.describe('critical customer journeys', () => {
       'POST /billing/checkout-session',
     ]);
   });
+
+  test('a signed-in owner buys Basic from a Free report for the saved site', async ({
+    page,
+    baseURL,
+  }) => {
+    const profile = {
+      id: 'profile-e2e',
+      name: 'Shop',
+      domain: 'https://shop.example.com',
+      offerings: 'Handmade mugs',
+    };
+    const scan = {
+      id: 'free-e2e',
+      profileId: profile.id,
+      domain: profile.domain,
+      plan: 'Free',
+      status: 'Completed',
+      createdAt: '2026-12-10T00:00:00Z',
+      scope: { includeSubdomains: false },
+      progress: { completedModules: 1, totalModules: 1 },
+      modules: [],
+    };
+    await isolate(page, new URL(baseURL ?? '').origin, async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/auth/me')
+        return response(route, { accountId: 'owner-e2e', email: EMAIL, emailVerified: true });
+      if (path === '/profiles') return response(route, [profile]);
+      if (path === '/scans/free-e2e') return response(route, scan);
+      if (path.endsWith('/dashboard'))
+        return response(route, {
+          scan,
+          overall: {
+            score: 40,
+            scoreMax: 40,
+            verdict: 'normal',
+            weightedCoverage: 1,
+            moduleWeights: [],
+          },
+          modules: [],
+          geoObservations: [],
+        });
+      if (path.endsWith('/issues/summary')) return response(route, { totalOpen: 0, groups: [] });
+      if (path.endsWith('/issues')) return response(route, []);
+      if (path === '/billing/prices')
+        return response(route, { plans: [{ plan: 'Basic', available: true, priceUsd: 39 }] });
+      if (path.endsWith('/reachability'))
+        return response(route, {
+          state: 'reachable',
+          checkedAt: new Date().toISOString(),
+          canPurchase: true,
+        });
+      if (path === '/profiles/profile-e2e') return response(route, profile);
+      if (path === '/billing/checkout-session')
+        return response(
+          route,
+          {
+            reference: 'frcs_e2e',
+            sessionId: 'ch_e2e',
+            checkoutUrl: 'https://checkout.creem.example/ch_e2e',
+            plan: 'Basic',
+            amount: 3900,
+            currency: 'USD',
+            mode: 'test',
+            expiresAt: null,
+          },
+          201,
+        );
+      return response(route, null);
+    });
+    await page.goto('/scans/free-e2e');
+    await dismissCookies(page);
+    await page.getByRole('button', { name: 'Basic · $39 one-time' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Basic report' });
+    await expect(dialog.getByRole('textbox', { name: /What does your business do/ })).toHaveValue(
+      profile.offerings,
+    );
+    await expect(dialog.getByLabel('Your website')).toHaveCount(0);
+    await expect(dialog.getByLabel('Email for the report')).toHaveCount(0);
+    await expect(dialog.getByText('AI ACTION PLAN · ON REQUEST')).toBeVisible();
+    const checkout = page.waitForRequest(
+      (req) =>
+        req.method() === 'POST' && new URL(req.url()).pathname === '/billing/checkout-session',
+    );
+    await dialog.getByRole('button', { name: 'Pay $39 and start' }).click();
+    expect((await checkout).postDataJSON()).toMatchObject({
+      siteProfileId: profile.id,
+      plan: 'Basic',
+    });
+    await expect(dialog).toHaveCount(0);
+  });
 });

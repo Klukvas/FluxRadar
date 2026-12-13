@@ -7,6 +7,8 @@ export interface ExpressBasicCopy {
   readonly lead: (price: string) => string;
   readonly close: string;
   readonly loadingOffer: string;
+  readonly knownUnavailable: string;
+  readonly openScanForm: string;
   readonly unavailable: string;
   readonly createAccount: string;
   readonly siteLabel: string;
@@ -46,6 +48,8 @@ export const expressBasicCopy: Record<Language, ExpressBasicCopy> = {
     loadingOffer: 'Checking that Basic can be bought right now…',
     unavailable:
       'Basic cannot be bought from this page right now. Create an account and buy it from there.',
+    knownUnavailable: 'Basic checkout is unavailable here right now.',
+    openScanForm: 'Open the scan form',
     createAccount: 'Create an account',
     siteLabel: 'Your website',
     sitePlaceholder: 'yoursite.com',
@@ -84,6 +88,8 @@ export const expressBasicCopy: Record<Language, ExpressBasicCopy> = {
     loadingOffer: 'Перевіряємо, чи можна зараз купити Basic…',
     unavailable:
       'Зараз Basic не можна купити з цієї сторінки. Створіть акаунт і купіть його звідти.',
+    knownUnavailable: 'Зараз оплатити Basic тут неможливо.',
+    openScanForm: 'Відкрити форму сканування',
     createAccount: 'Створити акаунт',
     siteLabel: 'Ваш сайт',
     sitePlaceholder: 'yoursite.com',
@@ -122,6 +128,8 @@ export const expressBasicCopy: Record<Language, ExpressBasicCopy> = {
     loadingOffer: 'Проверяем, можно ли сейчас купить Basic…',
     unavailable:
       'Сейчас Basic нельзя купить с этой страницы. Создайте аккаунт и купите его оттуда.',
+    knownUnavailable: 'Сейчас оплатить Basic здесь невозможно.',
+    openScanForm: 'Открыть форму сканирования',
     createAccount: 'Создать аккаунт',
     siteLabel: 'Ваш сайт',
     sitePlaceholder: 'yoursite.com',

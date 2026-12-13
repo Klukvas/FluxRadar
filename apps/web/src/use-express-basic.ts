@@ -3,8 +3,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { mintIdempotencyKey, type Account, type SiteProfile } from './api';
 import { trackEvent } from './analytics';
+import { mintIdempotencyKey, type Account, type SiteProfile } from './api';
 import { expressBasicCopy } from './express-basic-copy';
 import {
   checkSite,
@@ -16,8 +16,10 @@ import {
   suggestOfferings,
 } from './guest-basic-checkout';
 import type { Language } from './i18n';
+import type { ScanRequest } from './new-scan-request';
 import { plausibleGoal } from './plausible';
 import { normalizeSiteAddress } from './site-address-input';
+import { useFreeAiLanguage } from './use-free-ai-language';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -60,25 +62,40 @@ export function useBasicOffer(): Offer {
   return offer;
 }
 
-export function useExpressBasic(language: Language, onAccount: (account: Account) => void) {
+export interface KnownBasicSite {
+  readonly account: Account;
+  readonly profile: SiteProfile;
+  readonly onCheckoutStarted: ScanRequest['onCheckoutStarted'];
+}
+
+export function useExpressBasic(
+  language: Language,
+  offerReady: boolean,
+  onAccount?: (account: Account) => void,
+  known?: KnownBasicSite,
+) {
+  const aiLanguage = useFreeAiLanguage(known?.profile ?? null, language);
   const t = expressBasicCopy[language];
-  const [site, setSite] = useState('');
-  const [email, setEmail] = useState('');
+  const [site, setSite] = useState(known?.profile.domain ?? '');
+  const [email, setEmail] = useState(known?.account.email ?? '');
   const [siteError, setSiteError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [step, setStep] = useState<Step>('details');
+  const [step, setStep] = useState<Step>(known ? 'confirm' : 'details');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [account, setAccount] = useState<Account | null>(null);
-  const [profile, setProfile] = useState<SiteProfile | null>(null);
-  const [offerings, setOfferingsText] = useState('');
+  const [account, setAccount] = useState<Account | null>(known?.account ?? null);
+  const [profile, setProfile] = useState<SiteProfile | null>(known?.profile ?? null);
+  const [offerings, setOfferingsText] = useState(known?.profile.offerings?.trim() ?? '');
   const [suggesting, setSuggesting] = useState(false);
   const [siteCheck, setSiteCheck] = useState<SiteCheck>({ state: 'checking' });
   const [link, setLink] = useState<LinkState>('idle');
   const offeringsTouched = useRef(false);
   // One key for this purchase attempt: Pay pressed again after a failure must
   // find the checkout the first press opened, never open a second one.
-  const idempotencyKey = useRef(mintIdempotencyKey());
+  const idempotencyKey = useRef<string | null>(null);
+  useEffect(() => {
+    idempotencyKey.current = null;
+  }, [aiLanguage.language]);
 
   const runSiteCheck = useCallback(
     async (saved: SiteProfile): Promise<boolean> => {
@@ -105,6 +122,14 @@ export function useExpressBasic(language: Language, onAccount: (account: Account
     [language],
   );
 
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (!offerReady || !known || initialized.current) return;
+    initialized.current = true;
+    void runSiteCheck(known.profile);
+    if (!known.profile.offerings?.trim()) void prefill(known.profile);
+  }, [known, offerReady, prefill, runSiteCheck]);
+
   const ensureAccount = async (address: string): Promise<Account | null> => {
     if (account !== null) return account;
     const result = await createGuestAccount(address, language);
@@ -117,7 +142,7 @@ export function useExpressBasic(language: Language, onAccount: (account: Account
       return null;
     }
     setAccount(result.account);
-    onAccount(result.account);
+    onAccount?.(result.account);
     // The same milestone a registration reports: an account now exists.
     trackEvent('sign_up', { method: 'guest' });
     plausibleGoal('sign_up');
@@ -167,9 +192,11 @@ export function useExpressBasic(language: Language, onAccount: (account: Account
     const result = await payForBasic({
       account,
       profile,
+      knownSite: Boolean(known),
       offerings,
       language,
-      idempotencyKey: idempotencyKey.current,
+      ...(known && { aiLanguage: aiLanguage.language, onCheckoutStarted: known.onCheckoutStarted }),
+      idempotencyKey: (idempotencyKey.current ??= mintIdempotencyKey()),
     });
     // On success the tab is leaving for Creem: the button stays busy until it does.
     if (result.kind === 'failed') {
@@ -206,11 +233,15 @@ export function useExpressBasic(language: Language, onAccount: (account: Account
     offerings,
     setOfferings: (value: string) => {
       offeringsTouched.current = true;
+      // A signed-in checkout carries the profile version the business line's
+      // save bumps, so an edited line is a new request, not a retry.
+      if (known) idempotencyKey.current = null;
       setOfferingsText(value);
       setError(null);
     },
     suggesting,
     siteCheck,
+    aiLanguage,
     recheckSite: () => (profile === null ? undefined : void runSiteCheck(profile)),
     link,
     submitDetails,

@@ -127,12 +127,13 @@ describe('Free score separates points, findings and execution', () => {
       ).toBeTruthy();
       expect(container.querySelector('.free-score > .free-score__issues')).toBeNull();
       const complete = screen.getByRole('button', { name: freeScoreCopy[language].upgrade(100) });
-      expect(complete).toHaveClass('button--primary');
+      expect(complete).not.toHaveClass('button--primary');
       expect(complete).toHaveTextContent(`Complete · ${COMPLETE_PRICE}`);
       expect(complete).toHaveTextContent(/one-time|разово/);
       const basic = screen.getByRole('button', {
         name: freeReportCopy[language].basicAction(BASIC_PRICE),
       });
+      expect(basic).toHaveClass('button--primary');
       expect(basic).toHaveTextContent(/one-time|разово/);
       fireEvent.click(complete);
       fireEvent.click(basic);

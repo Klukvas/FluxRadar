@@ -3,12 +3,18 @@
 // tab to Creem with the same checkout request the scan form sends.
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { expressBasicCopy } from './express-basic-copy';
+import { App } from './App';
 import { ExpressBasicDialog } from './ExpressBasicDialog';
 import { HomeScreen } from './HomeScreen';
+import { canOneTapBasic } from './OneTapBasic';
+import { storePendingCheckout } from './checkout-storage';
+import { expressBasicCopy } from './express-basic-copy';
+import { freeAiLanguageCopy } from './free-ai-language-copy';
 import { copy } from './i18n';
+import { DEFAULT_SCOPE_FORM, profileScanConfigFromForm } from './scan-scope';
 
 const t = expressBasicCopy.en;
 const PROFILE = { id: 'profile-1', name: 'shop.example.com', domain: 'https://shop.example.com' };
@@ -98,14 +104,13 @@ function stubApi(...handlers: Handler[]): Recorded[] {
   return recorded;
 }
 
-function openDialog(overrides: Partial<Parameters<typeof ExpressBasicDialog>[0]> = {}) {
+function openDialog() {
   const props = {
     language: 'en' as const,
     onClose: vi.fn(),
     onAccount: vi.fn(),
     onSignIn: vi.fn(),
     onCreateAccount: vi.fn(),
-    ...overrides,
   };
   render(<ExpressBasicDialog {...props} />);
   return props;
@@ -126,6 +131,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   window.localStorage.clear();
+  window.history.replaceState(null, '', '/');
 });
 
 describe('the Basic dialog for a visitor with no account', () => {
@@ -138,6 +144,7 @@ describe('the Basic dialog for a visitor with no account', () => {
     const offerings = await screen.findByLabelText(t.businessLabel, { exact: false });
     await waitFor(() => expect(offerings).toHaveValue('Handmade ceramic mugs for cafes'));
     expect(props.onAccount).toHaveBeenCalledWith(ACCOUNT);
+    expect(screen.getByText(copy.en.newScan.actionPlanInfoEyebrow)).toBeVisible();
 
     const pay = screen.getByRole('button', { name: t.pay('$39') });
     await waitFor(() => expect(pay).toBeEnabled());
@@ -154,6 +161,7 @@ describe('the Basic dialog for a visitor with no account', () => {
       offerings: 'Handmade ceramic mugs for cafes',
     });
     const checkout = find('POST', '/billing/checkout-session');
+    expect(checkout?.body).not.toHaveProperty('expectedProfileConfigVersion');
     expect(checkout?.headers['Idempotency-Key']).toMatch(/\S{16,}/);
     expect(checkout?.body).toMatchObject({
       siteProfileId: PROFILE.id,
@@ -360,5 +368,282 @@ describe('the Basic card on the home page', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.en.pricing.chooseBasic }));
     expect(ownerChoose).toHaveBeenCalledWith('Basic');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Basic from a signed-in Free report', () => {
+  const eligible = {
+    plan: 'Basic',
+    scan: { plan: 'Free', profileId: PROFILE.id },
+    account: ACCOUNT,
+    profile: PROFILE,
+    pendingCheckout: null,
+  } as const;
+
+  it('allows Basic for an eligible Free report', () => {
+    expect(canOneTapBasic(eligible)).toBe(true);
+  });
+
+  it.each([
+    ['Complete upgrade', { plan: 'Complete' }],
+    ['paid report', { scan: { ...eligible.scan, plan: 'Basic' } }],
+    ['missing account', { account: null }],
+    ['internal account', { account: { ...ACCOUNT, internalFreeAccess: true } }],
+    ['missing profile', { profile: undefined }],
+    ['different profile', { profile: { ...PROFILE, id: 'other' } }],
+    [
+      'saved configuration',
+      {
+        profile: { ...PROFILE, scanConfig: profileScanConfigFromForm(DEFAULT_SCOPE_FORM, 'Free') },
+      },
+    ],
+    [
+      'pending checkout',
+      {
+        pendingCheckout: {
+          accountId: ACCOUNT.accountId,
+          reference: 'pending',
+          checkoutUrl: null,
+          restored: true,
+        },
+      },
+    ],
+  ] as const)('uses the scan form for %s', (_, change) => {
+    expect(canOneTapBasic({ ...eligible, ...change })).toBe(false);
+  });
+
+  function openReport(fallback?: 'internal' | 'scanConfig' | 'pending' | 'missing profile') {
+    const scan = {
+      id: 'scan-free',
+      profileId: PROFILE.id,
+      plan: 'Free',
+      domain: PROFILE.domain,
+      status: 'Completed',
+      createdAt: '2026-12-10T00:00:00Z',
+      scope: { includeSubdomains: false },
+      progress: { completedModules: 1, totalModules: 1 },
+      modules: [],
+    };
+    if (fallback === 'pending')
+      storePendingCheckout({
+        accountId: ACCOUNT.accountId,
+        reference: 'frcs_old',
+        checkoutUrl: null,
+        restored: true,
+      });
+    const recorded = stubApi((path, init) => {
+      if (path === '/auth/me')
+        return envelope({ ...ACCOUNT, internalFreeAccess: fallback === 'internal' });
+      if (path === '/profiles')
+        return envelope(
+          fallback === 'missing profile'
+            ? []
+            : [
+                {
+                  ...PROFILE,
+                  offerings: 'Handmade mugs',
+                  scanConfig:
+                    fallback === 'scanConfig'
+                      ? profileScanConfigFromForm(DEFAULT_SCOPE_FORM, 'Free')
+                      : null,
+                },
+              ],
+        );
+      if (path === '/scans/scan-free') return envelope(scan);
+      if (path.endsWith('/dashboard'))
+        return envelope({
+          scan,
+          overall: {
+            score: 40,
+            scoreMax: 40,
+            verdict: 'normal',
+            weightedCoverage: 1,
+            moduleWeights: [],
+          },
+          modules: [],
+          geoObservations: [],
+        });
+      if (path.endsWith('/issues/summary')) return envelope({ totalOpen: 0, groups: [] });
+      if (path.endsWith('/issues') || path.endsWith('/scans')) return envelope([]);
+      if (path === '/billing/checkout-config') return envelope({ available: true, plans: [] });
+      if (path.startsWith('/billing/checkout-session/')) return envelope({ status: 'pending' });
+      return working(path, init) ?? envelope(null);
+    });
+    window.history.replaceState(null, '', '/scans/scan-free');
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    return recorded;
+  }
+
+  it('uses the saved site and chosen language, then closes and shows the pending checkout', async () => {
+    const calls = openReport();
+    fireEvent.click(await screen.findByRole('button', { name: 'Basic · $39 one-time' }));
+    expect(await screen.findByLabelText(t.businessLabel, { exact: false })).toHaveValue(
+      'Handmade mugs',
+    );
+    expect(screen.getByText(`shop.example.com · ${ACCOUNT.email}`)).toBeVisible();
+    expect(screen.queryByLabelText(t.siteLabel)).toBeNull();
+    expect(screen.queryByLabelText(t.emailLabel)).toBeNull();
+    expect(screen.getByText(copy.en.newScan.actionPlanInfoEyebrow)).toBeVisible();
+    fireEvent.change(screen.getByRole('combobox', { name: freeAiLanguageCopy.en.label }), {
+      target: { value: 'uk' },
+    });
+    const pay = screen.getByRole('button', { name: t.pay('$39') });
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
+    expect(await screen.findByText(copy.en.checkout.redirectOpening)).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: t.title })).toBeNull();
+    expect(calls.filter((call) => call.path.endsWith('/reachability'))).toHaveLength(1);
+    expect(calls.map((call) => call.path)).not.toContain('/profiles/suggestions');
+    expect(calls.map((call) => call.path)).not.toContain('/auth/guest');
+    expect(calls.find((call) => call.path === '/billing/checkout-session')?.body).toMatchObject({
+      siteProfileId: PROFILE.id,
+      plan: 'Basic',
+      aiLanguage: 'uk',
+      expectedProfileConfigVersion: 1,
+    });
+  });
+
+  it.each(['internal', 'scanConfig', 'pending', 'missing profile'] as const)(
+    'takes the ordinary scan route for %s',
+    async (fallback) => {
+      const calls = openReport(fallback);
+      fireEvent.click(await screen.findByRole('button', { name: 'Basic · $39 one-time' }));
+      await waitFor(() => expect(window.location.pathname).toBe('/scan'));
+      expect(screen.queryByRole('dialog', { name: t.title })).toBeNull();
+      expect(calls.some((call) => call.path.endsWith('/reachability'))).toBe(false);
+    },
+  );
+
+  it('suggests a business line once when the saved offerings are blank', async () => {
+    const calls = stubApi();
+    render(
+      <StrictMode>
+        <ExpressBasicDialog
+          language="en"
+          onClose={vi.fn()}
+          onOpenScanForm={vi.fn()}
+          known={{
+            account: ACCOUNT,
+            profile: { ...PROFILE, offerings: ' ' },
+            onCheckoutStarted: vi.fn(),
+          }}
+        />
+      </StrictMode>,
+    );
+    const field = await screen.findByLabelText(t.businessLabel, { exact: false });
+    await waitFor(() => expect(field).toHaveValue('Handmade ceramic mugs for cafes'));
+    expect(calls.filter((call) => call.path === '/profiles/suggestions')).toHaveLength(1);
+  });
+
+  it('keeps the dialog open during payment and renews the retry key after a language change', async () => {
+    const calls = stubApi((path) =>
+      path === '/billing/checkout-session' ? errorEnvelope('UNAVAILABLE', 503) : null,
+    );
+    const close = vi.fn();
+    render(
+      <ExpressBasicDialog
+        language="en"
+        onClose={close}
+        onOpenScanForm={vi.fn()}
+        known={{
+          account: ACCOUNT,
+          profile: { ...PROFILE, offerings: 'Handmade mugs' },
+          onCheckoutStarted: vi.fn(),
+        }}
+      />,
+    );
+    const pay = await screen.findByRole('button', { name: t.pay('$39') });
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
+    fireEvent.click(screen.getByRole('button', { name: t.close }));
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement!);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(close).not.toHaveBeenCalled();
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.change(screen.getByRole('combobox', { name: freeAiLanguageCopy.en.label }), {
+      target: { value: 'uk' },
+    });
+    fireEvent.click(pay);
+    await waitFor(() => expect(pay).toBeEnabled());
+    const keys = calls
+      .filter((entry) => entry.path === '/billing/checkout-session')
+      .map((entry) => entry.headers['Idempotency-Key']);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('renews the retry key after the business line changes on a known site', async () => {
+    const calls = stubApi((path) =>
+      path === '/billing/checkout-session' ? errorEnvelope('UNAVAILABLE', 503) : null,
+    );
+    render(
+      <ExpressBasicDialog
+        language="en"
+        onClose={vi.fn()}
+        onOpenScanForm={vi.fn()}
+        known={{
+          account: ACCOUNT,
+          profile: { ...PROFILE, offerings: 'Handmade mugs' },
+          onCheckoutStarted: vi.fn(),
+        }}
+      />,
+    );
+    const pay = await screen.findByRole('button', { name: t.pay('$39') });
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Handmade mugs and plates' },
+    });
+    fireEvent.click(pay);
+    await waitFor(() => expect(pay).toBeEnabled());
+    const keys = calls
+      .filter((entry) => entry.path === '/billing/checkout-session')
+      .map((entry) => entry.headers['Idempotency-Key']);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('offers retry and the scan form when the known site cannot be read', async () => {
+    stubApi((path) =>
+      path.endsWith('/reachability')
+        ? envelope({ state: 'blocked', checkedAt: new Date().toISOString(), canPurchase: false })
+        : null,
+    );
+    const open = vi.fn();
+    render(
+      <ExpressBasicDialog
+        language="en"
+        onClose={vi.fn()}
+        onOpenScanForm={open}
+        known={{ account: ACCOUNT, profile: PROFILE, onCheckoutStarted: vi.fn() }}
+      />,
+    );
+    expect(await screen.findByRole('button', { name: t.checkAgain })).toBeVisible();
+    expect(screen.getByRole('button', { name: t.pay('$39') })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: t.openScanForm }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('offers the scan form when the known site cannot buy Basic here', async () => {
+    stubApi((path) => (path === '/billing/prices' ? envelope({ plans: [] }) : null));
+    const open = vi.fn();
+    render(
+      <ExpressBasicDialog
+        language="en"
+        onClose={vi.fn()}
+        onOpenScanForm={open}
+        known={{ account: ACCOUNT, profile: PROFILE, onCheckoutStarted: vi.fn() }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: t.openScanForm }));
+    expect(open).toHaveBeenCalledOnce();
   });
 });

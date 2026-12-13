@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { BASIC_PRICE } from './tariff-prices';
+import { freeReportCopy } from './free-report-copy';
 import { IssueTable } from './IssueTable';
 import { NextStep } from './NextStep';
 import { PrintReport } from './PrintReport';
@@ -198,10 +200,9 @@ describe('a Free report whose stored homepage score is 100', () => {
       expect(hundredsAsValues(pageText(), language)).toEqual([]);
       expect(scoresOffTheFreeScale()).toEqual([]);
 
-      // The call to action under the dial carries the full-audit promise, so
-      // it is a primary button now (owner decision, D-237).
+      // Basic is the primary action under the dial.
       const scoreButton = screen.getByRole('button', {
-        name: freeScoreCopy[language].upgrade(100),
+        name: freeReportCopy[language].basicAction(BASIC_PRICE),
       });
       expect(scoreButton).toHaveClass('button--primary');
       expect(scoreButton).not.toHaveClass('button--default');

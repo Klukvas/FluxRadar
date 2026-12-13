@@ -17,7 +17,7 @@ import { FREE_CHECK_COUNT } from './free-score-copy';
 import type { IssueRuleGroup, IssueSummary, Scan } from './api';
 import type { PaidPlan } from './plan-modules';
 import type { SiteReadFailure } from './report-failure-copy';
-import { COMPLETE_PRICE } from './tariff-prices';
+import { BASIC_PRICE, COMPLETE_PRICE } from './tariff-prices';
 
 const FREE_SCAN: Scan = {
   id: 'scan-free-upsell',
@@ -231,26 +231,25 @@ describe('Free upsell → what the free check found', () => {
   });
 });
 
-// The primary action runs Complete; a separate Basic action covers search and AI.
+// Basic leads the offer, with Complete available for a broader audit.
 describe('Free upsell → what the complete verification adds', () => {
-  it('lists what Complete checks on every page, with the Complete price', async () => {
+  it('lists what Basic covers, with its one-time price', async () => {
     stubFetch(summaryWithOpenProblems(1));
     renderNextSteps();
 
     const block = await upsellBlock(EN_HEADING);
-    expect(within(block).getByText('Complete adds to Basic:')).toBeVisible();
+    expect(within(block).getByText('What Basic checks')).toBeVisible();
     expect(
       within(block)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'Security, performance and accessibility checks',
-      'Reliability, content quality and privacy checks',
-      'UX/conversion and analytics checks; connected data is required where applicable',
-      'Report exports, scan history and issue history for tracking fixes across scans',
+      'SEO issues on the pages the crawler can read',
+      'How AI assistants describe your business',
+      'Fixes you can request in an AI action plan',
     ]);
     expect(
-      within(block).getByText(`Complete — ${COMPLETE_PRICE}, paid once, no subscription.`),
+      within(block).getByText(`Basic — ${BASIC_PRICE}, paid once, no subscription.`),
     ).toBeInTheDocument();
     expect(
       within(block).getByRole('button', {
@@ -268,19 +267,18 @@ describe('Free upsell → what the complete verification adds', () => {
     renderNextSteps({ language: 'uk' });
 
     const block = await upsellBlock(UK_HEADING);
-    expect(within(block).getByText('Complete додає до Basic:')).toBeVisible();
+    expect(within(block).getByText('Що перевіряє Basic')).toBeVisible();
     expect(
       within(block)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'Перевірки безпеки, швидкодії та доступності',
-      'Перевірки надійності, якості контенту й приватності',
-      'Перевірки UX/конверсії та аналітики; де потрібно, необхідні підключені дані',
-      'Експорт звітів, історію сканувань і проблем для відстеження виправлень між скануваннями',
+      'SEO-проблеми на сторінках, доступних сканеру',
+      'Як ШІ-асистенти описують ваш бізнес',
+      'Що виправити — в AI-плані дій за запитом',
     ]);
     expect(
-      within(block).getByText(`Complete — ${COMPLETE_PRICE}, оплата один раз, без підписки.`),
+      within(block).getByText(`Basic — ${BASIC_PRICE}, оплата один раз, без підписки.`),
     ).toBeInTheDocument();
     expect(
       within(block).getByRole('button', { name: `Запустити повну перевірку за ${COMPLETE_PRICE}` }),
@@ -318,7 +316,11 @@ describe('Free upsell → what the complete verification adds', () => {
 
     expect(onUpgrade).toHaveBeenCalledTimes(1);
     expect(onUpgrade).toHaveBeenCalledWith('Complete');
-    expect(FREE_UPSELL_PLAN).toBe('Complete');
+    const primary = within(block).getByRole('button', { name: `Choose Basic for ${BASIC_PRICE}` });
+    expect(primary).toHaveClass('button--primary');
+    fireEvent.click(primary);
+    expect(FREE_UPSELL_PLAN).toBe('Basic');
+    expect(onUpgrade).toHaveBeenLastCalledWith('Basic');
   });
 });
 

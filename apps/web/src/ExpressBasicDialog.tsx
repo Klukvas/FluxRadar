@@ -1,11 +1,11 @@
-// Basic from the pricing cards, for a visitor with no account: the site and an
-// email, then one line about the business, then Creem. See guest-basic-checkout.ts.
+// Basic checkout from the pricing cards or a signed-in owner's Free report.
 
 import { useRef, type FormEvent } from 'react';
 
 import type { Account } from './api';
 import { Button, Field, TextAreaField, Window } from './components';
 import { expressBasicCopy } from './express-basic-copy';
+import { FreeAiLanguageField } from './FreeAiLanguageField';
 import { copy, type Language } from './i18n';
 import { OFFERINGS_MAX_LENGTH } from './market-context-gate';
 import { PurchaseTerms } from './NewScanOrderSummary';
@@ -13,28 +13,52 @@ import { TermsNotice } from './NewScanPlanStep';
 import { publicPagePath } from './public-page-routing';
 import { normalizeSiteAddress } from './site-address-input';
 import { useFormDialog } from './use-form-dialog';
-import { useBasicOffer, useExpressBasic, type ExpressBasicState } from './use-express-basic';
+import {
+  useBasicOffer,
+  useExpressBasic,
+  type ExpressBasicState,
+  type KnownBasicSite,
+  type Offer,
+} from './use-express-basic';
 
-export interface ExpressBasicDialogProps {
+export type ExpressBasicDialogProps = {
   readonly language: Language;
   readonly onClose: () => void;
-  /** The guest account now exists and this browser holds its session. */
-  readonly onAccount: (account: Account) => void;
-  /** The email has an account already: the sign-in dialog, keeping the site and Basic. */
-  readonly onSignIn: (site: string | null) => void;
-  /** Basic cannot be bought here right now: the ordinary registration path. */
-  readonly onCreateAccount: () => void;
-}
+} & (
+  | {
+      readonly known?: undefined;
+      /** The guest account now exists and this browser holds its session. */
+      readonly onAccount: (account: Account) => void;
+      /** The email has an account already: the sign-in dialog, keeping the site and Basic. */
+      readonly onSignIn: (site: string | null) => void;
+      /** Basic cannot be bought here right now: the ordinary registration path. */
+      readonly onCreateAccount: () => void;
+    }
+  | {
+      readonly known: KnownBasicSite;
+      readonly onOpenScanForm: () => void;
+    }
+);
 
 export function ExpressBasicDialog(props: ExpressBasicDialogProps) {
   const t = expressBasicCopy[props.language];
   const dialogRef = useRef<HTMLDivElement>(null);
-  useFormDialog(dialogRef, true, props.onClose);
+  const offer = useBasicOffer();
+  const flow = useExpressBasic(
+    props.language,
+    offer.state === 'ready',
+    props.known ? undefined : props.onAccount,
+    props.known,
+  );
+  const close = () => {
+    if (!flow.busy) props.onClose();
+  };
+  useFormDialog(dialogRef, true, close);
   return (
     <div
       className="modal-backdrop"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
+        if (event.target === event.currentTarget) close();
       }}
     >
       <div
@@ -44,29 +68,27 @@ export function ExpressBasicDialog(props: ExpressBasicDialogProps) {
         aria-modal="true"
         aria-label={t.title}
       >
-        <Window
-          title={t.title}
-          className="window--dialog"
-          onClose={props.onClose}
-          closeLabel={t.close}
-        >
-          <OfferGate {...props} />
+        <Window title={t.title} className="window--dialog" onClose={close} closeLabel={t.close}>
+          <OfferGate {...props} offer={offer} flow={flow} />
         </Window>
       </div>
     </div>
   );
 }
 
-function OfferGate(props: ExpressBasicDialogProps) {
+function OfferGate(props: ExpressBasicDialogProps & { offer: Offer; flow: ExpressBasicState }) {
   const t = expressBasicCopy[props.language];
-  const offer = useBasicOffer();
+  const { offer } = props;
   if (offer.state === 'loading') return <p className="muted">{t.loadingOffer}</p>;
   if (offer.state === 'unavailable') {
     return (
       <div className="stack">
-        <p>{t.unavailable}</p>
-        <Button variant="primary" onClick={props.onCreateAccount}>
-          {t.createAccount}
+        <p>{props.known ? t.knownUnavailable : t.unavailable}</p>
+        <Button
+          variant="primary"
+          onClick={props.known ? props.onOpenScanForm : props.onCreateAccount}
+        >
+          {props.known ? t.openScanForm : t.createAccount}
         </Button>
       </div>
     );
@@ -74,18 +96,25 @@ function OfferGate(props: ExpressBasicDialogProps) {
   return <ExpressBasicSteps {...props} price={offer.price} />;
 }
 
-function ExpressBasicSteps(props: ExpressBasicDialogProps & { readonly price: string }) {
-  const flow = useExpressBasic(props.language, props.onAccount);
+function ExpressBasicSteps(
+  props: ExpressBasicDialogProps & { readonly price: string; flow: ExpressBasicState },
+) {
+  const { flow } = props;
   const t = expressBasicCopy[props.language];
   return (
     <div className="stack">
       <p className="muted">{t.lead(props.price)}</p>
       {flow.step === 'details' ? <DetailsStep flow={flow} language={props.language} /> : null}
-      {flow.step === 'email-taken' ? (
+      {flow.step === 'email-taken' && !props.known ? (
         <EmailTakenStep flow={flow} language={props.language} onSignIn={props.onSignIn} />
       ) : null}
       {flow.step === 'confirm' ? (
-        <ConfirmStep flow={flow} language={props.language} price={props.price} />
+        <ConfirmStep
+          onOpenScanForm={props.known ? props.onOpenScanForm : undefined}
+          flow={flow}
+          language={props.language}
+          price={props.price}
+        />
       ) : null}
     </div>
   );
@@ -160,7 +189,12 @@ function EmailTakenStep(props: {
   );
 }
 
-function ConfirmStep(props: { flow: ExpressBasicState; language: Language; price: string }) {
+function ConfirmStep(props: {
+  onOpenScanForm: (() => void) | undefined;
+  flow: ExpressBasicState;
+  language: Language;
+  price: string;
+}) {
   const { flow } = props;
   const t = expressBasicCopy[props.language];
   const newScan = copy[props.language].newScan;
@@ -179,12 +213,22 @@ function ConfirmStep(props: { flow: ExpressBasicState; language: Language; price
         maxLength={OFFERINGS_MAX_LENGTH}
         rows={3}
       />
-      <SiteCheckLine flow={flow} language={props.language} />
+      {props.onOpenScanForm && (
+        <FreeAiLanguageField language={props.language} aiLanguage={flow.aiLanguage} />
+      )}
+      <SiteCheckLine flow={flow} language={props.language} onOpenScanForm={props.onOpenScanForm} />
       <TermsNotice
         eyebrow={newScan.aiConsentEyebrow}
         mode={newScan.aiConsentOptional}
         note={newScan.aiConsentNote}
         href={`${publicPagePath('terms', props.language)}#terms-paid-ai`}
+        link={newScan.aiConsentTerms}
+      />
+      <TermsNotice
+        eyebrow={newScan.actionPlanInfoEyebrow}
+        mode={newScan.actionPlanInfoMode}
+        note={newScan.actionPlanNote}
+        href={`${publicPagePath('terms', props.language)}#terms-action-plan`}
         link={newScan.aiConsentTerms}
       />
       <PurchaseTerms plan="Basic" language={props.language} merchantKnown />
@@ -196,16 +240,31 @@ function ConfirmStep(props: { flow: ExpressBasicState; language: Language; price
   );
 }
 
-function SiteCheckLine({ flow, language }: { flow: ExpressBasicState; language: Language }) {
+function SiteCheckLine({
+  flow,
+  language,
+  onOpenScanForm,
+}: {
+  flow: ExpressBasicState;
+  language: Language;
+  onOpenScanForm: (() => void) | undefined;
+}) {
   const t = expressBasicCopy[language];
   if (flow.siteCheck.state === 'ok') return null;
   if (flow.siteCheck.state === 'checking') return <p className="muted">{t.siteChecking}</p>;
   return (
     <div className="stack">
       <ProblemLine message={flow.siteCheck.message} />
-      <Button onClick={flow.recheckSite} disabled={flow.busy}>
-        {t.checkAgain}
-      </Button>
+      <div className="button-row">
+        <Button onClick={flow.recheckSite} disabled={flow.busy}>
+          {t.checkAgain}
+        </Button>
+        {onOpenScanForm && (
+          <Button onClick={onOpenScanForm} disabled={flow.busy}>
+            {t.openScanForm}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

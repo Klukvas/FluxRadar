@@ -1,5 +1,8 @@
+import { useState } from 'react';
+
+import { canOneTapBasic, OneTapBasic } from './OneTapBasic';
 import { AlertDialog } from './components';
-import type { Account } from './api';
+import type { Account, SiteProfile } from './api';
 import { planLanguageFromSearch } from './plan-language';
 import type { AppModel } from './app-model';
 import { loadProfiles } from './app-session';
@@ -96,35 +99,63 @@ export function ScanRoute({ app }: { readonly app: AppModel }) {
 export function ResultsRoute({ app }: { readonly app: AppModel }) {
   const { language, navigate, openScanById, profiles, retryScan, selectedScan, setError } = app;
   const { setIssueRuleFilter, setNewScanPlan, setSelectedProfile, updateSelectedScan } = app;
+  const [basicProfile, setBasicProfile] = useState<SiteProfile | null>(null);
   return (
-    <ResultsScreen
-      scan={selectedScan}
-      language={language}
-      onScan={updateSelectedScan}
-      onIssues={() => {
-        setIssueRuleFilter(null);
-        if (selectedScan) navigate('issues', selectedScan.id);
-        else navigate('reports');
-      }}
-      onOpenProblem={(ruleId) => {
-        setIssueRuleFilter(ruleId);
-        if (selectedScan) navigate('issues', selectedScan.id);
-      }}
-      onUpgrade={(scan, plan) => {
-        const profile = profiles.find((candidate) => candidate.id === scan.profileId);
-        if (profile) setSelectedProfile(profile);
-        setNewScanPlan(plan);
-        navigate('new-scan');
-      }}
-      onPrint={(scan) => navigate('print', scan.id)}
-      onOpenScan={(scanId) => void openScanById(scanId)}
-      targetLanguages={
-        profiles.find((profile) => profile.id === selectedScan?.profileId)?.targetLanguages
-      }
-      onRetry={(scan) => retryScan(scan.id)}
-      onReports={() => navigate('reports')}
-      onError={setError}
-    />
+    <>
+      <ResultsScreen
+        scan={selectedScan}
+        language={language}
+        onScan={updateSelectedScan}
+        onIssues={() => {
+          setIssueRuleFilter(null);
+          if (selectedScan) navigate('issues', selectedScan.id);
+          else navigate('reports');
+        }}
+        onOpenProblem={(ruleId) => {
+          setIssueRuleFilter(ruleId);
+          if (selectedScan) navigate('issues', selectedScan.id);
+        }}
+        onUpgrade={(scan, plan) => {
+          const profile = profiles.find((candidate) => candidate.id === scan.profileId);
+          if (profile) setSelectedProfile(profile);
+          setNewScanPlan(plan);
+          if (
+            canOneTapBasic({
+              plan,
+              scan,
+              account: app.account,
+              profile,
+              pendingCheckout: app.pendingCheckout,
+            })
+          ) {
+            setBasicProfile(profile ?? null);
+            return;
+          }
+          navigate('new-scan');
+        }}
+        onPrint={(scan) => navigate('print', scan.id)}
+        onOpenScan={(scanId) => void openScanById(scanId)}
+        targetLanguages={
+          profiles.find((profile) => profile.id === selectedScan?.profileId)?.targetLanguages
+        }
+        onRetry={(scan) => retryScan(scan.id)}
+        onReports={() => navigate('reports')}
+        onError={setError}
+      />
+      {basicProfile && app.account && (
+        <OneTapBasic
+          account={app.account}
+          profile={basicProfile}
+          language={language}
+          onClose={() => setBasicProfile(null)}
+          onOpenScanForm={() => {
+            setBasicProfile(null);
+            navigate('new-scan');
+          }}
+          startCheckout={app.startCheckout}
+        />
+      )}
+    </>
   );
 }
 
