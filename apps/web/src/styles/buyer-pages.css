@@ -1,0 +1,40 @@
+.buyer-page {
+  width: 100%;
+}
+
+.buyer-page .legal-lede,
+.buyer-page .legal-section {
+  margin-top: 24px;
+}
+
+.buyer-page .legal-section {
+  background: var(--plat-100);
+  color: var(--plat-900);
+  border: 1px solid var(--plat-900);
+}
+
+.buyer-page .legal-section a {
+  color: var(--button-fg);
+}
+
+.buyer-page .home__pricing-explainer h3 {
+  color: var(--plat-50);
+}
+
+.buyer-page details {
+  max-width: 760px;
+  padding-block: 12px;
+}
+
+.buyer-page details + details {
+  border-top: 1px solid var(--plat-300);
+}
+
+.buyer-page summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.buyer-page details[open] summary {
+  margin-bottom: 12px;
+}

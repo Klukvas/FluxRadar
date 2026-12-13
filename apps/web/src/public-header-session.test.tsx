@@ -12,6 +12,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './App';
+import { checkedPlan } from './new-scan-test-support';
+import { expressBasicCopy } from './express-basic-copy';
 import { copy } from './i18n';
 
 const ACCOUNT = {
@@ -48,7 +50,25 @@ function openAs(url: string, isSignedIn: boolean): ReturnType<typeof vi.fn> {
     if (requested === '/auth/me') {
       return Promise.resolve(isSignedIn ? respond(ACCOUNT) : respond(null, 401));
     }
-    if (requested === '/profiles') return Promise.resolve(respond([]));
+    if (requested === '/profiles') {
+      return Promise.resolve(
+        respond([{ id: 'profile-1', name: 'Shop', domain: 'https://shop.example.com' }]),
+      );
+    }
+    if (requested === '/billing/checkout-config') {
+      return Promise.resolve(
+        respond({
+          provider: 'creem',
+          available: true,
+          mode: 'test',
+          unavailableReason: null,
+          plans: [
+            { plan: 'Basic', available: true },
+            { plan: 'Complete', available: true },
+          ],
+        }),
+      );
+    }
     return Promise.resolve(respond(null));
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -135,5 +155,29 @@ describe('the home page header for a signed-in reader', () => {
     fireEvent.click(tab());
 
     expect(window.location.pathname).toBe(pathname);
+  });
+});
+
+describe('buying a plan from a public document', () => {
+  it.each([
+    ['/pricing', 'Basic'],
+    ['/pricing', 'Complete'],
+    ['/geo-audit', 'Basic'],
+  ] as const)('opens the scan form from %s with %s selected for an owner', async (path, plan) => {
+    openAs(path, true);
+    await within(siteMenu()).findByRole('link', { name: 'My sites' });
+    const label = plan === 'Basic' ? copy.en.pricing.chooseBasic : copy.en.pricing.chooseComplete;
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
+    await waitFor(() => expect(checkedPlan()).toBe(plan));
+    expect(window.location.pathname).toBe('/scan');
+  });
+
+  it('opens the Basic purchase dialog for a visitor on /pricing', async () => {
+    await act(async () => {
+      openAs('/pricing', false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.en.pricing.chooseBasic }));
+    expect(await screen.findByRole('dialog', { name: expressBasicCopy.en.title })).toBeVisible();
+    expect(window.location.pathname).toBe('/pricing');
   });
 });

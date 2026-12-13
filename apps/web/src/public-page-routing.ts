@@ -9,8 +9,24 @@ export const PUBLIC_PAGE_PATHS = {
   privacy: '/privacy',
   terms: '/terms',
   cookies: '/cookies',
+  pricing: '/pricing',
+  geoAudit: '/geo-audit',
 } as const;
 export type PublicPageId = keyof typeof PUBLIC_PAGE_PATHS;
+export function screenForPublicPage(page: PublicPageId) {
+  if (page === 'exampleReport') return 'example-report';
+  if (page === 'geoAudit') return 'geo-audit';
+  return page;
+}
+
+export function publicPageForScreen(screen: string): PublicPageId | null {
+  return (
+    (Object.keys(PUBLIC_PAGE_PATHS) as PublicPageId[]).find(
+      (page) => screenForPublicPage(page) === screen,
+    ) ?? null
+  );
+}
+
 export interface PublicPageRoute {
   readonly page: PublicPageId;
   readonly language: Language;
@@ -114,6 +130,18 @@ const PUBLIC_LOCALE_ALIASES: Readonly<Record<string, Language>> = {
   'lang=uk': 'uk',
 };
 
+// Mirrors the legacy routes in $public_locale_path in deploy/nginx.conf.
+const LEGACY_UK_ALIAS_PAGES: ReadonlySet<PublicPageId> = new Set([
+  'home',
+  'faq',
+  'checks',
+  'bot',
+  'privacy',
+  'terms',
+  'cookies',
+  'exampleReport',
+]);
+
 /** Only a bare public path's own locale alias migrates; account links retain their exact URL. */
 export function legacyPublicRedirect(url: string): string | null {
   const parsed = publicRequestTarget(url);
@@ -125,6 +153,7 @@ export function legacyPublicRedirect(url: string): string | null {
   const language = PUBLIC_LOCALE_ALIASES[alias];
   if (
     route?.language !== 'en' ||
+    !LEGACY_UK_ALIAS_PAGES.has(route.page) ||
     language === undefined ||
     hasPrivateEntry(parsed.search) ||
     raw.some((part) => /%[0-9a-f]{2}/i.test(part.split('=')[0] ?? ''))

@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { geoAuditCopy } from './geo-audit-copy';
+import { pricingPageCopy } from './pricing-page-copy';
 import { App } from './App';
 import { copy } from './i18n';
 import { PUBLIC_LOCALES } from './public-page-routing';
@@ -86,6 +88,25 @@ afterEach(() => {
 });
 
 describe('public page metadata', () => {
+  it('identifies FluxRadar with its logo and social profile in the home template', () => {
+    const template = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+    const doc = new DOMParser().parseFromString(template, 'text/html');
+    const nodes = Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).flatMap(
+      (script) => JSON.parse(script.textContent ?? '{}')['@graph'] ?? [],
+    );
+    const organization = nodes.find((node) => node['@type'] === 'Organization');
+    expect(organization).toMatchObject({
+      '@id': 'https://fluxradar.net/#organization',
+      url: 'https://fluxradar.net/',
+      parentOrganization: { name: 'FluxLab', url: 'https://flux-lab.dev' },
+      name: 'FluxRadar',
+      logo: { url: 'https://fluxradar.net/logo.png' },
+      sameAs: ['https://www.instagram.com/fluxradar_ua/'],
+    });
+    expect(nodes.find((node) => node['@type'] === 'WebSite')?.publisher).toEqual({
+      '@id': organization['@id'],
+    });
+  });
   it('gives every public page its own URL in every locale', () => {
     expect(publicPageUrl('home', 'en')).toBe('https://fluxradar.net/');
     expect(publicPageUrl('home', 'uk')).toBe('https://fluxradar.net/uk');
@@ -101,7 +122,18 @@ describe('public page metadata', () => {
   it('gives each public page a distinct title and description in every locale', () => {
     for (const language of PUBLIC_LOCALES) {
       const titles = (
-        ['home', 'faq', 'checks', 'bot', 'exampleReport', 'privacy', 'terms'] as const
+        [
+          'home',
+          'faq',
+          'checks',
+          'bot',
+          'exampleReport',
+          'pricing',
+          'geoAudit',
+          'privacy',
+          'terms',
+          'cookies',
+        ] as const
       ).map((page) => pageMetadata(page, language).title);
       expect(new Set(titles).size).toBe(titles.length);
       for (const title of titles) expect(title.length).toBeGreaterThan(10);
@@ -127,6 +159,8 @@ describe('public page metadata', () => {
       'checks',
       'bot',
       'exampleReport',
+      'pricing',
+      'geoAudit',
       'privacy',
       'terms',
       'cookies',
@@ -242,6 +276,22 @@ describe('public page metadata in the rendered app', () => {
     expect(canonical()).toBe('https://fluxradar.net/uk/faq');
     expect(document.title).toBe(copy.uk.seo.faq.title);
     expect(metaContent('meta[property="og:locale"]')).toBe('uk_UA');
+  });
+
+  it.each([
+    ['/pricing', pricingPageCopy, 'uk', 'Українська'],
+    ['/geo-audit', geoAuditCopy, 'ru', 'Русский'],
+  ] as const)('keeps %s open when switching languages', async (path, titles, language, label) => {
+    window.history.replaceState(null, '', path);
+    stubApi(signedOut);
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: titles.en.title });
+
+    switchLanguageTo(label);
+
+    await screen.findByRole('heading', { level: 1, name: titles[language].title });
+    expect(window.location.pathname).toBe(`/${language}${path}`);
+    expect(canonical()).toBe(`https://fluxradar.net/${language}${path}`);
   });
 
   it('follows the language switch on the home page', async () => {

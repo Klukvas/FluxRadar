@@ -1,6 +1,10 @@
 # Blog topic queue for the scheduled blog agent. The playbook is apps/web/blog-authoring/README.md.
 #
 # The agent writes the first two `todo` topics on each run, in Ukrainian and English.
+# Keep `todo` topics in pairs, so each run writes one of each kind:
+#   1. a problem or commercial topic — what an owner searches before buying an audit
+#   2. a vertical topic for one segment: clinics, dentistry, beauty, legal, real estate
+# Do not queue developer-hygiene topics (pagination, 5xx handling, mobile layout).
 # Status values:
 #   todo      ready to write, in queue order
 #   done      written; published, uk_slug and en_slug are filled in
@@ -107,43 +111,6 @@ topics:
       of changes, and how to check them after a clean-up.
     related: [/knowledge-base/redyrekty-ta-404, /blog/uk/mihratsiia-saitu-bez-vtrat]
 
-  - id: javascript-rendered-sites
-    status: todo
-    title_uk: Сайт на JavaScript — що бачать пошукові та AI-краулери
-    title_en: JavaScript-rendered sites — what search and AI crawlers see
-    angle: >-
-      The initial HTML versus the rendered DOM, which crawlers render and which do
-      not, and how to check what a crawler receives. Link the FluxRadar
-      prerender case instead of repeating it.
-    related: [/blog/uk/fluxradar-html-bez-javascript, /knowledge-base/javascript-audyt]
-
-  - id: sitemap-hygiene
-    status: todo
-    title_uk: Що має бути в sitemap, а чого там бути не повинно
-    title_en: What belongs in a sitemap and what does not
-    angle: >-
-      Only canonical, indexable 200 pages; honest lastmod values; sitemap index
-      files; and sitemaps that contradict robots or canonical tags.
-    related: [/knowledge-base/sitemap-perevirka]
-
-  - id: mobile-usability
-    status: todo
-    title_uk: Мобільна зручність — кнопки, шрифти та viewport
-    title_en: Mobile usability — tap targets, fonts and the viewport
-    angle: >-
-      Viewport meta, tap target size, readable font sizes, horizontal scroll, and
-      interstitials that block content on phones.
-    related: [/blog/uk/shvydkist-i-zaiavky]
-
-  - id: accessibility-quick-wins
-    status: todo
-    title_uk: Доступність сайту — швидкі покращення, що мають значення
-    title_en: Website accessibility — quick wins that matter
-    angle: >-
-      Contrast, heading order, landmarks, link text, focus visibility and
-      language attributes. What an automated check finds and what needs a person.
-    related: [/blog/uk/dostupnist-form-zaiavky, /knowledge-base/dostupnist-form]
-
   - id: llms-txt
     status: todo
     title_uk: llms.txt — що це і чи потрібен він вашому сайту
@@ -151,8 +118,65 @@ topics:
     angle: >-
       A proposal, not a standard. Who reads it as far as public information
       shows, how it relates to robots.txt and sitemaps, and a measured
-      recommendation. No promises of AI visibility.
-    related: [/blog/uk/robots-dlia-ai-poshuku, /blog/uk/ai-poshuk-i-vidymist-brendu]
+      recommendation. Use fluxradar.net/llms.txt as a real example. No promises
+      of AI visibility.
+    related: [/blog/uk/robots-dlia-ai-poshuku, /blog/uk/ai-poshuk-i-vidymist-brendu, /uk/geo-audit]
+
+  - id: clinic-site-patients-and-ai
+    status: todo
+    title_uk: Сайт приватної клініки — що бачать пацієнти, Google і ChatGPT
+    title_en: A private clinic website — what patients, Google and ChatGPT see
+    angle: >-
+      A clinic owner's checklist: a page per service and per doctor, address,
+      hours and phone that match everywhere, prices or a clear way to ask, and
+      pages that AI crawlers are allowed to read. Medical topics are judged
+      strictly, so show who wrote the content and their qualifications. No
+      health claims, no invented patient numbers.
+    related:
+      [/blog/uk/seo-dlia-lokalnoho-biznesu, /blog/uk/strukturovani-dani-biznesu, /uk/geo-audit]
+
+  - id: does-chatgpt-see-my-site
+    status: todo
+    title_uk: Чи бачить ChatGPT мій сайт — як перевірити самому
+    title_en: Does ChatGPT see my website? How to check it yourself
+    angle: >-
+      A step-by-step self-check for an owner: robots.txt rules for AI crawlers,
+      content that exists only after JavaScript runs, what to ask ChatGPT and
+      Perplexity and how to read the answer, and why one answer is not a
+      measurement. Narrower than the brand-visibility article: the practical
+      check, not the theory. Mention the FluxRadar GEO audit only for checks the
+      code confirms.
+    related: [/blog/uk/ai-poshuk-i-vidymist-brendu, /knowledge-base/ai-kraulery, /uk/geo-audit]
+
+  - id: dental-clinic-site
+    status: todo
+    title_uk: Сайт стоматології — сторінки послуг, ціни та локальний пошук
+    title_en: A dental clinic website — service pages, prices and local search
+    angle: >-
+      Why one page that lists every treatment loses to separate service pages,
+      how to show prices honestly (from, ranges, consultation), the clinic's
+      address and map in plain HTML, and booking forms that work on a phone.
+    related: [/blog/uk/seo-dlia-lokalnoho-biznesu, /blog/uk/dostupnist-form-zaiavky]
+
+  - id: choosing-audit-tool
+    status: todo
+    title_uk: Як обрати інструмент для аудиту сайту — на що дивитися
+    title_en: How to choose a website audit tool — what to compare
+    angle: >-
+      Crawl limits, JavaScript rendering, evidence per finding, exports, privacy,
+      and repeatability. No competitor names; describe FluxRadar only where the
+      code confirms it.
+    related: [/blog/uk/yak-zamovyty-audyt, /uk/pricing]
+
+  - id: beauty-salon-site
+    status: todo
+    title_uk: Сайт салону краси — чому Instagram не замінює сторінки послуг
+    title_en: A beauty salon website — why Instagram does not replace service pages
+    angle: >-
+      Search engines and AI assistants read websites, not Instagram stories.
+      Service and price pages, the salon's address and hours as text, online
+      booking that does not hide the content, and photos with useful alt text.
+    related: [/blog/uk/seo-dlia-lokalnoho-biznesu, /blog/uk/zobrazhennia-na-saiti]
 
   - id: ads-landing-page-checks
     status: todo
@@ -163,32 +187,36 @@ topics:
       that drop UTM or click parameters, and a matching message.
     related: [/blog/uk/shvydkist-i-zaiavky, /blog/uk/pryvachnist-ta-cookie]
 
-  - id: multilingual-structure
+  - id: law-firm-site
     status: todo
-    title_uk: Структура багатомовного сайту — папки, піддомени чи домени
-    title_en: Multilingual site structure — folders, subdomains or domains
+    title_uk: Сайт юридичної фірми — довіра, практики і відповіді AI
+    title_en: A law firm website — trust, practice areas and AI answers
     angle: >-
-      The trade-offs of each structure, language selectors that crawlers can
-      follow, and why automatic redirects by IP or browser language hurt.
-    related: [/blog/uk/hreflang-dlia-ukrainskoho-saitu]
+      A page per practice area, lawyer profiles with real credentials, contact
+      details that match the firm's other listings, and why vague pages are not
+      quoted by AI assistants. Legal topics are judged strictly, so authorship
+      matters. No promises about case outcomes.
+    related: [/blog/uk/kontent-shcho-dopomahaie-obraty, /blog/uk/strukturovani-dani-biznesu]
 
-  - id: server-errors-uptime
+  - id: javascript-rendered-sites
     status: todo
-    title_uk: Помилки 5xx і недоступність — що бачать краулери під час збою
-    title_en: 5xx errors and downtime — what crawlers see during an outage
+    title_uk: Сайт на JavaScript — що бачать пошукові та AI-краулери
+    title_en: JavaScript-rendered sites — what search and AI crawlers see
     angle: >-
-      503 with Retry-After for maintenance, soft errors that return 200, and how
-      repeated failures affect crawling. Monitoring basics.
-    related: [/blog/uk/kontrol-pislia-zapusku]
+      The initial HTML versus the rendered DOM, which crawlers render and which do
+      not, and how to check what a crawler receives. Link the FluxRadar
+      prerender case instead of repeating it.
+    related: [/blog/uk/fluxradar-html-bez-javascript, /knowledge-base/javascript-audyt]
 
-  - id: duplicate-content-canonical
+  - id: real-estate-agency-site
     status: todo
-    title_uk: Дублікати сторінок і помилки canonical на практиці
-    title_en: Duplicate pages and canonical mistakes in practice
+    title_uk: Сайт агентства нерухомості — оголошення, дублікати і пошук
+    title_en: A real estate agency website — listings, duplicates and search
     angle: >-
-      Parameters, trailing slashes, http/https and www variants, and canonical
-      tags that point at redirects or noindex pages. How to pick one address.
-    related: [/knowledge-base/canonical-ta-dublikaty]
+      Sold and expired listings that still return pages, near-duplicate listings,
+      catalogues that load only through JavaScript, and area pages that answer
+      what a buyer asks. What to keep, redirect or remove.
+    related: [/blog/uk/seo-katalohu-tovariv, /blog/uk/redyrekty-pislia-chystky]
 
   - id: faq-pages
     status: todo
@@ -199,6 +227,16 @@ topics:
       and the current limits of FAQ rich results.
     related: [/blog/uk/kontent-shcho-dopomahaie-obraty]
 
+  - id: medical-content-trust
+    status: todo
+    title_uk: Медичний контент на сайті клініки — автор, джерела, дата
+    title_en: Medical content on a clinic website — author, sources, date
+    angle: >-
+      Why search engines and AI assistants are careful with health pages: a named
+      doctor as author or reviewer, sources, a review date, and no promises of
+      results. How to fix existing articles without rewriting the whole blog.
+    related: [/blog/uk/kontent-shcho-dopomahaie-obraty, /blog/uk/strukturovani-dani-biznesu]
+
   - id: measuring-fix-impact
     status: todo
     title_uk: Як оцінити ефект виправлень після аудиту
@@ -208,27 +246,55 @@ topics:
       seasonality and crawl delay, and report honestly to a client.
     related: [/knowledge-base/povtornyi-audyt, /blog/uk/metryky-bez-marnykh-tsyfr]
 
-  - id: choosing-audit-tool
+  - id: beauty-online-booking
     status: todo
-    title_uk: Як обрати інструмент для аудиту сайту — на що дивитися
-    title_en: How to choose a website audit tool — what to compare
+    title_uk: Онлайн-запис для салону краси — щоб віджет не ховав сайт
+    title_en: Online booking for a beauty salon — without hiding the website
     angle: >-
-      Crawl limits, JavaScript rendering, evidence per finding, exports, privacy,
-      and repeatability. No competitor names; describe FluxRadar only where the
-      code confirms it.
-    related: [/blog/uk/yak-zamovyty-audyt]
+      Booking widgets that replace the whole page, iframes crawlers cannot read,
+      and how to keep services, prices and contacts visible as plain HTML next to
+      the booking button.
+    related: [/blog/uk/dostupnist-form-zaiavky, /knowledge-base/javascript-audyt]
 
-  - id: pagination-infinite-scroll
+  - id: duplicate-content-canonical
     status: todo
-    title_uk: Пагінація та нескінченна прокрутка без втрати сторінок
-    title_en: Pagination and infinite scroll without losing pages
+    title_uk: Дублікати сторінок і помилки canonical на практиці
+    title_en: Duplicate pages and canonical mistakes in practice
     angle: >-
-      Crawlable page links, canonical choices for paginated series, and infinite
-      scroll that still exposes real URLs.
-    related: [/blog/uk/seo-katalohu-tovariv]
+      Parameters, trailing slashes, http/https and www variants, and canonical
+      tags that point at redirects or noindex pages. How to pick one address.
+    related: [/knowledge-base/canonical-ta-dublikaty]
+
+  - id: dental-clinic-multilingual
+    status: todo
+    title_uk: Стоматологія для іноземних пацієнтів — англійська версія сайту
+    title_en: A dental clinic for foreign patients — the English version of the site
+    angle: >-
+      Clinics that treat visitors from abroad: a real English version instead of
+      a translation widget, language links crawlers can follow, prices in a
+      currency the patient understands, and no automatic redirects by IP.
+    related: [/blog/uk/hreflang-dlia-ukrainskoho-saitu]
+
+  - id: multilingual-structure
+    status: proposed
+    title_uk: Структура багатомовного сайту — папки, піддомени чи домени
+    title_en: Multilingual site structure — folders, subdomains or domains
+    angle: >-
+      The trade-offs of each structure, language selectors that crawlers can
+      follow, and why automatic redirects by IP or browser language hurt.
+    related: [/blog/uk/hreflang-dlia-ukrainskoho-saitu]
+
+  - id: accessibility-quick-wins
+    status: proposed
+    title_uk: Доступність сайту — швидкі покращення, що мають значення
+    title_en: Website accessibility — quick wins that matter
+    angle: >-
+      Contrast, heading order, landmarks, link text, focus visibility and
+      language attributes. What an automated check finds and what needs a person.
+    related: [/blog/uk/dostupnist-form-zaiavky, /knowledge-base/dostupnist-form]
 
   - id: outdated-content-broken-links
-    status: todo
+    status: proposed
     title_uk: Застарілий контент і биті зовнішні посилання
     title_en: Outdated content and broken outbound links
     angle: >-

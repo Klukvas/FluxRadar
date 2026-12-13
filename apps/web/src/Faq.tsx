@@ -1,3 +1,4 @@
+import { BuyerPageLinks } from './BuyerPageLinks';
 import { publicPagePath } from './public-page-routing';
 import { MenuBar, CreatedByFluxLab } from './components';
 import { copy, type Language } from './i18n';
@@ -96,7 +97,10 @@ export function FaqScreen(props: {
         <footer className="legal-footer">
           <span>{t.footerBrand}</span>
           <span>
-            <a href="/knowledge-base">{siteChromeCopy[props.language].knowledgeBaseReport}</a> ·{' '}
+            <BuyerPageLinks language={props.language} separator=" · " />
+            <a href="/knowledge-base">
+              {siteChromeCopy[props.language].knowledgeBaseReport}
+            </a> ·{' '}
             <a href={publicPagePath('checks', props.language) + '#methodology'}>
               {siteChromeCopy[props.language].methodology}
             </a>{' '}

@@ -15,6 +15,8 @@ describe('public locale routing', () => {
     ],
     ['/uk/checks?lang=uk', null],
     ['/profiles?lang=uk', null],
+    ['/pricing?lang=uk', null],
+    ['/geo-audit?lang=uk', null],
     ['/checks?lang=en', null],
     ['/checks?lang&lang=uk', null],
     ['/checks?lang=uk&lang=en', null],
@@ -26,6 +28,20 @@ describe('public locale routing', () => {
     ['/checkout/return?lang=uk&request_id=x', null],
   ])('migrates only the literal unambiguous legacy alias %s', (input, expected) => {
     expect(legacyPublicRedirect(input)).toBe(expected);
+  });
+  it.each([
+    ['/pr%69cing/', 'pricing', 'en'],
+    ['/uk/pricing/', 'pricing', 'uk'],
+    ['/ru/%70ricing', 'pricing', 'ru'],
+    ['/geo%2Daudit/', 'geoAudit', 'en'],
+    ['/%75k/geo-audit', 'geoAudit', 'uk'],
+    ['/ru/geo-audit/', 'geoAudit', 'ru'],
+  ] as const)('hydrates the buyer document at %s in its path language', (path, page, language) => {
+    expect(matchingPublicSnapshot(`${page}:${language}`, path, '?lang=uk')).toEqual({
+      page,
+      language,
+    });
+    expect(legacyPublicRedirect(`${path}?lang=uk`)).toBeNull();
   });
   it.each([
     '/%63hecks',

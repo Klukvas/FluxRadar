@@ -7,6 +7,7 @@ import type { AiProviderName } from '@fluxradar/ai';
 import { actionPlanRouter } from './action-plan/routes.ts';
 import type { ActionPlanRouterDeps } from './action-plan/routes.ts';
 import { actionPlanPdfLoader } from './action-plan/pdf-loader.ts';
+import { prospectRouter } from './admin/prospect-routes.ts';
 import { readAdminEmails } from './admin/admin-emails.ts';
 import { adminStatsRouter } from './admin/routes.ts';
 import { LoginRateLimiter, RequestRateLimiter } from './auth/rate-limit.ts';
@@ -110,6 +111,10 @@ export interface CreateAppOptions {
   readonly corsOrigin?: string;
   readonly crawl?: WorkerCrawlOptions;
   readonly createAiProvider?: WorkerDeps['createAiProvider'];
+  /** Test seam for the prospect preview's provider. */
+  readonly createProspectAiProvider?: typeof createDefaultAiProvider;
+  /** Test seam for the prospect request deadline. */
+  readonly prospectScanTimeoutMs?: number;
   /**
    * Test seam for the Action Plan. It needs its own: `createDefaultAiProvider`
    * answers GEO visibility fixtures under Vitest, which are not a plan.
@@ -453,11 +458,26 @@ export function createApp(options: CreateAppOptions): Express {
   );
   // Last before the 404: a request it refuses falls through to notFoundHandler,
   // which is what makes a refusal indistinguishable from an unknown route.
+  const adminEmails = options.adminEmails ?? readAdminEmails();
+  app.use(
+    prospectRouter({
+      prisma: options.prisma,
+      now,
+      adminEmails,
+      worker: workerDeps,
+      ...(options.prospectScanTimeoutMs === undefined
+        ? {}
+        : { timeoutMs: options.prospectScanTimeoutMs }),
+      createProvider: options.createProspectAiProvider ?? createDefaultAiProvider,
+      requestRateLimiter,
+      egress,
+    }),
+  );
   app.use(
     adminStatsRouter({
       prisma: options.prisma,
       now,
-      adminEmails: options.adminEmails ?? readAdminEmails(),
+      adminEmails,
       logger,
     }),
   );

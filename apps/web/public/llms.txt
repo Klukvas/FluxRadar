@@ -1,0 +1,34 @@
+# FluxRadar
+
+> FluxRadar (https://fluxradar.net) is a website audit service. It crawls a public website and writes a one-time report on SEO and on visibility in AI answers (GEO), and on Complete also security, performance, accessibility, reliability, content quality, privacy, UX/conversion and analytics. There is no subscription. FluxRadar is made by FluxLab (https://flux-lab.dev) and is not related to other products that use the name FluxRadar.
+
+Plans and prices (one-time payment, US dollars):
+
+- Basic, $39: full SEO analysis plus AI SEO / GEO (AI crawler access in robots.txt, structured data, content clarity, and whether ChatGPT and Claude mention or cite the site), up to 5,000 crawled URLs, results kept for 30 days.
+- Complete, $87: everything in Basic plus security, performance, accessibility, reliability, content quality, privacy, UX/conversion and analytics, up to 50,000 crawled URLs, results kept for 365 days.
+- A free check of a site's homepage shows a preview before buying.
+
+The site is published in English, Ukrainian (/uk) and Russian (/ru).
+
+## Key pages
+
+- [Home](https://fluxradar.net/): what FluxRadar checks and a free homepage check
+- [Pricing](https://fluxradar.net/pricing): Basic and Complete, what each includes, how to buy
+- [AI visibility audit](https://fluxradar.net/geo-audit): what the GEO audit checks and what the report shows
+- [Checks](https://fluxradar.net/checks): every check FluxRadar runs, by module
+- [Example report](https://fluxradar.net/example-report): a sample Complete report on a demo site
+- [FAQ](https://fluxradar.net/faq): scanning, AI providers, privacy, buying and refunds
+- [FluxRadarBot](https://fluxradar.net/bot): the crawler's user agent and how to control it
+
+## Ukrainian versions
+
+- [Pricing, in Ukrainian](https://fluxradar.net/uk/pricing)
+- [GEO audit, in Ukrainian](https://fluxradar.net/uk/geo-audit)
+- [Home, in Ukrainian](https://fluxradar.net/uk)
+
+## Optional
+
+- [Blog](https://fluxradar.net/blog/): articles on technical SEO and AI search
+- [Knowledge base](https://fluxradar.net/knowledge-base/): how to run an audit and read a report
+- [Terms](https://fluxradar.net/terms): purchase and refund terms
+- [Privacy policy](https://fluxradar.net/privacy)
