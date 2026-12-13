@@ -71,8 +71,11 @@ const fallbackCopy: Readonly<Record<Language, { saveFailed: string; startFailed:
   },
 };
 
-/** Whether the site answers the crawler; the reason in the reader's language when not. */
-async function readabilityProblem(
+/**
+ * Whether the site answers the crawler; the reason in the reader's language when not.
+ * Also asked before a guest pays for Basic (guest-basic-checkout.ts), for the same reason.
+ */
+export async function readabilityProblem(
   profile: SiteProfile,
   language: Language,
 ): Promise<string | null> {

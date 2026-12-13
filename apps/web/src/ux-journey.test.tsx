@@ -365,7 +365,9 @@ describe('the home page carries what the visitor asked for through sign-up', () 
       name: 'Online website audit: SEO, AI visibility and what to fix first',
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start with Basic' }));
+    // Complete: a visitor's Basic card opens the Basic dialog instead, which
+    // makes its own account (express-basic.test.tsx).
+    fireEvent.click(screen.getByRole('button', { name: 'Start with Complete' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Email' }), {
       target: { value: account.email },
@@ -376,8 +378,8 @@ describe('the home page carries what the visitor asked for through sign-up', () 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create account' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/scan'));
-    const basic = await screen.findByRole('radio', { name: /^Basic/ });
-    await waitFor(() => expect(basic).toBeChecked());
+    const complete = await screen.findByRole('radio', { name: /^Complete/ });
+    await waitFor(() => expect(complete).toBeChecked());
   });
 });
 
