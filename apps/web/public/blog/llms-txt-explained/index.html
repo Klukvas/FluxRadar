@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>llms.txt: what it is and if your site needs it | FluxRadar</title>
+    <meta
+      name="description"
+      content="What llms.txt is, who reads it as far as public documentation shows, how it differs from robots.txt and sitemaps, and whether it is worth a site owner's time."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/llms-txt-explained" />
+    <link rel="alternate" hreflang="uk" href="https://fluxradar.net/blog/uk/llms-txt-dlia-saitu" />
+    <link rel="alternate" hreflang="en" href="https://fluxradar.net/blog/llms-txt-explained" />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/llms-txt-explained"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="llms.txt: what it is and whether your site needs it" />
+    <meta
+      property="og:description"
+      content="What llms.txt is, who reads it as far as public documentation shows, how it differs from robots.txt and sitemaps, and whether it is worth a site owner's time."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/llms-txt-explained" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "llms.txt: what it is and whether your site needs it",
+            "description": "What llms.txt is, who reads it as far as public documentation shows, how it differs from robots.txt and sitemaps, and whether it is worth a site owner's time.",
+            "inLanguage": "en",
+            "datePublished": "2026-12-14",
+            "dateModified": "2026-12-14",
+            "mainEntityOfPage": "https://fluxradar.net/blog/llms-txt-explained",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "llms.txt: what it is and whether your site needs it",
+                "item": "https://fluxradar.net/blog/llms-txt-explained"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Site menu">
+      <a class="menubar__apple" href="/"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Close menu"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Navigate</span
+          ><a class="menubar__item" href="/" data-t="nav.home">Home</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Your saved sites and their check history."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            My sites</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Set up and start a new audit."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Scan</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Completed and in-progress audit results."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Reports</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Optional data connections. The public-site scan works without them."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Integrations</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">System</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Language</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>English</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="en"
+                aria-selected="true"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="uk"
+                aria-selected="false"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a> / <a href="/blog">Blog</a> /
+          <span>llms.txt: what it is and whether your site needs it</span>
+        </nav>
+        <header>
+          <p class="kicker">AI SEARCH · IN ENGLISH</p>
+          <h1>llms.txt: what it is and whether your site needs it</h1>
+          <p class="lede">
+            A file that agencies and site owners keep asking about. What it actually does, what it
+            does not do, and how much attention it deserves.
+          </p>
+          <p class="content-date">
+            Published and checked: <time datetime="2026-12-14">December 14, 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Site owners increasingly hear: "Add an llms.txt so ChatGPT can see you." It sounds like
+            another required file, like robots.txt or a sitemap. The reality is more modest.
+            llms.txt is a proposal, not a standard, and the public documentation of the big AI
+            companies does not confirm that their search products rely on it. Below: what the file
+            is, what it looks like on a real site, and how to decide whether you need one.
+          </p>
+          <nav class="article-toc" aria-label="Contents">
+            <h2>In this article</h2>
+            <ul>
+              <li><a href="#section-1">What llms.txt is</a></li>
+              <li><a href="#section-2">Who reads it, as far as anyone can tell</a></li>
+              <li><a href="#section-3">llms.txt, robots.txt and sitemaps do different jobs</a></li>
+              <li><a href="#section-4">A real example: FluxRadar's own llms.txt</a></li>
+              <li><a href="#section-5">Does your site need one?</a></li>
+              <li><a href="#section-6">What to check instead, including in FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>What llms.txt is</h2>
+            <p>
+              llms.txt was proposed by Jeremy Howard in September 2024. The idea is simple: put a
+              Markdown file at the root of a site that briefly tells a language model what the site
+              is and which pages matter most. The file lives at <code>/llms.txt</code>; the current
+              version of the proposal also allows one in a subfolder, covering the pages under that
+              path.
+            </p>
+            <p>
+              The format is minimal. The only required element is a top-level heading with the
+              project's name. It usually continues with a short summary in a blockquote, a few
+              paragraphs of context, and sections that list links to key pages. There are no "allow"
+              or "disallow" directives in it.
+            </p>
+            <p>
+              A simplified example for a dental clinic might look like this: a heading with the
+              clinic's name, one sentence on where it is and what it offers, then a "Key pages"
+              section linking to services, prices, doctors and contacts, each link with a short note
+              on what the page covers. It is a reference for a machine, not advertising copy.
+            </p>
+            <p>
+              The authors say they expected it to be useful mainly at inference time, when a model
+              or agent reads a site to complete a specific task, rather than for training models.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Who reads it, as far as anyone can tell</h2>
+            <p>
+              This is where care is needed. The proposal's site notes that the AI labs publish
+              llms.txt files for their own developer documentation. That is true: OpenAI's
+              documentation has one, for example. But publishing a file and reading it on other
+              people's sites are different things.
+            </p>
+            <p>
+              Google has been direct. Its documentation on AI features in Search says you don't need
+              to create new machine-readable files, AI text files or markup to appear in Google
+              Search, and that Google Search itself doesn't use them. If you create an llms.txt for
+              other services, it will neither help nor harm your visibility in Google Search.
+            </p>
+            <p>
+              OpenAI's page about its crawlers describes what affects whether a site appears in
+              ChatGPT search answers: access for OAI-SearchBot in robots.txt. It does not list
+              llms.txt as a condition. So the honest summary is this: when we checked, we found no
+              public confirmation that a major AI search product uses other sites' llms.txt files to
+              choose or cite sources.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>llms.txt, robots.txt and sitemaps do different jobs</h2>
+            <p>
+              The three files are easy to confuse because they all sit at the root of a site. They
+              work very differently.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>File</th>
+                  <th>What it is for</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>robots.txt</td>
+                  <td>Tells crawlers which paths they may crawl</td>
+                  <td>IETF standard, RFC 9309</td>
+                </tr>
+                <tr>
+                  <td>sitemap.xml</td>
+                  <td>Lists the addresses you want search engines to know about</td>
+                  <td>Widely supported protocol</td>
+                </tr>
+                <tr>
+                  <td>llms.txt</td>
+                  <td>Briefly describes the site and points to key pages</td>
+                  <td>A proposal with no confirmed support from major AI search</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              The key point: llms.txt neither allows nor blocks anything. If robots.txt blocks
+              OAI-SearchBot, no llms.txt will undo that. Equally, robots.txt is not protection. RFC
+              9309 states that its rules are not a form of access authorization and do not replace
+              real security measures. Private data belongs behind a login, not behind a line in a
+              text file.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>A real example: FluxRadar's own llms.txt</h2>
+            <p>
+              FluxRadar publishes its own file at <code>fluxradar.net/llms.txt</code>. Here is what
+              it contains:
+            </p>
+            <ul>
+              <li>
+                <strong>A heading and a summary.</strong> One paragraph on what the service does,
+                who makes it, and that it is unrelated to other products with the same name.
+              </li>
+              <li>
+                <strong>Plans and prices.</strong> What each plan includes, crawl limits and how
+                long results are kept, in the same words as the pricing page.
+              </li>
+              <li>
+                <strong>Key pages.</strong> Home, pricing, the GEO audit, the list of checks, an
+                example report, the FAQ and the page about our own crawler, each with a one-line
+                note.
+              </li>
+              <li>
+                <strong>Ukrainian versions</strong> and an "Optional" section with the blog, the
+                knowledge base and legal pages.
+              </li>
+            </ul>
+            <p>
+              We do not treat the file as a way into AI answers. It is a short summary that is easy
+              to keep current: when prices change, we update the pricing page and the file together.
+              That is the real risk with llms.txt: an outdated file with wrong prices is worse than
+              no file at all.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Does your site need one?</h2>
+            <p>A measured recommendation for most small and mid-sized sites:</p>
+            <ul>
+              <li>
+                <strong>Don't make it a priority.</strong> If your service pages are thin, your
+                contact details differ from place to place, and robots.txt blocks the crawlers you
+                care about, llms.txt will not make up for it.
+              </li>
+              <li>
+                <strong>Add one if it is cheap.</strong> A half-page file is an hour's work. For
+                products with documentation, an API or many reference pages, a short navigational
+                overview may help agents and developers.
+              </li>
+              <li>
+                <strong>Don't copy the whole site into it.</strong> A short description and links to
+                the real pages. The facts must match what a visitor sees.
+              </li>
+              <li>
+                <strong>Give it an owner.</strong> The file has to be updated whenever prices,
+                addresses or the list of services change.
+              </li>
+            </ul>
+            <p>
+              If you do decide to add one, the order is simple: describe the site in two or three
+              sentences, list five to ten key pages with short notes, check that every link opens
+              and points at a current address, and add the file to your checklist for every change
+              of prices or contact details.
+            </p>
+            <p>
+              If a contractor promises that llms.txt "guarantees you'll show up in ChatGPT", ask for
+              a public source. When we checked, we could not find one.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>What to check instead, including in FluxRadar</h2>
+            <p>
+              Things the providers' own documentation confirms are worth checking first. The
+              <a href="/geo-audit">FluxRadar GEO audit</a> does not score llms.txt, because we
+              cannot show who reads it. Instead it checks:
+            </p>
+            <ul>
+              <li>
+                <strong>robots.txt rules for AI crawlers</strong>, separately for search bots
+                (OAI-SearchBot, Claude-SearchBot, PerplexityBot), bots that open a page when a user
+                asks (ChatGPT-User, Claude-User, Perplexity-User), and bots used for model training
+                (GPTBot, ClaudeBot, Google-Extended and others). The report shows whether each one
+                may crawl the site.
+              </li>
+              <li>
+                <strong>Whether pages have text in the initial HTML</strong>, so the content can be
+                read without running scripts.
+              </li>
+              <li><strong>Whether pages carry complete JSON-LD structured data.</strong></li>
+            </ul>
+            <p>
+              The report is also explicit about its limits: a crawler's status in robots.txt shows
+              the site's policy, not actual indexing or citation. It is the same approach as this
+              article: check what can be shown, and promise nothing else.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Related reading</h2>
+            <ul>
+              <li><a href="/blog/uk/llms-txt-dlia-saitu" hreflang="uk">Українська версія</a></li>
+              <li>
+                <a href="/blog/ai-crawler-readiness">What AI crawler readiness actually means</a>
+              </li>
+              <li>
+                <a href="/blog/private-clinic-website"
+                  >A private clinic website: what patients, Google and ChatGPT see</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Sources and verification</h2>
+            <ul>
+              <li><a href="https://llmstxt.org/">llmstxt.org: the llms.txt proposal</a></li>
+              <li>
+                <a href="https://developers.google.com/search/docs/appearance/ai-features"
+                  >Google: AI features and your website</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.openai.com/api/docs/bots"
+                  >OpenAI: crawlers and what each one does</a
+                >
+              </li>
+              <li>
+                <a href="https://www.rfc-editor.org/rfc/rfc9309.html"
+                  >IETF RFC 9309: Robots Exclusion Protocol</a
+                >
+              </li>
+            </ul>
+            <p>
+              External sources checked on December 14, 2026. The examples are illustrative: they do
+              not describe client results and do not promise search positions or mentions in AI
+              answers.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/">Check your site</a> ·
+          <a href="/knowledge-base">Practical guides (in Ukrainian)</a> ·
+          <a href="/blog">Articles for site owners</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; All notes</a>
+          <a href="/knowledge-base">Knowledge base (in Ukrainian)</a
+          ><a href="/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Created by FluxLab (opens in a new tab)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Created by FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>

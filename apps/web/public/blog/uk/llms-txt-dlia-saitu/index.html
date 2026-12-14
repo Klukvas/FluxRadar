@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>llms.txt: що це і чи потрібен він вашому сайту | FluxRadar</title>
+    <meta
+      name="description"
+      content="Що таке llms.txt, хто його читає за публічними даними, чим він відрізняється від robots.txt і sitemap, та чи варто витрачати на нього час власнику сайту."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/uk/llms-txt-dlia-saitu" />
+    <link rel="alternate" hreflang="uk" href="https://fluxradar.net/blog/uk/llms-txt-dlia-saitu" />
+    <link rel="alternate" hreflang="en" href="https://fluxradar.net/blog/llms-txt-explained" />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/llms-txt-explained"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="llms.txt: що це і чи потрібен він вашому сайту" />
+    <meta
+      property="og:description"
+      content="Що таке llms.txt, хто його читає за публічними даними, чим він відрізняється від robots.txt і sitemap, та чи варто витрачати на нього час власнику сайту."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/uk/llms-txt-dlia-saitu" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "llms.txt: що це і чи потрібен він вашому сайту",
+            "description": "Що таке llms.txt, хто його читає за публічними даними, чим він відрізняється від robots.txt і sitemap, та чи варто витрачати на нього час власнику сайту.",
+            "inLanguage": "uk",
+            "datePublished": "2026-12-14",
+            "dateModified": "2026-12-14",
+            "mainEntityOfPage": "https://fluxradar.net/blog/uk/llms-txt-dlia-saitu",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Блог",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "llms.txt: що це і чи потрібен він вашому сайту",
+                "item": "https://fluxradar.net/blog/uk/llms-txt-dlia-saitu"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Меню сайту">
+      <a class="menubar__apple" href="/uk"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Відкрити меню"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Закрити меню"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Навігація</span
+          ><a class="menubar__item" href="/uk" data-t="nav.home">Головна</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Ваші збережені сайти та історія їхніх перевірок."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            Мої сайти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Налаштуйте та запустіть нову перевірку."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Перевірка</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Готові та поточні результати перевірок."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Звіти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Необовʼязкові підключення даних. Публічна перевірка працює без них."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Інтеграції</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">Система</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Мова</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>Українська</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="en"
+                aria-selected="false"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="uk"
+                aria-selected="true"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Навігаційний ланцюжок">
+          <a href="/uk">Головна</a> / <a href="/blog">Блог</a> /
+          <span>llms.txt: що це і чи потрібен він вашому сайту</span>
+        </nav>
+        <header>
+          <p class="kicker">AI-ПОШУК · УКРАЇНСЬКОЮ</p>
+          <h1>llms.txt: що це і чи потрібен він вашому сайту</h1>
+          <p class="lede">
+            Файл, про який дедалі частіше питають підрядників. Розбираємо, що він робить насправді,
+            чого не робить і скільки уваги йому варто приділити.
+          </p>
+          <p class="content-date">
+            Опубліковано й перевірено: <time datetime="2026-12-14">14 грудня 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Власники сайтів дедалі частіше чують: «Додайте llms.txt, щоб вас бачив ChatGPT». Звучить
+            як ще один обовʼязковий файл, на кшталт robots.txt чи sitemap. Насправді все скромніше.
+            llms.txt — це пропозиція, а не стандарт, і публічні документи великих AI-компаній не
+            підтверджують, що їхні пошукові системи на нього спираються. Нижче — що це за файл, як
+            він виглядає на реальному прикладі та як вирішити, чи потрібен він саме вам.
+          </p>
+          <nav class="article-toc" aria-label="Зміст">
+            <h2>У цьому матеріалі</h2>
+            <ul>
+              <li><a href="#section-1">Що таке llms.txt</a></li>
+              <li><a href="#section-2">Хто його читає, наскільки відомо</a></li>
+              <li><a href="#section-3">llms.txt, robots.txt і sitemap: різні завдання</a></li>
+              <li><a href="#section-4">Реальний приклад: llms.txt FluxRadar</a></li>
+              <li><a href="#section-5">Чи потрібен він вашому сайту</a></li>
+              <li><a href="#section-6">Що перевірити замість цього, зокрема у FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Що таке llms.txt</h2>
+            <p>
+              llms.txt запропонував Джеремі Говард у вересні 2024 року. Ідея проста: покласти в
+              корінь сайту текстовий файл у форматі Markdown, який коротко пояснює мовній моделі, що
+              це за сайт і які сторінки на ньому найважливіші. Файл лежить за адресою
+              <code>/llms.txt</code>; поточна версія пропозиції дозволяє також розміщувати його в
+              підкаталозі, і тоді він стосується сторінок під цим шляхом.
+            </p>
+            <p>
+              Формат мінімальний. Єдиний обовʼязковий елемент — заголовок першого рівня з назвою
+              проєкту. Далі зазвичай іде коротке резюме у вигляді цитати, кілька абзаців пояснень і
+              розділи зі списками посилань на ключові сторінки. Жодних директив «дозволено» чи
+              «заборонено» в ньому немає.
+            </p>
+            <p>
+              Спрощений приклад для стоматологічної клініки міг би виглядати так: заголовок із
+              назвою клініки, одне речення про те, де вона працює і які послуги надає, а нижче —
+              розділ «Основні сторінки» з посиланнями на послуги, ціни, лікарів і контакти. Кожне
+              посилання супроводжує коротка примітка, що на сторінці. Це довідник для машини, а не
+              рекламний текст.
+            </p>
+            <p>
+              Автори пропозиції пишуть, що очікували користі передусім під час відповіді на запит,
+              коли модель або агент читає сайт для конкретного завдання, а не під час навчання
+              моделей.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Хто його читає, наскільки відомо</h2>
+            <p>
+              Тут варто бути обережним. Сайт пропозиції зазначає, що самі AI-лабораторії публікують
+              llms.txt для своєї документації для розробників. Це правда: такий файл, наприклад, є в
+              документації OpenAI. Але опублікувати файл і читати його на чужих сайтах — різні речі.
+            </p>
+            <p>
+              Google висловився прямо. У документації про AI-функції Пошуку сказано, що для появи в
+              Google Пошуку не потрібно створювати нові машиночитні файли, AI-текстові файли чи
+              розмітку, і що сам Google Пошук їх не використовує. Якщо ви створите llms.txt для
+              інших сервісів, це не допоможе й не зашкодить видимості сайту в Google Пошуку.
+            </p>
+            <p>
+              OpenAI на сторінці про своїх краулерів описує, що впливає на появу сайту в пошукових
+              відповідях ChatGPT: доступ для OAI-SearchBot у robots.txt. Про llms.txt як умову там
+              не йдеться. Тож чесне формулювання таке: на момент перевірки ми не знайшли публічного
+              підтвердження, що великий AI-пошук використовує llms.txt чужих сайтів для відбору чи
+              цитування.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>llms.txt, robots.txt і sitemap: різні завдання</h2>
+            <p>
+              Ці три файли легко сплутати, бо всі лежать у корені сайту. Але працюють вони
+              по-різному.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Файл</th>
+                  <th>Для чого</th>
+                  <th>Статус</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>robots.txt</td>
+                  <td>Каже краулерам, які шляхи їм можна обходити</td>
+                  <td>Стандарт IETF, RFC 9309</td>
+                </tr>
+                <tr>
+                  <td>sitemap.xml</td>
+                  <td>Перелічує адреси, які ви хочете показати пошуковим системам</td>
+                  <td>Широко підтримуваний протокол</td>
+                </tr>
+                <tr>
+                  <td>llms.txt</td>
+                  <td>Коротко описує сайт і веде до ключових сторінок</td>
+                  <td>Пропозиція без підтвердженої підтримки великим AI-пошуком</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Головне: llms.txt нічого не дозволяє і не забороняє. Якщо в robots.txt закрито
+              OAI-SearchBot, жоден llms.txt цього не виправить. І навпаки: robots.txt — це теж не
+              захист. RFC 9309 прямо каже, що його правила не є авторизацією доступу і не замінюють
+              справжніх засобів безпеки. Закриті дані треба ховати за входом, а не за рядком у
+              текстовому файлі.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Реальний приклад: llms.txt FluxRadar</h2>
+            <p>У FluxRadar є власний файл: <code>fluxradar.net/llms.txt</code>. Ось що в ньому:</p>
+            <ul>
+              <li>
+                <strong>Заголовок і резюме.</strong> Одним абзацом: що робить сервіс, хто його
+                розробник і що назва не повʼязана з іншими продуктами з такою ж назвою.
+              </li>
+              <li>
+                <strong>Тарифи та ціни.</strong> Що входить у кожен тариф, ліміти обходу й строк
+                зберігання результатів, тими самими словами, що на сторінці цін.
+              </li>
+              <li>
+                <strong>Ключові сторінки.</strong> Головна, ціни, GEO-аудит, перелік перевірок,
+                приклад звіту, FAQ і сторінка про власного краулера, кожна з коротким поясненням.
+              </li>
+              <li>
+                <strong>Українські версії</strong> і розділ «Optional» із блогом, базою знань та
+                юридичними сторінками.
+              </li>
+            </ul>
+            <p>
+              Ми не розглядаємо цей файл як спосіб потрапити у відповіді AI. Це коротка довідка, яку
+              легко тримати актуальною: якщо змінилися ціни, ми оновлюємо і сторінку цін, і файл.
+              Саме тут ховається головний ризик llms.txt: застарілий файл із неправильними цінами
+              гірший, ніж відсутній.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Чи потрібен він вашому сайту</h2>
+            <p>Зважена порада для більшості малих і середніх сайтів:</p>
+            <ul>
+              <li>
+                <strong>Не ставте його на перше місце.</strong> Якщо сторінки послуг порожні,
+                контакти різні в різних місцях, а robots.txt закриває потрібних ботів, llms.txt
+                цього не компенсує.
+              </li>
+              <li>
+                <strong>Зробіть його, якщо це дешево.</strong> Створити файл на пів сторінки —
+                година роботи. Для продуктів із документацією, API або великою кількістю довідкових
+                сторінок короткий навігаційний огляд може бути корисним агентам і розробникам.
+              </li>
+              <li>
+                <strong>Не дублюйте весь сайт.</strong> Короткий опис і посилання на справжні
+                сторінки. Факти мають збігатися з тим, що бачить відвідувач.
+              </li>
+              <li>
+                <strong>Призначте відповідального.</strong> Файл має оновлюватися разом із цінами,
+                адресами та переліком послуг.
+              </li>
+            </ul>
+            <p>
+              Якщо вирішили зробити файл, порядок простий: опишіть сайт двома-трьома реченнями,
+              перелічіть пʼять–десять ключових сторінок із короткими примітками, перевірте, що всі
+              посилання відкриваються і ведуть на актуальні адреси, і додайте перевірку файлу до
+              списку справ після кожної зміни цін чи контактів.
+            </p>
+            <p>
+              Якщо підрядник обіцяє, що llms.txt «гарантує появу в ChatGPT», попросіть показати
+              публічне джерело. На момент перевірки такого джерела ми не знайшли.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>Що перевірити замість цього, зокрема у FluxRadar</h2>
+            <p>
+              Те, що підтверджено документацією провайдерів, корисніше перевірити спочатку.
+              <a href="/uk/geo-audit">GEO-аудит FluxRadar</a> не оцінює llms.txt, бо ми не можемо
+              показати, хто саме його читає. Натомість він перевіряє:
+            </p>
+            <ul>
+              <li>
+                <strong>Правила robots.txt для AI-краулерів</strong> — окремо для пошукових ботів
+                (OAI-SearchBot, Claude-SearchBot, PerplexityBot), ботів, що відкривають сторінку на
+                запит користувача (ChatGPT-User, Claude-User, Perplexity-User), і ботів для навчання
+                моделей (GPTBot, ClaudeBot, Google-Extended та інші). Звіт показує, чи дозволено
+                кожному з них обходити сайт.
+              </li>
+              <li>
+                <strong>Чи є на сторінках текст у вихідному HTML</strong> — щоб зміст було видно без
+                виконання скриптів.
+              </li>
+              <li><strong>Чи є повні структуровані дані JSON-LD.</strong></li>
+            </ul>
+            <p>
+              Звіт також прямо пише про межі: статус у robots.txt показує політику сайту, а не
+              фактичну індексацію чи цитування. Це та сама логіка, що й у цій статті: перевіряти те,
+              що можна довести, і не обіцяти решти.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Читайте також</h2>
+            <ul>
+              <li><a href="/blog/llms-txt-explained" hreflang="en">English version</a></li>
+              <li>
+                <a href="/blog/uk/robots-dlia-ai-poshuku"
+                  >Robots для AI-пошуку: різні боти, різні правила</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/ai-poshuk-i-vidymist-brendu"
+                  >AI-пошук і видимість бренду: що можна перевірити</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/sait-pryvatnoi-kliniky"
+                  >Сайт приватної клініки: що бачать пацієнти, Google і ChatGPT</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Джерела та перевірка</h2>
+            <ul>
+              <li><a href="https://llmstxt.org/">llmstxt.org: пропозиція llms.txt</a></li>
+              <li>
+                <a href="https://developers.google.com/search/docs/appearance/ai-features"
+                  >Google: AI-функції в Пошуку та ваш сайт</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.openai.com/api/docs/bots"
+                  >OpenAI: краулери та їхнє призначення</a
+                >
+              </li>
+              <li>
+                <a href="https://www.rfc-editor.org/rfc/rfc9309.html"
+                  >IETF RFC 9309: Robots Exclusion Protocol</a
+                >
+              </li>
+            </ul>
+            <p>
+              Зовнішні джерела перевірено 14 грудня 2026 року. Навчальні приклади не описують
+              результати клієнтів і не обіцяють позицій у пошуку чи згадок в AI-відповідях.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/uk">Перевірте свій сайт</a> ·
+          <a href="/knowledge-base">Практичні інструкції</a> ·
+          <a href="/blog">Статті для власників сайтів</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; Усі нотатки</a> <a href="/knowledge-base">База знань</a
+          ><a href="/uk/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Створено FluxLab (відкривається в новій вкладці)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Створено FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>

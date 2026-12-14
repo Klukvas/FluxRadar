@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Private clinic website: what patients and AI see | FluxRadar</title>
+    <meta
+      name="description"
+      content="A checklist for clinic owners: service and doctor pages, matching contact details, prices, named authors for medical content and access for AI crawlers."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/private-clinic-website" />
+    <link
+      rel="alternate"
+      hreflang="uk"
+      href="https://fluxradar.net/blog/uk/sait-pryvatnoi-kliniky"
+    />
+    <link rel="alternate" hreflang="en" href="https://fluxradar.net/blog/private-clinic-website" />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/private-clinic-website"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="A private clinic website: what patients, Google and ChatGPT see"
+    />
+    <meta
+      property="og:description"
+      content="A checklist for clinic owners: service and doctor pages, matching contact details, prices, named authors for medical content and access for AI crawlers."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/private-clinic-website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "A private clinic website: what patients, Google and ChatGPT see",
+            "description": "A checklist for clinic owners: service and doctor pages, matching contact details, prices, named authors for medical content and access for AI crawlers.",
+            "inLanguage": "en",
+            "datePublished": "2026-12-14",
+            "dateModified": "2026-12-14",
+            "mainEntityOfPage": "https://fluxradar.net/blog/private-clinic-website",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "A private clinic website: what patients, Google and ChatGPT see",
+                "item": "https://fluxradar.net/blog/private-clinic-website"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Site menu">
+      <a class="menubar__apple" href="/"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Close menu"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Navigate</span
+          ><a class="menubar__item" href="/" data-t="nav.home">Home</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Your saved sites and their check history."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            My sites</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Set up and start a new audit."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Scan</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Completed and in-progress audit results."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Reports</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Optional data connections. The public-site scan works without them."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Integrations</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">System</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Language</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>English</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="en"
+                aria-selected="true"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="uk"
+                aria-selected="false"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a> / <a href="/blog">Blog</a> /
+          <span>A private clinic website: what patients, Google and ChatGPT see</span>
+        </nav>
+        <header>
+          <p class="kicker">CLINICS · IN ENGLISH</p>
+          <h1>A private clinic website: what patients, Google and ChatGPT see</h1>
+          <p class="lede">
+            A patient, a search engine and an AI assistant all read the same website. What each of
+            them needs to find there, and how to check it without spending much.
+          </p>
+          <p class="content-date">
+            Published and checked: <time datetime="2026-12-14">December 14, 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Before booking an appointment, people look for specific things: does the clinic offer
+            the service, who sees patients, where is it, when is it open and roughly what does it
+            cost. More and more often they ask ChatGPT or another assistant as well as a search
+            engine. All of them build their answer from what is published on the site and other
+            public sources. This checklist helps a clinic owner or manager see the site through
+            their eyes.
+          </p>
+          <nav class="article-toc" aria-label="Contents">
+            <h2>In this article</h2>
+            <ul>
+              <li><a href="#section-1">A page for every service and every doctor</a></li>
+              <li><a href="#section-2">Address, hours and phone that match everywhere</a></li>
+              <li><a href="#section-3">Prices, or a clear way to ask</a></li>
+              <li><a href="#section-4">Who wrote the medical content, and when</a></li>
+              <li><a href="#section-5">Markup and access for AI crawlers</a></li>
+              <li><a href="#section-6">A short checklist, and what FluxRadar checks</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>A page for every service and every doctor</h2>
+            <p>
+              A single "Services" page with a list of thirty items is convenient for the front desk,
+              not for the patient. Someone looking for a thyroid ultrasound wants a page about
+              exactly that: what the procedure involves, how to prepare, how long it takes and who
+              performs it.
+            </p>
+            <ul>
+              <li>
+                <strong>A service page</strong> answers a patient's practical questions in plain
+                language and leads to booking.
+              </li>
+              <li>
+                <strong>A doctor's page</strong> gives their name, specialty, education, experience
+                and the services they provide.
+              </li>
+              <li>
+                <strong>Links between them.</strong> From a service to the doctors who provide it,
+                and back.
+              </li>
+            </ul>
+            <p>
+              Don't copy one text onto a dozen pages and change only the name of the procedure. A
+              page earns its place when it answers questions the neighbouring pages don't:
+              contraindications, what to bring, whether a referral is needed, how soon results
+              arrive. If that content does not exist yet, build good pages for your five most
+              requested services first rather than empty ones for everything.
+            </p>
+            <p>
+              Pages like these help AI assistants too: a clear question is easier to answer from a
+              page about one topic than from a general list.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Address, hours and phone that match everywhere</h2>
+            <p>
+              Inconsistent contact details are one of the most common local-business problems. The
+              clinic moved, the site shows the new address, the footer still has the old one, and
+              the Google Business Profile lists a different phone number. A patient calls the wrong
+              number, and search engines and assistants get conflicting data.
+            </p>
+            <p>
+              Google's guidelines for Business Profiles ask for the business's real-world name, a
+              precise address, a phone number that connects to that specific location, and the hours
+              when the clinic actually serves patients. Do the same on the site:
+            </p>
+            <ul>
+              <li>
+                a contact page with the address, hours and phone as text, not only in an image or an
+                embedded map;
+              </li>
+              <li>
+                the phone number as a <code>tel:</code> link, so it can be dialled with one tap on a
+                phone;
+              </li>
+              <li>
+                the same details in the footer, on the contact page, in structured data and in
+                external profiles;
+              </li>
+              <li>for several branches, separate, clearly labelled contacts for each.</li>
+            </ul>
+            <p>
+              Google also names doctors among the individual practitioners who may have their own
+              profiles if they see patients at a verified location. When several of them work at one
+              clinic, the location gets a separate profile of its own.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>Prices, or a clear way to ask</h2>
+            <p>
+              Price is one of a patient's first questions. You don't have to publish a full price
+              list if the cost depends on an examination. But the answer should be honest:
+            </p>
+            <ul>
+              <li>a "from" price or a range for typical services;</li>
+              <li>the cost of a first consultation, if it is fixed;</li>
+              <li>an explanation of what the final amount depends on;</li>
+              <li>a clear way to ask: phone, form or messenger.</li>
+            </ul>
+            <p>
+              Wording such as "GP consultation: 600 UAH; the final cost of treatment is set after
+              the examination" (the figure is only an example) is more honest than "prices on
+              request" and saves the front desk some calls.
+            </p>
+            <p>
+              The main rule is that prices on the site must be current. An outdated price list that
+              an AI assistant repeats to a patient turns into an argument at the reception desk.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Who wrote the medical content, and when</h2>
+            <p>
+              Google explains that for topics that could significantly affect people's health,
+              financial stability or safety, its systems give even more weight to content that shows
+              strong experience, expertise, authoritativeness and trustworthiness. That set of
+              qualities is not a ranking factor on its own, but trust is the most important part of
+              it. Medicine is exactly this kind of topic.
+            </p>
+            <p>What it means for a clinic's blog or articles:</p>
+            <ul>
+              <li>
+                <strong>A named author or medical reviewer</strong> linked to their profile on the
+                site. Google encourages accurate authorship information where readers expect it and
+                warns against deceptive authorship.
+              </li>
+              <li>
+                <strong>Qualifications</strong> on that profile: education, specialty, experience.
+              </li>
+              <li>
+                <strong>A publication date</strong>, and an update date when the text was
+                substantially reviewed.
+              </li>
+              <li>
+                <strong>No promises about treatment outcomes</strong> and no figures you cannot back
+                up.
+              </li>
+            </ul>
+            <p>
+              Also publish an about page and your medical licence details, so a patient can check
+              them.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Markup and access for AI crawlers</h2>
+            <p>
+              Structured data helps machines read the facts about a clinic unambiguously. For local
+              business markup, Google requires a name and a physical address, and recommends a phone
+              number, opening hours and coordinates. Use the most specific type that applies:
+              Dentist for a dental practice, a suitable MedicalBusiness type for a medical practice.
+              Google warns that markup does not guarantee any special appearance in search results.
+            </p>
+            <p>
+              The second question is whether AI services can read the site at all. OpenAI states
+              that sites that block OAI-SearchBot in robots.txt will not be shown in ChatGPT search
+              answers. Sometimes a contractor once blocked "all bots" and the owner never knew. Open
+              your clinic's <code>/robots.txt</code> and check exactly who is blocked. Our article
+              on <a href="/blog/ai-crawler-readiness">AI crawler readiness</a> explains how to tell
+              the bots apart.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>A short checklist, and what FluxRadar checks</h2>
+            <p>Walk through the site as a patient would and tick off:</p>
+            <ul>
+              <li>every main service has its own page;</li>
+              <li>every doctor has a profile with qualifications;</li>
+              <li>address, hours and phone match on the site and in external profiles;</li>
+              <li>
+                there are prices, ranges or an honest explanation of how to find out the cost;
+              </li>
+              <li>medical articles have an author or reviewer and a date;</li>
+              <li>robots.txt does not block the search crawlers you need.</li>
+            </ul>
+            <p>
+              Part of this can be checked automatically. FluxRadar's SEO module checks local contact
+              details (address, phone, hours, <code>tel:</code> links and conflicting contacts for
+              the same business) and local business markup. On the Complete plan, the content
+              quality module looks for doctor profiles, qualification details, about information, a
+              contact page and licence information on medical business sites, and for an author or
+              reviewer and a publication date on articles. The
+              <a href="/geo-audit">GEO audit</a> shows which AI crawlers robots.txt allows to crawl
+              the site.
+            </p>
+            <p>
+              An important caveat: these checks record only what is visible on the site. They do not
+              verify doctors' qualifications or whether a licence is valid, and they do not promise
+              rankings or mentions in AI answers. The clinic itself is responsible for checking that
+              the facts are accurate.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Related reading</h2>
+            <ul>
+              <li><a href="/blog/uk/sait-pryvatnoi-kliniky" hreflang="uk">Українська версія</a></li>
+              <li>
+                <a href="/blog/structured-data-small-business"
+                  >Structured data for a small business: what is worth adding</a
+                >
+              </li>
+              <li>
+                <a href="/blog/llms-txt-explained"
+                  >llms.txt: what it is and whether your site needs it</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Sources and verification</h2>
+            <ul>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+                  >Google: Creating helpful, reliable, people-first content</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/appearance/structured-data/local-business"
+                  >Google: Local business structured data</a
+                >
+              </li>
+              <li>
+                <a href="https://support.google.com/business/answer/3038177"
+                  >Google: Guidelines for representing your business</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.openai.com/api/docs/bots"
+                  >OpenAI: crawlers and what each one does</a
+                >
+              </li>
+            </ul>
+            <p>
+              External sources checked on December 14, 2026. The examples are illustrative: they do
+              not describe client results and do not promise search positions or mentions in AI
+              answers.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/">Check your site</a> ·
+          <a href="/knowledge-base">Practical guides (in Ukrainian)</a> ·
+          <a href="/blog">Articles for site owners</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; All notes</a>
+          <a href="/knowledge-base">Knowledge base (in Ukrainian)</a
+          ><a href="/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Created by FluxLab (opens in a new tab)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Created by FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>
