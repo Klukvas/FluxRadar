@@ -111,6 +111,9 @@ function calledMethod(fetchMock: ReturnType<typeof vi.fn>, path: string, method:
 
 function openAuth(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Check my site' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Create account' }),
+  );
 }
 
 async function renderUnauthenticated(

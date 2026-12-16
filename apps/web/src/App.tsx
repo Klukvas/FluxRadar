@@ -177,7 +177,7 @@ function SessionScreen({ app }: { readonly app: AppModel }) {
     />
   ) : null;
 
-  if (account === null) {
+  if (account === null || (screen === 'auth' && app.authMode === 'free-check')) {
     return (
       <>
         <OfflineBanner language={language} />

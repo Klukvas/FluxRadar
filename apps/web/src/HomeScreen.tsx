@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BuyerPageLinks } from './BuyerPageLinks';
 import { Button, CreatedByFluxLab, MenuBar } from './components';
 import type { Account } from './api';
+import { FreeCheckLinkForm } from './FreeCheckLinkForm';
 import { AuthScreen } from './AuthScreen';
 import { publicPagePath } from './public-page-routing';
 import { ExampleReport } from './ExampleReport';
@@ -32,7 +33,7 @@ export function HomeScreen(props: {
   /** The site the visitor typed, named in the registration dialog. */
   pendingSite?: string | null;
   onLogin: () => void;
-  onRegister: () => void;
+  onRegister: (site?: string | null) => void;
   onOpenWorkspace: () => void;
   /**
    * Opens the workspace screen a header tab names. The header enables all four
@@ -45,7 +46,7 @@ export function HomeScreen(props: {
   onLanguageChange: (language: Language) => void;
   authOpen: boolean;
   authAction: { readonly kind: 'verify' | 'reset'; readonly token: string } | null;
-  authMode: 'login' | 'register';
+  authMode: 'login' | 'register' | 'free-check';
   authError: string | null;
   onAuthError: (value: string | null) => void;
   onAuthed: (account: Account) => Promise<void>;
@@ -104,7 +105,7 @@ export function HomeScreen(props: {
           ) : (
             <div className="home__account-actions">
               <Button onClick={props.onLogin}>{t.home.signIn}</Button>
-              <Button variant="primary" onClick={props.onRegister}>
+              <Button variant="primary" onClick={() => props.onRegister()}>
                 {t.home.createAccount}
               </Button>
             </div>
@@ -210,7 +211,10 @@ export function HomeScreen(props: {
               you?" is the question a visitor arrives at the pricing block with,
               and three cards cannot answer it — they can only be chosen from
               once it is answered. */}
-          <PricingExplainer language={props.language} />
+          <PricingExplainer
+            language={props.language}
+            onFreeCheck={props.signedIn ? undefined : () => props.onStartSite(null)}
+          />
           <PricingCards language={props.language} onChoose={choosePlan} />
         </section>
 
@@ -267,16 +271,30 @@ export function HomeScreen(props: {
             aria-modal="true"
             aria-labelledby="auth-title"
           >
-            <AuthScreen
-              language={props.language}
-              onAuthed={props.onAuthed}
-              error={props.authError}
-              onError={props.onAuthError}
-              onBack={props.onCloseAuth}
-              initialMode={props.authMode}
-              emailAction={props.authAction}
-              pendingSite={props.pendingSite ? new URL(props.pendingSite).hostname : null}
-            />
+            {props.authMode === 'free-check' ? (
+              <FreeCheckLinkForm
+                site={props.pendingSite ?? null}
+                language={props.language}
+                error={props.authError}
+                onBasic={() => {
+                  props.onCloseAuth();
+                  choosePlan('Basic');
+                }}
+                onRegister={props.signedIn ? undefined : props.onRegister}
+                onClose={props.onCloseAuth}
+              />
+            ) : (
+              <AuthScreen
+                language={props.language}
+                onAuthed={props.onAuthed}
+                error={props.authError}
+                onError={props.onAuthError}
+                onBack={props.onCloseAuth}
+                initialMode={props.authMode}
+                emailAction={props.authAction}
+                pendingSite={props.pendingSite ? new URL(props.pendingSite).hostname : null}
+              />
+            )}
           </div>
         </div>
       ) : null}

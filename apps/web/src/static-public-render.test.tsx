@@ -68,11 +68,23 @@ describe('public first-response HTML', () => {
     },
   );
 
-  // Buyer pages never sell with the word "free": the free check is named by what it does.
+  // Only the standalone email-link button names the free offer on buyer pages.
   it.each(buyerDocuments.filter(({ language }) => language !== 'en'))(
     'avoids prohibited wording in /$path copy',
-    ({ language, main }) => {
-      expect(main.textContent).not.toMatch(language === 'uk' ? /безкоштовн/iu : /бесплатн/iu);
+    ({ language, main, path }) => {
+      const content = main.cloneNode(true);
+      if (path.endsWith('/pricing')) {
+        const label =
+          language === 'uk'
+            ? 'Надіслати посилання на безкоштовну перевірку'
+            : 'Прислать ссылку на бесплатную проверку';
+        const button = Array.from(content.querySelectorAll('button')).find(
+          (node) => node.textContent === label,
+        );
+        expect(button).toBeDefined();
+        button?.remove();
+      }
+      expect(content.textContent).not.toMatch(language === 'uk' ? /безкоштовн/iu : /бесплатн/iu);
     },
   );
 

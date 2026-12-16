@@ -66,10 +66,11 @@ function ownerHome(app: AppModel, account: Account) {
       scrollTo={entryRoute.scrollTo}
       language={language}
       onLanguageChange={changeLanguage}
-      authOpen={false}
+      pendingSite={app.intent?.site ?? null}
+      authOpen={app.screen === 'auth' && app.authMode === 'free-check'}
       authAction={null}
-      authMode="login"
-      authError={null}
+      authMode={app.authMode}
+      authError={app.error}
       onAuthError={setError}
       onAuthed={onAuthed}
       onCloseAuth={() => navigate('home')}

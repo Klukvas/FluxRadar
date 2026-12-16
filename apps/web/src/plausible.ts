@@ -85,6 +85,7 @@ export const PLAUSIBLE_SCRIPT_ID = 'fluxradar-plausible';
 export const PLAUSIBLE_GOALS = [
   'sign_up',
   'free_check_requested',
+  'free_check_link_sent',
   'free_check_started',
   'free_report_viewed',
   'upgrade_clicked',
@@ -241,7 +242,7 @@ function withCleanReferrer(payload: PlausiblePayload): PlausiblePayload {
  * Last stop before an event leaves the browser, and the only place that can
  * refuse one: a null answer makes the tracker drop the request unsent.
  *
- * Eight names pass — a page view and the seven counters in PLAUSIBLE_GOALS —
+ * Nine names pass — a page view and the eight counters in PLAUSIBLE_GOALS —
  * and everything else is refused by name rather than cleaned. Anything else
  * arriving here was captured automatically by the script: an outbound-link
  * click, a file download, a form submission. Those captures are configured in

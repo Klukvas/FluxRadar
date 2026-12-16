@@ -24,8 +24,8 @@ export function visitorHandlers(app: AppModel) {
     },
     onStartSite: (site: string | null) => {
       setError(null);
-      setIntent(site === null ? null : { site, plan: null });
-      setAuthMode('register');
+      if (site !== null) setIntent({ site, plan: null });
+      setAuthMode('free-check');
       navigate('auth');
     },
     onChoosePlan: (plan: ChosenPlan) => {
@@ -39,7 +39,8 @@ export function visitorHandlers(app: AppModel) {
       setAuthMode('login');
       navigate('auth');
     },
-    onRegister: () => {
+    onRegister: (site?: string | null) => {
+      if (site !== undefined) setIntent({ site, plan: null });
       setError(null);
       setAuthMode('register');
       navigate('auth');
@@ -63,6 +64,7 @@ export function ownerPlanHandlers(app: AppModel) {
 }
 
 export interface PlanActions {
+  onStartSite?: (site: string | null) => void;
   onChoosePlan: (plan: ChosenPlan) => void;
   onGuestAccount?: (account: Account) => void;
   onSignInForPlan?: (site: string | null, plan: ChosenPlan) => void;

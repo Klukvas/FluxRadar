@@ -23,7 +23,7 @@ function useRouteState(initialRoute?: InitialRoute) {
   const [entryRoute] = useState<InitialRoute>(() => initialRoute ?? readInitialRoute());
   const [screen, setScreen] = useState<Screen>(entryRoute.screen);
   const [emailAction, setEmailAction] = useState(entryRoute.emailAction);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'free-check'>('login');
   const [intent, setIntent] = useState<VisitorIntent | null>(googleRetryIntent);
   useEffect(() => rememberGoogleIntent(intent), [intent]);
   return {

@@ -519,7 +519,7 @@ const BILINGUAL = {
         formLabel: 'Your website address',
         formPlaceholder: 'e.g. mysalon.com',
         submit: 'Check my site',
-        note: 'Free: 6 homepage checks after registration. No card needed. Paid audits are optional: Basic {price} or Complete {completePrice}, each a one-time payment.',
+        note: 'Free: 6 homepage checks with just your email. No card needed. Paid audits are optional: Basic {price} or Complete {completePrice}, each a one-time payment.',
         trust: ['No passwords or site access', 'No subscription', 'Report in English or Ukrainian'],
         pricingLink: 'Prices and what the report includes',
         example: {
@@ -2646,7 +2646,7 @@ const BILINGUAL = {
         formLabel: 'Адреса вашого сайту',
         formPlaceholder: 'наприклад, mysalon.com.ua',
         submit: 'Перевірте свій сайт',
-        note: 'Free: 6 перевірок головної сторінки після реєстрації. Картка не потрібна. Платні аудити — за бажанням: Basic {price} або Complete {completePrice}, кожен з разовою оплатою.',
+        note: 'Free: 6 перевірок головної сторінки. Потрібен лише email. Картка не потрібна. Платні аудити — за бажанням: Basic {price} або Complete {completePrice}, кожен з разовою оплатою.',
         trust: ['Без паролів і доступу до сайту', 'Без підписки', 'Звіт українською'],
         pricingLink: 'Ціни та що входить у звіт',
         example: {

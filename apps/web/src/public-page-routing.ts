@@ -90,8 +90,8 @@ export function publicPageRoute(pathname: string): PublicPageRoute | null {
 }
 export function hasPrivateEntry(search: string): boolean {
   const params = new URLSearchParams(search);
-  return ['verify_email', 'reset_token', 'sign_in_token', 'request_id'].some((key) =>
-    params.has(key),
+  return ['verify_email', 'reset_token', 'sign_in_token', 'free_check_site', 'request_id'].some(
+    (key) => params.has(key),
   );
 }
 /** HTTP origin-form targets start with a path, even when it begins with two slashes. */

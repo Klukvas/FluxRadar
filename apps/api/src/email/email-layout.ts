@@ -10,7 +10,15 @@
 import { emailText } from './mailer.ts';
 import { EMAIL_COLOR, EMAIL_MONO_FONT_STACK, EMAIL_UI_FONT_STACK } from './email-brand.ts';
 
+type Language = 'en' | 'uk' | 'ru';
+const footer: Record<Language, string> = {
+  en: 'FluxRadar — automated site audits',
+  uk: 'FluxRadar · автоматизовані аудити сайтів',
+  ru: 'FluxRadar · автоматические аудиты сайтов',
+};
+
 export interface EmailLayoutOptions {
+  readonly language?: Language;
   readonly title: string;
   readonly preheader: string;
   readonly heading: string;
@@ -29,7 +37,7 @@ function preheaderPadding(): string {
 export function renderEmailLayout(options: EmailLayoutOptions): string {
   const ctaUrl = emailText(options.ctaUrl);
   return `<!doctype html>
-<html lang="en">
+<html lang="${options.language ?? 'en'}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -69,7 +77,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
 </td></tr>
 </table>
 <p style="margin:0 0 20px;font-family:${EMAIL_UI_FONT_STACK};font-size:13px;line-height:1.5;color:${EMAIL_COLOR.ink600};">${options.expiryNote}</p>
-<p style="margin:0 0 6px;font-family:${EMAIL_UI_FONT_STACK};font-size:12px;color:${EMAIL_COLOR.ink600};">If the button doesn't work, copy this link into your browser:</p>
+<p style="margin:0 0 6px;font-family:${EMAIL_UI_FONT_STACK};font-size:12px;color:${EMAIL_COLOR.ink600};">${options.language === 'uk' ? 'Якщо кнопка не працює, скопіюйте посилання в браузер:' : options.language === 'ru' ? 'Если кнопка не работает, скопируйте ссылку в браузер:' : "If the button doesn't work, copy this link into your browser:"}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
 <tr><td style="background-color:${EMAIL_COLOR.plat50};border:1px solid ${EMAIL_COLOR.plat400};padding:10px 12px;font-family:${EMAIL_MONO_FONT_STACK};font-size:12px;line-height:1.5;color:${EMAIL_COLOR.linkInk};word-break:break-all;">${ctaUrl}</td></tr>
 </table>
@@ -77,7 +85,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
 </td>
 </tr>
 <tr>
-<td style="background-color:${EMAIL_COLOR.plat50};border:1px solid ${EMAIL_COLOR.plat400};border-top:0;padding:12px 24px;text-align:center;font-family:${EMAIL_MONO_FONT_STACK};font-size:11px;letter-spacing:0.04em;color:${EMAIL_COLOR.ink600};">FluxRadar — automated site audits</td>
+<td style="background-color:${EMAIL_COLOR.plat50};border:1px solid ${EMAIL_COLOR.plat400};border-top:0;padding:12px 24px;text-align:center;font-family:${EMAIL_MONO_FONT_STACK};font-size:11px;letter-spacing:0.04em;color:${EMAIL_COLOR.ink600};">${footer[options.language ?? 'en']}</td>
 </tr>
 </table>
 </td></tr>
