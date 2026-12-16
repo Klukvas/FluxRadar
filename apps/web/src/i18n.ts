@@ -725,7 +725,7 @@ const BILINGUAL = {
       chooseBasic: 'Start with Basic',
       chooseComplete: 'Start with Complete',
       startInWorkspace:
-        'You buy a report after signing in: choose your site and a package, and the check starts as soon as the payment goes through.',
+        'Basic needs only your site and an email, with no account. For Complete, sign in and choose your site. The check starts as soon as the payment goes through.',
       freeNote:
         'There is also a free check of your homepage: six checks — the page name Google shows, its description, its headings, whether Google may show the page, its link preview for social networks, and image alt text. It is a quick check with a homepage score out of 40; not everything is checked. The full audit checks the whole site and scores it out of 100. Once per account and once per site. It is a first look at the report format, not a product of its own.',
       coverageLink: 'See every check →',
@@ -2831,7 +2831,7 @@ const BILINGUAL = {
       chooseBasic: 'Почати з Basic',
       chooseComplete: 'Почати з Complete',
       startInWorkspace:
-        'Купити звіт можна після входу: оберіть свій сайт і пакет, і щойно пройде оплата, перевірка почнеться.',
+        'Для Basic потрібні лише адреса сайту та email, без акаунта. Для Complete увійдіть і оберіть свій сайт. Перевірка почнеться, щойно пройде оплата.',
       freeNote:
         'Перед покупкою можна перевірити лише головну сторінку. Є шість перевірок: назва, яку показує Google, опис сторінки, підзаголовки, чи дозволено Google показувати сторінку, превʼю посилання для соцмереж і alt-текст зображень. Це швидка перевірка з оцінкою головної сторінки з 40; перевірено не все. Повний аудит перевіряє весь сайт і оцінює його за шкалою зі 100. Один раз на акаунт і один раз на сайт. Це перший погляд на формат звіту, а не окремий продукт.',
       coverageLink: 'Переглянути всі перевірки →',
