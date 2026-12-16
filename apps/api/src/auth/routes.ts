@@ -16,6 +16,7 @@ import { sendOk } from '../http/envelope.ts';
 import { parseInput } from '../http/validate.ts';
 import { accountDeletionHash, deleteAccountData } from '../data-retention.ts';
 import { accountIdFrom, requireAuth } from './middleware.ts';
+import { freeCheckLinkRouter } from './free-check-link.ts';
 import { googleAuthRouter } from './google-routes.ts';
 import type { GoogleLoginProvider } from './google-provider.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
@@ -52,6 +53,7 @@ export interface AuthRouterDeps {
   readonly internalFreeEmails: ReadonlySet<string>;
   readonly requestRateLimiter?: RequestRateLimiter;
   readonly mailer?: Mailer;
+  readonly freeCheckAllowedOrigins?: ReadonlySet<string>;
   readonly frontendOrigin?: string;
   readonly objectStore?: PrivateObjectStore | null;
   readonly logger?: ApiLogger;
@@ -175,6 +177,8 @@ export function authRouter(deps: AuthRouterDeps): Router {
     ),
   );
   const requestRateLimiter = deps.requestRateLimiter ?? new RequestRateLimiter();
+
+  router.use(freeCheckLinkRouter(deps, requestRateLimiter, originFor(deps)));
 
   router.post('/auth/register', async (req, res) => {
     const input = parseInput(sessionRegisterSchema, req.body);

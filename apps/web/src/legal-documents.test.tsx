@@ -154,7 +154,7 @@ describe('public legal documents', () => {
     );
     expect(policy).toHaveTextContent(/Google OAuth tokens are never sent to an AI provider/i);
     expect(policy).toHaveTextContent(/Disconnecting Google deletes the stored tokens/i);
-    expect(policy).toHaveTextContent(/Effective 1 December 2026/);
+    expect(policy).toHaveTextContent(/Effective 16 December 2026/);
     // The merchant of record is Creem, and the policy says what FluxRadar sends
     // it before the buyer ever sees Creem's page — the account email, product
     // and checkout reference — as well as what comes back by webhook.
@@ -207,17 +207,17 @@ describe('public legal documents', () => {
     [
       'en',
       /Free homepage check asks Anthropic one closed-book question.*ticked by default\. If you untick it, the Free check sends nothing to an AI provider\..*add that answer later from the finished report, with a button.*reads your homepage again to check the answer.*No other AI provider receives anything from a Free check/is,
-      /Effective 1 December 2026/,
+      /Effective 16 December 2026/,
     ],
     [
       'uk',
       /Безкоштовна перевірка головної сторінки ставить Anthropic одне питання.*поставлено за замовчуванням\. Якщо ви її знімете, безкоштовна перевірка нічого не надсилає AI‑провайдеру\..*додати й пізніше з готового звіту окремою кнопкою.*ще раз читає вашу головну сторінку.*Жоден інший AI‑провайдер нічого не отримує від безкоштовної перевірки/is,
-      /Чинна з 1 грудня 2026 року/,
+      /Чинна з 16 грудня 2026 року/,
     ],
     [
       'ru',
       /Проверка главной страницы по тарифу Free задаёт Anthropic один вопрос.*стоит по умолчанию\. Если вы её снимете, проверка Free ничего не отправляет ИИ‑провайдеру\..*добавить и позже из готового отчёта отдельной кнопкой.*ещё раз читает вашу главную страницу.*Ни один другой ИИ‑провайдер ничего не получает от проверки Free/is,
-      /1 декабря 2026 года/,
+      /16 декабря 2026 года/,
     ],
   ])('discloses the Free check’s optional AI question (%s)', (language, disclosure, effective) => {
     render(<LegalDocumentScreen kind="privacy" language={language} onLanguageChange={() => {}} />);
@@ -370,7 +370,7 @@ describe('public legal documents', () => {
       'https://creem.io/privacy',
     );
     expect(document.body).not.toHaveTextContent(/FastSpring/i);
-    expect(policy).toHaveTextContent(/Effective 1 December 2026/);
+    expect(policy).toHaveTextContent(/Effective 16 December 2026/);
     const sections = screen.getByRole('navigation', { name: 'Document sections' });
     expect(sections).toHaveTextContent('Storage inventory');
     expect(sections).toHaveTextContent('Google Analytics');
@@ -465,8 +465,8 @@ describe('public legal documents', () => {
   // live as long as we use Plausible, and `noFixedPeriod` keeps the old
   // 25-month promise from creeping back in either language.
   //
-  // The cookieless measurement also counts seven product steps
-  // (plausible.ts), so both documents have to name all seven and say that a
+  // The cookieless measurement also counts eight product steps
+  // (plausible.ts), so both documents have to name all eight and say that a
   // counter carries no parameters. That sentence is the one a reader cannot
   // check from outside, so it is pinned in every language the documents have
   // and in both of them: three languages with different facts about one
@@ -495,10 +495,10 @@ describe('public legal documents', () => {
         noStorage: /не встановлює cookies/,
         optOut: /localStorage\.plausible_ignore=true/,
         eu: /зберігаються лише в ЄС/,
-        steps: /сім кроків у продукті/,
+        steps: /вісім кроків у продукті/,
         // Nominative in the Privacy Policy, accusative in the Cookie Policy.
         counters:
-          /завершен\S+ реєстраці\S+, запит безкоштовної перевірки, початок безкоштовної перевірки, перегляд повного або часткового безкоштовного звіту, натискання кнопки переходу на платний тариф, початок оформлення реальної покупки та завершен\S+ реальн\S+ покупк\S+/,
+          /завершен\S+ реєстраці\S+, запит безкоштовної перевірки, запит посилання на перевірку поштою, початок безкоштовної перевірки, перегляд повного або часткового безкоштовного звіту, натискання кнопки переходу на платний тариф, початок оформлення реальної покупки та завершен\S+ реальн\S+ покупк\S+/,
         visitDetails: /з тими самими деталями відвідування, що й перегляд сторінки/,
         noParameters:
           /Параметрів немає жодних: ні тарифу, ні ціни, ні того, чи ви увійшли в акаунт/,
@@ -520,9 +520,9 @@ describe('public legal documents', () => {
         eu: /processed and stored in the EU only/,
         // Opens the sentence in the Privacy Policy, mid-sentence in the Cookie
         // Policy, so the leading letter may be either case.
-        steps: /[Ss]even product steps/,
+        steps: /[Ee]ight product steps/,
         counters:
-          /a completed registration, a request for a free check, the start of a free check, a view of a completed or partial free report, a click on an upgrade button, the start of a live checkout, and a completed live purchase/,
+          /a completed registration, a request for a free check, a free check link requested by email, the start of a free check, a view of a completed or partial free report, a click on an upgrade button, the start of a live checkout, and a completed live purchase/,
         visitDetails: /with the same visit details as a page view/,
         noParameters:
           /There are no parameters of any kind: not the plan, not the price, not whether you were signed in/,
@@ -543,9 +543,9 @@ describe('public legal documents', () => {
         optOut: /localStorage\.plausible_ignore=true/,
         // The two documents put the same fact in a different word order.
         eu: /(обрабатываются и хранятся|хранятся и обрабатываются) только в ЕС/,
-        steps: /семь шагов в продукте/,
+        steps: /восемь шагов в продукте/,
         counters:
-          /завершённ\S+ регистраци\S+, запрос бесплатной проверки, начало бесплатной проверки, просмотр полного или частичного бесплатного отчёта, нажатие кнопки перехода на платный тариф, начало оформления реальной покупки и завершённ\S+ реальн\S+ покупк\S+/,
+          /завершённ\S+ регистраци\S+, запрос бесплатной проверки, запрос ссылки на проверку по почте, начало бесплатной проверки, просмотр полного или частичного бесплатного отчёта, нажатие кнопки перехода на платный тариф, начало оформления реальной покупки и завершённ\S+ реальн\S+ покупк\S+/,
         visitDetails: /с теми же деталями посещения, что и просмотр страницы/,
         noParameters: /Параметров нет никаких: ни тарифа, ни цены, ни того, вошли ли вы в аккаунт/,
       },
@@ -589,14 +589,15 @@ describe('public legal documents', () => {
     );
   });
 
-  // The counters are a closed list of seven, and the list the documents give is
+  // The counters are a closed list of eight, and the list the documents give is
   // what makes a consent-free measurement a disclosed one. An additional name added
   // to plausible.ts without a new sentence above would be undisclosed
   // measuring, so the app's own list is read here rather than restated.
-  it('counts exactly the seven steps the documents name', () => {
+  it('counts exactly the eight steps the documents name', () => {
     expect(PLAUSIBLE_GOALS).toEqual([
       'sign_up',
       'free_check_requested',
+      'free_check_link_sent',
       'free_check_started',
       'free_report_viewed',
       'upgrade_clicked',
@@ -732,7 +733,7 @@ describe('public legal documents', () => {
     expect(cookies).toHaveTextContent(
       /На сторінках FluxRadar Creem не завантажує скриптів і не встановлює cookies/,
     );
-    expect(cookies).toHaveTextContent(/Чинна з 1 грудня 2026 року/);
+    expect(cookies).toHaveTextContent(/Чинна з 16 грудня 2026 року/);
     expect(screen.getByRole('navigation', { name: 'Розділи документа' })).toHaveTextContent(
       'Checkout Creem',
     );
@@ -743,7 +744,7 @@ describe('public legal documents', () => {
     const privacy = screen.getByRole('article');
     expect(privacy).toHaveTextContent(/Аналітика сайту — лише з вашого дозволу/);
     expect(privacy).toHaveTextContent(/Google \(Google Analytics 4\).*як наш обробник/s);
-    expect(privacy).toHaveTextContent(/Чинна з 1 грудня 2026 року/);
+    expect(privacy).toHaveTextContent(/Чинна з 16 грудня 2026 року/);
     expect(privacy).toHaveTextContent(
       /Creem \(Armitage Labs OÜ, Rotermanni 14, Tallinn 10111, Естонія\) — merchant of record і checkout provider/,
     );
@@ -799,4 +800,35 @@ describe('report branding legal copy', () => {
       );
     },
   );
+});
+
+it.each([
+  [
+    'en',
+    /free check by email/i,
+    /passwordless account/i,
+    /14 days/i,
+    /until you request deletion/i,
+    /after account deletion so each site gets one free check/i,
+  ],
+  [
+    'uk',
+    /безкоштовну перевірку поштою/i,
+    /акаунт без пароля/i,
+    /14 днів/i,
+    /доки ви не попросите його видалити/i,
+    /зберігаємо її після видалення акаунта/i,
+  ],
+  [
+    'ru',
+    /бесплатную проверку по почте/i,
+    /аккаунт без пароля/i,
+    /14 дней/i,
+    /до вашего запроса на удаление/i,
+    /храним его после удаления аккаунта/i,
+  ],
+] as const)('discloses email-link account creation and retention in %s', (language, ...facts) => {
+  render(<LegalDocumentScreen kind="privacy" language={language} onLanguageChange={() => {}} />);
+  const retention = document.getElementById('privacy-retention');
+  for (const fact of facts) expect(retention).toHaveTextContent(fact);
 });

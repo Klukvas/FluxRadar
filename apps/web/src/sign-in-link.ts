@@ -7,6 +7,7 @@
 // and the address the link named then opens as it would for any owner.
 
 import { ApiRequestError, apiRequest, type Account } from './api';
+import { normalizeSiteAddress } from './site-address-input';
 import type { Language } from './i18n';
 
 export const SIGN_IN_TOKEN_PARAM = 'sign_in_token';
@@ -17,7 +18,10 @@ export const SIGN_IN_LINK_FAILED: Record<Language, string> = {
   ru: 'Эта ссылка для входа уже недействительна или ею уже воспользовались. Войдите здесь или нажмите «Забыли пароль?», и мы пришлём новую ссылку.',
 };
 
-export type SignInLinkOutcome = 'signed-in' | 'failed';
+export interface SignInLinkOutcome {
+  readonly signedIn: boolean;
+  readonly site: string | null;
+}
 
 // One spend per page load. React runs a mount effect twice in development, and
 // the second run finds the token already gone from the address; it must wait
@@ -34,22 +38,35 @@ let spending: Promise<SignInLinkOutcome> | null = null;
 export function spendSignInLinkFromAddress(): Promise<SignInLinkOutcome> | null {
   const url = new URL(window.location.href);
   const token = url.searchParams.get(SIGN_IN_TOKEN_PARAM);
-  if (token === null) return spending;
+  if (token === null && !url.searchParams.has('free_check_site')) return spending;
+  const parsed = normalizeSiteAddress(url.searchParams.get('free_check_site') ?? '');
+  const site = parsed.ok ? parsed.origin : null;
+  url.searchParams.delete('free_check_site');
   url.searchParams.delete(SIGN_IN_TOKEN_PARAM);
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  if (token === null) return spending;
   spending = apiRequest<Account>('/auth/sign-in-link/consume', {
     method: 'POST',
     body: JSON.stringify({ token }),
   }).then(
-    (): SignInLinkOutcome => 'signed-in',
+    (): SignInLinkOutcome => ({ signedIn: true, site }),
     (caught: unknown): SignInLinkOutcome => {
       // A used or expired link is an ordinary answer; anything else is worth a line.
       if (!(caught instanceof ApiRequestError))
         console.error('FluxRadar sign-in link failed', caught);
-      return 'failed';
+      return { signedIn: false, site };
     },
   );
   return spending;
+}
+
+export function finishSignInLink(
+  spent: Promise<SignInLinkOutcome> | null,
+  outcome: SignInLinkOutcome | null,
+): string | null {
+  if (!spent || spending !== spent) return null;
+  spending = null;
+  return outcome?.signedIn ? outcome.site : null;
 }
 
 export function resetSignInLinkForTests(): void {

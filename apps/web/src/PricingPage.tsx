@@ -16,7 +16,11 @@ export function PricingPage(props: BuyerPageProps) {
   return (
     <BuyerPage {...props} title={pricingPageCopy[language].title} active="pricing">
       <PricingCards language={language} onChoose={choose} />
-      <PricingExplainer language={language} showPricingLink={false} />
+      <PricingExplainer
+        language={language}
+        showPricingLink={false}
+        onFreeCheck={planActions.onStartSite ? () => planActions.onStartSite?.(null) : undefined}
+      />
       <BuyerFaq language={language} section="buying" />
       <p className="home__pricing-links">
         <a href={publicPagePath('terms', language) + '#terms-paid'}>

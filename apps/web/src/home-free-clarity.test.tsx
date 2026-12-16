@@ -56,7 +56,7 @@ describe('HOME states the offer before a click', () => {
       const note = document.getElementById(input.getAttribute('aria-describedby') ?? '');
       expect(note).toHaveTextContent(/Free: 6/);
       expect(note).toHaveTextContent(/homepage|головної сторінки|главной страницы/);
-      expect(note).toHaveTextContent(/after registration|після реєстрації|после регистрации/);
+      expect(note).toHaveTextContent(/just your email|лише email|только email/);
       expect(note).toHaveTextContent(/No card needed|Картка не потрібна|Карта не нужна/);
       expect(note).toHaveTextContent(/optional|за бажанням|по желанию/);
       expect(note).toHaveTextContent(`Basic ${BASIC_PRICE}`);

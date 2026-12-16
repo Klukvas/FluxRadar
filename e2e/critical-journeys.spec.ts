@@ -85,6 +85,7 @@ test.describe('critical customer journeys', () => {
     await dismissCookies(page);
     await page.getByRole('button', { name: 'Check my site' }).click();
     const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Create account' }).click();
     await dialog.getByRole('textbox', { name: 'Email' }).fill(EMAIL);
     await dialog.getByRole('textbox', { name: 'Password' }).fill('valid-password');
     await dialog.getByRole('button', { name: 'Create account' }).click();
@@ -350,4 +351,70 @@ test.describe('critical customer journeys', () => {
     });
     await expect(dialog).toHaveCount(0);
   });
+});
+
+test('email link starts the requested free check once', async ({ page, baseURL }) => {
+  const profile = { id: 'email-profile', domain: 'https://shop.example.com', name: 'Shop' };
+  const account = { accountId: 'email-guest', email: EMAIL, emailVerified: true };
+  const scan = {
+    id: 'email-scan',
+    siteProfileId: profile.id,
+    plan: 'Free',
+    status: 'Running',
+    modules: [],
+    createdAt: new Date().toISOString(),
+  };
+  let signedIn = false;
+  let consumed = false;
+  let starts = 0;
+  await isolate(page, new URL(baseURL ?? '').origin, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/free-check-link') {
+      expect(route.request().postDataJSON()).toEqual({
+        email: EMAIL,
+        site: profile.domain,
+        language: 'en',
+      });
+      return response(route, { status: 'accepted' }, 202);
+    }
+    if (path === '/auth/sign-in-link/consume') {
+      if (consumed) return failure(route, 409, 'Used link');
+      consumed = true;
+      signedIn = true;
+      return response(route, account);
+    }
+    if (path === '/auth/me')
+      return signedIn ? response(route, account) : failure(route, 401, 'Session required');
+    if (path === '/profiles') return response(route, []);
+    if (path === '/profiles/resolve') return response(route, { profile, created: true });
+    if (path.endsWith('/reachability'))
+      return response(route, { state: 'reachable', checkedAt: null, canPurchase: true });
+    if (path.endsWith('/free-check')) {
+      starts++;
+      return response(route, scan, 201);
+    }
+    if (path === '/scans/email-scan') return response(route, scan);
+    return failure(route, 404, path);
+  });
+  await page.goto('/');
+  await dismissCookies(page);
+  await page.getByLabel('Your website address').fill(profile.domain);
+  await page.getByRole('button', { name: 'Check my site' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Email', { exact: true }).fill(EMAIL);
+  await dialog.getByRole('button', { name: 'Email me the free check' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Resend link/ })).toBeDisabled();
+  expect(starts).toBe(0);
+  const link =
+    '/?sign_in_token=one-use-email-token-123&free_check_site=' +
+    encodeURIComponent(profile.domain) +
+    '&lang=en';
+  await page.goto(link);
+  await expect(page).toHaveURL(/\/scans\/email-scan/);
+  signedIn = false;
+  await page.goto(link);
+  await expect(dialog.getByRole('alert')).toContainText('was already used');
+  await expect(dialog).toContainText(profile.domain);
+  expect(starts).toBe(1);
 });

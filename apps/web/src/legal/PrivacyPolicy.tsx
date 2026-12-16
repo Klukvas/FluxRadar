@@ -5,6 +5,8 @@ import { RussianPrivacy } from './PrivacyPolicy.ru';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
+ * 16 December 2026: Documents email-link checks, account retention and retained site addresses.
+ *
  * 13 December 2026 (effective date deliberately kept at 1 December 2026):
  * added Free check starts, Free report views, upgrade clicks
  * and live checkout starts to the cookieless counter disclosure.
@@ -104,9 +106,9 @@ import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } fro
  * Plan as an AI purpose, and consent-based Google Analytics 4.
  */
 const PRIVACY_EFFECTIVE: EffectiveDate = {
-  uk: '1 грудня 2026 року',
-  en: '1 December 2026',
-  ru: '1 декабря 2026 года',
+  uk: '16 грудня 2026 року',
+  en: '16 December 2026',
+  ru: '16 декабря 2026 года',
 };
 
 export function PrivacyPolicy({ language }: { readonly language: Language }): JSX.Element {
@@ -123,6 +125,10 @@ function UkrainianPrivacy(): JSX.Element {
         documentName="Політика приватності FluxRadar, що надається під найменуванням FluxLab."
         effectiveOn={PRIVACY_EFFECTIVE}
       />
+      <p>
+        Ми пояснили, як працює безкоштовна перевірка поштою та як довго зберігаємо дані акаунта й
+        сайту.
+      </p>
       <section id="privacy-controller" className="legal-section">
         <span className="legal-section__label">01 / КОНТРОЛЕР</span>
         <h2>Хто відповідає за дані</h2>
@@ -192,17 +198,17 @@ function UkrainianPrivacy(): JSX.Element {
             сторінка fluxradar.net (без query string та ідентифікаторів перевірок), сайт, з якого ви
             перейшли, країна, регіон і місто за IP‑адресою, тип пристрою, браузер, операційна
             система й розмір екрана, а також час на сторінці та глибина прокручування. Так само
-            підраховуються сім кроків у продукті: завершена реєстрація, запит безкоштовної
-            перевірки, початок безкоштовної перевірки, перегляд повного або часткового безкоштовного
-            звіту, натискання кнопки переходу на платний тариф, початок оформлення реальної покупки
-            та завершена реальна покупка. Кожен із них передається як назва кроку й сторінка, на
-            якій він стався, з тими самими деталями відвідування, що й перегляд сторінки. Параметрів
-            немає жодних: ні тарифу, ні ціни, ні того, чи ви увійшли в акаунт, ні будь‑чого про вас.
-            Цю статистику веде Plausible (розділ 06). Вона не питає згоди, бо не встановлює cookies
-            і нічого не записує у ваш браузер. IP‑адреса та user agent потрібні їй лише щоб
-            обчислити денний ідентифікатор як хеш із секретною сіллю, і сама сіль знищується кожні
-            24 години; ні IP‑адреса, ні user agent не зберігаються. Ідентифікатор кліку Google до
-            Plausible не передається.
+            підраховуються вісім кроків у продукті: завершена реєстрація, запит безкоштовної
+            перевірки, запит посилання на перевірку поштою, початок безкоштовної перевірки, перегляд
+            повного або часткового безкоштовного звіту, натискання кнопки переходу на платний тариф,
+            початок оформлення реальної покупки та завершена реальна покупка. Кожен із них
+            передається як назва кроку й сторінка, на якій він стався, з тими самими деталями
+            відвідування, що й перегляд сторінки. Параметрів немає жодних: ні тарифу, ні ціни, ні
+            того, чи ви увійшли в акаунт, ні будь‑чого про вас. Цю статистику веде Plausible (розділ
+            06). Вона не питає згоди, бо не встановлює cookies і нічого не записує у ваш браузер.
+            IP‑адреса та user agent потрібні їй лише щоб обчислити денний ідентифікатор як хеш із
+            секретною сіллю, і сама сіль знищується кожні 24 години; ні IP‑адреса, ні user agent не
+            зберігаються. Ідентифікатор кліку Google до Plausible не передається.
           </li>
         </ul>
         <p>
@@ -478,6 +484,14 @@ function UkrainianPrivacy(): JSX.Element {
           <li>Оформлення звітів зберігається, доки ви його не видалите або не видалите акаунт.</li>
           <li>Free і Basic reports — 30 днів від створення scan; Complete reports — 365 днів.</li>
           <li>
+            Якщо ви просите безкоштовну перевірку поштою, ми створюємо акаунт без пароля для нової
+            адреси. Надсилаємо лише посилання на перевірку та повідомлення про звіт. Якщо посиланням
+            так і не скористалися й покупок немає, акаунт з усім вмістом видаляємо через 14 днів.
+            Після підтвердження зберігаємо акаунт, доки ви не попросите його видалити. Щоб кожен
+            сайт отримав одну безкоштовну перевірку, ми записуємо адресу перевіреного сайту й
+            зберігаємо її після видалення акаунта.
+          </li>
+          <li>
             Акаунт, створений лише за email для купівлі звіту, видаляється з усім вмістом через 14
             днів, якщо з нього нічого не купили й адресу так і не підтвердили посиланням для входу
             чи через Google.
@@ -562,6 +576,7 @@ function EnglishPrivacy(): JSX.Element {
         documentName="Privacy Policy for FluxRadar, provided under the FluxLab trade name."
         effectiveOn={PRIVACY_EFFECTIVE}
       />
+      <p>We explain how free checks by email work and how long we keep account and site data.</p>
       <section id="privacy-controller" className="legal-section">
         <span className="legal-section__label">01 / CONTROLLER</span>
         <h2>Who is responsible for data</h2>
@@ -630,17 +645,17 @@ function EnglishPrivacy(): JSX.Element {
             fluxradar.net (without query strings or check identifiers), the referring site, the
             country, region and city derived from your IP address, the device type, browser,
             operating system and screen size, and the time on the page and how far down it you
-            scrolled. Seven product steps are counted the same way: a completed registration, a
-            request for a free check, the start of a free check, a view of a completed or partial
-            free report, a click on an upgrade button, the start of a live checkout, and a completed
-            live purchase. Each one is sent as the name of the step and the page it happened on,
-            with the same visit details as a page view. There are no parameters of any kind: not the
-            plan, not the price, not whether you were signed in, nothing about you. Plausible keeps
-            these statistics (section 06). It asks for no consent because it sets no cookies and
-            writes nothing to your browser. It needs your IP address and user agent only to compute
-            a daily identifier as a salted hash, and the salt itself is destroyed every 24 hours;
-            neither the IP address nor the user agent is stored. The Google click identifier is
-            never passed to Plausible.
+            scrolled. Eight product steps are counted the same way: a completed registration, a
+            request for a free check, a free check link requested by email, the start of a free
+            check, a view of a completed or partial free report, a click on an upgrade button, the
+            start of a live checkout, and a completed live purchase. Each one is sent as the name of
+            the step and the page it happened on, with the same visit details as a page view. There
+            are no parameters of any kind: not the plan, not the price, not whether you were signed
+            in, nothing about you. Plausible keeps these statistics (section 06). It asks for no
+            consent because it sets no cookies and writes nothing to your browser. It needs your IP
+            address and user agent only to compute a daily identifier as a salted hash, and the salt
+            itself is destroyed every 24 hours; neither the IP address nor the user agent is stored.
+            The Google click identifier is never passed to Plausible.
           </li>
         </ul>
         <p>
@@ -914,6 +929,14 @@ function EnglishPrivacy(): JSX.Element {
         <ul>
           <li>Report branding is kept until you delete it or delete the account.</li>
           <li>Free and Basic reports: 30 days from scan creation; Complete reports: 365 days.</li>
+          <li>
+            When you request a free check by email, we create a passwordless account for a new
+            address. We use the address only for the check link and report messages. If the link is
+            never used and there are no purchases, we delete the account and all its contents after
+            14 days. Once confirmed, the account is kept until you request deletion. We record the
+            checked site’s address and keep it after account deletion so each site gets one free
+            check.
+          </li>
           <li>
             An account created from an email alone, to buy a report, is deleted with everything in
             it after 14 days if nothing was bought with it and the address was never confirmed by a

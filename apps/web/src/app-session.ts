@@ -18,11 +18,13 @@ import {
 import type { AppState, VisitorIntent } from './app-state';
 import { authCopy } from './auth-copy';
 import { startFreeCheckForSite } from './auto-free-check';
+import { freeCheckLinkCopy } from './free-check-link';
 import { consumeGoogleReturn } from './google-auth-return';
 import { isLanguage, readStoredLanguage, type Language } from './i18n';
 import {
   SIGN_IN_LINK_FAILED,
   spendSignInLinkFromAddress,
+  finishSignInLink,
   type SignInLinkOutcome,
 } from './sign-in-link';
 
@@ -30,6 +32,8 @@ type ConfirmEmailSignedIn = (token: string, current: Account) => Promise<void>;
 
 type SessionBoot = Pick<
   AppState,
+  | 'setIntent'
+  | 'setAuthMode'
   | 'entryRoute'
   | 'setAccount'
   | 'setBooting'
@@ -135,17 +139,29 @@ export function useSessionBoot(boot: SessionBoot): void {
         });
       return;
     }
+    const reopenFreeLink = () => {
+      if (!linkOutcome || linkOutcome.signedIn || !linkOutcome.site) return false;
+      boot.setIntent({ site: linkOutcome.site, plan: null });
+      boot.setAuthMode('free-check');
+      setError(freeCheckLinkCopy[language].expired);
+      setScreen('auth');
+      return true;
+    };
     readSession()
-      .then((value) => restoreSignedInSession(value, boot))
+      .then((value) => {
+        return restoreSignedInSession(value, boot, finishSignInLink(signIn, linkOutcome));
+      })
       .catch((caught: unknown) => {
         // Authentication is required before any workspace screen is fetched. The
         // same home surface then presents the login modal without exposing
         // whether another account owns the requested scan.
         if (caught instanceof ApiRequestError && caught.status === 401) {
+          finishSignInLink(signIn, linkOutcome);
+          if (reopenFreeLink()) return;
           // A link that no longer works says so where the visitor can sign in
           // instead. Someone it failed for who is still signed in hears nothing:
           // they are where the link was taking them.
-          if (linkOutcome === 'failed') {
+          if (linkOutcome?.signedIn === false) {
             setError(SIGN_IN_LINK_FAILED[language]);
             setScreen('auth');
             return;
@@ -179,7 +195,7 @@ export function useSessionBoot(boot: SessionBoot): void {
  * It lives here because the redirect reloads the app, and the boot is all that
  * runs before the first screen is drawn.
  */
-async function followGoogleSite(
+async function followReturnedSite(
   pending: { readonly site: string; readonly plan: VisitorIntent['plan'] },
   googleLanguage: Language | null,
   account: Account,
@@ -211,7 +227,7 @@ async function followGoogleSite(
   setStartingCheckFor(pending.site);
   setBooting(false);
   try {
-    await finishGoogleStart(pending.site, googleLanguage, account, boot, {
+    await finishReturnedStart(pending.site, googleLanguage, account, boot, {
       openAddSite,
       withLanguage,
     });
@@ -221,8 +237,8 @@ async function followGoogleSite(
   }
 }
 
-/** The automatic start of `followGoogleSite`, from the request to the screen it ends on. */
-async function finishGoogleStart(
+/** The automatic start of `followReturnedSite`, from the request to the screen it ends on. */
+async function finishReturnedStart(
   site: string,
   googleLanguage: Language | null,
   account: Account,
@@ -270,7 +286,11 @@ async function finishGoogleStart(
 }
 
 /** Puts a signed-in owner on the screen their address asked for, or on their running scan. */
-async function restoreSignedInSession(value: Account, boot: SessionBoot): Promise<void> {
+async function restoreSignedInSession(
+  value: Account,
+  boot: SessionBoot,
+  freeSite: string | null,
+): Promise<void> {
   const { entryRoute, confirmEmailSignedIn, openScanById, setProfiles } = boot;
   const { setAccount, setScreen, setSelectedProfile, setSelectedScan, setTourOpen } = boot;
   const { setProfilesFailed } = boot;
@@ -303,6 +323,10 @@ async function restoreSignedInSession(value: Account, boot: SessionBoot): Promis
     const requested = new URLSearchParams(window.location.search).get('lang');
     const googleLanguage = isLanguage(requested) ? requested : null;
     const languageSearch = googleLanguage === null ? '' : `?lang=${googleLanguage}`;
+    if (freeSite) {
+      await followReturnedSite({ site: freeSite, plan: null }, googleLanguage, value, boot);
+      return;
+    }
     const googleReturn = consumeGoogleReturn();
     if (new URLSearchParams(window.location.search).get('google_auth') === 'success') {
       const pending = googleReturn?.intent;
@@ -327,7 +351,7 @@ async function restoreSignedInSession(value: Account, boot: SessionBoot): Promis
           );
         }
       } else if (pending?.site) {
-        await followGoogleSite(
+        await followReturnedSite(
           { site: pending.site, plan: pending.plan },
           googleLanguage,
           value,

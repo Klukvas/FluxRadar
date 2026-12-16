@@ -317,6 +317,7 @@ export function createApp(options: CreateAppOptions): Express {
 
   app.use(
     authRouter({
+      freeCheckAllowedOrigins,
       prisma: options.prisma,
       loginRateLimiter: new LoginRateLimiter(),
       requestRateLimiter,

@@ -336,7 +336,7 @@ export const russianSiteCopy = {
       formLabel: 'Адрес вашего сайта',
       formPlaceholder: 'например, mysalon.com.ua',
       submit: 'Проверьте свой сайт',
-      note: 'Free: 6 проверок главной страницы после регистрации. Карта не нужна. Платные аудиты доступны по желанию: Basic {price} или Complete {completePrice}, каждый с разовой оплатой.',
+      note: 'Free: 6 проверок главной страницы. Нужен только email. Карта не нужна. Платные аудиты доступны по желанию: Basic {price} или Complete {completePrice}, каждый с разовой оплатой.',
       trust: ['Без паролей и доступа к сайту', 'Без подписки', 'Отчёт на украинском'],
       pricingLink: 'Цены и что входит в отчёт',
       example: {

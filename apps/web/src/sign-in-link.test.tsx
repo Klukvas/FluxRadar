@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +7,7 @@ import { useOpenScanById } from './app-navigation';
 import { readInitialRoute } from './app-routes';
 import { useSessionBoot } from './app-session';
 import { useAppState } from './app-state';
+import { freeCheckLinkCopy } from './free-check-link';
 import { matchingPublicSnapshot, publicPageRoute } from './public-page-routing';
 import { resetSignInLinkForTests, SIGN_IN_LINK_FAILED } from './sign-in-link';
 
@@ -22,14 +24,17 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function bootApp() {
+function bootApp(strict = false) {
   const confirmEmailSignedIn = vi.fn();
-  return renderHook(() => {
-    const state = useAppState();
-    const openScanById = useOpenScanById(state);
-    useSessionBoot({ ...state, language: 'en', openScanById, confirmEmailSignedIn });
-    return state;
-  });
+  return renderHook(
+    () => {
+      const state = useAppState();
+      const openScanById = useOpenScanById(state);
+      useSessionBoot({ ...state, language: 'en', openScanById, confirmEmailSignedIn });
+      return state;
+    },
+    strict ? { wrapper: StrictMode } : undefined,
+  );
 }
 
 function refusal(code: string, status: number): ApiRequestError {
@@ -90,7 +95,11 @@ describe('a sign-in link from an email', () => {
   });
 
   it('says nothing to someone already signed in when an old link is opened again', async () => {
-    window.history.replaceState(null, '', '/?sign_in_token=used-token-value-123');
+    window.history.replaceState(
+      null,
+      '',
+      '/?sign_in_token=used-token-value-123&free_check_site=shop.example.com',
+    );
     vi.mocked(apiRequest).mockImplementation(async (path) => {
       if (path === '/auth/sign-in-link/consume') throw refusal('SIGN_IN_LINK_INVALID', 409);
       if (path === '/auth/me') return account;
@@ -104,6 +113,7 @@ describe('a sign-in link from an email', () => {
 
     expect(hook.result.current.account).toEqual(account);
     expect(hook.result.current.error).toBeNull();
+    expect(hook.result.current.screen).not.toBe('auth');
     expect(window.location.search).toBe('');
     hook.unmount();
   });
@@ -117,5 +127,106 @@ describe('a sign-in link from an email', () => {
     expect(matchingPublicSnapshot(marker, '/', '?sign_in_token=abc', '')).toBeNull();
     window.history.replaceState(null, '', '/?sign_in_token=abc');
     expect(readInitialRoute().screen).toBe('home');
+  });
+});
+
+describe('the site in a free-check email', () => {
+  const link = '/?sign_in_token=link-token-value-123&free_check_site=Shop.Example.com&lang=uk';
+  it('starts once across two boot effects with a slow profiles load, and reopens on signed-out replay', async () => {
+    window.history.replaceState(null, '', link);
+    const replace = vi.spyOn(window.history, 'replaceState');
+    let consumed = false;
+    let scans = 0;
+    let profileReads = 0;
+    let replay = false;
+    let releaseProfiles!: () => void;
+    const slowProfiles = new Promise<void>((resolve) => {
+      releaseProfiles = resolve;
+    });
+    vi.mocked(apiRequest).mockImplementation(async (path, init) => {
+      if (path === '/auth/sign-in-link/consume') {
+        if (consumed) throw refusal('SIGN_IN_LINK_INVALID', 409);
+        consumed = true;
+        return account;
+      }
+      if (path === '/auth/me') {
+        if (replay) throw refusal('UNAUTHENTICATED', 401);
+        return account;
+      }
+      if (path === '/profiles') {
+        if (++profileReads === 2) await slowProfiles;
+        return [];
+      }
+      if (path === '/scans/active') return null;
+      if (path === '/profiles/resolve') {
+        expect(consumed).toBe(true);
+        expect(JSON.parse(String(init?.body))).toEqual({ domain: 'https://shop.example.com' });
+        return { profile: { id: 'profile' } };
+      }
+      if (path.endsWith('/reachability'))
+        return { state: 'reachable', canPurchase: true, checkedAt: null };
+      if (path.endsWith('/free-check')) {
+        scans++;
+        return { id: 'free', plan: 'Free' };
+      }
+      throw new Error(path);
+    });
+    const first = bootApp(true);
+    await waitFor(() => expect(first.result.current.screen).toBe('scan'));
+    expect(replace.mock.calls[0]?.[2]).toBe('/?lang=uk');
+    expect(profileReads).toBe(3);
+    releaseProfiles();
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/scans/active'));
+    expect(scans).toBe(1);
+    first.unmount();
+    replay = true;
+    window.history.replaceState(null, '', link);
+    const second = bootApp();
+    await waitFor(() => expect(second.result.current.authMode).toBe('free-check'));
+    expect(second.result.current.intent?.site).toBe('https://shop.example.com');
+    expect(second.result.current.error).toBe(freeCheckLinkCopy.en.expired);
+    expect(scans).toBe(1);
+    second.unmount();
+    replace.mockRestore();
+  });
+  it('removes a stray site without spending a token or starting a check', async () => {
+    window.history.replaceState(null, '', '/?free_check_site=shop.example.com&lang=uk#home');
+    vi.mocked(apiRequest).mockRejectedValue(refusal('UNAUTHENTICATED', 401));
+    const view = bootApp();
+    await waitFor(() => expect(view.result.current.booting).toBe(false));
+    expect(window.location.search + window.location.hash).toBe('?lang=uk#home');
+    expect(apiRequest).toHaveBeenCalledTimes(1);
+    expect(apiRequest).toHaveBeenCalledWith('/auth/me');
+    view.unmount();
+  });
+
+  it('keeps a session service error visible after a failed link', async () => {
+    window.history.replaceState(null, '', link);
+    vi.mocked(apiRequest)
+      .mockRejectedValueOnce(refusal('SIGN_IN_LINK_INVALID', 409))
+      .mockRejectedValueOnce(refusal('UNAVAILABLE', 503));
+    const view = bootApp();
+    await waitFor(() => expect(view.result.current.sessionError).toBe('UNAVAILABLE'));
+    expect(view.result.current.screen).not.toBe('auth');
+    view.unmount();
+  });
+  it('ignores an invalid site after spending the token', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/?sign_in_token=test-token&free_check_site=javascript:alert(1)',
+    );
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/auth/me' || path.endsWith('/consume')) return account;
+      if (path === '/profiles') return [];
+      return null;
+    });
+    const view = bootApp();
+    await waitFor(() => expect(view.result.current.booting).toBe(false));
+    expect(window.location.search).toBe('');
+    expect(vi.mocked(apiRequest).mock.calls.map(([path]) => path)).not.toContain(
+      '/profiles/resolve',
+    );
+    view.unmount();
   });
 });

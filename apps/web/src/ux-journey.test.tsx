@@ -116,6 +116,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('shop.example.com');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create account' }));
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Email' }), {
       target: { value: account.email },
     });

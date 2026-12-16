@@ -1,3 +1,4 @@
+import { freeCheckLinkCopy } from './free-check-link';
 import { publicPagePath } from './public-page-routing';
 import { pricingPageCopy } from './pricing-page-copy';
 import { Button } from './components';
@@ -100,7 +101,11 @@ const COMPARISON_ROWS = [
  * stylesheet stacks the rows and each cell names its own plan from `data-label`,
  * the way `.data-table` already does, so nothing scrolls sideways.
  */
-export function PricingExplainer(props: { language: Language; showPricingLink?: boolean }) {
+export function PricingExplainer(props: {
+  language: Language;
+  showPricingLink?: boolean;
+  onFreeCheck?: (() => void) | undefined;
+}) {
   const t = copy[props.language].pricing;
   return (
     <section className="home__pricing-explainer" aria-labelledby="pricing-explainer-title">
@@ -131,7 +136,12 @@ export function PricingExplainer(props: { language: Language; showPricingLink?: 
       </div>
       <p className="home__pricing-note">{t.explainer.footnote}</p>
       <p className="home__pricing-note">{t.startInWorkspace}</p>
-      <p className="home__pricing-note">{t.freeNote}</p>
+      <p className="home__pricing-note">
+        {t.freeNote}{' '}
+        {props.onFreeCheck && (
+          <Button onClick={props.onFreeCheck}>{freeCheckLinkCopy[props.language].pricing}</Button>
+        )}
+      </p>
       <p className="home__pricing-links">
         {/* First of the three: somebody choosing between packages is choosing
             between reports, and this is the one place they can read one
