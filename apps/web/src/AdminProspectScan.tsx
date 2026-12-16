@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Window } from './components';
 import { scanProspect, type ProspectResult } from './admin-prospect-scan';
 import { AdminProspectResult } from './AdminProspectResult';
+import { egressLocationLabel, useLaunchConfig } from './egress-location';
 
 /**
  * Accepts what the owner pastes — a bare domain or a full page URL — and sends
@@ -24,6 +25,13 @@ export function AdminProspectScan() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<ProspectResult | null>(null);
+  // The same live list the launch screen offers: a location whose proxy is
+  // down right now is not listed, and the server re-checks the one sent.
+  const launchConfig = useLaunchConfig();
+  const locations =
+    launchConfig.status === 'ready' && launchConfig.egress.mode === 'proxy'
+      ? launchConfig.egress.locations
+      : [];
   useEffect(() => () => active.current?.abort(), []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +39,7 @@ export function AdminProspectScan() {
     const fields = new FormData(event.currentTarget);
     const brand = String(fields.get('brand')).trim();
     const language = fields.get('language');
+    const egressLocation = String(fields.get('egress') ?? '');
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -42,6 +51,7 @@ export function AdminProspectScan() {
           url: prospectOrigin(String(fields.get('url')).trim()),
           ...(brand && { brand }),
           aiLanguage: language === 'ru' || language === 'uk' ? language : 'en',
+          ...(egressLocation && { egressLocation }),
         },
         controller.signal,
       );
@@ -75,6 +85,19 @@ export function AdminProspectScan() {
             <option value="ru">Русский</option>
           </select>
         </label>
+        {locations.length > 0 && (
+          <label>
+            Check from
+            <select name="egress" defaultValue="">
+              <option value="">Automatic (suggested for the site)</option>
+              {locations.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {egressLocationLabel(location, 'en')}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <p className="muted">
           Running this scan sends the homepage to Anthropic under your own consent.
         </p>
