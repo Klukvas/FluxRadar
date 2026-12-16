@@ -118,7 +118,13 @@ export function isProspectResult(value: unknown): value is ProspectResult {
 
 /** Returns null when the route is hidden and preserves other API errors for the form. */
 export async function scanProspect(
-  input: { readonly url: string; readonly brand?: string; readonly aiLanguage: 'en' | 'uk' | 'ru' },
+  input: {
+    readonly url: string;
+    readonly brand?: string;
+    readonly aiLanguage: 'en' | 'uk' | 'ru';
+    /** Absent lets the server pick the location suggested for the site. */
+    readonly egressLocation?: string;
+  },
   signal: AbortSignal,
 ): Promise<ProspectResult | null> {
   try {

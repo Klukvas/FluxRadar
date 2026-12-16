@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AdminProspectScan } from './AdminProspectScan';
 import { AdminProspectResult } from './AdminProspectResult';
@@ -8,6 +8,43 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+const LAUNCH_CONFIG = {
+  egress: {
+    mode: 'proxy',
+    defaultLocationId: 'ua',
+    locations: [
+      {
+        id: 'ua',
+        countryCode: 'UA',
+        city: 'Kyiv',
+        label: { en: 'Ukraine, Kyiv', uk: 'Україна, Київ' },
+      },
+      {
+        id: 'gb',
+        countryCode: 'GB',
+        city: 'London',
+        label: { en: 'United Kingdom, London', uk: 'Велика Британія, Лондон' },
+      },
+    ],
+  },
+};
+
+/** The form loads the egress list on mount; every other request goes to `scan`. */
+function withLaunchConfig(
+  scan: (url: string, init?: RequestInit) => Promise<Response>,
+  config: unknown = LAUNCH_CONFIG,
+) {
+  return vi.fn((url: string, init?: RequestInit) =>
+    String(url).includes('/scans/launch-config')
+      ? Promise.resolve(Response.json({ success: true, data: config, error: null }))
+      : scan(url, init),
+  );
+}
+
+function scanCalls(fetcher: ReturnType<typeof withLaunchConfig>) {
+  return fetcher.mock.calls.filter(([url]) => !String(url).includes('/scans/launch-config'));
+}
 it('submits the selected language without client consent and shows the unread reason', async () => {
   const data = {
     origin: 'https://example.com',
@@ -24,10 +61,12 @@ it('submits the selected language without client consent and shows the unread re
       noticeVersion: 'v6',
     },
   };
-  const fetcher = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ success: true, data, error: null }), {
-      headers: { 'Content-Type': 'application/json' },
-    }),
+  const fetcher = withLaunchConfig(() =>
+    Promise.resolve(
+      new Response(JSON.stringify({ success: true, data, error: null }), {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ),
   );
   vi.stubGlobal('fetch', fetcher);
   render(<AdminProspectScan />);
@@ -35,7 +74,7 @@ it('submits the selected language without client consent and shows the unread re
   fireEvent.change(screen.getByLabelText('AI language'), { target: { value: 'uk' } });
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
   await screen.findByText(/Homepage unreadable/);
-  expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual({
+  expect(JSON.parse(String(scanCalls(fetcher)[0]![1]!.body))).toEqual({
     url: data.origin,
     aiLanguage: 'uk',
   });
@@ -135,9 +174,8 @@ it.each([
 ] as const)('reports a %s response in the status region', async (status, message, expected) => {
   vi.stubGlobal(
     'fetch',
-    vi
-      .fn()
-      .mockResolvedValue(
+    withLaunchConfig(() =>
+      Promise.resolve(
         Response.json(
           status === 200
             ? { success: true, data: {} }
@@ -145,6 +183,7 @@ it.each([
           { status },
         ),
       ),
+    ),
   );
   render(<AdminProspectScan />);
   fireEvent.change(screen.getByLabelText('Homepage URL'), { target: { value: result.origin } });
@@ -153,12 +192,62 @@ it.each([
 });
 
 it('sends one request when the form is submitted twice while pending', () => {
-  const fetcher = vi.fn(() => new Promise(() => {}));
+  const fetcher = withLaunchConfig(() => new Promise(() => {}));
   vi.stubGlobal('fetch', fetcher);
   render(<AdminProspectScan />);
   const form = screen.getByLabelText<HTMLInputElement>('Homepage URL').form!;
   fireEvent.submit(form);
   fireEvent.submit(form);
-  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(scanCalls(fetcher)).toHaveLength(1);
   expect(screen.getByRole('status').textContent).toContain('up to 4 minutes');
+});
+
+it('offers the answering egress locations and sends the one picked', async () => {
+  const fetcher = withLaunchConfig(() => new Promise(() => {}));
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminProspectScan />);
+  const picker = await screen.findByLabelText<HTMLSelectElement>('Check from');
+  expect([...picker.options].map((option) => option.textContent)).toEqual([
+    'Automatic (suggested for the site)',
+    'Ukraine, Kyiv',
+    'United Kingdom, London',
+  ]);
+  fireEvent.change(screen.getByLabelText('Homepage URL'), { target: { value: 'dobrobut.com' } });
+  fireEvent.change(picker, { target: { value: 'ua' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  expect(JSON.parse(String(scanCalls(fetcher)[0]![1]!.body))).toEqual({
+    url: 'https://dobrobut.com',
+    aiLanguage: 'en',
+    egressLocation: 'ua',
+  });
+});
+
+it('sends no location when Automatic stays selected', async () => {
+  const fetcher = withLaunchConfig(() => new Promise(() => {}));
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminProspectScan />);
+  expect((await screen.findByLabelText<HTMLSelectElement>('Check from')).value).toBe('');
+  fireEvent.change(screen.getByLabelText('Homepage URL'), { target: { value: 'example.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  expect(JSON.parse(String(scanCalls(fetcher)[0]![1]!.body))).not.toHaveProperty('egressLocation');
+});
+
+it.each([
+  [
+    'the deployment has no egress proxy',
+    { egress: { mode: 'direct', locations: [], defaultLocationId: null } },
+  ],
+  ['the list cannot be read', { egress: 'not a config' }],
+])('shows no picker when %s, and the scan still runs', async (_case, config) => {
+  const fetcher = withLaunchConfig(() => new Promise(() => {}), config);
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminProspectScan />);
+  // Let the launch-config answer reach the component before looking for the picker.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(screen.queryByLabelText('Check from')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Homepage URL'), { target: { value: 'example.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  expect(scanCalls(fetcher)).toHaveLength(1);
 });
