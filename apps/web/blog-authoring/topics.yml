@@ -112,7 +112,10 @@ topics:
     related: [/knowledge-base/redyrekty-ta-404, /blog/uk/mihratsiia-saitu-bez-vtrat]
 
   - id: llms-txt
-    status: todo
+    status: done
+    published: 2026-12-17
+    uk_slug: llms-txt-chy-potriben
+    en_slug: llms-txt-does-your-site-need-it
     title_uk: llms.txt — що це і чи потрібен він вашому сайту
     title_en: llms.txt — what it is and whether your site needs it
     angle: >-
@@ -123,7 +126,10 @@ topics:
     related: [/blog/uk/robots-dlia-ai-poshuku, /blog/uk/ai-poshuk-i-vidymist-brendu, /uk/geo-audit]
 
   - id: clinic-site-patients-and-ai
-    status: todo
+    status: done
+    published: 2026-12-17
+    uk_slug: sait-pryvatnoi-kliniky
+    en_slug: private-clinic-website
     title_uk: Сайт приватної клініки — що бачать пацієнти, Google і ChatGPT
     title_en: A private clinic website — what patients, Google and ChatGPT see
     angle: >-

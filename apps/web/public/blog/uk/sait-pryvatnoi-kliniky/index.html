@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Сайт приватної клініки: пацієнти, Google і AI | FluxRadar</title>
+    <meta
+      name="description"
+      content="Чек-лист для власника клініки: сторінки послуг і лікарів, однакові контакти, ціни, автори медичних текстів і доступ AI-роботів до сайту."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/uk/sait-pryvatnoi-kliniky" />
+    <link
+      rel="alternate"
+      hreflang="uk"
+      href="https://fluxradar.net/blog/uk/sait-pryvatnoi-kliniky"
+    />
+    <link rel="alternate" hreflang="en" href="https://fluxradar.net/blog/private-clinic-website" />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/private-clinic-website"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="Сайт приватної клініки — що бачать пацієнти, Google і ChatGPT"
+    />
+    <meta
+      property="og:description"
+      content="Чек-лист для власника клініки: сторінки послуг і лікарів, однакові контакти, ціни, автори медичних текстів і доступ AI-роботів до сайту."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/uk/sait-pryvatnoi-kliniky" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Сайт приватної клініки — що бачать пацієнти, Google і ChatGPT",
+            "description": "Чек-лист для власника клініки: сторінки послуг і лікарів, однакові контакти, ціни, автори медичних текстів і доступ AI-роботів до сайту.",
+            "inLanguage": "uk",
+            "datePublished": "2026-12-17",
+            "dateModified": "2026-12-17",
+            "mainEntityOfPage": "https://fluxradar.net/blog/uk/sait-pryvatnoi-kliniky",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Блог",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Сайт приватної клініки — що бачать пацієнти, Google і ChatGPT",
+                "item": "https://fluxradar.net/blog/uk/sait-pryvatnoi-kliniky"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Меню сайту">
+      <a class="menubar__apple" href="/uk"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Відкрити меню"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Закрити меню"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Навігація</span
+          ><a class="menubar__item" href="/uk" data-t="nav.home">Головна</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Ваші збережені сайти та історія їхніх перевірок."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            Мої сайти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Налаштуйте та запустіть нову перевірку."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Перевірка</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Готові та поточні результати перевірок."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Звіти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Необовʼязкові підключення даних. Публічна перевірка працює без них."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Інтеграції</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">Система</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Мова</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>Українська</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="en"
+                aria-selected="false"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="uk"
+                aria-selected="true"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Навігаційний ланцюжок">
+          <a href="/uk">Головна</a> / <a href="/blog">Блог</a> /
+          <span>Сайт приватної клініки — що бачать пацієнти, Google і ChatGPT</span>
+        </nav>
+        <header>
+          <p class="kicker">КЛІНІКИ · УКРАЇНСЬКОЮ</p>
+          <h1>Сайт приватної клініки — що бачать пацієнти, Google і ChatGPT</h1>
+          <p class="lede">
+            Короткий чек-лист для власника приватної клініки: що має бути на сайті, щоб його
+            зрозуміли пацієнт, пошукова система і AI-асистент.
+          </p>
+          <p class="content-date">
+            Опубліковано й перевірено: <time datetime="2026-12-17">17 грудня 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Пацієнт, який обирає клініку, хоче швидко зрозуміти три речі: чи допомагають тут із його
+            проблемою, хто саме прийматиме і як записатися. По суті, ті самі питання «ставлять»
+            сайту Google і AI-асистенти на кшталт ChatGPT, коли збирають відповідь про клініку. Якщо
+            відповіді немає на сторінках або вона різна в різних місцях, її не знайде ні людина, ні
+            машина. Нижче — перелік того, що варто перевірити на сайті клініки, без медичних
+            обіцянок і без магії.
+          </p>
+          <nav class="article-toc" aria-label="Зміст">
+            <h2>У цьому матеріалі</h2>
+            <ul>
+              <li><a href="#section-1">Окрема сторінка для кожної послуги</a></li>
+              <li><a href="#section-2">Профіль кожного лікаря і підписані тексти</a></li>
+              <li><a href="#section-3">Адреса, години і телефон — однакові всюди</a></li>
+              <li><a href="#section-4">Ціни або зрозумілий спосіб їх дізнатися</a></li>
+              <li><a href="#section-5">Сторінки, які AI-роботи можуть прочитати</a></li>
+              <li><a href="#section-6">Що з цього перевіряє FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Окрема сторінка для кожної послуги</h2>
+            <p>
+              Одна сторінка «Послуги» зі списком на тридцять пунктів зручна для адміністратора, але
+              не для пацієнта. Людина шукає конкретне: «УЗД щитоподібної залози», «консультація
+              гінеколога», «щеплення для дитини». Окрема сторінка для кожної основної послуги дає
+              місце, щоб пояснити:
+            </p>
+            <ul>
+              <li>що входить у послугу і скільки триває прийом;</li>
+              <li>як підготуватися і що взяти з собою;</li>
+              <li>які лікарі її проводять — з посиланнями на їхні профілі;</li>
+              <li>скільки вона коштує або як дізнатися ціну;</li>
+              <li>як записатися саме на цю послугу.</li>
+            </ul>
+            <p>
+              Не треба створювати сторінку для кожної дрібниці. Об’єднуйте близькі процедури, якщо
+              пацієнт не розрізняє їх під час вибору, і розділяйте, коли в них різна підготовка чи
+              різні лікарі. Порожня сторінка з двома реченнями гірша, ніж одна змістовна.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Профіль кожного лікаря і підписані тексти</h2>
+            <p>
+              Про теми, що можуть вплинути на здоров’я людини, Google пише окремо. Такі теми він
+              називає YMYL («Your Money or Your Life» — «ваші гроші або ваше життя»), і для них його
+              системи надають ще більшої ваги змісту з сильними ознаками досвіду, експертності,
+              авторитетності й надійності. Ще одна вимога звідти ж: такий зміст має бути дуже точним
+              і відповідати усталеному консенсусу фахівців.
+            </p>
+            <p>
+              Для клініки це означає, що пацієнт і пошукова система мають бачити, хто стоїть за
+              послугами й текстами. Найпростіше це показати через профіль лікаря:
+            </p>
+            <ul>
+              <li>ім’я, спеціальність і фото;</li>
+              <li>
+                освіта, кваліфікаційна категорія, сертифікати й курси — лише ті, що підтверджені
+                документами;
+              </li>
+              <li>послуги, які лікар проводить, з посиланнями на їхні сторінки;</li>
+              <li>дні прийому і кнопка запису.</li>
+            </ul>
+            <p>
+              Медичні статті в блозі клініки підписуйте ім’ям автора або лікаря, який перевірив
+              текст, і ставте посилання на його профіль. Google радить додавати точні дані про
+              авторство, зокрема підписи з посиланням на інформацію про автора, і застерігає від
+              вигаданих авторів: будь-який обман робить сторінку ненадійною і для людей, і для
+              автоматичних систем. Дату публікації та оновлення показуйте чесно: Google прямо
+              називає поганою практикою зміну дат без суттєвих змін у тексті. І не обіцяйте
+              результатів лікування — ні в текстах, ні у вибраних відгуках.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>Адреса, години і телефон — однакові всюди</h2>
+            <p>
+              Часта дрібна проблема локального бізнесу — різні контакти в різних місцях: старий
+              номер у футері, нова адреса на сторінці контактів, інші години в профілі компанії в
+              Google. Пацієнт телефонує не туди, а асистент, що збирає відповідь, бачить дві версії
+              і не знає, якій вірити.
+            </p>
+            <p>
+              Правила Google для профілю компанії просять показувати назву так, як бізнес відомий у
+              реальному світі, вказувати точну адресу, телефон, яким керує сама компанія, і звичайні
+              години прийому. Ті самі дані мають бути на сайті:
+            </p>
+            <ul>
+              <li>
+                адреса, телефон і години — текстом на сторінці контактів і у футері, а не лише на
+                картинці чи у вбудованій карті;
+              </li>
+              <li>
+                номер телефону — посиланням <code>tel:</code>, щоб зі смартфона можна було
+                подзвонити одним дотиком;
+              </li>
+              <li>
+                якщо філій кілька — окрема сторінка для кожної, з власними контактами й годинами;
+              </li>
+              <li>ті самі значення в розмітці LocalBusiness, якщо вона є.</li>
+            </ul>
+            <p>
+              Для розмітки Google радить обирати найточніший підтип LocalBusiness (наприклад, для
+              стоматології в словнику Schema.org є тип Dentist). Обов’язкові поля — назва й адреса;
+              телефон, години роботи й координати рекомендовані. Розмітка лише робить сторінку
+              придатною для розширених результатів і не гарантує, що вони з’являться.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Ціни або зрозумілий спосіб їх дізнатися</h2>
+            <p>
+              Ціна — одне з перших питань пацієнта. Повний прайс публікувати не обов’язково, якщо
+              вартість залежить від обстеження. Але сторінка має чесно пояснювати, як формується
+              сума:
+            </p>
+            <ul>
+              <li>точна ціна для стандартних послуг, наприклад первинної консультації;</li>
+              <li>«від» або діапазон для процедур, де вартість залежить від обсягу роботи;</li>
+              <li>
+                пояснення, коли пацієнт дізнається точну суму — наприклад, після консультації чи
+                діагностики.
+              </li>
+            </ul>
+            <p>
+              Ціни, як і контакти, мають бути текстом на сторінці, а не лише у PDF-файлі чи на
+              зображенні. Тримайте їх актуальними: старий прайс, який пацієнт знайшов через пошук чи
+              асистента, перетворюється на суперечку вже на рецепції.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Сторінки, які AI-роботи можуть прочитати</h2>
+            <p>
+              ChatGPT, Perplexity та інші асистенти отримують інформацію про сайти через власних
+              роботів. OpenAI, наприклад, розділяє OAI-SearchBot, який потрібен для показу сайтів у
+              пошуку ChatGPT, і GPTBot, який збирає дані для навчання моделей. Це різні рішення:
+              можна заборонити використання текстів для навчання й водночас дозволити пошук.
+            </p>
+            <p>Що перевірити:</p>
+            <ul>
+              <li>
+                robots.txt не закриває весь сайт чи розділ послуг для пошукових AI-роботів. Іноді це
+                стається випадково, через готовий шаблон «заблокувати всіх ботів»;
+              </li>
+              <li>
+                опис послуг, ціни й контакти є в початковому HTML сторінки, а не з’являються лише
+                після виконання JavaScript чи всередині віджета запису;
+              </li>
+              <li>сторінки відкриваються без входу в акаунт і без вікна, яке ховає зміст.</li>
+            </ul>
+            <p>
+              Жоден із цих пунктів не гарантує, що асистент згадає вашу клініку. Але якщо роботу
+              заборонено читати сайт або на сторінці немає тексту, асистенту доведеться спиратися на
+              інші джерела — каталоги, відгуки чи застарілі дані.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>Що з цього перевіряє FluxRadar</h2>
+            <p>
+              Частину цього чек-листа FluxRadar перевіряє автоматично на публічних сторінках сайту:
+            </p>
+            <ul>
+              <li>
+                <strong>контакти</strong> — чи є на локальних сторінках адреса, телефон і години
+                роботи, чи оформлено телефон посиланням <code>tel:</code> і чи не розходяться адреса
+                або телефон однієї й тієї самої компанії між розміткою, сторінкою контактів і
+                футером;
+              </li>
+              <li>
+                <strong>розмітка LocalBusiness</strong> — чи є вона, коли на сторінці видно адресу й
+                телефон, і чи заповнені обов’язкові та рекомендовані поля;
+              </li>
+              <li>
+                <strong>прозорість медичного закладу</strong> — для сайтів, схожих на клініку,
+                перевірка шукає профілі лікарів, опис їхньої кваліфікації, інформацію про заклад,
+                сторінку контактів з адресою й телефоном та дані про ліцензію;
+              </li>
+              <li>
+                <strong>автор і дати статей</strong> — чи підписані статті і чи вказано дати
+                публікації та оновлення;
+              </li>
+              <li>
+                <strong>доступ для AI-роботів</strong> — у GEO-аудиті: правила robots.txt для
+                відомих AI-роботів і чи є текст у початковому HTML.
+              </li>
+            </ul>
+            <p>
+              Важливо правильно читати результат. Перевірка фіксує лише те, що видно на сайті. Вона
+              не підтверджує кваліфікацію лікарів, чинність ліцензії чи відповідність закону і не
+              обіцяє довіри Google або згадок в AI-відповідях. Якщо інформацію про ліцензію не
+              знайдено, це не означає, що ліцензії немає, — лише те, що пацієнт її на сайті теж не
+              побачить. Детальніше про перевірки для AI-пошуку — на сторінці
+              <a href="/uk/geo-audit">GEO-аудиту</a>.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Читайте також</h2>
+            <ul>
+              <li><a href="/blog/private-clinic-website" hreflang="en">English version</a></li>
+              <li>
+                <a href="/blog/uk/seo-dlia-lokalnoho-biznesu"
+                  >SEO для локального бізнесу: що перевірити спочатку</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/strukturovani-dani-biznesu"
+                  >Структуровані дані для малого бізнесу</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/llms-txt-chy-potriben"
+                  >llms.txt — що це і чи потрібен він вашому сайту</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Джерела та перевірка</h2>
+            <ul>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+                  >Google: корисний, надійний контент для людей</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/appearance/structured-data/local-business"
+                  >Google: структуровані дані LocalBusiness</a
+                >
+              </li>
+              <li>
+                <a href="https://support.google.com/business/answer/3038177"
+                  >Google: правила представлення бізнесу в профілі компанії</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.openai.com/api/docs/bots">OpenAI: роботи OpenAI</a>
+              </li>
+            </ul>
+            <p>
+              Зовнішні настанови перевірено 17 грудня 2026 року. Навчальні приклади не описують
+              результати клієнтів і не обіцяють позицій у пошуку.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/uk">Перевірте свій сайт</a> ·
+          <a href="/knowledge-base">Практичні інструкції</a> ·
+          <a href="/blog">Статті для власників сайтів</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; Усі нотатки</a> <a href="/knowledge-base">База знань</a
+          ><a href="/uk/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Створено FluxLab (відкривається в новій вкладці)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Створено FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>
