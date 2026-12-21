@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Does ChatGPT see my website? A self-check | FluxRadar</title>
+    <meta
+      name="description"
+      content="A step-by-step self-check: robots.txt rules for AI crawlers, text without JavaScript, what to ask ChatGPT and Perplexity, and why one answer proves little."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/does-chatgpt-see-my-site" />
+    <link
+      rel="alternate"
+      hreflang="uk"
+      href="https://fluxradar.net/blog/uk/chy-bachyt-chatgpt-sait"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://fluxradar.net/blog/does-chatgpt-see-my-site"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/does-chatgpt-see-my-site"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Does ChatGPT see my website? How to check it yourself" />
+    <meta
+      property="og:description"
+      content="A step-by-step self-check: robots.txt rules for AI crawlers, text without JavaScript, what to ask ChatGPT and Perplexity, and why one answer proves little."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/does-chatgpt-see-my-site" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Does ChatGPT see my website? How to check it yourself",
+            "description": "A step-by-step self-check: robots.txt rules for AI crawlers, text without JavaScript, what to ask ChatGPT and Perplexity, and why one answer proves little.",
+            "inLanguage": "en",
+            "datePublished": "2026-12-21",
+            "dateModified": "2026-12-21",
+            "mainEntityOfPage": "https://fluxradar.net/blog/does-chatgpt-see-my-site",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Blog",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Does ChatGPT see my website? How to check it yourself",
+                "item": "https://fluxradar.net/blog/does-chatgpt-see-my-site"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Site menu">
+      <a class="menubar__apple" href="/"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Close menu"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Navigate</span
+          ><a class="menubar__item" href="/" data-t="nav.home">Home</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Your saved sites and their check history."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            My sites</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Set up and start a new audit."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Scan</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Completed and in-progress audit results."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Reports</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Optional data connections. The public-site scan works without them."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Integrations</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">System</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Language</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>English</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="en"
+                aria-selected="true"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="uk"
+                aria-selected="false"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >PUBLIC WEB AUDIT STATION · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a> / <a href="/blog">Blog</a> /
+          <span>Does ChatGPT see my website? How to check it yourself</span>
+        </nav>
+        <header>
+          <p class="kicker">AI SEARCH · IN ENGLISH</p>
+          <h1>Does ChatGPT see my website? How to check it yourself</h1>
+          <p class="lede">
+            A step-by-step check any site owner can run: rules for AI crawlers, text in the HTML and
+            questions for the assistants, with an honest way to read the result.
+          </p>
+          <p class="content-date">
+            Published and checked: <time datetime="2026-12-21">December 21, 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            More and more site owners ask the same question: “Does ChatGPT see my website?” No
+            single button answers it, but you can gather most of the answer yourself in about half
+            an hour with a browser and your own domain. Below is a step-by-step self-check: what to
+            open, what to look for, and how to read the result honestly, without drawing conclusions
+            from a single chatbot reply.
+          </p>
+          <nav class="article-toc" aria-label="Contents">
+            <h2>In this article</h2>
+            <ul>
+              <li><a href="#section-1">Step 1. Open robots.txt</a></li>
+              <li>
+                <a href="#section-2">Step 2. Check that the text exists without JavaScript</a>
+              </li>
+              <li><a href="#section-3">Step 3. Ask the assistants the right questions</a></li>
+              <li><a href="#section-4">How to read the answer</a></li>
+              <li><a href="#section-5">Why one answer is not a measurement</a></li>
+              <li><a href="#section-6">What FluxRadar checks</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Step 1. Open robots.txt</h2>
+            <p>
+              Start with the file that sets rules for crawlers. Add <code>/robots.txt</code> to your
+              domain, for example <code>https://example.com/robots.txt</code>, and open it in a
+              browser. It is plain text: blocks that begin with <code>User-agent</code>, each
+              followed by <code>Allow</code> and <code>Disallow</code> rules.
+            </p>
+            <p>Look for three things:</p>
+            <ul>
+              <li>
+                <strong>A blanket block.</strong> A <code>User-agent: *</code> block with
+                <code>Disallow: /</code> closes the whole site to every crawler that has no block of
+                its own. Sometimes this line is left behind after development or a staging launch.
+              </li>
+              <li>
+                <strong>AI search crawlers.</strong> At OpenAI, OAI-SearchBot is the crawler that
+                surfaces websites in ChatGPT search. OpenAI states that sites opted out of
+                OAI-SearchBot will not be shown in ChatGPT search answers, apart from navigational
+                links. At Perplexity, PerplexityBot plays the same role.
+              </li>
+              <li>
+                <strong>Training crawlers.</strong> GPTBot collects content that may be used to
+                train OpenAI’s models. Blocking it is a separate decision that does not affect
+                search: OpenAI says each setting is independent.
+              </li>
+            </ul>
+            <p>
+              If you have just edited robots.txt, do not test straight away. OpenAI says it can take
+              about 24 hours for its systems to adjust. Keep in mind that robots.txt is a request,
+              not a lock. Google notes that not every crawler supports its rules, and both OpenAI
+              and Perplexity say their user-initiated fetchers (ChatGPT-User and Perplexity-User),
+              which open a page because a person asked, may not apply robots.txt rules.
+            </p>
+            <p>
+              The reverse also happens: robots.txt allows everything, yet bot protection at the host
+              or CDN blocks the crawler. The file will not show you that. If you can read your
+              server logs, search them for the crawler names and look at the status codes they
+              receive.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Step 2. Check that the text exists without JavaScript</h2>
+            <p>
+              An allowed crawler still learns little if the page has no text in the form the server
+              sends it. Many modern sites first deliver almost empty HTML, and JavaScript fills in
+              the service description, prices and contacts in the browser. Google processes such
+              pages in three phases, crawling, rendering and indexing, but the same documentation
+              warns that not all bots can run JavaScript. Public descriptions of AI crawlers do not
+              always say whether they do, so it is safer to have the main text in the initial HTML.
+            </p>
+            <p>You can check this in two ways:</p>
+            <ul>
+              <li>
+                open the page, press <kbd>Ctrl</kbd>+<kbd>U</kbd> (on a Mac,
+                <kbd>Option</kbd>+<kbd>Cmd</kbd>+<kbd>U</kbd>) to view the source, and search it for
+                a sentence from your service description;
+              </li>
+              <li>
+                turn off JavaScript for your site in the browser settings and reload the page.
+              </li>
+            </ul>
+            <p>
+              If the sentence is missing from the source, or the page is empty without JavaScript,
+              that is a job for your developer. Google recommends server-side rendering or
+              pre-rendering, which also makes the site faster for people. Run the check on the home
+              page, your main service page and the contact page.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>Step 3. Ask the assistants the right questions</h2>
+            <p>
+              Now ask the assistants themselves. Use the mode with web search where it is available,
+              and prepare three kinds of question:
+            </p>
+            <ul>
+              <li>
+                <strong>about the brand:</strong> “What do you know about [company] in [city]? Link
+                your sources.”
+              </li>
+              <li>
+                <strong>about the market, without your name:</strong> “Who would you recommend for
+                [service] in [city]?” This is how someone who has not heard of you asks.
+              </li>
+              <li>
+                <strong>about a specific fact:</strong> “What are [company]’s opening hours?” or
+                “How much does [service] cost at [company]?”
+              </li>
+            </ul>
+            <p>
+              Ask the same questions in ChatGPT and in Perplexity. For each answer, note the date,
+              the exact wording of the question, the service, the answer itself and the sources it
+              links to.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>How to read the answer</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>What you see</th>
+                  <th>What it may mean</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>The answer mentions you and links to your site</td>
+                  <td>At least once, the service was able to fetch and use your page.</td>
+                </tr>
+                <tr>
+                  <td>It mentions you but links to directories or reviews</td>
+                  <td>
+                    The facts came from other sources. Check that your own site states them as text.
+                  </td>
+                </tr>
+                <tr>
+                  <td>The facts are outdated or wrong</td>
+                  <td>
+                    Compare them with your pages and your directory listings. An old address or
+                    phone number often survives there.
+                  </td>
+                </tr>
+                <tr>
+                  <td>You are not mentioned at all</td>
+                  <td>
+                    That does not prove the site is blocked. The assistant may have picked other
+                    sources. Go back to steps 1 and 2.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              The key rule: access and citation are different things. An allowed crawler and text in
+              the HTML only remove obstacles. They do not oblige an assistant to mention you.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Why one answer is not a measurement</h2>
+            <p>
+              Language model answers change. The same question asked tomorrow, in other words or
+              from another account, can return a different list of companies and different sources.
+              One good or bad answer is an observation, not a result.
+            </p>
+            <p>To make the check meaningful:</p>
+            <ul>
+              <li>fix a small set of questions and keep their wording the same;</li>
+              <li>repeat them at regular intervals, for example once a month;</li>
+              <li>log changes to the site next to the dates of your checks;</li>
+              <li>look at the trend across several rounds, not at a single reply.</li>
+            </ul>
+            <p>
+              That way you can at least tell random variation from a stable picture. Nobody can
+              promise a specific number of mentions after a change.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>What FluxRadar checks</h2>
+            <p>
+              FluxRadar automates part of this self-check in its
+              <a href="/geo-audit">AI visibility audit</a>:
+            </p>
+            <ul>
+              <li>
+                <strong>robots.txt for AI crawlers</strong>: whether the rule for the site root
+                allows twelve known crawlers, grouped by purpose: search (including OAI-SearchBot
+                and PerplexityBot), user-requested fetches (including ChatGPT-User) and model
+                training (including GPTBot and Google-Extended);
+              </li>
+              <li>
+                <strong>text in the initial HTML</strong>: whether a page has a heading and at least
+                200 characters of visible text without running JavaScript;
+              </li>
+              <li><strong>structured data</strong> and link preview tags;</li>
+              <li>
+                <strong>assistant answers</strong>: on the Basic and Complete plans, the audit asks
+                ChatGPT and Claude questions about your market and shows whether they mentioned your
+                business or linked to your site during that run.
+              </li>
+            </ul>
+            <p>
+              The report states its limits plainly: a robots.txt status shows the site’s policy, not
+              actual indexing or citation, and content added after JavaScript loads may not be seen.
+              The report does not claim that a site meets the requirements of any particular AI
+              provider.
+            </p>
+          </section>
+
+          <aside class="related-reading">
+            <h2>Related reading</h2>
+            <ul>
+              <li>
+                <a href="/blog/uk/chy-bachyt-chatgpt-sait" hreflang="uk">Українська версія</a>
+              </li>
+              <li>
+                <a href="/blog/ai-crawler-readiness">What AI crawler readiness actually means</a>
+              </li>
+              <li>
+                <a href="/blog/llms-txt-does-your-site-need-it"
+                  >llms.txt — what it is and whether your site needs it</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Sources and verification</h2>
+            <ul>
+              <li>
+                <a href="https://developers.openai.com/api/docs/bots"
+                  >OpenAI: Overview of OpenAI crawlers</a
+                >
+              </li>
+              <li>
+                <a href="https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
+                  >Perplexity: Perplexity crawlers</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.google.com/search/docs/crawling-indexing/robots/intro"
+                  >Google: Introduction to robots.txt</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+                  >Google: JavaScript SEO basics</a
+                >
+              </li>
+            </ul>
+            <p>
+              External guidance checked on December 21, 2026. The examples are illustrative: they do
+              not describe client results and do not promise search positions.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/">Check your site</a> ·
+          <a href="/knowledge-base">Practical guides (in Ukrainian)</a> ·
+          <a href="/blog">Articles for site owners</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; All notes</a>
+          <a href="/knowledge-base">Knowledge base (in Ukrainian)</a
+          ><a href="/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Created by FluxLab (opens in a new tab)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Created by FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>

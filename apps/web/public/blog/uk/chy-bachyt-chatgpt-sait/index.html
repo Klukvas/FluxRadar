@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Чи бачить ChatGPT мій сайт: як перевірити | FluxRadar</title>
+    <meta
+      name="description"
+      content="Покрокова самоперевірка: robots.txt для AI-роботів, текст без JavaScript, запитання до ChatGPT і Perplexity та чому одна відповідь ще не вимірювання."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/uk/chy-bachyt-chatgpt-sait" />
+    <link
+      rel="alternate"
+      hreflang="uk"
+      href="https://fluxradar.net/blog/uk/chy-bachyt-chatgpt-sait"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://fluxradar.net/blog/does-chatgpt-see-my-site"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/does-chatgpt-see-my-site"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Чи бачить ChatGPT мій сайт — як перевірити самому" />
+    <meta
+      property="og:description"
+      content="Покрокова самоперевірка: robots.txt для AI-роботів, текст без JavaScript, запитання до ChatGPT і Perplexity та чому одна відповідь ще не вимірювання."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/uk/chy-bachyt-chatgpt-sait" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Чи бачить ChatGPT мій сайт — як перевірити самому",
+            "description": "Покрокова самоперевірка: robots.txt для AI-роботів, текст без JavaScript, запитання до ChatGPT і Perplexity та чому одна відповідь ще не вимірювання.",
+            "inLanguage": "uk",
+            "datePublished": "2026-12-21",
+            "dateModified": "2026-12-21",
+            "mainEntityOfPage": "https://fluxradar.net/blog/uk/chy-bachyt-chatgpt-sait",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Блог",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Чи бачить ChatGPT мій сайт — як перевірити самому",
+                "item": "https://fluxradar.net/blog/uk/chy-bachyt-chatgpt-sait"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Меню сайту">
+      <a class="menubar__apple" href="/uk"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Відкрити меню"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Закрити меню"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Навігація</span
+          ><a class="menubar__item" href="/uk" data-t="nav.home">Головна</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Ваші збережені сайти та історія їхніх перевірок."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            Мої сайти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Налаштуйте та запустіть нову перевірку."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Перевірка</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Готові та поточні результати перевірок."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Звіти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Необовʼязкові підключення даних. Публічна перевірка працює без них."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Інтеграції</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">Система</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Мова</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>Українська</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="en"
+                aria-selected="false"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="uk"
+                aria-selected="true"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Навігаційний ланцюжок">
+          <a href="/uk">Головна</a> / <a href="/blog">Блог</a> /
+          <span>Чи бачить ChatGPT мій сайт — як перевірити самому</span>
+        </nav>
+        <header>
+          <p class="kicker">AI-ПОШУК · УКРАЇНСЬКОЮ</p>
+          <h1>Чи бачить ChatGPT мій сайт — як перевірити самому</h1>
+          <p class="lede">
+            Покрокова перевірка, яку власник сайту може зробити сам: правила для AI-роботів, текст у
+            HTML і запитання до асистентів — з чесним прочитанням результату.
+          </p>
+          <p class="content-date">
+            Опубліковано й перевірено: <time datetime="2026-12-21">21 грудня 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Власники сайтів дедалі частіше питають: «Чи бачить ChatGPT мій сайт?» На це питання не
+            можна відповісти одним натисканням кнопки, але більшу частину відповіді можна зібрати
+            самостійно за пів години. Потрібні лише браузер, адреса вашого сайту і трохи терпіння.
+            Нижче — покрокова перевірка: що відкрити, що шукати і як чесно прочитати результат, не
+            роблячи висновків із однієї відповіді чат-бота.
+          </p>
+          <nav class="article-toc" aria-label="Зміст">
+            <h2>У цьому матеріалі</h2>
+            <ul>
+              <li><a href="#section-1">Крок 1. Відкрийте robots.txt</a></li>
+              <li><a href="#section-2">Крок 2. Перевірте, чи є текст без JavaScript</a></li>
+              <li><a href="#section-3">Крок 3. Поставте асистентам правильні запитання</a></li>
+              <li><a href="#section-4">Як читати відповідь</a></li>
+              <li><a href="#section-5">Чому одна відповідь — це ще не вимірювання</a></li>
+              <li><a href="#section-6">Що з цього перевіряє FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Крок 1. Відкрийте robots.txt</h2>
+            <p>
+              Почніть із файлу правил для роботів. Додайте до адреси сайту <code>/robots.txt</code>,
+              наприклад <code>https://example.com/robots.txt</code>, і відкрийте його в браузері. Це
+              звичайний текст: блоки, що починаються з <code>User-agent</code>, і під ними правила
+              <code>Allow</code> та <code>Disallow</code>.
+            </p>
+            <p>Шукайте три речі:</p>
+            <ul>
+              <li>
+                <strong>Загальну заборону.</strong> Блок <code>User-agent: *</code> з рядком
+                <code>Disallow: /</code> закриває весь сайт для кожного робота, який не має окремого
+                блоку. Іноді такий рядок залишається після розробки або тестового запуску.
+              </li>
+              <li>
+                <strong>Пошукових роботів AI-сервісів.</strong> В OpenAI за показ сайтів у пошуку
+                ChatGPT відповідає OAI-SearchBot. Компанія прямо пише, що сайти, які заборонили
+                цього робота, не показуватимуться у відповідях пошуку ChatGPT (хіба що як
+                навігаційні посилання). У Perplexity аналогічну роль виконує PerplexityBot.
+              </li>
+              <li>
+                <strong>Роботів для навчання моделей.</strong> GPTBot збирає матеріали, які можуть
+                використати для навчання моделей OpenAI. Заборонити його — окреме рішення, яке не
+                впливає на пошук: OpenAI зазначає, що кожне налаштування незалежне.
+              </li>
+            </ul>
+            <p>
+              Якщо ви щойно змінили robots.txt, не перевіряйте результат одразу: за даними OpenAI,
+              її системам потрібно близько 24 годин, щоб урахувати зміни. І пам’ятайте, що
+              robots.txt — це прохання, а не замок. Google нагадує, що його правила підтримують не
+              всі роботи. Крім того, сервіси, які відкривають сторінку на прохання конкретного
+              користувача (ChatGPT-User, Perplexity-User), за словами самих компаній можуть не
+              застосовувати ці правила.
+            </p>
+            <p>
+              Є і зворотний випадок: robots.txt дозволяє все, але робота блокує захист від ботів на
+              хостингу чи в CDN. Із файлу цього не видно. Якщо маєте доступ до журналів сервера,
+              пошукайте в них назви роботів і подивіться, які коди відповіді вони отримують.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Крок 2. Перевірте, чи є текст без JavaScript</h2>
+            <p>
+              Навіть дозволений робот мало що дізнається, якщо на сторінці немає тексту в тому
+              вигляді, в якому її віддає сервер. Багато сучасних сайтів спершу надсилають майже
+              порожній HTML, а опис послуг, ціни й контакти підставляє JavaScript уже в браузері.
+              Google обробляє такі сторінки у три етапи — обхід, рендеринг та індексацію, — але в
+              тій самій документації попереджає, що не всі роботи вміють виконувати JavaScript.
+              Публічні описи AI-роботів не завжди пояснюють, чи вони це роблять, тож надійніше, коли
+              головний текст є вже в початковому HTML.
+            </p>
+            <p>Перевірити це можна двома способами:</p>
+            <ul>
+              <li>
+                відкрийте сторінку, натисніть <kbd>Ctrl</kbd>+<kbd>U</kbd> (на Mac —
+                <kbd>Option</kbd>+<kbd>Cmd</kbd>+<kbd>U</kbd>), щоб побачити вихідний код, і
+                пошукайте в ньому речення з опису вашої послуги;
+              </li>
+              <li>
+                вимкніть JavaScript у налаштуваннях браузера для свого сайту й перезавантажте
+                сторінку.
+              </li>
+            </ul>
+            <p>
+              Якщо речення немає у вихідному коді або сторінка без JavaScript порожня, це завдання
+              для розробника. Google радить серверний рендеринг або попередній рендеринг: так сайт
+              швидший і для людей, і для роботів. Перевірте так головну, сторінку ключової послуги
+              та контакти.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>Крок 3. Поставте асистентам правильні запитання</h2>
+            <p>
+              Тепер можна питати самих асистентів. Користуйтеся режимом із пошуком в інтернеті, якщо
+              він доступний, і складіть три види запитань:
+            </p>
+            <ul>
+              <li>
+                <strong>про бренд:</strong> «Що ти знаєш про [назва компанії] у [місто]? Дай
+                посилання на джерела»;
+              </li>
+              <li>
+                <strong>про ринок без назви:</strong> «Яку [послугу] порадиш замовити в [місто]?» —
+                так питає людина, яка ще не знає про вас;
+              </li>
+              <li>
+                <strong>про конкретний факт:</strong> «Які години роботи в [назва компанії]?» або
+                «Скільки коштує [послуга] в [назва компанії]?».
+              </li>
+            </ul>
+            <p>
+              Поставте ті самі запитання в ChatGPT і Perplexity. Для кожної відповіді запишіть дату,
+              точне формулювання запитання, сервіс, саму відповідь і перелік джерел, на які вона
+              посилається.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Як читати відповідь</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Що ви побачили</th>
+                  <th>Що це може означати</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Відповідь згадує вас і посилається на ваш сайт</td>
+                  <td>Хоча б одного разу сервіс зміг отримати й використати вашу сторінку.</td>
+                </tr>
+                <tr>
+                  <td>Згадує, але посилається на каталоги чи відгуки</td>
+                  <td>
+                    Відомості взяті з інших джерел. Перевірте, чи на вашому сайті є ці факти
+                    текстом.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Факти застарілі або неточні</td>
+                  <td>
+                    Порівняйте з вашими сторінками і з профілями в каталогах. Часто стара адреса чи
+                    телефон живуть саме там.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Вас не згадано взагалі</td>
+                  <td>
+                    Це ще не доводить, що сайт заблоковано. Асистент міг обрати інші джерела.
+                    Поверніться до кроків 1 і 2.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Головне правило: доступ і цитування — різні речі. Дозволений робот і текст у HTML лише
+              прибирають перешкоди. Вони не зобов’язують асистента згадати саме вас.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Чому одна відповідь — це ще не вимірювання</h2>
+            <p>
+              Відповіді мовних моделей змінюються. Те саме запитання, поставлене завтра, іншими
+              словами чи з іншого акаунта, може дати інший перелік компаній і інші джерела. Тому
+              одна вдала або невдала відповідь — це спостереження, а не результат.
+            </p>
+            <p>Щоб перевірка мала сенс:</p>
+            <ul>
+              <li>зафіксуйте невеликий набір запитань і не змінюйте його формулювання;</li>
+              <li>повторюйте їх через однакові проміжки, наприклад раз на місяць;</li>
+              <li>записуйте зміни на сайті поруч із датами перевірок;</li>
+              <li>дивіться на тенденцію за кілька повторів, а не на окремий випадок.</li>
+            </ul>
+            <p>
+              Так ви хоча б зможете відрізнити випадкове коливання від сталої картини. Обіцяти
+              конкретну кількість згадок після змін не може ніхто.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>Що з цього перевіряє FluxRadar</h2>
+            <p>
+              Частину цієї перевірки FluxRadar виконує автоматично в
+              <a href="/uk/geo-audit">GEO-аудиті</a>:
+            </p>
+            <ul>
+              <li>
+                <strong>robots.txt для AI-роботів</strong> — чи дозволяє правило для кореня сайту
+                доступ дванадцятьом відомим роботам, згрупованим за метою: пошук (зокрема
+                OAI-SearchBot і PerplexityBot), запити користувачів (зокрема ChatGPT-User) і
+                навчання моделей (зокрема GPTBot і Google-Extended);
+              </li>
+              <li>
+                <strong>текст у початковому HTML</strong> — чи має сторінка заголовок і щонайменше
+                200 символів видимого тексту без виконання JavaScript;
+              </li>
+              <li>
+                <strong>структуровані дані</strong> і дані для попереднього перегляду посилання;
+              </li>
+              <li>
+                <strong>відповіді асистентів</strong> — у тарифах Basic і Complete аудит ставить
+                ChatGPT і Claude запитання про ваш ринок і показує, чи згадали вони ваш бізнес і чи
+                дали посилання на сайт саме під час цієї перевірки.
+              </li>
+            </ul>
+            <p>
+              У звіті ці межі названо прямо: статус у robots.txt показує політику сайту, а не
+              фактичне індексування чи цитування, а вміст, доданий після завантаження JavaScript,
+              перевірка може не побачити. Звіт не стверджує, що сайт відповідає вимогам конкретного
+              AI-провайдера.
+            </p>
+          </section>
+
+          <aside class="related-reading">
+            <h2>Читайте також</h2>
+            <ul>
+              <li><a href="/blog/does-chatgpt-see-my-site" hreflang="en">English version</a></li>
+              <li>
+                <a href="/blog/uk/ai-poshuk-i-vidymist-brendu"
+                  >AI-пошук і видимість бренду: що можна перевірити</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/robots-dlia-ai-poshuku"
+                  >Robots для AI-пошуку: різні боти, різні правила</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/sait-stomatolohii"
+                  >Сайт стоматології — сторінки послуг, ціни та локальний пошук</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Джерела та перевірка</h2>
+            <ul>
+              <li>
+                <a href="https://developers.openai.com/api/docs/bots">OpenAI: роботи OpenAI</a>
+              </li>
+              <li>
+                <a href="https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
+                  >Perplexity: роботи Perplexity</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.google.com/search/docs/crawling-indexing/robots/intro"
+                  >Google: вступ до robots.txt</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+                  >Google: основи SEO для JavaScript</a
+                >
+              </li>
+            </ul>
+            <p>
+              Зовнішні настанови перевірено 21 грудня 2026 року. Навчальні приклади не описують
+              результати клієнтів і не обіцяють позицій у пошуку.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/uk">Перевірте свій сайт</a> ·
+          <a href="/knowledge-base">Практичні інструкції</a> ·
+          <a href="/blog">Статті для власників сайтів</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; Усі нотатки</a> <a href="/knowledge-base">База знань</a
+          ><a href="/uk/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Створено FluxLab (відкривається в новій вкладці)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Створено FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>
