@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "markets": {
+    "global": [
+      { "key": "google-business", "name": "Google Business Profile", "domain": "google.com" },
+      { "key": "facebook", "name": "Facebook business page", "domain": "facebook.com" },
+      { "key": "bing-places", "name": "Bing Places", "domain": "bing.com" },
+      { "key": "yelp", "name": "Yelp", "domain": "yelp.com" }
+    ],
+    "ua": [
+      { "key": "2gis-ua", "name": "2GIS", "domain": "2gis.ua" },
+      { "key": "olx-ua", "name": "OLX", "domain": "olx.ua" },
+      { "key": "prom-ua", "name": "Prom.ua", "domain": "prom.ua" },
+      { "key": "doc-ua", "name": "Doc.ua", "domain": "doc.ua", "niches": ["dentistry"] },
+      { "key": "helsi", "name": "Helsi", "domain": "helsi.me", "niches": ["dentistry"] },
+      {
+        "key": "dom-ria",
+        "name": "DOM.RIA",
+        "domain": "dom.ria.com",
+        "niches": ["real-estate"]
+      },
+      {
+        "key": "auto-ria",
+        "name": "AUTO.RIA",
+        "domain": "auto.ria.com",
+        "niches": ["car-service"]
+      }
+    ],
+    "pl": [
+      { "key": "panorama-firm", "name": "Panorama Firm", "domain": "panoramafirm.pl" },
+      { "key": "pkt-pl", "name": "PKT.pl", "domain": "pkt.pl" },
+      { "key": "olx-pl", "name": "OLX", "domain": "olx.pl" },
+      {
+        "key": "znany-lekarz",
+        "name": "ZnanyLekarz",
+        "domain": "znanylekarz.pl",
+        "niches": ["dentistry"]
+      },
+      { "key": "oferteo", "name": "Oferteo", "domain": "oferteo.pl" },
+      { "key": "otodom", "name": "Otodom", "domain": "otodom.pl", "niches": ["real-estate"] }
+    ]
+  }
+}

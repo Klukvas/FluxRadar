@@ -1,0 +1,217 @@
+// The catalogue of local directories a business should be listed in, from
+// config/monitoring/local-directories.json.
+//
+// The file is data: adding a directory is a data-only diff. It is validated here
+// and read once per process, like the question templates. A market is chosen by
+// the site: a `.pl` domain or a Polish market language reads the Polish list, a
+// Ukrainian or Russian one the Ukrainian list; the global list applies to all.
+
+import { readFileSync } from 'node:fs';
+import {
+  MONITORING_NICHE_KEYS,
+  type LocalDirectoryView,
+  type MonitoringNicheKey,
+} from '@fluxradar/contracts';
+import { z } from 'zod';
+
+import { foldName, hostOf, type SettledResult } from '../metrics/visibility-metrics.ts';
+
+const DIRECTORY_FILE = new URL(
+  '../../../config/monitoring/local-directories.json',
+  import.meta.url,
+);
+/** Domains found in answers become suggestions only when at least this many answers cite them. */
+export const FOUND_IN_ANSWERS_MIN_ANSWERS = 2;
+export const FOUND_IN_ANSWERS_LIMIT = 10;
+const MIN_BRAND_NEEDLE_LENGTH = 3;
+
+const directorySchema = z.strictObject({
+  key: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  name: z.string().min(1),
+  domain: z.string().regex(/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/),
+  niches: z.array(z.enum(MONITORING_NICHE_KEYS)).min(1).optional(),
+});
+
+const directoriesFileSchema = z.strictObject({
+  version: z.literal(1),
+  markets: z.strictObject({
+    global: z.array(directorySchema),
+    ua: z.array(directorySchema),
+    pl: z.array(directorySchema),
+  }),
+});
+
+export type LocalDirectoriesConfig = z.infer<typeof directoriesFileSchema>;
+export type DirectoryEntry = z.infer<typeof directorySchema>;
+
+export function parseLocalDirectories(raw: unknown): LocalDirectoriesConfig {
+  const config = directoriesFileSchema.parse(raw);
+  const keys = Object.values(config.markets)
+    .flat()
+    .map((entry) => entry.key);
+  if (new Set(keys).size !== keys.length) throw new Error('local directory keys must be unique');
+  return config;
+}
+
+let cached: LocalDirectoriesConfig | null = null;
+
+/** The catalogue, read and validated once per process. A bad file fails loudly. */
+export function localDirectories(file: URL = DIRECTORY_FILE): LocalDirectoriesConfig {
+  if (file !== DIRECTORY_FILE) return parseLocalDirectories(JSON.parse(readFileSync(file, 'utf8')));
+  cached ??= parseLocalDirectories(JSON.parse(readFileSync(file, 'utf8')));
+  return cached;
+}
+
+export interface DirectoryMarketInput {
+  readonly domain: string;
+  readonly marketLanguage: string;
+}
+
+function isPolishMarket(site: DirectoryMarketInput): boolean {
+  return hostOf(site.domain).endsWith('.pl') || site.marketLanguage === 'pl';
+}
+
+function isUkrainianMarket(site: DirectoryMarketInput): boolean {
+  const host = hostOf(site.domain);
+  return host.endsWith('.ua') || site.marketLanguage === 'uk' || site.marketLanguage === 'ru';
+}
+
+/** The directories that apply to this site: global, plus its market's, narrowed by niche. */
+export function catalogFor(
+  site: DirectoryMarketInput,
+  niche: MonitoringNicheKey | null,
+  config: LocalDirectoriesConfig = localDirectories(),
+): readonly DirectoryEntry[] {
+  const market = isPolishMarket(site)
+    ? config.markets.pl
+    : isUkrainianMarket(site)
+      ? config.markets.ua
+      : [];
+  return [...config.markets.global, ...market].filter(
+    (entry) => entry.niches === undefined || (niche !== null && entry.niches.includes(niche)),
+  );
+}
+
+function onDomain(urlHost: string, domain: string): boolean {
+  return urlHost === domain || urlHost.endsWith(`.${domain}`);
+}
+
+function cleanUrlHost(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+export interface DirectoryBrand {
+  readonly names: readonly string[];
+  readonly host: string;
+}
+
+/** Lower-case words only: a slug `smile-clinic-kyiv` and a name `Smile Clinic` squash to the same words. */
+function words(text: string): string {
+  return ` ${foldName(text)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()} `;
+}
+
+/**
+ * A cited URL names the brand when its address or its title carries the brand's
+ * name or the site's domain as whole words (`smile` is not found in `smiley`).
+ */
+function namesBrand(
+  citation: { url: string; title: string | null },
+  brand: DirectoryBrand,
+): boolean {
+  const haystack = words(`${decodeUrlText(citation.url)} ${citation.title ?? ''}`);
+  return [brand.host, ...brand.names]
+    .map(words)
+    .filter((needle) => needle.trim().length >= MIN_BRAND_NEEDLE_LENGTH)
+    .some((needle) => haystack.includes(needle));
+}
+
+function decodeUrlText(url: string): string {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+}
+
+interface CitedPage {
+  readonly url: string;
+  readonly title: string | null;
+  readonly host: string;
+}
+
+function citedPages(results: readonly SettledResult[]): {
+  pages: CitedPage[];
+  answersByHost: Map<string, number>;
+} {
+  const pages: CitedPage[] = [];
+  const answersByHost = new Map<string, Set<number>>();
+  results.forEach((result, index) => {
+    for (const citation of result.citations) {
+      const host = cleanUrlHost(citation.url);
+      if (host === null) continue;
+      pages.push({ url: citation.url, title: citation.title, host });
+      answersByHost.set(host, (answersByHost.get(host) ?? new Set<number>()).add(index));
+    }
+  });
+  return {
+    pages,
+    answersByHost: new Map([...answersByHost].map(([host, answers]) => [host, answers.size])),
+  };
+}
+
+/**
+ * The directory table of one site: every catalogue entry for its market, plus the
+ * domains the answers keep citing that are neither the site, a competitor nor
+ * already in the catalogue. A directory is "found in answers" only when a cited
+ * page on it names the brand; otherwise it is a place to appear, not a verdict
+ * that the business is missing from it.
+ */
+export function buildLocalDirectories(input: {
+  readonly catalog: readonly DirectoryEntry[];
+  readonly results: readonly SettledResult[];
+  readonly brand: DirectoryBrand;
+  readonly competitorHosts: ReadonlySet<string>;
+}): LocalDirectoryView[] {
+  const { pages, answersByHost } = citedPages(input.results);
+  const presenceOn = (domain: string): LocalDirectoryView['evidenceUrl'] =>
+    pages.find((page) => onDomain(page.host, domain) && namesBrand(page, input.brand))?.url ?? null;
+
+  const fromCatalog = input.catalog.map((entry): LocalDirectoryView => {
+    const evidenceUrl = presenceOn(entry.domain);
+    return {
+      key: entry.key,
+      name: entry.name,
+      domain: entry.domain,
+      origin: 'catalog',
+      presence: evidenceUrl === null ? 'not-found-in-answers' : 'found-in-answers',
+      evidenceUrl,
+    };
+  });
+
+  const known = (host: string): boolean =>
+    onDomain(host, input.brand.host) ||
+    input.competitorHosts.has(host) ||
+    input.catalog.some((entry) => onDomain(host, entry.domain));
+  const fromAnswers = [...answersByHost]
+    .filter(([host, answers]) => answers >= FOUND_IN_ANSWERS_MIN_ANSWERS && !known(host))
+    .sort(([hostA, a], [hostB, b]) => b - a || hostA.localeCompare(hostB))
+    .slice(0, FOUND_IN_ANSWERS_LIMIT)
+    .map(([host]): LocalDirectoryView => {
+      const evidenceUrl = presenceOn(host);
+      return {
+        key: `answers-${host.replace(/[^a-z0-9]+/g, '-')}`,
+        name: host,
+        domain: host,
+        origin: 'found-in-answers',
+        presence: evidenceUrl === null ? 'not-found-in-answers' : 'found-in-answers',
+        evidenceUrl,
+      };
+    });
+  return [...fromCatalog, ...fromAnswers];
+}
