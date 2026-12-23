@@ -29,6 +29,10 @@
   outline: 2px solid var(--selection);
   outline-offset: 2px;
 }
+/* The shared disabled grey is about 2.5:1 on the button face; keep the label readable. */
+.questions-screen .button:disabled {
+  color: var(--plat-600);
+}
 .questions-screen .button[aria-pressed='true'] {
   background: var(--plat-300);
   box-shadow:
@@ -119,6 +123,10 @@
 }
 .questions-outcome__text p {
   margin: 0;
+}
+.questions-note:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
 }
 .questions-note {
   margin: 0;

@@ -28,7 +28,7 @@ import {
   TOOLS_TOGGLE_ID,
 } from './question-ids';
 import { QuestionRow } from './QuestionRow';
-import { QuestionTools } from './QuestionTools';
+import { QuestionTools, ROW_NOTE_ID } from './QuestionTools';
 import {
   addQuestion,
   addTemplateQuestions,
@@ -86,7 +86,7 @@ function Counters(props: {
 /** The short result of a row action, shown in the list where the row is (or was). */
 function RowNote(props: { readonly message: string }) {
   return (
-    <li className="questions-note">
+    <li id={ROW_NOTE_ID} tabIndex={-1} className="questions-note">
       <p>{props.message}</p>
     </li>
   );

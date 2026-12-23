@@ -27,12 +27,19 @@ import {
   removeMonitoredSite,
   resumeMonitoredSite,
   type MonitoredSiteView,
+  type MonitoringAccessDenialReason,
   type MonitoringMarketLanguage,
   type MonitoringSitesResponse,
 } from './monitoring-api';
 import { MonitoringLink } from './MonitoringLink';
 import { sitesCopy, type SitesCopy } from './sites-copy';
 import '../styles/monitoring-base.css';
+
+type ActFn = (
+  action: () => Promise<unknown>,
+  focusIds: readonly string[],
+  failureIds?: readonly string[],
+) => Promise<void>;
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -75,10 +82,18 @@ function isNameShared(candidates: readonly SiteProfile[], candidate: SiteProfile
   return candidates.some((other) => other.id !== candidate.id && other.name === candidate.name);
 }
 
+const TITLE_ID = 'monitoring-title';
 const INTRO_ID = 'monitoring-intro';
+const LOAD_ERROR_ID = 'monitoring-sites-load-error';
 const SUBSCRIPTION_PATH = '/monitoring/subscription';
 const LIST_HEADING_ID = 'monitoring-sites-heading';
 const rowId = (siteId: string): string => `monitoring-site-${siteId}`;
+
+/** True while keyboard focus is on the page itself or the screen's heading, i.e. nowhere the customer chose. */
+function isFocusFree(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || active.id === TITLE_ID;
+}
 
 /** Where keyboard focus goes after an action: the first of these that is still on the page. */
 export function focusFirstPresent(ids: readonly string[]): void {
@@ -99,6 +114,8 @@ function SiteRow(props: {
   readonly canSwitchOn: boolean;
   /** No subscription to act under: the row is a record, not a control surface. */
   readonly readOnly: boolean;
+  /** Why the subscription gives no access, or null while it does (active or grace). */
+  readonly noAccessReason: MonitoringAccessDenialReason | null;
   readonly onPause: () => void;
   readonly onResume: () => void;
   readonly onRemove: () => void;
@@ -115,41 +132,64 @@ function SiteRow(props: {
     else if (wasConfirming.current) removeTriggerRef.current?.focus();
     wasConfirming.current = confirming;
   }, [confirming]);
-  const isActive = site.status === 'active';
-  const questionsLink = (
-    <MonitoringLink
-      to={`/monitoring/sites/${encodeURIComponent(site.id)}/questions`}
-      label={copy.questionsLinkFor(safeHostname(site.domain))}
-    >
-      {copy.questionsLink}
-    </MonitoringLink>
+  const host = safeHostname(site.domain);
+  // "Monitored" only while the site is switched on and the subscription gives access:
+  // a switched-on site under a cancelled or unpaid subscription is not being checked.
+  const isMonitored = site.status === 'active' && props.noAccessReason === null;
+  const pausedText =
+    site.status !== 'active'
+      ? (copy.pausedBy[site.pausedReason ?? 'user'] ?? copy.pausedBy.user)
+      : props.noAccessReason !== null
+        ? copy.pausedNoAccess[props.noAccessReason]
+        : null;
+  const encodedId = encodeURIComponent(site.id);
+  const rowLinks = (
+    <>
+      <MonitoringLink to={`/monitoring/sites/${encodedId}`} label={copy.dashboardLinkFor(host)}>
+        {copy.dashboardLink}
+      </MonitoringLink>
+      <MonitoringLink
+        to={`/monitoring/sites/${encodedId}/questions`}
+        label={copy.questionsLinkFor(host)}
+      >
+        {copy.questionsLink}
+      </MonitoringLink>
+    </>
   );
   return (
-    <li className="monitoring-site" data-status={site.status} id={rowId(site.id)} tabIndex={-1}>
+    <li
+      className="monitoring-site"
+      data-status={isMonitored ? 'active' : 'paused'}
+      id={rowId(site.id)}
+      tabIndex={-1}
+    >
       <div className="monitoring-site__head">
         <div>
           <strong>{site.name}</strong>
-          <span className="monitoring-site__domain technical">{safeHostname(site.domain)}</span>
+          <span className="monitoring-site__domain technical">{host}</span>
         </div>
         <StatusChip
-          status={isActive ? 'Completed' : 'Paused'}
-          label={isActive ? copy.statusActive : copy.statusPaused}
+          status={isMonitored ? 'Completed' : 'Paused'}
+          label={isMonitored ? copy.statusActive : copy.statusPaused}
         />
       </div>
       <p className="monitoring-site__meta">
-        {isActive
-          ? copy.activeSince(formatDate(site.activatedAt, language))
-          : (copy.pausedBy[site.pausedReason ?? 'user'] ?? copy.pausedBy.user)}
+        {pausedText ?? copy.activeSince(formatDate(site.activatedAt, language))}
         {' · '}
         {copy.languageNames[site.marketLanguage] ?? site.marketLanguage}
       </p>
       {props.readOnly ? (
-        <div className="button-row">{questionsLink}</div>
+        <div className="button-row">{rowLinks}</div>
       ) : confirming ? (
-        <div className="monitoring-site__confirm" role="group" aria-label={copy.remove}>
-          <p>{copy.removeConfirm(safeHostname(site.domain))}</p>
+        <div className="monitoring-site__confirm" role="group" aria-label={copy.removeFor(host)}>
+          <p>{copy.removeConfirm(host)}</p>
           <div className="button-row">
-            <Button variant="danger" disabled={busy} onClick={props.onRemove}>
+            <Button
+              variant="danger"
+              disabled={busy}
+              aria-label={copy.removeFor(host)}
+              onClick={props.onRemove}
+            >
               {copy.remove}
             </Button>
             {/* A plain button with the shared classes: it needs a ref for focus. */}
@@ -157,6 +197,7 @@ function SiteRow(props: {
               ref={keepButtonRef}
               type="button"
               className="button button--default"
+              aria-label={copy.keepFor(host)}
               onClick={() => setConfirming(false)}
             >
               {copy.keepIt}
@@ -165,13 +206,17 @@ function SiteRow(props: {
         </div>
       ) : (
         <div className="button-row">
-          {questionsLink}
-          {isActive ? (
-            <Button disabled={busy} onClick={props.onPause}>
+          {rowLinks}
+          {site.status === 'active' ? (
+            <Button disabled={busy} aria-label={copy.pauseFor(host)} onClick={props.onPause}>
               {copy.pause}
             </Button>
           ) : (
-            <Button disabled={busy || !props.canSwitchOn} onClick={props.onResume}>
+            <Button
+              disabled={busy || !props.canSwitchOn}
+              aria-label={copy.resumeFor(host)}
+              onClick={props.onResume}
+            >
               {copy.resume}
             </Button>
           )}
@@ -179,6 +224,7 @@ function SiteRow(props: {
             ref={removeTriggerRef}
             type="button"
             className="button button--default"
+            aria-label={copy.removeFor(host)}
             disabled={busy}
             onClick={() => setConfirming(true)}
           >
@@ -256,18 +302,24 @@ export function MonitoredSitesScreen(props: {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [pendingFocus, setPendingFocus] = useState<readonly string[] | null>(null);
+  // Where focus returns when the error dialog is closed: the row last acted on.
+  const failureFocus = useRef<readonly string[]>([LIST_HEADING_ID, INTRO_ID]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isRetry: boolean) => {
     setState({ kind: 'loading' });
     try {
       setState({ kind: 'ready', data: await loadMonitoredSites() });
+      // The Retry button that was pressed is gone: the list (or the intro) takes focus.
+      if (isRetry) setPendingFocus([LIST_HEADING_ID, INTRO_ID]);
     } catch {
       setState({ kind: 'failed' });
+      // The first load may fail while the customer is already somewhere else.
+      if (isRetry || isFocusFree()) setPendingFocus([LOAD_ERROR_ID]);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
 
   useEffect(() => {
@@ -280,11 +332,17 @@ export function MonitoredSitesScreen(props: {
    * Runs one change. On success focus moves to `focusIds` (the first one still on
    * the page), so a keyboard user is not dropped at the top of the document when
    * the button they pressed re-renders or disappears; on failure the error
-   * dialog takes focus instead.
+   * dialog takes focus, and gives it back to `failureIds` (the acted row first)
+   * when it is closed.
    */
-  async function act(action: () => Promise<unknown>, focusIds: readonly string[]): Promise<void> {
+  async function act(
+    action: () => Promise<unknown>,
+    focusIds: readonly string[],
+    failureIds: readonly string[] = focusIds,
+  ): Promise<void> {
     setBusy(true);
     setProblem(null);
+    failureFocus.current = failureIds;
     try {
       await action();
       setState({ kind: 'ready', data: await loadMonitoredSites() });
@@ -296,8 +354,16 @@ export function MonitoredSitesScreen(props: {
     }
   }
 
+  function closeProblem(): void {
+    setProblem(null);
+    focusFirstPresent(failureFocus.current);
+  }
+
   return (
     <Window title={copy.windowTitle} className="monitoring-window">
+      <h2 id={TITLE_ID} tabIndex={-1} className="monitoring-title">
+        {copy.pageTitle}
+      </h2>
       <p id={INTRO_ID} tabIndex={-1}>
         {copy.intro}
       </p>
@@ -306,12 +372,7 @@ export function MonitoredSitesScreen(props: {
         <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.subscriptionLink}</MonitoringLink>
       </div>
       {problem !== null ? (
-        <AlertDialog
-          message={problem}
-          language={language}
-          floating
-          onClose={() => setProblem(null)}
-        />
+        <AlertDialog message={problem} language={language} floating onClose={closeProblem} />
       ) : null}
       {state.kind === 'loading' ? (
         <div role="status" aria-label={copy.loading}>
@@ -319,11 +380,13 @@ export function MonitoredSitesScreen(props: {
         </div>
       ) : null}
       {state.kind === 'failed' ? (
-        <div role="alert">
-          <EmptyState
-            title={copy.loadFailed}
-            action={<Button onClick={() => void load()}>{copy.retry}</Button>}
-          />
+        <div id={LOAD_ERROR_ID} tabIndex={-1} className="alert monitoring-load-error" role="alert">
+          <div className="monitoring-load-error__body">
+            <strong>{copy.loadFailed}</strong>
+            <div className="button-row">
+              <Button onClick={() => void load(true)}>{copy.retry}</Button>
+            </div>
+          </div>
         </div>
       ) : null}
       {state.kind === 'ready' ? (
@@ -346,7 +409,7 @@ function SitesBody(props: {
   readonly language: Language;
   readonly profiles: readonly SiteProfile[];
   readonly busy: boolean;
-  readonly act: (action: () => Promise<unknown>, focusIds: readonly string[]) => Promise<void>;
+  readonly act: ActFn;
 }) {
   const { data, copy, language, profiles, busy, act } = props;
   const { access, limits, sites } = data;
@@ -421,11 +484,13 @@ function SiteList(props: {
   readonly busy: boolean;
   readonly canSwitchOn?: boolean;
   readonly readOnly?: boolean;
-  readonly act: (action: () => Promise<unknown>, focusIds: readonly string[]) => Promise<void>;
+  readonly act: ActFn;
 }) {
   const { data, copy, language, busy, act } = props;
   // A removed row is gone, so focus falls back to the list heading, then the intro.
   const afterRemoval = [LIST_HEADING_ID, INTRO_ID];
+  const noAccessReason =
+    data.access.state === 'none' ? (data.access.reason ?? 'no-subscription') : null;
   return (
     <>
       <h2 id={LIST_HEADING_ID} tabIndex={-1} className="monitoring-list-title">
@@ -441,9 +506,15 @@ function SiteList(props: {
             busy={busy}
             canSwitchOn={props.canSwitchOn ?? false}
             readOnly={props.readOnly ?? false}
+            noAccessReason={noAccessReason}
             onPause={() => void act(() => pauseMonitoredSite(site.id), [rowId(site.id)])}
             onResume={() => void act(() => resumeMonitoredSite(site.id), [rowId(site.id)])}
-            onRemove={() => void act(() => removeMonitoredSite(site.id), afterRemoval)}
+            onRemove={() =>
+              void act(() => removeMonitoredSite(site.id), afterRemoval, [
+                rowId(site.id),
+                ...afterRemoval,
+              ])
+            }
           />
         ))}
       </ul>

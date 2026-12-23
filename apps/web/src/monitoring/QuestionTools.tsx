@@ -21,6 +21,9 @@ import { QuestionError } from './QuestionError';
 import { NICHE_KEYS, type NicheKey, type QuestionsResponse } from './questions-api';
 import type { QuestionsCopy } from './questions-copy';
 
+/** The result shown beside a row of the list; the add form links to it. */
+export const ROW_NOTE_ID = 'questions-row-note';
+
 export interface ToolErrors {
   readonly generate: string | null;
   readonly templates: string | null;
@@ -221,6 +224,15 @@ export function QuestionTools(props: {
               onDraftChange={props.onDraftChange}
               onSubmit={add}
             />
+            {props.isOutcomeInList && props.outcome !== null && props.outcome !== '' ? (
+              // The note is beside a row that can be far below this form: say so, and
+              // let a keyboard user jump to it (focusing it also scrolls it into view).
+              <div className="button-row">
+                <QuestionButton onClick={() => document.getElementById(ROW_NOTE_ID)?.focus()}>
+                  {copy.showNote}
+                </QuestionButton>
+              </div>
+            ) : null}
           </Panel>
         </div>
       ) : null}

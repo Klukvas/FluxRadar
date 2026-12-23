@@ -46,12 +46,12 @@ describe('focus after an action (H1)', () => {
     );
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     fireEvent.click(await screen.findByRole('button', { name: PRIORITY_BUTTON }));
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: PRIORITY_BUTTON }).getAttribute('aria-pressed'),
-      ).toBe('true'),
-    );
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: PRIORITY_BUTTON }));
+    await waitFor(() => {
+      const button = screen.getByRole('button', { name: PRIORITY_BUTTON });
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      // Focus moves in an effect after the render that shows the new state.
+      expect(document.activeElement).toBe(button);
+    });
   });
 
   it('moves focus to the next row when a question is turned off', async () => {
@@ -70,7 +70,7 @@ describe('focus after an action (H1)', () => {
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     fireEvent.click((await screen.findAllByRole('button', { name: /^Turn off:/ }))[0]!);
     await screen.findByText(en.disabledTitle(1));
-    expect(activeElementId()).toBe('question-q-2');
+    await waitFor(() => expect(activeElementId()).toBe('question-q-2'));
   });
 
   it('moves focus to the turned-off list when the last asked question is turned off', async () => {
@@ -84,7 +84,7 @@ describe('focus after an action (H1)', () => {
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     fireEvent.click(await screen.findByRole('button', { name: /^Turn off:/ }));
     await screen.findByText(en.disabledTitle(1));
-    expect(activeElementId()).toBe('questions-disabled-summary');
+    await waitFor(() => expect(activeElementId()).toBe('questions-disabled-summary'));
   });
 
   it('puts focus on the turn-off button of a question that is turned on again', async () => {
@@ -98,7 +98,7 @@ describe('focus after an action (H1)', () => {
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     fireEvent.click(await screen.findByRole('button', { name: /^Turn on:/ }));
     await screen.findByRole('button', { name: /^Turn off:/ });
-    expect(activeElementId()).toBe('question-q-1-toggle');
+    await waitFor(() => expect(activeElementId()).toBe('question-q-1-toggle'));
   });
 
   it('returns focus to Edit when the editor is cancelled, by button or by Escape', async () => {
@@ -171,7 +171,7 @@ describe('focus after an action (H1)', () => {
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     fireEvent.click(await screen.findByRole('button', { name: en.generate }));
     const outcome = await screen.findByText(en.generationAdded(4));
-    expect(document.activeElement).toBe(outcome);
+    await waitFor(() => expect(document.activeElement).toBe(outcome));
     expect(outcome.closest('[role="status"]')).not.toBeNull();
   });
 
@@ -182,7 +182,7 @@ describe('focus after an action (H1)', () => {
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     fireEvent.click(await screen.findByRole('button', { name: PRIORITY_BUTTON }));
     const alert = await screen.findByRole('alert');
-    expect(activeElementId()).toBe('question-q-1-priority');
+    await waitFor(() => expect(activeElementId()).toBe('question-q-1-priority'));
     fireEvent.click(within(alert).getByRole('button', { name: en.dismiss }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(activeElementId()).toBe('question-q-1-priority');

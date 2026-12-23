@@ -343,3 +343,74 @@ describe('a site that is not being asked does not say it is asked weekly (L9)', 
     expect(within(document.body).queryByText(en.introReadOnly)).toBeNull();
   });
 });
+
+describe('the add result can be reached from the add field (package-4 LOW)', () => {
+  const added = 'A brand new question?';
+
+  function addedSet() {
+    return response({
+      questions: [question(), question({ id: 'q-2', text: added, priorityRank: 2 })],
+    });
+  }
+
+  async function addOne(): Promise<void> {
+    fireEvent.click(await screen.findByRole('button', { name: en.toolsTitle }));
+    fireEvent.change(await screen.findByRole('textbox', { name: en.addLabel }), {
+      target: { value: added },
+    });
+    fireEvent.click(screen.getByRole('button', { name: en.addButton }));
+  }
+
+  it('offers a way from the add form to the note beside the new row, and focuses it', async () => {
+    stubApi((call) => envelope(call.method === 'POST' ? addedSet() : response()));
+    render(<QuestionsScreen language="en" siteId="ms-1" />);
+    await addOne();
+    const jump = await screen.findByRole('button', { name: en.showNote });
+    const note = document.getElementById('questions-row-note');
+    expect(note?.textContent).toBe(en.announceAdded);
+    expect(note?.getAttribute('tabindex')).toBe('-1');
+    expect(note?.previousElementSibling?.id).toBe('question-q-2');
+    fireEvent.click(jump);
+    expect(document.activeElement).toBe(note);
+  });
+
+  it('offers nothing when the result is not shown in the list', async () => {
+    stubApi(() => envelope(response()));
+    render(<QuestionsScreen language="en" siteId="ms-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: en.toolsTitle }));
+    expect(screen.queryByRole('button', { name: en.showNote })).toBeNull();
+  });
+
+  it.each(['uk', 'ru'] as const)('has the words in %s', (language) => {
+    expect(questionsCopy[language].showNote).not.toBe('');
+    expect(questionsCopy[language].showNote).not.toBe(en.showNote);
+  });
+});
+
+describe('the title bar does not repeat the page heading (package-4 LOW)', () => {
+  it.each(['en', 'uk', 'ru'] as const)('says the area in the title bar in %s', async (language) => {
+    const copy = questionsCopy[language];
+    stubApi(() => envelope(response()));
+    const { container } = render(<QuestionsScreen language={language} siteId="ms-1" />);
+    await screen.findByRole('heading', { level: 2, name: copy.pageTitle });
+    expect(container.querySelector('.window__titlebar')?.textContent).toBe(copy.windowTitle);
+    expect(copy.windowTitle).not.toBe(copy.pageTitle);
+    expect(copy.pageTitle).not.toContain(copy.windowTitle);
+  });
+});
+
+describe('disabled buttons stay readable (package-4 LOW)', () => {
+  it('darkens the disabled label on every button in the monitoring window (add-site form included)', () => {
+    const questionsCss = readFileSync(
+      resolve(process.cwd(), 'src/styles/monitoring-questions.css'),
+      'utf8',
+    );
+    const baseCss = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-base.css'), 'utf8');
+    expect(questionsCss).toMatch(
+      /\.questions-screen \.button:disabled\s*\{[^}]*color: var\(--plat-600\)/,
+    );
+    expect(baseCss).toMatch(
+      /\.monitoring-window \.button:disabled\s*\{[^}]*color: var\(--plat-600\)/,
+    );
+  });
+});

@@ -4,6 +4,7 @@ import type { Language } from '../i18n';
 import type { GenerationNotice, NicheKey, QuestionSource } from './questions-api';
 
 export interface QuestionsCopy {
+  /** The title bar: the area ("Monitoring"), so it does not repeat the page heading. */
   readonly windowTitle: string;
   readonly intro: string;
   /** The intro for a site that is paused or has no access: nothing is asked weekly. */
@@ -53,6 +54,8 @@ export interface QuestionsCopy {
   readonly announcePriorityOn: string;
   readonly announcePriorityOff: string;
   readonly announceAdded: string;
+  /** Moves keyboard focus to the result shown beside a row, which can be far below the form. */
+  readonly showNote: string;
   readonly sourceNames: Readonly<Record<QuestionSource, string>>;
   readonly pausedChip: string;
   readonly priority: string;
@@ -78,7 +81,7 @@ export interface QuestionsCopy {
 }
 
 const EN: QuestionsCopy = {
-  windowTitle: 'Questions',
+  windowTitle: 'Monitoring',
   intro:
     'The questions FluxRadar asks the AI assistants about this site every week. They stay the same from week to week, so a trend means something. Editing a question turns the old one off and adds a new one; the old results are kept.',
   introReadOnly:
@@ -135,6 +138,7 @@ const EN: QuestionsCopy = {
   announcePriorityOn: 'Marked as priority.',
   announcePriorityOff: 'Priority removed.',
   announceAdded: 'Question added.',
+  showNote: 'Show the result in the list',
   sourceNames: { generated: 'Generated', template: 'Template', custom: 'Your own' },
   pausedChip: 'Paused by your plan',
   priority: 'Priority',
@@ -192,7 +196,7 @@ const EN: QuestionsCopy = {
 };
 
 const UK: QuestionsCopy = {
-  windowTitle: 'Запитання',
+  windowTitle: 'Моніторинг',
   intro:
     'Запитання, які FluxRadar щотижня ставить AI-асистентам про цей сайт. Вони не змінюються від тижня до тижня, тому тренд щось означає. Редагування вимикає старе запитання й додає нове; попередні результати зберігаються.',
   introReadOnly:
@@ -249,6 +253,7 @@ const UK: QuestionsCopy = {
   announcePriorityOn: 'Позначено пріоритетним.',
   announcePriorityOff: 'Пріоритет знято.',
   announceAdded: 'Запитання додано.',
+  showNote: 'Показати результат у списку',
   sourceNames: { generated: 'Згенероване', template: 'Із шаблону', custom: 'Ваше' },
   pausedChip: 'Призупинено тарифом',
   priority: 'Пріоритет',
@@ -306,7 +311,7 @@ const UK: QuestionsCopy = {
 };
 
 const RU: QuestionsCopy = {
-  windowTitle: 'Вопросы',
+  windowTitle: 'Мониторинг',
   intro:
     'Вопросы, которые FluxRadar каждую неделю задаёт AI-ассистентам об этом сайте. Они не меняются от недели к неделе, поэтому тренд что-то значит. Редактирование выключает старый вопрос и добавляет новый; прежние результаты сохраняются.',
   introReadOnly:
@@ -362,6 +367,7 @@ const RU: QuestionsCopy = {
   announcePriorityOn: 'Отмечен как приоритетный.',
   announcePriorityOff: 'Приоритет снят.',
   announceAdded: 'Вопрос добавлен.',
+  showNote: 'Показать результат в списке',
   sourceNames: { generated: 'Сгенерирован', template: 'Из шаблона', custom: 'Ваш' },
   pausedChip: 'Приостановлен тарифом',
   priority: 'Приоритет',

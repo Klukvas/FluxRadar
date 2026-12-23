@@ -28,14 +28,42 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    /* The shared rule draws its underline as a bottom border, which this taller
+       box would leave 20px under the text: draw it on the text instead. */
+    border-bottom: 0;
+    text-decoration: underline dotted;
+    text-underline-offset: 4px;
+  }
+  .desktop__account-link--monitoring:hover,
+  .desktop__account-link--monitoring.is-active {
+    text-decoration-style: solid;
   }
 }
 .monitoring-list-title {
   margin: var(--sp-3) 0 0;
   font-size: inherit;
 }
+.monitoring-title {
+  margin: 0 0 var(--sp-2);
+  font-size: 15px;
+}
+.monitoring-load-error {
+  margin: var(--sp-3) 0;
+}
+.monitoring-load-error__body {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+/* Disabled buttons keep a readable label (the shared grey on the button face is
+   about 2.5:1); they still read as off by their flat, unpressed look. */
+.monitoring-window .button:disabled {
+  color: var(--plat-600);
+}
 .monitoring-site:focus,
 .monitoring-list-title:focus,
+.monitoring-title:focus,
+.monitoring-load-error:focus,
 #monitoring-intro:focus {
   outline: 2px solid var(--selection);
   outline-offset: 2px;
@@ -70,11 +98,18 @@
   gap: var(--sp-2);
 }
 @media (min-width: 480px) {
+  /* A grid, not a wrapping row: a long name wraps inside its own column and the
+     chip stays at the top right, instead of dropping under the name once the
+     two no longer fit side by side. */
   .monitoring-site__head {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--sp-2) var(--sp-3);
+  }
+  .monitoring-site__head > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
 .monitoring-site__domain {

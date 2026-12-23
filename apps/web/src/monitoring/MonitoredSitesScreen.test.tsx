@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +11,7 @@ import { sitesCopy } from './sites-copy';
 
 const shop = { id: 'p-shop', name: 'Shop', domain: 'https://shop.example' } as SiteProfile;
 const blog = { id: 'p-blog', name: 'Blog', domain: 'https://blog.example' } as SiteProfile;
+const HOST = 'shop.example';
 const polish = { id: 'p-pl', name: 'Sklep', domain: 'https://sklep.example.pl' } as SiteProfile;
 
 function monitored(overrides: Partial<MonitoredSiteView> = {}): MonitoredSiteView {
@@ -176,15 +180,15 @@ describe('the monitored sites screen', () => {
   it('pauses a site, and asks before stopping one', async () => {
     const calls = stubApi(() => envelope(response()));
     render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
-    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.pause }));
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.pauseFor(HOST) }));
     await waitFor(() =>
       expect(calls.some((call) => call.path === '/monitoring/sites/ms-1/pause')).toBe(true),
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.remove }));
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.removeFor(HOST) }));
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
     fireEvent.click(
-      within(screen.getByRole('group')).getByRole('button', { name: sitesCopy.en.remove }),
+      within(screen.getByRole('group')).getByRole('button', { name: sitesCopy.en.removeFor(HOST) }),
     );
     await waitFor(() =>
       expect(
@@ -198,7 +202,7 @@ describe('the monitored sites screen', () => {
       envelope(response({ sites: [monitored({ status: 'paused', pausedReason: 'user' })] })),
     );
     render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
-    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.resume }));
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.resumeFor(HOST) }));
     await waitFor(() =>
       expect(
         calls.some(
@@ -212,8 +216,8 @@ describe('the monitored sites screen', () => {
   it('does not offer Resume on a site that is already monitored', async () => {
     stubApi(() => envelope(response()));
     render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
-    await screen.findByRole('button', { name: sitesCopy.en.pause });
-    expect(screen.queryByRole('button', { name: sitesCopy.en.resume })).toBeNull();
+    await screen.findByRole('button', { name: sitesCopy.en.pauseFor(HOST) });
+    expect(screen.queryByRole('button', { name: sitesCopy.en.resumeFor(HOST) })).toBeNull();
   });
 
   it('holds back activation and Resume during the grace period, and says why', async () => {
@@ -226,7 +230,7 @@ describe('the monitored sites screen', () => {
       ),
     );
     render(<MonitoredSitesScreen language="en" profiles={[shop, blog]} />);
-    const resume = await screen.findByRole('button', { name: sitesCopy.en.resume });
+    const resume = await screen.findByRole('button', { name: sitesCopy.en.resumeFor(HOST) });
     expect((resume as HTMLButtonElement).disabled).toBe(true);
     expect(
       (screen.getByRole('button', { name: sitesCopy.en.activate }) as HTMLButtonElement).disabled,
@@ -314,7 +318,9 @@ describe('the monitored sites screen', () => {
           : envelope(response({ sites: [monitored()] })),
       );
       render(<MonitoredSitesScreen language={language} profiles={[shop]} />);
-      fireEvent.click(await screen.findByRole('button', { name: sitesCopy[language].pause }));
+      fireEvent.click(
+        await screen.findByRole('button', { name: sitesCopy[language].pauseFor(HOST) }),
+      );
       expect(await screen.findByText(sitesCopy[language].tooManyChanges)).toBeTruthy();
       expect(screen.queryByText(sitesCopy[language].genericError)).toBeNull();
     },
@@ -383,7 +389,9 @@ describe('errors, focus and read-only states', () => {
             : envelope(response({ sites: [monitored()] })),
         );
         screenFor(language);
-        fireEvent.click(await screen.findByRole('button', { name: sitesCopy[language].pause }));
+        fireEvent.click(
+          await screen.findByRole('button', { name: sitesCopy[language].pauseFor(HOST) }),
+        );
         const alert = await screen.findByRole('alert');
         expect(alert.textContent).toContain(sitesCopy[language].errors.SITE_LIMIT_REACHED);
         // The alert's close button is localised, and it takes focus.
@@ -404,14 +412,14 @@ describe('errors, focus and read-only states', () => {
   it('moves focus into the stop question and back to its trigger when it is dismissed', async () => {
     stubApi(() => envelope(response()));
     screenFor();
-    const trigger = await screen.findByRole('button', { name: sitesCopy.en.remove });
+    const trigger = await screen.findByRole('button', { name: sitesCopy.en.removeFor(HOST) });
     fireEvent.click(trigger);
     const group = screen.getByRole('group');
-    const keep = within(group).getByRole('button', { name: sitesCopy.en.keepIt });
+    const keep = within(group).getByRole('button', { name: sitesCopy.en.keepFor(HOST) });
     await waitFor(() => expect(document.activeElement).toBe(keep));
 
     fireEvent.click(keep);
-    const restored = await screen.findByRole('button', { name: sitesCopy.en.remove });
+    const restored = await screen.findByRole('button', { name: sitesCopy.en.removeFor(HOST) });
     await waitFor(() => expect(document.activeElement).toBe(restored));
   });
 
@@ -426,12 +434,14 @@ describe('errors, focus and read-only states', () => {
       );
     });
     screenFor();
-    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.pause }));
-    const row = (await screen.findByRole('button', { name: sitesCopy.en.resume })).closest('li');
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.pauseFor(HOST) }));
+    const row = (await screen.findByRole('button', { name: sitesCopy.en.resumeFor(HOST) })).closest(
+      'li',
+    );
     await waitFor(() => expect(document.activeElement).toBe(row));
 
-    fireEvent.click(screen.getByRole('button', { name: sitesCopy.en.resume }));
-    await screen.findByRole('button', { name: sitesCopy.en.pause });
+    fireEvent.click(screen.getByRole('button', { name: sitesCopy.en.resumeFor(HOST) }));
+    await screen.findByRole('button', { name: sitesCopy.en.pauseFor(HOST) });
     await waitFor(() => expect(document.activeElement?.tagName).toBe('LI'));
   });
 
@@ -448,10 +458,10 @@ describe('errors, focus and read-only states', () => {
       );
     });
     screenFor();
-    const [first] = await screen.findAllByRole('button', { name: sitesCopy.en.remove });
+    const [first] = await screen.findAllByRole('button', { name: sitesCopy.en.removeFor(HOST) });
     fireEvent.click(first!);
     fireEvent.click(
-      within(screen.getByRole('group')).getByRole('button', { name: sitesCopy.en.remove }),
+      within(screen.getByRole('group')).getByRole('button', { name: sitesCopy.en.removeFor(HOST) }),
     );
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
     await waitFor(() =>
@@ -493,10 +503,261 @@ describe('errors, focus and read-only states', () => {
     );
     screenFor();
     expect(await screen.findAllByRole('listitem')).toHaveLength(2);
-    for (const name of [sitesCopy.en.pause, sitesCopy.en.resume, sitesCopy.en.remove]) {
+    for (const name of [
+      sitesCopy.en.pauseFor(HOST),
+      sitesCopy.en.resumeFor(HOST),
+      sitesCopy.en.removeFor(HOST),
+    ]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.getByRole('link', { name: sitesCopy.en.openSubscription })).toBeTruthy();
+  });
+});
+
+describe('the paused state tells the truth (D-C49)', () => {
+  const noAccess = (reason: 'canceled' | 'unpaid' | 'no-subscription') =>
+    response({
+      access: { state: 'none', reason, accessEndsAt: null },
+      limits: null,
+      sites: [monitored()],
+    });
+
+  it.each([
+    ['en', 'canceled'],
+    ['uk', 'unpaid'],
+    ['ru', 'no-subscription'],
+  ] as const)(
+    'shows a switched-on site as Paused with the reason when access is none (%s)',
+    async (language, reason) => {
+      stubApi(() => envelope(noAccess(reason)));
+      render(<MonitoredSitesScreen language={language} profiles={[shop]} />);
+      const copy = sitesCopy[language];
+      const row = (await screen.findAllByRole('listitem'))[0]!;
+      expect(within(row).getByText(copy.statusPaused)).toBeTruthy();
+      expect(within(row).queryByText(copy.statusActive)).toBeNull();
+      expect(row.textContent).toContain(copy.pausedNoAccess[reason]);
+      expect(row.getAttribute('data-status')).toBe('paused');
+    },
+  );
+
+  it('shows a site that was paused as Paused whatever the subscription says', async () => {
+    stubApi(() =>
+      envelope(response({ sites: [monitored({ status: 'paused', pausedReason: 'user' })] })),
+    );
+    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    const row = (await screen.findAllByRole('listitem'))[0]!;
+    expect(within(row).getByText(sitesCopy.en.statusPaused)).toBeTruthy();
+    expect(row.textContent).toContain(sitesCopy.en.pausedBy.user);
+  });
+
+  it('keeps saying Monitored during the grace period, when the weekly checks go on', async () => {
+    stubApi(() =>
+      envelope(
+        response({
+          access: { state: 'grace', reason: null, accessEndsAt: '2027-02-04T00:00:00.000Z' },
+        }),
+      ),
+    );
+    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    const row = (await screen.findAllByRole('listitem'))[0]!;
+    expect(within(row).getByText(sitesCopy.en.statusActive)).toBeTruthy();
+    expect(row.getAttribute('data-status')).toBe('active');
+  });
+});
+
+describe('row controls and links (D-C26, row link)', () => {
+  const twoSites = () =>
+    response({
+      sites: [
+        monitored(),
+        monitored({ id: 'ms-2', siteProfileId: blog.id, name: 'Blog', domain: blog.domain }),
+      ],
+    });
+
+  it('names every row button after the site it acts on', async () => {
+    stubApi(() => envelope(twoSites()));
+    render(<MonitoredSitesScreen language="en" profiles={[shop, blog]} />);
+    await screen.findAllByRole('listitem');
+    for (const host of ['shop.example', 'blog.example']) {
+      expect(screen.getByRole('button', { name: sitesCopy.en.pauseFor(host) })).toBeTruthy();
+      expect(screen.getByRole('button', { name: sitesCopy.en.removeFor(host) })).toBeTruthy();
+    }
+    // The visible words stay inside the names, so voice control still works.
+    expect(sitesCopy.en.pauseFor('x.example')).toContain(sitesCopy.en.pause);
+    expect(sitesCopy.uk.resumeFor('x.example')).toContain(sitesCopy.uk.resume);
+    expect(sitesCopy.ru.keepFor('x.example')).toContain(sitesCopy.ru.keepIt);
+  });
+
+  it('names the resume button and the stop question after the site too', async () => {
+    stubApi(() =>
+      envelope(response({ sites: [monitored({ status: 'paused', pausedReason: 'user' })] })),
+    );
+    render(<MonitoredSitesScreen language="uk" profiles={[shop]} />);
+    expect(await screen.findByRole('button', { name: sitesCopy.uk.resumeFor(HOST) })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: sitesCopy.uk.removeFor(HOST) }));
+    const group = screen.getByRole('group', { name: sitesCopy.uk.removeFor(HOST) });
+    expect(within(group).getByRole('button', { name: sitesCopy.uk.keepFor(HOST) })).toBeTruthy();
+  });
+
+  it('links each row to its own results page, with the domain in the name', async () => {
+    stubApi(() => envelope(twoSites()));
+    render(<MonitoredSitesScreen language="en" profiles={[shop, blog]} />);
+    const link = await screen.findByRole('link', {
+      name: sitesCopy.en.dashboardLinkFor('blog.example'),
+    });
+    expect(link.getAttribute('href')).toBe('/monitoring/sites/ms-2');
+    expect(
+      screen.getByRole('link', { name: sitesCopy.en.dashboardLinkFor(HOST) }).getAttribute('href'),
+    ).toBe('/monitoring/sites/ms-1');
+  });
+
+  it('keeps the results link on a read-only row, and follows it without a reload', async () => {
+    stubApi(() => envelope(noAccessList()));
+    const onPopState = vi.fn();
+    window.addEventListener('popstate', onPopState);
+    try {
+      render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+      fireEvent.click(
+        await screen.findByRole('link', { name: sitesCopy.en.dashboardLinkFor(HOST) }),
+      );
+      expect(window.location.pathname).toBe('/monitoring/sites/ms-1');
+      expect(onPopState).toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('popstate', onPopState);
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  function noAccessList(): MonitoringSitesResponse {
+    return response({
+      access: { state: 'none', reason: 'canceled', accessEndsAt: null },
+      limits: null,
+    });
+  }
+});
+
+describe('the screen heading and where focus goes (D-C26, package-4 LOWs)', () => {
+  it('has a focusable page heading that is not the title bar, and it is where a screen change lands', async () => {
+    stubApi(() => envelope(response()));
+    const { container } = render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    const heading = await screen.findByRole('heading', { level: 2, name: sitesCopy.en.pageTitle });
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(sitesCopy.en.windowTitle).not.toBe(sitesCopy.en.pageTitle);
+    expect(container.querySelector('.window__titlebar')?.textContent).toBe(
+      sitesCopy.en.windowTitle,
+    );
+    // MonitoringLink focuses the first tabindex="-1" element of the new screen.
+    expect(container.querySelector('[tabindex="-1"]')).toBe(heading);
+  });
+
+  it.each(['en', 'uk', 'ru'] as const)(
+    'returns focus to the row after the error dialog is closed (%s)',
+    async (language) => {
+      stubApi((call) =>
+        call.method === 'POST' ? refusal(409, 'SITE_LIMIT_REACHED') : envelope(response()),
+      );
+      render(<MonitoredSitesScreen language={language} profiles={[shop]} />);
+      fireEvent.click(
+        await screen.findByRole('button', { name: sitesCopy[language].pauseFor(HOST) }),
+      );
+      const alert = await screen.findByRole('alert');
+      const close = within(alert).getByRole('button');
+      await waitFor(() => expect(document.activeElement).toBe(close));
+      fireEvent.click(close);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(document.activeElement).toBe(screen.getAllByRole('listitem')[0]);
+    },
+  );
+
+  it('returns focus to the row after a refused stop, and to the list heading after a refused add', async () => {
+    stubApi((call) =>
+      call.method === 'DELETE' || call.method === 'POST'
+        ? refusal(409, 'SITE_LIMIT_REACHED')
+        : envelope(response()),
+    );
+    render(<MonitoredSitesScreen language="en" profiles={[shop, blog]} />);
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.removeFor(HOST) }));
+    fireEvent.click(
+      within(screen.getByRole('group')).getByRole('button', { name: sitesCopy.en.removeFor(HOST) }),
+    );
+    fireEvent.click(within(await screen.findByRole('alert')).getByRole('button'));
+    expect(document.activeElement).toBe(screen.getAllByRole('listitem')[0]);
+
+    fireEvent.click(screen.getByRole('button', { name: sitesCopy.en.keepFor(HOST) }));
+    fireEvent.click(screen.getByRole('button', { name: sitesCopy.en.activate }));
+    fireEvent.click(within(await screen.findByRole('alert')).getByRole('button'));
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: sitesCopy.en.listTitle }),
+    );
+  });
+
+  it('falls back to the intro when there is no list to return to', async () => {
+    stubApi((call) =>
+      call.method === 'POST'
+        ? refusal(409, 'SITE_LIMIT_REACHED')
+        : envelope(response({ sites: [] })),
+    );
+    render(<MonitoredSitesScreen language="en" profiles={[blog]} />);
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.activate }));
+    fireEvent.click(within(await screen.findByRole('alert')).getByRole('button'));
+    expect(document.activeElement?.id).toBe('monitoring-intro');
+  });
+
+  it('moves focus to the list after a retry that works', async () => {
+    let attempts = 0;
+    stubApi(() => {
+      attempts += 1;
+      return attempts === 1 ? refusal(500, 'INTERNAL') : envelope(response());
+    });
+    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.retry }));
+    const heading = await screen.findByRole('heading', { name: sitesCopy.en.listTitle });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
+  it('moves focus to the alert after a retry that fails again, and treats it as an error', async () => {
+    stubApi(() => refusal(500, 'INTERNAL'));
+    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.retry }));
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => expect(document.activeElement).toBe(alert));
+    expect(alert.classList.contains('alert')).toBe(true);
+    expect(alert.getAttribute('tabindex')).toBe('-1');
+    expect(within(alert).getByText(sitesCopy.en.loadFailed)).toBeTruthy();
+  });
+
+  it('does not take focus from a customer who has moved on when the first load fails', async () => {
+    stubApi(() => refusal(500, 'INTERNAL'));
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    try {
+      render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+      outside.focus();
+      await screen.findByRole('alert');
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
+  });
+});
+
+describe('the shared monitoring styles (D-C26 low items)', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-base.css'), 'utf8');
+
+  it('draws the touch nav underline on the text, not as a border under the tall box', () => {
+    const touch = /@media \(pointer: coarse\) \{([\s\S]*?)\n\}/.exec(css);
+    expect(touch).not.toBeNull();
+    expect(touch![1]).toMatch(/\.desktop__account-link--monitoring \{[^}]*border-bottom: 0;/);
+    expect(touch![1]).toMatch(/text-decoration: underline dotted;/);
+    expect(touch![1]).toMatch(/\.is-active[^{]*\{[^}]*text-decoration-style: solid;/);
+  });
+
+  it('keeps the status chip in its own column from 480px, so a long name cannot move it', () => {
+    const wide = /@media \(min-width: 480px\) \{([\s\S]*?)\n\}/.exec(css);
+    expect(wide).not.toBeNull();
+    expect(wide![1]).toMatch(/display: grid;/);
+    expect(wide![1]).toMatch(/grid-template-columns: minmax\(0, 1fr\) auto;/);
+    expect(wide![1]).not.toMatch(/flex-wrap: wrap/);
   });
 });
 
