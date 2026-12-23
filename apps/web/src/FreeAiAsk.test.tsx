@@ -174,7 +174,9 @@ describe('the AI question on a running Free check', () => {
 
     view.rerender(<FreeAiAsk scan={FINISHED} settled language="en" onHeldChange={onHeldChange} />);
     expect(await screen.findByText(t.ask.requested)).toBeInTheDocument();
-    expect(onHeldChange).toHaveBeenLastCalledWith(false);
+    // The release is reported from an effect, which React flushes after the
+    // status text is already on screen.
+    await waitFor(() => expect(onHeldChange).toHaveBeenLastCalledWith(false));
   });
 
   it('lets go of the screen when the card goes away while a yes is held', () => {
