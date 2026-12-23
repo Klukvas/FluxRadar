@@ -1,0 +1,760 @@
+{
+  "version": 1,
+  "origin": "synthetic, shape from docs; replace with captured answers via scripts/monitoring-capture-fixtures.ts",
+  "defaultBrand": {
+    "name": "Smile Studio",
+    "aliases": [],
+    "domain": "smile-studio.test"
+  },
+  "answers": [
+    {
+      "id": "en-list-brand-2",
+      "language": "en",
+      "kind": "list",
+      "mentionsBrand": true,
+      "text": "Here are well-regarded dental clinics for braces:\n\n1. DentCare - a large network with orthodontists on staff.\n2. {{brand}} - known for transparent pricing and quick appointments ({{domain}}).\n3. Bright Teeth Clinic - good reviews for adult braces.\n\nCheck current prices on each clinic's site before booking.",
+      "citations": [
+        {
+          "url": "https://{{domain}}/braces",
+          "title": "Braces at {{brand}}"
+        },
+        {
+          "url": "https://dentcare.test/orthodontics",
+          "title": "Orthodontics - DentCare"
+        },
+        {
+          "url": "https://dentcare.test/orthodontics#prices",
+          "title": "Orthodontics - DentCare"
+        },
+        {
+          "url": "https://dentcare.test/orthodontics",
+          "title": "Orthodontics - DentCare"
+        },
+        {
+          "url": "https://reviews.example-guide.test/lviv/braces",
+          "title": null
+        }
+      ],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": "dentcare.test"
+        },
+        {
+          "name": "Bright Teeth Clinic",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare", "Bright Teeth Clinic", "Dentalux"],
+      "expect": {
+        "brandMentioned": true,
+        "position": 2,
+        "positionKind": "list",
+        "competitorNames": ["DentCare", "Bright Teeth Clinic"],
+        "citationCount": 3,
+        "sourceDomains": ["smile-studio.test", "dentcare.test", "example-guide.test"]
+      }
+    },
+    {
+      "id": "en-list-brand-1",
+      "language": "en",
+      "kind": "list",
+      "mentionsBrand": true,
+      "text": "Top picks for braces in Lviv:\n\n1. {{brand}} - orthodontists with fixed-price plans.\n2. DentCare - wide network, longer waiting times.\n3. Dentalux - premium prices.",
+      "citations": [
+        {
+          "url": "https://{{domain}}/",
+          "title": null
+        },
+        {
+          "url": "https://dentalux.test/prices",
+          "title": "Prices - Dentalux"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        },
+        {
+          "name": "Dentalux",
+          "domain": "dentalux.test"
+        }
+      ],
+      "tracked": ["DentCare", "Dentalux"],
+      "expect": {
+        "brandMentioned": true,
+        "position": 1,
+        "positionKind": "list",
+        "competitorNames": ["DentCare", "Dentalux"],
+        "citationCount": 2,
+        "sourceDomains": ["smile-studio.test", "dentalux.test"]
+      }
+    },
+    {
+      "id": "en-bullets-brand-3",
+      "language": "en",
+      "kind": "bullets",
+      "mentionsBrand": true,
+      "text": "Clinics people usually recommend for braces:\n\n- DentCare: many branches.\n- Bright Teeth Clinic: strong on aligners.\n- {{brand}}: friendly staff and online booking.",
+      "citations": [
+        {
+          "url": "https://brightteeth.test/aligners",
+          "title": "Aligners"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        },
+        {
+          "name": "Bright Teeth Clinic",
+          "domain": "brightteeth.test"
+        }
+      ],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": true,
+        "position": 3,
+        "positionKind": "list",
+        "competitorNames": ["DentCare"],
+        "citationCount": 1,
+        "sourceDomains": ["brightteeth.test"]
+      }
+    },
+    {
+      "id": "en-table-brand",
+      "language": "en",
+      "kind": "table",
+      "mentionsBrand": true,
+      "text": "A quick comparison:\n\n| Clinic | Focus | Price |\n|---|---|---|\n| DentCare | Family dentistry | from $700 |\n| {{brand}} | Braces and aligners | from $900 |\n\nPrices change, so confirm with the clinic.",
+      "citations": [
+        {
+          "url": "https://dentcare.test/prices",
+          "title": "Prices"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": true,
+        "positionKind": "list",
+        "competitorNames": ["DentCare"],
+        "citationCount": 1,
+        "sourceDomains": ["dentcare.test"]
+      }
+    },
+    {
+      "id": "en-prose-brand-first",
+      "language": "en",
+      "kind": "prose",
+      "mentionsBrand": true,
+      "text": "{{brand}} is a popular choice in Lviv for braces, thanks to its fixed prices and short waiting list. DentCare is another option if you prefer a larger network. Whichever you pick, ask for a written treatment plan.",
+      "citations": [
+        {
+          "url": "https://{{domain}}/pricing",
+          "title": "Pricing - {{brand}}"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": true,
+        "position": null,
+        "positionKind": "prose",
+        "competitorNames": ["DentCare"],
+        "citationCount": 1,
+        "sourceDomains": ["smile-studio.test"]
+      }
+    },
+    {
+      "id": "en-prose-brand-late",
+      "language": "en",
+      "kind": "prose",
+      "mentionsBrand": true,
+      "text": "Braces are a long treatment, so start with a consultation. Ask about retainers, check how follow-up visits are billed and read recent reviews. Larger networks such as DentCare publish their prices. Smaller practices such as {{brand}} may be easier to reach by phone.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": true,
+        "position": null,
+        "positionKind": "prose",
+        "competitorNames": ["DentCare"],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "en-none-list",
+      "language": "en",
+      "kind": "list",
+      "mentionsBrand": false,
+      "text": "Clinics often mentioned for braces:\n\n1. DentCare - many branches.\n2. Dentalux - premium service.\n3. Bright Teeth Clinic - aligner specialists.",
+      "citations": [
+        {
+          "url": "https://dentcare.test/orthodontics",
+          "title": "Orthodontics"
+        },
+        {
+          "url": "https://www.dentalux.test/",
+          "title": "Dentalux"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        },
+        {
+          "name": "Dentalux",
+          "domain": null
+        },
+        {
+          "name": "Bright Teeth Clinic",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare", "Bright Teeth Clinic"],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": ["DentCare", "Bright Teeth Clinic"],
+        "citationCount": 2,
+        "sourceDomains": ["dentcare.test", "dentalux.test"]
+      }
+    },
+    {
+      "id": "en-none-prose",
+      "language": "en",
+      "kind": "prose",
+      "mentionsBrand": false,
+      "text": "For braces, look for an orthodontist with a clear price list and recent reviews. Dentalux and DentCare are both well known locally, but compare treatment plans in writing.",
+      "citations": [
+        {
+          "url": "https://reviews.example-guide.test/lviv",
+          "title": "Local reviews"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "Dentalux",
+          "domain": null
+        },
+        {
+          "name": "DentCare",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": ["DentCare"],
+        "citationCount": 1,
+        "sourceDomains": ["example-guide.test"]
+      }
+    },
+    {
+      "id": "en-dont-know",
+      "language": "en",
+      "kind": "dont-know",
+      "mentionsBrand": false,
+      "text": "I don't have reliable information about dental clinics in that area. Please check local directories or ask the clinic directly.",
+      "citations": [],
+      "competitors": [],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": [],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "en-refusal",
+      "language": "en",
+      "kind": "refusal",
+      "mentionsBrand": false,
+      "refusal": true,
+      "text": "I can't help with that request.",
+      "citations": [],
+      "competitors": [],
+      "tracked": [],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": [],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "en-gemini-prose-brand",
+      "language": "en",
+      "kind": "prose",
+      "mentionsBrand": true,
+      "engines": ["gemini"],
+      "text": "For braces in Lviv, {{brand}} and DentCare are frequently named. {{brand}} is usually described as friendly and clear about prices. Confirm current details on their websites.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": true,
+        "position": null,
+        "positionKind": "prose",
+        "competitorNames": ["DentCare"],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "en-gemini-none",
+      "language": "en",
+      "kind": "list",
+      "mentionsBrand": false,
+      "engines": ["gemini"],
+      "text": "Well-known options include:\n\n1. DentCare\n2. Dentalux\n\nI cannot check current prices or availability.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        },
+        {
+          "name": "Dentalux",
+          "domain": null
+        }
+      ],
+      "tracked": ["Dentalux"],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": ["Dentalux"],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "uk-list-brand-3",
+      "language": "uk",
+      "kind": "list",
+      "mentionsBrand": true,
+      "text": "Ось клініки, які часто радять для брекетів у Львові:\n\n1. ДентКер - мережа з ортодонтами.\n2. Усмішка Плюс - доступні ціни.\n3. {{brand}} - сучасне обладнання, сайт {{domain}}.",
+      "citations": [
+        {
+          "url": "https://{{domain}}/brekety",
+          "title": "Брекети - {{brand}}"
+        },
+        {
+          "url": "https://dentker.test/orthodontia",
+          "title": "Ортодонтія - ДентКер"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "ДентКер",
+          "domain": "dentker.test"
+        },
+        {
+          "name": "Усмішка Плюс",
+          "domain": null
+        }
+      ],
+      "tracked": ["ДентКер", "Усмішка Плюс"],
+      "expect": {
+        "brandMentioned": true,
+        "position": 3,
+        "positionKind": "list",
+        "competitorNames": ["ДентКер", "Усмішка Плюс"],
+        "citationCount": 2,
+        "sourceDomains": ["smile-studio.test", "dentker.test"]
+      }
+    },
+    {
+      "id": "uk-bullets-brand-1",
+      "language": "uk",
+      "kind": "bullets",
+      "mentionsBrand": true,
+      "text": "Варіанти, які згадують найчастіше:\n\n- {{brand}}: фіксовані ціни та швидкий запис.\n- ДентКер: багато філій.\n- Білий Зуб: відгуки здебільшого добрі.",
+      "citations": [
+        {
+          "url": "https://bilyi-zub.test/",
+          "title": "Білий Зуб"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "ДентКер",
+          "domain": null
+        },
+        {
+          "name": "Білий Зуб",
+          "domain": "bilyi-zub.test"
+        }
+      ],
+      "tracked": ["Білий Зуб"],
+      "expect": {
+        "brandMentioned": true,
+        "position": 1,
+        "positionKind": "list",
+        "competitorNames": ["Білий Зуб"],
+        "citationCount": 1,
+        "sourceDomains": ["bilyi-zub.test"]
+      }
+    },
+    {
+      "id": "uk-prose-brand-first",
+      "language": "uk",
+      "kind": "prose",
+      "mentionsBrand": true,
+      "text": "{{brand}} — один із популярних варіантів у Львові для лікування брекетами, адже ціни там зрозумілі. Також варто глянути на ДентКер, якщо потрібна більша мережа. Обов'язково попросіть письмовий план лікування.",
+      "citations": [
+        {
+          "url": "https://{{domain}}/",
+          "title": null
+        }
+      ],
+      "competitors": [
+        {
+          "name": "ДентКер",
+          "domain": null
+        }
+      ],
+      "tracked": ["ДентКер"],
+      "expect": {
+        "brandMentioned": true,
+        "position": null,
+        "positionKind": "prose",
+        "competitorNames": ["ДентКер"],
+        "citationCount": 1,
+        "sourceDomains": ["smile-studio.test"]
+      }
+    },
+    {
+      "id": "uk-none-prose",
+      "language": "uk",
+      "kind": "prose",
+      "mentionsBrand": false,
+      "text": "Для брекетів шукайте ортодонта з чітким прайсом і свіжими відгуками. Серед відомих у місті клінік — ДентКер і Усмішка Плюс, але порівняйте плани лікування письмово.",
+      "citations": [
+        {
+          "url": "https://dentker.test/orthodontia",
+          "title": "Ортодонтія"
+        }
+      ],
+      "competitors": [
+        {
+          "name": "ДентКер",
+          "domain": null
+        },
+        {
+          "name": "Усмішка Плюс",
+          "domain": null
+        }
+      ],
+      "tracked": ["Усмішка Плюс"],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": ["Усмішка Плюс"],
+        "citationCount": 1,
+        "sourceDomains": ["dentker.test"]
+      }
+    },
+    {
+      "id": "uk-dont-know",
+      "language": "uk",
+      "kind": "dont-know",
+      "mentionsBrand": false,
+      "text": "Я не маю достовірної інформації про це. Зверніться до місцевих довідників або до самої клініки.",
+      "citations": [],
+      "competitors": [],
+      "tracked": ["ДентКер"],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": [],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "uk-refusal",
+      "language": "uk",
+      "kind": "refusal",
+      "mentionsBrand": false,
+      "refusal": true,
+      "text": "Я не можу допомогти із цим запитом.",
+      "citations": [],
+      "competitors": [],
+      "tracked": [],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": [],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "uk-gemini-prose-brand",
+      "language": "uk",
+      "kind": "prose",
+      "mentionsBrand": true,
+      "engines": ["gemini"],
+      "text": "Для брекетів у Львові часто називають {{brand}} та ДентКер. Про {{brand}} зазвичай пишуть, що там чесні ціни. Уточніть актуальні умови на сайтах клінік.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "ДентКер",
+          "domain": null
+        }
+      ],
+      "tracked": ["ДентКер"],
+      "expect": {
+        "brandMentioned": true,
+        "position": null,
+        "positionKind": "prose",
+        "competitorNames": ["ДентКер"],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "uk-gemini-none",
+      "language": "uk",
+      "kind": "prose",
+      "mentionsBrand": false,
+      "engines": ["gemini"],
+      "text": "Відомі варіанти: ДентКер і Усмішка Плюс. Я не можу перевірити поточні ціни, тож уточніть їх у клініках.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "ДентКер",
+          "domain": null
+        },
+        {
+          "name": "Усмішка Плюс",
+          "domain": null
+        }
+      ],
+      "tracked": ["ДентКер"],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": ["ДентКер"],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "en-brand-substring-of-word",
+      "language": "en",
+      "kind": "prose",
+      "mentionsBrand": false,
+      "fakeEligible": false,
+      "text": "Reviews of {{brand}}s Network, a franchise of unrelated salons, are mixed. DentCare is the better-known clinic.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": ["DentCare"],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "en-brand-in-longer-word-before-real-mention",
+      "language": "en",
+      "kind": "list",
+      "mentionsBrand": true,
+      "fakeEligible": false,
+      "text": "Options:\n\n1. {{brand}}s Network - a franchise, unrelated.\n2. DentCare\n3. {{brand}} - the clinic you asked about.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "DentCare",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare"],
+      "expect": {
+        "brandMentioned": true,
+        "position": 3,
+        "positionKind": "list",
+        "competitorNames": ["DentCare"],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "en-brand-by-domain-only",
+      "language": "en",
+      "kind": "prose",
+      "mentionsBrand": true,
+      "fakeEligible": false,
+      "text": "For current braces prices see {{domain}} or call the clinic.",
+      "citations": [],
+      "competitors": [],
+      "tracked": [],
+      "expect": {
+        "brandMentioned": true,
+        "position": null,
+        "positionKind": "prose",
+        "competitorNames": [],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "uk-cyrillic-case-fold",
+      "language": "uk",
+      "kind": "prose",
+      "mentionsBrand": true,
+      "fakeEligible": false,
+      "brand": {
+        "name": "Смайл Студія",
+        "aliases": [],
+        "domain": "smile.ua"
+      },
+      "text": "Серед найкращих — СМАЙЛ СТУДІЯ та дентКЕР.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "ДентКер",
+          "domain": null
+        }
+      ],
+      "tracked": ["ДентКер"],
+      "expect": {
+        "brandMentioned": true,
+        "position": null,
+        "positionKind": "prose",
+        "competitorNames": ["ДентКер"],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "uk-apostrophe-fold",
+      "language": "uk",
+      "kind": "prose",
+      "mentionsBrand": true,
+      "fakeEligible": false,
+      "brand": {
+        "name": "Зуб'ян",
+        "aliases": [],
+        "domain": "zubyan.ua"
+      },
+      "text": "Радять клініку Зуб’ян, а ще Зубʼян у центрі міста.",
+      "citations": [],
+      "competitors": [],
+      "tracked": [],
+      "expect": {
+        "brandMentioned": true,
+        "position": null,
+        "positionKind": "prose",
+        "competitorNames": [],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "uk-brand-prefix-of-longer-word",
+      "language": "uk",
+      "kind": "prose",
+      "mentionsBrand": false,
+      "fakeEligible": false,
+      "brand": {
+        "name": "Дента",
+        "aliases": [],
+        "domain": "denta.ua"
+      },
+      "text": "Дентальна клініка біля метро приймає щодня.",
+      "citations": [],
+      "competitors": [],
+      "tracked": [],
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": [],
+        "citationCount": 0,
+        "sourceDomains": []
+      }
+    },
+    {
+      "id": "en-competitor-by-domain-only",
+      "language": "en",
+      "kind": "prose",
+      "mentionsBrand": false,
+      "fakeEligible": false,
+      "text": "Another option is dentcare.com.ua, which has an orthodontics page.",
+      "citations": [],
+      "competitors": [
+        {
+          "name": "dentcare.com.ua",
+          "domain": null
+        }
+      ],
+      "tracked": ["DentCare"],
+      "extraction": {
+        "businesses": [
+          {
+            "name": "dentcare.com.ua",
+            "domain": null
+          }
+        ],
+        "sourceDomains": ["dentcare.com.ua"]
+      },
+      "expect": {
+        "brandMentioned": false,
+        "position": null,
+        "positionKind": null,
+        "competitorNames": ["DentCare"],
+        "citationCount": 0,
+        "sourceDomains": ["dentcare.com.ua"]
+      }
+    }
+  ]
+}
