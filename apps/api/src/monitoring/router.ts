@@ -16,6 +16,7 @@ import { monitoringDashboardRouter } from './dashboard/routes.ts';
 import { monitoringQuestionsRouter } from './questions/routes.ts';
 import { monitoringReportsRouter } from './reports/routes.ts';
 import { createQuestionGenerationDeps } from './generation-deps.ts';
+import type { ProviderRateLimiter } from './queue/provider-limiter.ts';
 import type { QuestionGenerationDeps } from './questions/generate.ts';
 import type { MonitoringRuntimePlan } from './runtime-plan.ts';
 import { monitoringSitesRouter } from './sites/routes.ts';
@@ -30,6 +31,8 @@ export interface MonitoringRouterDeps {
   readonly requestRateLimiter?: RequestRateLimiter;
   readonly logger?: ApiLogger;
   readonly mailer?: Mailer;
+  /** The process's provider limiter, shared with the worker; question generation builds its own without it. */
+  readonly providerLimiter?: ProviderRateLimiter;
   /** Test seam: what question generation spends with, instead of the configured provider and ledger. */
   readonly generation?: QuestionGenerationDeps;
 }
@@ -75,6 +78,7 @@ function buildGenerationDeps(deps: MonitoringRouterDeps): QuestionGenerationDeps
       plan: deps.plan,
       ...(deps.logger === undefined ? {} : { logger: deps.logger }),
       ...(deps.mailer === undefined ? {} : { mailer: deps.mailer }),
+      ...(deps.providerLimiter === undefined ? {} : { limiter: deps.providerLimiter }),
     });
   } catch (error) {
     deps.logger?.warn('monitoring.generation-unavailable', { error: describeError(error) });

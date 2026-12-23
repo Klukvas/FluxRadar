@@ -17,6 +17,7 @@
 import type { MonitoredSite, PrismaClient, Subscription } from '@prisma/client';
 import type { SubscriptionTier } from '@fluxradar/contracts';
 
+import { lockAccountRow } from '../../subscriptions/sync-types.ts';
 import type { MonitoringTiersConfig } from '../config.ts';
 import {
   currentServiceMonthSlice,
@@ -91,6 +92,11 @@ async function topUpSite(
   if ((await activeSiteOf(prisma, subscription, monitoredSiteId)) === null) return;
   const key = budgetKeyOf(subscription);
   await prisma.$transaction(async (tx) => {
+    // The account row first, as account deletion and every limit-changing write take it:
+    // the marker below references the account, and holding the budget row while waiting
+    // for the account would deadlock against a deletion that holds the account and wants
+    // the budget rows.
+    await lockAccountRow(tx, subscription.accountId);
     // The row lock serialises two top-ups, so the count below is the truth.
     await tx.$queryRaw`
       SELECT "id" FROM "MonitoringBudget"

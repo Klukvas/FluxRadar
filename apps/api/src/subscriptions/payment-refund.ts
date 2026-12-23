@@ -12,7 +12,7 @@ import type { SubscriptionTier } from '@fluxradar/contracts';
 import { queueImmediateCancel } from './cancel-queue.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
 import { enforceInTransaction } from './enforce-limits.ts';
-import { lockAccountRow } from './sync-types.ts';
+import { lockAccountRow, lockSubscription } from './sync-types.ts';
 import { limitsFor } from './subscription-state.ts';
 
 const OPEN_REQUEST_STATUSES = ['requested', 'sent', 'owner-action'];
@@ -143,21 +143,24 @@ export async function applyPaymentRefund(
   now: Date,
   graceDays: number,
 ): Promise<{ effects: SubscriptionEffect[]; reason: string }> {
-  const subscription = payment.subscription;
-  await lockAccountRow(tx, subscription.accountId);
-  const refunded = Math.min(payment.amountCents, Math.max(payment.refundedCents, refundedCents));
+  await lockAccountRow(tx, payment.subscription.accountId);
+  // The rows the caller read were read before this lock: a snapshot, another refund or a
+  // cancellation may have committed while it was awaited. Decide on what is there now.
+  const subscription = await lockSubscription(tx, payment.subscriptionId);
+  const stored = await tx.subscriptionPayment.findUniqueOrThrow({ where: { id: payment.id } });
+  const refunded = Math.min(stored.amountCents, Math.max(stored.refundedCents, refundedCents));
   await tx.subscriptionPayment.update({
     where: { id: payment.id },
     data: { refundedCents: refunded },
   });
-  const full = refunded >= payment.amountCents;
+  const full = refunded >= stored.amountCents;
   const matched = await settleRequests(tx, subscription.id, payment.id, refundId, now);
 
   // A refused add-on's payment belongs to no add-on of this account: only its request settles.
-  if (payment.kind === 'addon-refused') {
+  if (stored.kind === 'addon-refused') {
     return { effects: [], reason: 'refused add-on payment refunded' };
   }
-  if (payment.kind === 'addon') {
+  if (stored.kind === 'addon') {
     const effects = full ? await endAddonLocally(tx, subscription, 'addon-refunded') : [];
     if (effects.length > 0) {
       await enforceInTransaction(tx, { subscriptionId: subscription.id, now, graceDays });

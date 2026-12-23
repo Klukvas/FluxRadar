@@ -31,7 +31,7 @@ import {
   type PaymentWithSubscription,
 } from './payment-refund.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
-import { lockAccountRow } from './sync-types.ts';
+import { lockAccountRow, lockSubscription } from './sync-types.ts';
 import { DAY_MS, REFUND_WINDOW_DAYS } from './subscription-state.ts';
 
 export type RefundRequestOutcome = 'refund-requested' | 'owner-notified';
@@ -373,8 +373,9 @@ export async function handleSubscriptionDispute(
 ): Promise<SubscriptionRefundResult | null> {
   const payment: PaymentWithSubscription | null = await findPayment(tx, null, event.orderId);
   if (payment === null) return null;
-  const subscription = payment.subscription;
-  await lockAccountRow(tx, subscription.accountId);
+  await lockAccountRow(tx, payment.subscription.accountId);
+  // Read again under the lock: the row found before it may have been ended or changed since.
+  const subscription = await lockSubscription(tx, payment.subscriptionId);
   await voidPeriodGrants(tx, subscription.id, payment.periodStart, 'dispute', now);
   const effects: SubscriptionEffect[] =
     subscription.status === 'canceled'

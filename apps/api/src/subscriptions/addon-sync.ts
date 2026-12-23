@@ -188,13 +188,16 @@ export async function applyAddonSnapshot(
   }
 
   const effects: SubscriptionEffect[] = [];
-  const carries = addonCarriesUnits(snapshot.status);
+  // Creem's `unpaid` (retries exhausted, not yet canceled) is the same grace situation as
+  // `past_due`: the units stay through the grace window and are dropped, as `unpaid`, after it.
+  const status = snapshot.status === 'unpaid' ? 'past_due' : snapshot.status;
+  const carries = addonCarriesUnits(status);
   const baseCanCarry = isAccessibleStatus(base.status) && base.tier === EXTRA_SITE_TIER;
-  const pastDueSince = addonPastDueSince(base, snapshot.status, now);
+  const pastDueSince = addonPastDueSince(base, status, now);
   const graceRanOut =
     pastDueSince !== null &&
     now.getTime() >= pastDueSince.getTime() + context.config.graceDays * DAY_MS;
-  let addonStatus: string = snapshot.status === 'trialing' ? 'active' : snapshot.status;
+  let addonStatus: string = status === 'trialing' ? 'active' : status;
   let target = 0;
   if (carries && baseCanCarry) {
     // A past-due add-on keeps its units for the grace window only, like the base plan's access.
@@ -210,8 +213,8 @@ export async function applyAddonSnapshot(
       }),
     );
   }
-  if (!carries && snapshot.status !== 'canceled') addonStatus = snapshot.status;
-  if (snapshot.status === 'canceled' || snapshot.status === 'expired') addonStatus = 'canceled';
+  if (!carries && status !== 'canceled') addonStatus = status;
+  if (status === 'canceled' || status === 'expired') addonStatus = 'canceled';
 
   const periodEnd = snapshot.periodEnd ?? base.addonCurrentPeriodEnd;
   const units = holdsDecrease(base, snapshot, target, now) ? base.extraSiteUnits : target;

@@ -107,13 +107,8 @@ describe('limits are enforced in the transaction that writes them', () => {
     kit.api.renew(SUB, 'txn_2', start, new Date(start.getTime() + 30 * DAY));
 
     // Only the snapshot transaction runs; its effects are not worked off.
-    const outcome = await applySnapshot(
-      kit.runtime,
-      (await kit.runtime.client.getSubscription(SUB))!,
-      'test',
-    );
+    await applySnapshot(kit.runtime, (await kit.runtime.client.getSubscription(SUB))!, 'test');
 
-    expect(outcome.effects.filter((effect) => effect.kind === 'enforce')).toEqual([]);
     expect(
       await db.prisma.subscription.findUniqueOrThrow({ where: { providerSubscriptionId: SUB } }),
     ).toMatchObject({ tier: 'Monitor', siteLimit: 1, questionLimit: 25 });

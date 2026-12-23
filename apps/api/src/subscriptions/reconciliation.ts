@@ -22,6 +22,7 @@ import { applyPaymentRefund } from './payment-refund.ts';
 import { runCancelRequests } from './cancel-requests.ts';
 import { runRefundRequests } from './refunds.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
+import { lockAccountRow } from './sync-types.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
 import {
   isPaidLike,
@@ -187,6 +188,10 @@ async function reconcileOne(
     },
   });
   if (owner === null) return { recorded: false, refunded: false };
+  // The account lock first, before the payment row's foreign key takes a share lock on the
+  // subscription: snapshots lock the account and then the subscription row, and a refund
+  // here locks the account too, so a different order would deadlock against them.
+  await lockAccountRow(tx, owner.accountId);
   const isAddon = owner.addonProviderSubscriptionId === subscriptionId;
   const recorded = await recordSubscriptionPayment(tx, transaction, {
     subscriptionId: owner.id,

@@ -582,4 +582,38 @@ describe('generation money on demand (D-C22)', () => {
     expect(await capOf(w, 'generation')).toBe(3n * 70_000n);
     expect(await db.prisma.monitoringJob.count({ where: { kind: 'gen-site' } })).toBe(2);
   });
+
+  it('a top-up racing the deletion of the account takes the account lock first and does not deadlock', async () => {
+    const w = await world('Monitor');
+    await addSite(w);
+    await scheduler().tick();
+    await db.prisma.subscription.update({
+      where: { id: w.subscription.id },
+      data: { tier: 'Pro', siteLimit: 3 },
+    });
+    const second = await addSite(w);
+    let accountLocked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => (accountLocked = resolve));
+
+    // Deletion's own order: the account row, then, a moment later, the budget rows.
+    const deletion = db.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${w.accountId} FOR UPDATE`;
+        accountLocked();
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await tx.monitoringBudget.deleteMany({ where: { accountId: w.accountId } });
+      },
+      { timeout: 20_000, maxWait: 10_000 },
+    );
+    await lockTaken;
+    const draw = ledgerAt()
+      .reserve({ amountMicroUsd: 35_000, scope: generationScope(w, second.id), label: 'second' })
+      .then(
+        () => 'drawn',
+        (error: Error) => error.message,
+      );
+
+    await expect(deletion).resolves.toBeUndefined();
+    expect(await draw).not.toMatch(/deadlock|40P01/i);
+  });
 });
