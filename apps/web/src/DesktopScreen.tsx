@@ -452,32 +452,35 @@ export function DesktopScreen(props: DesktopScreenProps) {
             <Panel>
               <div>
                 {props.profilesFailed === true && props.onRetryProfiles !== undefined ? (
-                  <SitesLoadFailed language={props.language} onRetry={props.onRetryProfiles} />
+                  <SitesLoadFailed
+                    language={props.language}
+                    onRetry={props.onRetryProfiles}
+                    isStale={props.profiles.length > 0}
+                  />
                 ) : props.profiles.length === 0 ? (
                   <EmptyState title={t.workspace.noSites} description={t.workspace.noSitesHelp} />
-                ) : (
-                  props.profiles.map((profile) => (
-                    <ProfileRow
-                      key={profile.id}
-                      profile={profile}
-                      language={props.language}
-                      locked={locked}
-                      deleting={deletingProfileId === profile.id}
-                      onOpenDelete={() => setDeletingProfileId(profile.id)}
-                      onCancelDelete={() => setDeletingProfileId(null)}
-                      onNewScan={() => props.onNewScan(profile)}
-                      onReports={() => props.onSelectProfile(profile)}
-                      onEdit={() => editProfile(profile)}
-                      onDeleted={async (deleted) => {
-                        setDeletingProfileId(null);
-                        if (editingProfile?.id === deleted.id) resetForm();
-                        props.onProfileDeleted(deleted);
-                        await props.onRefresh();
-                      }}
-                      onError={props.onError}
-                    />
-                  ))
-                )}
+                ) : null}
+                {props.profiles.map((profile) => (
+                  <ProfileRow
+                    key={profile.id}
+                    profile={profile}
+                    language={props.language}
+                    locked={locked}
+                    deleting={deletingProfileId === profile.id}
+                    onOpenDelete={() => setDeletingProfileId(profile.id)}
+                    onCancelDelete={() => setDeletingProfileId(null)}
+                    onNewScan={() => props.onNewScan(profile)}
+                    onReports={() => props.onSelectProfile(profile)}
+                    onEdit={() => editProfile(profile)}
+                    onDeleted={async (deleted) => {
+                      setDeletingProfileId(null);
+                      if (editingProfile?.id === deleted.id) resetForm();
+                      props.onProfileDeleted(deleted);
+                      await props.onRefresh();
+                    }}
+                    onError={props.onError}
+                  />
+                ))}
               </div>
             </Panel>
           </div>

@@ -351,6 +351,8 @@ const BILINGUAL = {
       noSites: 'No sites yet',
       sitesLoadFailed:
         'Your sites could not be loaded. They are still saved; check the connection and try again.',
+      sitesRefreshFailed:
+        'Your sites could not be refreshed. This list may be out of date; try again.',
       sitesRetry: 'Try again',
       noSitesHelp:
         'Add your first site to begin. Enter its homepage address (like mysalon.com) and FluxRadar saves it, ready to check whenever you are.',
@@ -1479,6 +1481,8 @@ const BILINGUAL = {
       noSites: 'Сайтів ще немає',
       sitesLoadFailed:
         'Не вдалося завантажити ваші сайти. Вони збережені, перевірте з’єднання і спробуйте ще раз.',
+      sitesRefreshFailed:
+        'Не вдалося оновити ваші сайти. Цей список може бути застарілим, спробуйте ще раз.',
       sitesRetry: 'Спробувати ще раз',
       noSitesHelp:
         'Додайте перший сайт, щоб почати. Введіть адресу головної сторінки (наприклад, mysalon.com.ua), і FluxRadar збереже сайт, щоб ви перевірили його, коли будете готові.',

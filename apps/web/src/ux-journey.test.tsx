@@ -255,6 +255,7 @@ describe('the free check and paid plan journeys', () => {
     expect(await screen.findByText(newScanCopy.en.site.noneLead)).toBeVisible();
     expect(screen.getByRole('button', { name: newScanCopy.en.createProfile })).toBeVisible();
     expect(screen.queryByText(copy.en.workspace.sitesLoadFailed)).toBeNull();
+    expect(screen.queryByText(copy.en.workspace.sitesRefreshFailed)).toBeNull();
     expect(screen.queryByRole('button', { name: copy.en.workspace.sitesRetry })).toBeNull();
   });
 

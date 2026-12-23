@@ -8,6 +8,7 @@ import { newScanCopy } from './new-scan-copy';
 import type { NewScanForm } from './new-scan-form';
 import { siteAddress } from './site-address';
 import { SiteReachabilityPanel } from './SiteReachability';
+import { SitesLoadFailed } from './SitesLoadFailed';
 
 /**
  * The numbered steps the new-scan screen is read as: which site, what to
@@ -49,12 +50,20 @@ export function SiteStep(props: {
   language: Language;
   profiles: readonly SiteProfile[];
   onCreateProfile: () => void;
+  profilesFailed?: boolean;
+  onRetryProfiles?: () => Promise<void>;
 }) {
   const c = newScanCopy[props.language];
   const { chooseTarget, egressLocation, launchConfig, target, updateScope } = props.form;
   return (
     <NewScanStep number={1} title={c.steps.site} id="scan-step-site" hint={c.site.hint}>
-      {props.profiles.length === 0 ? (
+      {props.profiles.length === 0 &&
+      props.profilesFailed === true &&
+      props.onRetryProfiles !== undefined ? (
+        // Not "no saved sites yet": the owner would make a duplicate of a site
+        // that is still saved.
+        <SitesLoadFailed language={props.language} onRetry={props.onRetryProfiles} />
+      ) : props.profiles.length === 0 ? (
         <>
           <p className="muted panel-help">{c.site.noneLead}</p>
           {/* A button, not an `<a href="/profiles">`: the link reloaded the whole
