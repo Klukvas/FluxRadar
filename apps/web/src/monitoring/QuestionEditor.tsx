@@ -16,7 +16,8 @@ function collapse(text: string): string {
 
 function validationMessage(copy: QuestionsCopy, cleaned: string): string | null {
   if (cleaned.length < QUESTION_TEXT_MIN_LENGTH) return copy.tooShort(QUESTION_TEXT_MIN_LENGTH);
-  if (cleaned.length > QUESTION_TEXT_MAX_LENGTH) return copy.tooLong(QUESTION_TEXT_MAX_LENGTH);
+  if (cleaned.length > QUESTION_TEXT_MAX_LENGTH)
+    return copy.tooLong(QUESTION_TEXT_MAX_LENGTH, cleaned.length);
   if (INVISIBLE_FORMAT_CHARACTER.test(cleaned)) return copy.invisibleCharacters;
   return LETTER.test(cleaned) ? null : copy.noLetters;
 }
@@ -34,8 +35,10 @@ export function QuestionEditor(props: {
   readonly submitButtonId?: string;
   /** The server's refusal of the last submit; the typed text is kept beside it. */
   readonly submitError?: string | null;
-  /** Why the form cannot be submitted right now (a plan limit), in one line. */
-  readonly blockedReason?: string | null;
+  /** The form cannot be submitted right now (a plan limit); the note that says why is elsewhere. */
+  readonly isBlocked?: boolean;
+  /** The id of that note, so the field and the button are described by it. */
+  readonly blockedNoteId?: string;
   /** Called when the text changes, so a stale refusal can be dropped. */
   readonly onDraftChange?: () => void;
   readonly onSubmit: (text: string) => void;
@@ -49,7 +52,6 @@ export function QuestionEditor(props: {
   const inputId = props.fieldId ?? generatedId;
   const errorId = useId();
   const submitErrorId = useId();
-  const blockedId = useId();
 
   useEffect(() => {
     if (props.focusOnOpen === true) field.current?.focus();
@@ -68,21 +70,21 @@ export function QuestionEditor(props: {
   const error = validationMessage(copy, cleaned);
   const showError = touched && error !== null;
   const submitError = props.submitError ?? null;
-  const blockedReason = props.blockedReason ?? null;
+  const isBlocked = props.isBlocked ?? false;
   const unchanged = cleaned === collapse(props.initialText);
   const isInvalid = showError || submitError !== null;
   const describedBy =
     [
       showError ? errorId : null,
       submitError !== null ? submitErrorId : null,
-      blockedReason !== null ? blockedId : null,
+      isBlocked && props.blockedNoteId !== undefined ? props.blockedNoteId : null,
     ]
       .filter((id) => id !== null)
       .join(' ') || undefined;
 
   function submit(): void {
     setTouched(true);
-    if (error !== null || props.busy || blockedReason !== null) return;
+    if (error !== null || props.busy || isBlocked) return;
     props.onSubmit(cleaned);
   }
 
@@ -128,18 +130,14 @@ export function QuestionEditor(props: {
             {submitError}
           </span>
         ) : null}
-        {blockedReason !== null ? (
-          <span className="field__hint" id={blockedId}>
-            {blockedReason}
-          </span>
-        ) : null}
       </div>
       <div className="button-row">
         <QuestionButton
           id={props.submitButtonId}
           type="submit"
           variant="primary"
-          disabled={props.busy || unchanged || blockedReason !== null}
+          disabled={props.busy || unchanged || isBlocked}
+          describedBy={isBlocked ? props.blockedNoteId : undefined}
         >
           {props.submitLabel}
         </QuestionButton>

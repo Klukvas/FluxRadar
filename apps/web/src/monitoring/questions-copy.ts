@@ -6,6 +6,9 @@ import type { GenerationNotice, NicheKey, QuestionSource } from './questions-api
 export interface QuestionsCopy {
   readonly windowTitle: string;
   readonly intro: string;
+  /** The intro for a site that is paused or has no access: nothing is asked weekly. */
+  readonly introReadOnly: string;
+  readonly pageTitle: string;
   readonly loading: string;
   readonly loadFailed: string;
   readonly retry: string;
@@ -45,6 +48,9 @@ export interface QuestionsCopy {
   readonly announceSaved: string;
   readonly announceTurnedOff: string;
   readonly announceTurnedOn: string;
+  readonly announcePriorityOn: string;
+  readonly announcePriorityOff: string;
+  readonly announceAdded: string;
   readonly sourceNames: Readonly<Record<QuestionSource, string>>;
   readonly pausedChip: string;
   readonly priority: string;
@@ -59,7 +65,7 @@ export interface QuestionsCopy {
   readonly disabledTitle: (count: number) => string;
   readonly disabledHint: string;
   readonly tooShort: (min: number) => string;
-  readonly tooLong: (max: number) => string;
+  readonly tooLong: (max: number, length: number) => string;
   readonly noLetters: string;
   readonly invisibleCharacters: string;
   readonly generationAdded: (count: number) => string;
@@ -73,6 +79,9 @@ const EN: QuestionsCopy = {
   windowTitle: 'Questions',
   intro:
     'The questions FluxRadar asks the AI assistants about this site every week. They stay the same from week to week, so a trend means something. Editing a question turns the old one off and adds a new one; the old results are kept.',
+  introReadOnly:
+    'The questions saved for this site. They are not asked while monitoring is off, and the results already collected are kept.',
+  pageTitle: 'Questions for this site',
   loading: 'Loading the questions…',
   loadFailed: 'The questions could not be loaded.',
   retry: 'Try again',
@@ -111,7 +120,7 @@ const EN: QuestionsCopy = {
   addButton: 'Add question',
   activeTitle: (count) => `Asked every week (${count})`,
   savedTitle: (count) => `Saved questions (${count})`,
-  toolsTitle: 'Add questions',
+  toolsTitle: 'Add or generate questions',
   backToSites: 'Back to sites',
   dismiss: 'Dismiss',
   loadRateLimited:
@@ -120,6 +129,9 @@ const EN: QuestionsCopy = {
   announceSaved: 'Saved. The old question is turned off and its results are kept.',
   announceTurnedOff: 'Turned off. It is now under Turned off.',
   announceTurnedOn: 'Turned on.',
+  announcePriorityOn: 'Marked as priority.',
+  announcePriorityOff: 'Priority removed.',
+  announceAdded: 'Question added.',
   sourceNames: { generated: 'Generated', template: 'Template', custom: 'Your own' },
   pausedChip: 'Paused by your plan',
   priority: 'Priority',
@@ -136,7 +148,7 @@ const EN: QuestionsCopy = {
   disabledHint:
     'Turned-off questions are not asked, but keep their results. Typing the same question again brings it back with its history.',
   tooShort: (min) => `Write at least ${min} characters.`,
-  tooLong: (max) => `Keep it under ${max} characters.`,
+  tooLong: (max, length) => `Too long: ${length} of ${max} characters. Shorten it.`,
   noLetters: 'Write the question in words: it needs at least one letter.',
   invisibleCharacters:
     'The text has invisible characters (for example from copy and paste). Retype it.',
@@ -180,6 +192,9 @@ const UK: QuestionsCopy = {
   windowTitle: 'Запитання',
   intro:
     'Запитання, які FluxRadar щотижня ставить AI-асистентам про цей сайт. Вони не змінюються від тижня до тижня, тому тренд щось означає. Редагування вимикає старе запитання й додає нове; попередні результати зберігаються.',
+  introReadOnly:
+    'Запитання, збережені для цього сайту. Поки моніторинг вимкнено, їх не ставлять, а вже зібрані результати зберігаються.',
+  pageTitle: 'Запитання для цього сайту',
   loading: 'Завантажуємо запитання…',
   loadFailed: 'Не вдалося завантажити запитання.',
   retry: 'Спробувати знову',
@@ -218,7 +233,7 @@ const UK: QuestionsCopy = {
   addButton: 'Додати запитання',
   activeTitle: (count) => `Ставимо щотижня (${count})`,
   savedTitle: (count) => `Збережені запитання (${count})`,
-  toolsTitle: 'Додати запитання',
+  toolsTitle: 'Додати або згенерувати запитання',
   backToSites: 'Назад до сайтів',
   dismiss: 'Закрити',
   loadRateLimited:
@@ -227,6 +242,9 @@ const UK: QuestionsCopy = {
   announceSaved: 'Збережено. Старе запитання вимкнено, його результати зберігаються.',
   announceTurnedOff: 'Вимкнено. Тепер воно серед вимкнених.',
   announceTurnedOn: 'Увімкнено.',
+  announcePriorityOn: 'Позначено пріоритетним.',
+  announcePriorityOff: 'Пріоритет знято.',
+  announceAdded: 'Запитання додано.',
   sourceNames: { generated: 'Згенероване', template: 'Із шаблону', custom: 'Ваше' },
   pausedChip: 'Призупинено тарифом',
   priority: 'Пріоритет',
@@ -243,7 +261,7 @@ const UK: QuestionsCopy = {
   disabledHint:
     'Вимкнені запитання не ставлять, але їхні результати зберігаються. Якщо ввести те саме запитання знову, воно повернеться з історією.',
   tooShort: (min) => `Напишіть щонайменше ${min} символів.`,
-  tooLong: (max) => `Не довше ${max} символів.`,
+  tooLong: (max, length) => `Задовге: ${length} із ${max} символів. Скоротіть.`,
   noLetters: 'Напишіть запитання словами: потрібна хоча б одна літера.',
   invisibleCharacters:
     'У тексті є невидимі символи (наприклад, після копіювання). Введіть його заново.',
@@ -287,6 +305,9 @@ const RU: QuestionsCopy = {
   windowTitle: 'Вопросы',
   intro:
     'Вопросы, которые FluxRadar каждую неделю задаёт AI-ассистентам об этом сайте. Они не меняются от недели к неделе, поэтому тренд что-то значит. Редактирование выключает старый вопрос и добавляет новый; прежние результаты сохраняются.',
+  introReadOnly:
+    'Вопросы, сохранённые для этого сайта. Пока мониторинг выключен, их не задают, а уже собранные результаты сохраняются.',
+  pageTitle: 'Вопросы для этого сайта',
   loading: 'Загружаем вопросы…',
   loadFailed: 'Не удалось загрузить вопросы.',
   retry: 'Попробовать снова',
@@ -324,7 +345,7 @@ const RU: QuestionsCopy = {
   addButton: 'Добавить вопрос',
   activeTitle: (count) => `Задаём каждую неделю (${count})`,
   savedTitle: (count) => `Сохранённые вопросы (${count})`,
-  toolsTitle: 'Добавить вопросы',
+  toolsTitle: 'Добавить или сгенерировать вопросы',
   backToSites: 'Назад к сайтам',
   dismiss: 'Закрыть',
   loadRateLimited:
@@ -333,6 +354,9 @@ const RU: QuestionsCopy = {
   announceSaved: 'Сохранено. Старый вопрос выключен, его результаты сохраняются.',
   announceTurnedOff: 'Выключено. Теперь он среди выключенных.',
   announceTurnedOn: 'Включено.',
+  announcePriorityOn: 'Отмечен как приоритетный.',
+  announcePriorityOff: 'Приоритет снят.',
+  announceAdded: 'Вопрос добавлен.',
   sourceNames: { generated: 'Сгенерирован', template: 'Из шаблона', custom: 'Ваш' },
   pausedChip: 'Приостановлен тарифом',
   priority: 'Приоритет',
@@ -349,7 +373,7 @@ const RU: QuestionsCopy = {
   disabledHint:
     'Выключенные вопросы не задаются, но их результаты сохраняются. Если ввести тот же вопрос снова, он вернётся с историей.',
   tooShort: (min) => `Напишите не меньше ${min} символов.`,
-  tooLong: (max) => `Не длиннее ${max} символов.`,
+  tooLong: (max, length) => `Слишком длинно: ${length} из ${max} символов. Сократите.`,
   noLetters: 'Напишите вопрос словами: нужна хотя бы одна буква.',
   invisibleCharacters:
     'В тексте есть невидимые символы (например, после копирования). Введите его заново.',

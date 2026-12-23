@@ -2,6 +2,7 @@
 // change the button that was pressed is disabled while the request runs and may
 // be gone when it ends, so each action names where focus goes next.
 
+export const TITLE_ID = 'questions-title';
 export const INTRO_ID = 'questions-intro';
 export const LIST_HEADING_ID = 'questions-list-heading';
 export const DISABLED_SUMMARY_ID = 'questions-disabled-summary';
@@ -15,6 +16,7 @@ export const TOOLS_PANEL_ID = 'questions-tools-panel';
 export const LOAD_ERROR_ID = 'questions-load-error';
 export const PRIORITY_NOTE_ID = 'questions-priority-note';
 export const GENERATE_REASON_ID = 'questions-generate-reason';
+export const LIMIT_NOTE_ID = 'questions-limit-note';
 
 export type ControlKind = 'priority' | 'edit' | 'toggle' | 'save';
 

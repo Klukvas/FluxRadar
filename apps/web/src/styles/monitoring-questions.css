@@ -15,7 +15,12 @@
 .questions-back {
   margin-bottom: var(--sp-3);
 }
+.questions-title {
+  margin: 0 0 var(--sp-2);
+  font-size: 15px;
+}
 #questions-intro:focus,
+.questions-title:focus,
 .questions-heading:focus,
 .question:focus,
 #questions-empty:focus,
@@ -55,7 +60,7 @@
 .questions-tools {
   display: grid;
   gap: var(--sp-3);
-  margin-top: var(--sp-4);
+  margin: var(--sp-3) 0 var(--sp-4);
 }
 .questions-tools > .button {
   justify-self: start;
@@ -94,16 +99,36 @@
   background: var(--plat-50);
   overflow-wrap: anywhere;
 }
-/* The status region stays on the page for announcements; with nothing to say it
-   takes no room. */
-.questions-outcome[data-empty='true'] {
-  display: none;
+/* The status region stays in the accessibility tree for announcements. With
+   nothing to show (no text yet, or the text is shown beside its row) it is only
+   visually hidden: display:none would take it out of the tree until text arrives. */
+.questions-outcome[data-shown='false'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .questions-outcome__text {
   flex: 1 1 12rem;
   min-width: 0;
 }
 .questions-outcome__text p {
+  margin: 0;
+}
+.questions-note {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border-left: 3px solid var(--selection);
+  background: var(--plat-100);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.questions-note p {
   margin: 0;
 }
 .questions-screen .panel {

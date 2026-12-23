@@ -16,14 +16,17 @@ import type { Language } from '../i18n';
 import { focusFirstPresent } from './MonitoredSitesScreen';
 import { MonitoringLink } from './MonitoringLink';
 import {
+  canEditQuestions,
   errorMessage,
   loadFailureOf,
   type Act,
+  type ActOptions,
   type LoadFailure,
+  type Outcome,
   type Problem,
   type ProblemScope,
 } from './question-actions';
-import { INTRO_ID, LIST_FALLBACK_IDS, LOAD_ERROR_ID } from './question-ids';
+import { INTRO_ID, LIST_FALLBACK_IDS, LOAD_ERROR_ID, TITLE_ID } from './question-ids';
 import { QuestionButton } from './QuestionButton';
 import { QuestionsBody } from './QuestionsBody';
 import { loadQuestions, type GenerationResponse, type QuestionsResponse } from './questions-api';
@@ -40,6 +43,12 @@ function isGeneration(response: QuestionsResponse): response is GenerationRespon
   return 'generation' in response;
 }
 
+/** True while keyboard focus is on the page itself or the screen's heading, i.e. nowhere the customer chose. */
+function isFocusFree(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || active.id === TITLE_ID;
+}
+
 /** What the customer is told after a generation or a template request. */
 function outcomeMessage(copy: QuestionsCopy, response: GenerationResponse): string {
   const { added, notice, source } = response.generation;
@@ -48,6 +57,19 @@ function outcomeMessage(copy: QuestionsCopy, response: GenerationResponse): stri
   if (added > 0)
     parts.push(source === 'ai' ? copy.generationAdded(added) : copy.templatesAdded(added));
   return parts.join(' ');
+}
+
+function outcomeOf(
+  copy: QuestionsCopy,
+  response: QuestionsResponse,
+  options: ActOptions,
+): Outcome | null {
+  if (isGeneration(response)) return { message: outcomeMessage(copy, response) };
+  if (options.announce === undefined) return null;
+  const noteAfter = options.noteAfter?.(response);
+  return noteAfter === undefined
+    ? { message: options.announce }
+    : { message: options.announce, noteAfter };
 }
 
 function loadFailureMessage(copy: QuestionsCopy, reason: LoadFailure): string {
@@ -82,7 +104,7 @@ export function QuestionsScreen(props: { readonly language: Language; readonly s
   const [busy, setBusy] = useState(false);
   const [activeScope, setActiveScope] = useState<ProblemScope | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [outcome, setOutcome] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [pendingFocus, setPendingFocus] = useState<readonly string[] | null>(null);
   // A synchronous guard: `busy` only disables the buttons after the next render,
   // so a fast double submit would otherwise send two requests.
@@ -97,11 +119,18 @@ export function QuestionsScreen(props: { readonly language: Language; readonly s
         if (isRetry) setPendingFocus(LIST_FALLBACK_IDS);
       } catch (caught) {
         setState({ kind: 'failed', reason: loadFailureOf(caught) });
-        if (isRetry) setPendingFocus([LOAD_ERROR_ID]);
+        // The first load may fail while the customer is already somewhere else.
+        if (isRetry || isFocusFree()) setPendingFocus([LOAD_ERROR_ID]);
       }
     },
     [siteId],
   );
+
+  // Arriving on the screen puts focus on its heading, so a keyboard or screen
+  // reader user starts here and not on whatever the previous screen left behind.
+  useEffect(() => {
+    document.getElementById(TITLE_ID)?.focus({ preventScroll: true });
+  }, [siteId]);
 
   useEffect(() => {
     void load(false);
@@ -126,9 +155,7 @@ export function QuestionsScreen(props: { readonly language: Language; readonly s
       const focusIds = options.focusOnSuccess(response);
       lastFocus.current = focusIds;
       setState({ kind: 'ready', data: response });
-      setOutcome(
-        isGeneration(response) ? outcomeMessage(copy, response) : (options.announce ?? null),
-      );
+      setOutcome(outcomeOf(copy, response, options));
       setPendingFocus(focusIds);
       return true;
     } catch (caught) {
@@ -153,6 +180,8 @@ export function QuestionsScreen(props: { readonly language: Language; readonly s
     setProblem((current) => (current?.scope === scope ? null : current));
   }
 
+  const isReadOnly = state.kind === 'ready' && !canEditQuestions(state.data);
+
   return (
     <Window title={copy.windowTitle} className="monitoring-window questions-screen">
       <div className="questions-back">
@@ -161,8 +190,11 @@ export function QuestionsScreen(props: { readonly language: Language; readonly s
           {copy.backToSites}
         </MonitoringLink>
       </div>
+      <h2 id={TITLE_ID} tabIndex={-1} className="questions-title">
+        {copy.pageTitle}
+      </h2>
       <p id={INTRO_ID} tabIndex={-1}>
-        {copy.intro}
+        {isReadOnly ? copy.introReadOnly : copy.intro}
       </p>
       {state.kind === 'loading' ? (
         // LoadingState is the shared component and writes its own English line;

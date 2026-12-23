@@ -1,6 +1,6 @@
 // The ways to fill a question set: generate, start from a niche template, or type
-// one. On a set that already has questions this block is folded away below the
-// list; on an empty one it is open, next to the empty state.
+// one. It sits between the counters and the list. On a set that already has
+// questions only its toggle shows; on an empty one it is open, below the empty state.
 
 import { useState } from 'react';
 
@@ -9,6 +9,7 @@ import {
   ADD_FIELD_ID,
   GENERATE_ID,
   GENERATE_REASON_ID,
+  LIMIT_NOTE_ID,
   OUTCOME_ID,
   TEMPLATES_BUTTON_ID,
   TOOLS_PANEL_ID,
@@ -28,14 +29,18 @@ export interface ToolErrors {
 
 function OutcomeRegion(props: {
   readonly outcome: string | null;
+  /** The text is also shown beside a row, so here it is only announced. */
+  readonly isInList: boolean;
   readonly copy: QuestionsCopy;
   readonly onDismiss: () => void;
 }) {
   const hasOutcome = props.outcome !== null && props.outcome !== '';
-  // The status region is always on the page: a region added together with its
-  // text is announced unreliably, one whose text changes is not.
+  const isShown = hasOutcome && !props.isInList;
+  // The status region is always in the page and in the accessibility tree: a
+  // region added together with its text is announced unreliably, one whose text
+  // changes is not. With nothing to show it is only visually hidden.
   return (
-    <div className="questions-outcome" data-empty={!hasOutcome}>
+    <div className="questions-outcome" data-shown={isShown}>
       <div role="status" className="questions-outcome__text">
         {hasOutcome ? (
           <p id={OUTCOME_ID} tabIndex={-1}>
@@ -43,7 +48,7 @@ function OutcomeRegion(props: {
           </p>
         ) : null}
       </div>
-      {hasOutcome ? (
+      {isShown ? (
         <QuestionButton onClick={props.onDismiss}>{props.copy.dismiss}</QuestionButton>
       ) : null}
     </div>
@@ -54,7 +59,7 @@ function TemplatesPanel(props: {
   readonly copy: QuestionsCopy;
   readonly data: QuestionsResponse;
   readonly busy: boolean;
-  readonly blockedReason: string | null;
+  readonly isBlocked: boolean;
   readonly error: string | null;
   readonly onApply: (niche: NicheKey) => void;
   readonly onDismissError: () => void;
@@ -76,13 +81,13 @@ function TemplatesPanel(props: {
         />
         <QuestionButton
           id={TEMPLATES_BUTTON_ID}
-          disabled={props.busy || chosen === '' || props.blockedReason !== null}
+          disabled={props.busy || chosen === '' || props.isBlocked}
+          describedBy={props.isBlocked ? LIMIT_NOTE_ID : undefined}
           onClick={() => chosen !== '' && props.onApply(chosen)}
         >
           {copy.addTemplates}
         </QuestionButton>
       </div>
-      {props.blockedReason !== null ? <p className="field__hint">{props.blockedReason}</p> : null}
       {props.error !== null ? (
         <QuestionError
           message={props.error}
@@ -94,15 +99,13 @@ function TemplatesPanel(props: {
   );
 }
 
-/** Why Generate cannot be pressed right now, in one line; null when it can. */
-function generateBlockedReason(
-  copy: QuestionsCopy,
-  data: QuestionsResponse,
-  hasRoom: boolean,
-): string | null {
+/**
+ * Why Generate cannot be pressed right now, in one line; null when it can or when
+ * the plan's question limit is the reason (the block's limit note says that once).
+ */
+function generateBlockedReason(copy: QuestionsCopy, data: QuestionsResponse): string | null {
   const { limits } = data;
   if (data.access.state !== 'active') return copy.errors.MONITORING_IN_GRACE ?? null;
-  if (!hasRoom) return copy.noRoom;
   if (limits !== null && limits.generationsUsed >= limits.generationsAllowed) {
     return copy.generationsUsedUp;
   }
@@ -116,6 +119,7 @@ export function QuestionTools(props: {
   readonly isGenerating: boolean;
   readonly startOpen: boolean;
   readonly outcome: string | null;
+  readonly isOutcomeInList: boolean;
   readonly errors: ToolErrors;
   readonly onGenerate: () => void;
   readonly onApplyTemplates: (niche: NicheKey) => void;
@@ -130,8 +134,10 @@ export function QuestionTools(props: {
   const [formVersion, setFormVersion] = useState(0);
   const { limits } = data;
   const hasRoom = limits === null || limits.countedQuestions < limits.questionLimit;
-  const generateReason = generateBlockedReason(copy, data, hasRoom);
-  const noRoomReason = hasRoom ? null : copy.noRoom;
+  const generateReason = generateBlockedReason(copy, data);
+  const isLimitFull = !hasRoom;
+  const generateDescribedBy =
+    generateReason !== null ? GENERATE_REASON_ID : isLimitFull ? LIMIT_NOTE_ID : undefined;
 
   function add(text: string): void {
     void props.onAdd(text).then((added) => {
@@ -151,15 +157,25 @@ export function QuestionTools(props: {
       >
         {copy.toolsTitle}
       </QuestionButton>
-      <OutcomeRegion outcome={props.outcome} copy={copy} onDismiss={props.onDismissOutcome} />
+      <OutcomeRegion
+        outcome={props.outcome}
+        isInList={props.isOutcomeInList}
+        copy={copy}
+        onDismiss={props.onDismissOutcome}
+      />
       {isOpen ? (
         <div id={TOOLS_PANEL_ID} className="questions-tools__panel">
+          {isLimitFull ? (
+            <p id={LIMIT_NOTE_ID} className="field__hint">
+              {copy.noRoom}
+            </p>
+          ) : null}
           <div className="button-row">
             <QuestionButton
               id={GENERATE_ID}
               variant="primary"
-              disabled={busy || generateReason !== null}
-              describedBy={generateReason !== null ? GENERATE_REASON_ID : undefined}
+              disabled={busy || generateReason !== null || isLimitFull}
+              describedBy={generateDescribedBy}
               onClick={props.onGenerate}
             >
               {props.isGenerating ? copy.generating : copy.generate}
@@ -182,7 +198,7 @@ export function QuestionTools(props: {
             copy={copy}
             data={data}
             busy={busy}
-            blockedReason={noRoomReason}
+            isBlocked={isLimitFull}
             error={props.errors.templates}
             onApply={props.onApplyTemplates}
             onDismissError={() => props.onDismissError('templates')}
@@ -200,7 +216,8 @@ export function QuestionTools(props: {
               busy={busy}
               focusOnOpen={formVersion > 0}
               submitError={props.errors.add}
-              blockedReason={noRoomReason}
+              isBlocked={isLimitFull}
+              blockedNoteId={LIMIT_NOTE_ID}
               onDraftChange={props.onDraftChange}
               onSubmit={add}
             />

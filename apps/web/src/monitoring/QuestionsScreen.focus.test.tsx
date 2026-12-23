@@ -297,15 +297,25 @@ describe('limits are explained (M7)', () => {
     await openTools();
     const generate = await screen.findByRole('button', { name: en.generate });
     expect((generate as HTMLButtonElement).disabled).toBe(true);
-    const reasonId = generate.getAttribute('aria-describedby');
-    expect(document.getElementById(reasonId!)?.textContent).toBe(en.noRoom);
+    const noteId = generate.getAttribute('aria-describedby');
+    expect(document.getElementById(noteId!)?.textContent).toBe(en.noRoom);
     fireEvent.change(screen.getByRole('textbox', { name: en.addLabel }), {
       target: { value: 'One more question?' },
     });
     expect((screen.getByRole('button', { name: en.addButton }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(screen.getAllByText(en.noRoom).length).toBeGreaterThanOrEqual(2);
+    // The sentence is said once; Generate, Templates and Add all point at it.
+    expect(screen.getAllByText(en.noRoom)).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: en.addTemplates }).getAttribute('aria-describedby'),
+    ).toBe(noteId);
+    expect(
+      screen.getByRole('textbox', { name: en.addLabel }).getAttribute('aria-describedby'),
+    ).toBe(noteId);
+    expect(
+      screen.getByRole('button', { name: en.addButton }).getAttribute('aria-describedby'),
+    ).toBe(noteId);
   });
 
   it('turns off the priority toggle of other questions at the priority limit and says why', async () => {
@@ -330,17 +340,24 @@ describe('limits are explained (M7)', () => {
 });
 
 describe('order of the screen (M8)', () => {
-  it('lists the questions first and folds the tools away on a populated set', async () => {
+  it('puts the folded tools above the list on a populated set, next to the counters', async () => {
     stubApi(() => envelope(response()));
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     const heading = await screen.findByRole('heading', { name: en.activeTitle(1) });
     const toggle = screen.getByRole('button', { name: en.toolsTitle });
+    const counters = screen.getByText('1 of 100 questions · 0 priority of 50');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('button', { name: en.generate })).toBeNull();
-    expect(heading.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      counters.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(toggle.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('button', { name: en.generate })).toBeTruthy();
+    const generate = screen.getByRole('button', { name: en.generate });
+    expect(
+      generate.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('shows the empty state first, with the ways to fill it open beside it', async () => {

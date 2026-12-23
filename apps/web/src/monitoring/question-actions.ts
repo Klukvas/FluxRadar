@@ -16,6 +16,16 @@ export interface Problem {
   readonly message: string;
 }
 
+/** What the customer is told after a change, and where it is shown. */
+export interface Outcome {
+  readonly message: string;
+  /**
+   * Where the text is shown next to the list: after the row of this question,
+   * or at the top of the list for null. Left out, it is shown in the tools block.
+   */
+  readonly noteAfter?: string | null;
+}
+
 export interface ActOptions {
   readonly scope: ProblemScope;
   /** Ids to try in order; the first one on the page after the change gets focus. */
@@ -23,6 +33,16 @@ export interface ActOptions {
   readonly focusOnFailure: readonly string[];
   /** Said in the status region when the change itself shows nothing new. */
   readonly announce?: string;
+  /** The question whose row the outcome is shown after (null: top of the list). */
+  readonly noteAfter?: (data: QuestionsResponse) => string | null | undefined;
+}
+
+/**
+ * Weekly checks run for an active site under an active or grace subscription;
+ * anything else is a record of questions, not a set that is being asked.
+ */
+export function canEditQuestions(data: QuestionsResponse): boolean {
+  return data.site.status === 'active' && data.access.state !== 'none';
 }
 
 export type LoadFailure = 'rate-limited' | 'not-found' | 'other';
@@ -53,27 +73,43 @@ export function neighbourRowIds(
   );
 }
 
+/** The question above this one in a list, or null for the first. */
+export function previousQuestionId(
+  questions: readonly QuestionView[],
+  question: QuestionView,
+): string | null {
+  const index = questions.findIndex((candidate) => candidate.id === question.id);
+  return questions[index - 1]?.id ?? null;
+}
+
+/** The row an edit created: the active question that now has the new text. */
+export function createdQuestion(data: QuestionsResponse, text: string): QuestionView | undefined {
+  return data.questions.find(
+    (candidate) => candidate.status === 'active' && candidate.text === text,
+  );
+}
+
 export function changeOptions(
   copy: QuestionsCopy,
   question: QuestionView,
   change: QuestionChange,
-  neighbours: readonly string[],
+  placement: { readonly neighbours: readonly string[]; readonly previousId: string | null },
 ): ActOptions {
+  const { neighbours, previousId } = placement;
   if ('text' in change) {
     const newText = change.text;
     return {
       scope: `edit:${question.id}`,
       // An edit is a new question: the new row, not the old one, gets focus.
       focusOnSuccess: (data) => {
-        const created = data.questions.find(
-          (candidate) => candidate.status === 'active' && candidate.text === newText,
-        );
+        const created = createdQuestion(data, newText);
         return created === undefined
           ? LIST_FALLBACK_IDS
           : [controlId(created.id, 'edit'), rowDomId(created.id), ...LIST_FALLBACK_IDS];
       },
       focusOnFailure: [controlId(question.id, 'save')],
       announce: copy.announceSaved,
+      noteAfter: (data) => createdQuestion(data, newText)?.id,
     };
   }
   if ('isPriority' in change) {
@@ -86,6 +122,8 @@ export function changeOptions(
         ...LIST_FALLBACK_IDS,
       ],
       focusOnFailure: [controlId(question.id, 'priority')],
+      announce: change.isPriority ? copy.announcePriorityOn : copy.announcePriorityOff,
+      noteAfter: () => question.id,
     };
   }
   const isTurningOff = change.status === 'disabled';
@@ -98,6 +136,8 @@ export function changeOptions(
         : [controlId(question.id, 'toggle'), rowDomId(question.id), ...LIST_FALLBACK_IDS],
     focusOnFailure: [controlId(question.id, 'toggle')],
     announce: isTurningOff ? copy.announceTurnedOff : copy.announceTurnedOn,
+    // A turned-off row is gone from the list: its note takes the place it left.
+    noteAfter: () => (isTurningOff ? previousId : question.id),
   };
 }
 
