@@ -442,6 +442,81 @@ describe('subscription server follow-up (package 2d)', () => {
       expect(addonCancelModes()).toEqual(['scheduled']);
     });
 
+    const viewedLapsed = async () =>
+      (await buildSubscriptionView(db.prisma, accountId, kit.clock.now(), 7)).subscription
+        ?.addonLapsed;
+
+    it('keeps the scheduled cancel when no add-on payment is recorded (D-C33)', async () => {
+      await addonPastDueAfter(31);
+      // The refresh before a removal would record the payment again from Creem's snapshot.
+      kit.api.detachLastTransaction(ADDON);
+      await db.prisma.subscriptionPayment.deleteMany({ where: { kind: 'addon' } });
+
+      expect(await viewedLapsed()).toBe(false);
+      expect(await changeExtraSites(kit.runtime, accountId, 0)).toBe('ending');
+
+      expect(addonCancelModes()).toEqual(['scheduled']);
+      expect(await readBase()).toMatchObject({ extraSiteUnits: 2, pendingExtraSiteUnits: 0 });
+    });
+
+    it('keeps the scheduled cancel when the latest add-on payment has no known period', async () => {
+      await addonPastDueAfter(31);
+      const paid = await db.prisma.subscriptionPayment.findFirstOrThrow({
+        where: { kind: 'addon' },
+      });
+      // A newer payment recorded without its dates (zero length) on top of the expired one.
+      await db.prisma.subscriptionPayment.create({
+        data: {
+          subscriptionId: paid.subscriptionId,
+          provider: paid.provider,
+          providerTransactionId: 'txn_addon_placeholder',
+          kind: 'addon',
+          amountCents: paid.amountCents,
+          currency: paid.currency,
+          periodStart: kit.clock.now(),
+          periodEnd: kit.clock.now(),
+          paidAt: kit.clock.now(),
+        },
+      });
+
+      expect(await viewedLapsed()).toBe(false);
+      expect(await changeExtraSites(kit.runtime, accountId, 0)).toBe('ending');
+
+      expect(addonCancelModes()).toEqual(['scheduled']);
+    });
+
+    it('ignores an older placeholder when the latest payment states its period', async () => {
+      await addonPastDueAfter(31);
+      const paid = await db.prisma.subscriptionPayment.findFirstOrThrow({
+        where: { kind: 'addon' },
+      });
+      await db.prisma.subscriptionPayment.create({
+        data: {
+          subscriptionId: paid.subscriptionId,
+          provider: paid.provider,
+          providerTransactionId: 'txn_addon_old_placeholder',
+          kind: 'addon',
+          amountCents: paid.amountCents,
+          currency: paid.currency,
+          periodStart: new Date(paid.periodStart.getTime() - 40 * DAY),
+          periodEnd: new Date(paid.periodStart.getTime() - 40 * DAY),
+          paidAt: new Date(paid.paidAt.getTime() - 40 * DAY),
+        },
+      });
+
+      expect(await viewedLapsed()).toBe(true);
+      expect(await changeExtraSites(kit.runtime, accountId, 0)).toBe('ending');
+
+      expect(addonCancelModes()).toEqual(['immediate']);
+    });
+
+    it('states in the view whether the overdue add-on has no paid time left', async () => {
+      await addonPastDueAfter(20);
+      expect(await viewedLapsed()).toBe(false);
+      kit.clock.advanceDays(11);
+      expect(await viewedLapsed()).toBe(true);
+    });
+
     it('reads Creem first: a retry that already paid the add-on is not ended', async () => {
       await addonPastDueAfter(31);
       const start = kit.clock.now();

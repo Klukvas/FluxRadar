@@ -210,16 +210,41 @@ describe('taking the extra sites to zero', () => {
   });
 
   it.each(LANGUAGES)(
-    'says the extra sites end now when the add-on is past due, in %s',
+    'says the extra sites end now when the server marks the past-due add-on as lapsed, in %s',
     async (language) => {
       const words = subscriptionCopy[language];
-      stubApi(() => view(agency({ addonStatus: 'past_due' })));
+      stubApi(() => view(agency({ addonStatus: 'past_due', addonLapsed: true })));
       render(<SubscriptionScreen language={language} />);
       const group = await askForZero(language);
       expect(group.textContent).toContain(words.extraSitesRemoveConfirmLapsed);
       expect(group.textContent).not.toContain(words.extraSitesRemoveConfirm);
     },
   );
+
+  it.each(LANGUAGES)(
+    'keeps the end-of-period words for a past-due add-on that still has paid time, in %s',
+    async (language) => {
+      const words = subscriptionCopy[language];
+      stubApi(() => view(agency({ addonStatus: 'past_due', addonLapsed: false })));
+      render(<SubscriptionScreen language={language} />);
+      const group = await askForZero(language);
+      expect(group.textContent).not.toContain(words.extraSitesRemoveConfirmLapsed);
+      expect(group.textContent).toContain(words.extraSitesRemoveConfirm);
+    },
+  );
+
+  it('keeps the end-of-period words for a past-due add-on when the server states nothing', async () => {
+    stubApi(() => view(agency({ addonStatus: 'past_due' })));
+    render(<SubscriptionScreen language="en" />);
+    const group = await askForZero('en');
+    expect(group.textContent).not.toContain(copy.extraSitesRemoveConfirmLapsed);
+  });
+
+  it.each(LANGUAGES)('does not promise buying extra sites "at any time" in %s', (language) => {
+    expect(subscriptionCopy[language].extraSitesRemoveConfirmLapsed).not.toMatch(
+      /at any time|будь-коли|в любой момент/i,
+    );
+  });
 
   it('keeps the end-of-period words for an add-on that is paid', async () => {
     stubApi(() => view(agency({ addonStatus: 'active' })));
