@@ -13,6 +13,8 @@ import { copy, type Language } from './i18n';
 export function SitesLoadFailed(props: {
   readonly language: Language;
   readonly onRetry: () => Promise<void>;
+  /** The list on screen is an older read: it is kept, and said to be possibly out of date. */
+  readonly isStale?: boolean;
 }) {
   const t = copy[props.language].workspace;
   const [isRetrying, setIsRetrying] = useState(false);
@@ -26,7 +28,7 @@ export function SitesLoadFailed(props: {
   };
   return (
     <div className="stack">
-      <p role="alert">{t.sitesLoadFailed}</p>
+      <p role="alert">{props.isStale === true ? t.sitesRefreshFailed : t.sitesLoadFailed}</p>
       <div className="button-row">
         <Button variant="primary" disabled={isRetrying} onClick={() => void retry()}>
           {t.sitesRetry}

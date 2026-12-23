@@ -214,6 +214,8 @@ describe('site status panel', () => {
     await screen.findByText('My sites', { selector: '.window__titlebar > span' });
 
     expect(await within(panel()).findByText(/No sites yet/)).toBeInTheDocument();
+    // An empty answer is not a failed one: no load-failure alert beside it.
+    expect(screen.queryByText(/Your sites could not be/)).not.toBeInTheDocument();
   });
 
   it('offers a retry when the read fails, and recovers on it', async () => {
