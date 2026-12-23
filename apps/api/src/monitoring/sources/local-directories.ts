@@ -98,8 +98,18 @@ function onDomain(urlHost: string, domain: string): boolean {
 
 /** `google.com`, `google.pl`, `google.co.uk`, `google.com.ua`: Google's own domains, never `google.attacker.com`. */
 const GOOGLE_HOST = /^(?:(?:www|maps)\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/;
+const GOOGLE_MAPS_HOST = /^maps\.google\./;
 const GOOGLE_PLACE_PATH = /^\/maps\/place(?:\/|$)/;
-const GOOGLE_MAPS_ENTRY_PATH = /^\/(?:maps\/?)?$/;
+const GOOGLE_MAPS_PATH = /^\/maps\/?$/;
+const GOOGLE_ROOT_PATH = /^\/$/;
+const BING_MAPS_PATH = /^\/maps\/?$/;
+const BING_LOCAL_PATH = /^\/local\/?$/;
+const BING_PLACE_ID_PREFIX = 'ypid.';
+const SINGLE_PROFILE_HOSTS: readonly string[] = [
+  'g.page',
+  'maps.app.goo.gl',
+  'business.google.com',
+];
 
 function normalisedHost(url: URL): string {
   return url.hostname.toLowerCase().replace(/^www\./, '');
@@ -111,23 +121,41 @@ function normalisedHost(url: URL): string {
  * nothing about the business, and neither does a Maps search or a Bing web
  * search: only a Maps place page or place (`cid`) link, a g.page short link, a
  * Maps share link and the Business Profile manager count for Google, and only
- * Bing Maps for Bing Places.
+ * a Bing entity link (a Maps `ss=ypid.` or `osid` link, a `/local?lid=` link)
+ * for Bing Places. A Bing Maps search or directions page names no business.
  */
 const PROFILE_PAGE_RULES: Readonly<Record<string, (url: URL) => boolean>> = {
   'google-business': (url) => {
     const host = normalisedHost(url);
-    if (host === 'g.page' || host === 'maps.app.goo.gl' || host === 'business.google.com') {
-      return true;
-    }
-    if (!GOOGLE_HOST.test(url.hostname.toLowerCase())) return false;
+    if (SINGLE_PROFILE_HOSTS.includes(host)) return true;
+    const googleHost = url.hostname.toLowerCase();
+    if (!GOOGLE_HOST.test(googleHost)) return false;
+    if (GOOGLE_PLACE_PATH.test(url.pathname)) return true;
+    if (!url.searchParams.has('cid')) return false;
+    // The bare `/?cid=` form is Maps' own; on google.com it is a web search that happens to carry a `cid`.
     return (
-      GOOGLE_PLACE_PATH.test(url.pathname) ||
-      (GOOGLE_MAPS_ENTRY_PATH.test(url.pathname) && url.searchParams.has('cid'))
+      GOOGLE_MAPS_PATH.test(url.pathname) ||
+      (GOOGLE_ROOT_PATH.test(url.pathname) && GOOGLE_MAPS_HOST.test(googleHost))
     );
   },
-  'bing-places': (url) =>
-    normalisedHost(url) === 'bing.com' && /^\/maps(?:\/|$)/.test(url.pathname),
+  'bing-places': (url) => {
+    if (normalisedHost(url) !== 'bing.com') return false;
+    if (BING_MAPS_PATH.test(url.pathname)) {
+      return (
+        url.searchParams.has('osid') ||
+        (url.searchParams.get('ss') ?? '').startsWith(BING_PLACE_ID_PREFIX)
+      );
+    }
+    return BING_LOCAL_PATH.test(url.pathname) && url.searchParams.has('lid');
+  },
 };
+
+/** Hosts whose pages are searched or browsed, never a directory to suggest, whatever the path. */
+function isSearchPlatformHost(host: string): boolean {
+  return (
+    GOOGLE_HOST.test(host) || SINGLE_PROFILE_HOSTS.includes(host) || onDomain(host, 'bing.com')
+  );
+}
 
 function isProfilePage(entry: DirectoryEntry, page: CitedPage): boolean {
   const rule = PROFILE_PAGE_RULES[entry.key];
@@ -242,6 +270,7 @@ export function buildLocalDirectories(input: {
   const known = (host: string): boolean =>
     onDomain(host, input.brand.host) ||
     input.competitorHosts.has(host) ||
+    isSearchPlatformHost(host) ||
     input.catalog.some((entry) => onDomain(host, entry.domain)) ||
     pages.some(
       (page) => page.host === host && input.catalog.some((entry) => isProfilePage(entry, page)),

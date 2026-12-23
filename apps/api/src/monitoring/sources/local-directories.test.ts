@@ -193,6 +193,8 @@ describe('buildLocalDirectories', () => {
       'https://g.page/smile-clinic-kyiv',
       'https://maps.app.goo.gl/smile-clinic',
       'https://business.google.com/smile-clinic',
+      'https://www.google.com/maps?cid=123456&q=smile+clinic',
+      'https://www.google.com.ua/maps/?cid=123456',
     ])('counts %s as a profile page', (url) => {
       expect(presenceOf(url, 'Smile Clinic')).toBe('found-in-answers');
     });
@@ -213,8 +215,26 @@ describe('buildLocalDirectories', () => {
       'https://www.google.com/maps/search/?api=1&query=Smile+Clinic',
       'https://maps.google.com/maps/search/smile-clinic',
       'https://www.google.com/maps/@50.4,30.5,14z',
+      'https://www.google.com/?cid=5&q=smile+clinic',
+      'https://www.google.pl/?cid=5',
+      'https://www.google.com/maps/search/?cid=5',
     ])('does not count the Maps search or viewport page %s', (url) => {
       expect(presenceOf(url, 'Smile Clinic')).toBe('not-found-in-answers');
+    });
+
+    it('never suggests a Google or Bing page whatever its path, even a page that is no profile', () => {
+      const views = buildLocalDirectories({
+        catalog: GOOGLE_BUSINESS,
+        results: [
+          answer([{ url: 'https://www.google.com.ua/maps/search/smile+clinic' }]),
+          answer([{ url: 'https://www.google.com.ua/maps/search/dental' }]),
+          answer([{ url: 'https://www.bing.com/maps?q=smile+clinic' }]),
+          answer([{ url: 'https://www.bing.com/maps?q=dental' }]),
+        ],
+        brand: BRAND,
+        competitorHosts: new Set(),
+      });
+      expect(views.map((view) => view.key)).toEqual(['google-business']);
     });
 
     it('does not offer a Google profile host as a "found in answers" suggestion', () => {
@@ -260,9 +280,21 @@ describe('buildLocalDirectories', () => {
 
     it.each([
       'https://www.bing.com/maps?q=smile+clinic+kyiv',
-      'https://www.bing.com/maps/place/smile-clinic',
+      'https://www.bing.com/maps/directions?rtp=pos.50.4_30.5~adr.Smile+Clinic',
       'https://bing.com/maps/?cp=50.4~30.5&q=Smile+Clinic',
-    ])('counts %s as a profile page', (url) => {
+      'https://www.bing.com/maps/place/smile-clinic',
+      'https://www.bing.com/maps?ss=other.123&q=Smile+Clinic',
+      'https://www.bing.com/local?q=Smile+Clinic',
+      'https://www.bing.com/maps?q=Smile+Clinic&lid=1',
+    ])('does not count the Bing Maps search or directions page %s', (url) => {
+      expect(presenceOf(url, 'Smile Clinic')).toBe('not-found-in-answers');
+    });
+
+    it.each([
+      'https://www.bing.com/maps?ss=ypid.YN8144x123&q=Smile+Clinic',
+      'https://www.bing.com/maps/?osid=abc-123&q=Smile+Clinic',
+      'https://bing.com/local?lid=YN8144x123&q=Smile+Clinic',
+    ])('counts the entity link %s as a profile page', (url) => {
       expect(presenceOf(url, 'Smile Clinic')).toBe('found-in-answers');
     });
   });
