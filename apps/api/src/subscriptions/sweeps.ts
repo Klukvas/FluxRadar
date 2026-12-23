@@ -21,6 +21,7 @@ import { runReconciliation } from './reconciliation.ts';
 import { runRefundRequests } from './refunds.ts';
 import { sendRenewalReminders } from './renewal-reminder.ts';
 import { runRenewalSweep } from './renewal-sweep.ts';
+import { runSubscriptionRetention } from './retention.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { defaultSubscriptionRuntime } from './runtime-default.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
@@ -59,6 +60,7 @@ export async function runHourlySubscriptionPass(
     ['abandoned checkouts', () => expireAbandonedCheckouts(runtime)],
     ['refund requests', () => runRefundRequests(runtime)],
     ['renewal reminders', () => sendRenewalReminders(runtime)],
+    ['retention', () => runSubscriptionRetention(runtime)],
     ...extraSteps,
   ];
   for (const [name, step] of steps) {

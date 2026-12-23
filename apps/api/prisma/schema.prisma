@@ -1263,6 +1263,8 @@ model Subscription {
   planChangeStartedAt         DateTime?
   /// The add-on's scheduled end was set by a stored downgrade, so withdrawing it restores the add-on.
   addonEndForDowngrade        Boolean   @default(false)
+  /// When the add-on went past due (never later than the end of its last paid period): its units are kept for the grace window only.
+  addonPastDueSince           DateTime?
   /// Equals accountId while the subscription is not terminal, NULL afterwards:
   /// the unique index admits one live subscription per account.
   accountActiveKey            String?   @unique
@@ -1383,6 +1385,17 @@ model SubscriptionCancelRequest {
   updatedAt                DateTime  @updatedAt
 
   @@index([status, createdAt])
+}
+
+/// What an erased account leaves behind so that a payment arriving later is recognised
+/// (decision D-C30): the SHA-256 of each of its checkout references, no personal data,
+/// kept 30 days. It has no foreign key on purpose: it outlives the account.
+model DeletedCheckoutReference {
+  id            String   @id @default(cuid())
+  referenceHash String   @unique
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model MonitoringConsent {

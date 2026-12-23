@@ -21,6 +21,7 @@ import {
   EXTRA_SITE_TIER,
   addonCarriesUnits,
   isAccessibleStatus,
+  DAY_MS,
   isEndedAtCreem,
   limitsFor,
 } from './subscription-state.ts';
@@ -176,10 +177,15 @@ export async function applyAddonSnapshot(
   const effects: SubscriptionEffect[] = [];
   const carries = addonCarriesUnits(snapshot.status);
   const baseCanCarry = isAccessibleStatus(base.status) && base.tier === EXTRA_SITE_TIER;
+  const pastDueSince = addonPastDueSince(base, snapshot.status, now);
+  const graceRanOut =
+    pastDueSince !== null &&
+    now.getTime() >= pastDueSince.getTime() + context.config.graceDays * DAY_MS;
   let addonStatus: string = snapshot.status === 'trialing' ? 'active' : snapshot.status;
   let target = 0;
   if (carries && baseCanCarry) {
-    target = unitsOf(snapshot);
+    // A past-due add-on keeps its units for the grace window only, like the base plan's access.
+    target = graceRanOut ? 0 : unitsOf(snapshot);
   } else if (carries && base.status === 'incomplete') {
     addonStatus = 'held'; // paid before the base plan: waits until the base is active
   } else if (carries) {
@@ -207,6 +213,7 @@ export async function applyAddonSnapshot(
       extraSiteUnits: units,
       pendingExtraSiteUnits: clearedPending,
       addonStatus,
+      addonPastDueSince: pastDueSince,
       addonCurrentPeriodEnd: periodEnd,
       addonSnapshotUpdatedAt: snapshot.updatedAt ?? base.addonSnapshotUpdatedAt,
       siteLimit: limits.siteLimit,
@@ -219,6 +226,14 @@ export async function applyAddonSnapshot(
     effects.push({ kind: 'enforce', subscriptionId: base.id, keep: null });
   }
   return result('applied', base, null, effects);
+}
+
+/** When the add-on went past due: never later than the end of its last paid period; null when it is not past due. */
+function addonPastDueSince(base: Subscription, status: string, now: Date): Date | null {
+  if (status !== 'past_due') return null;
+  if (base.addonPastDueSince !== null) return base.addonPastDueSince;
+  const lastPaidEnd = base.addonCurrentPeriodEnd;
+  return lastPaidEnd !== null && lastPaidEnd.getTime() < now.getTime() ? lastPaidEnd : now;
 }
 
 /**

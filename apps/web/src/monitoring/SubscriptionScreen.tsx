@@ -51,7 +51,11 @@ interface KeepRequest {
 const RETURN_POLL_MS = 3000;
 const RETURN_POLL_ATTEMPTS = 20;
 
+/** The server named a page the screen will not open. */
+class UnsafeLinkError extends Error {}
+
 function errorMessage(copy: SubscriptionCopy, caught: unknown): string {
+  if (caught instanceof UnsafeLinkError) return copy.unsafeLink;
   const code = caught instanceof ApiRequestError ? caught.code : null;
   return (code !== null ? copy.errors[code] : undefined) ?? copy.genericError;
 }
@@ -61,7 +65,7 @@ function isReturnFromPayment(): boolean {
 }
 
 function defaultOpenUrl(url: string): void {
-  if (!isSafeNavigationTarget(url)) return;
+  if (!isSafeNavigationTarget(url)) throw new UnsafeLinkError('unsafe navigation target');
   window.location.assign(url);
 }
 
@@ -150,6 +154,16 @@ export function SubscriptionScreen(props: {
     });
   }
 
+  /** Reopens a payment that is already started; a link the screen will not open is reported. */
+  function continueToPayment(url: string): void {
+    setProblem(null);
+    try {
+      openUrl(url);
+    } catch (caught) {
+      setProblem(errorMessage(copy, caught));
+    }
+  }
+
   async function requestPlan(current: SubscriptionTier, target: SubscriptionTier) {
     const offer = offers?.tiers.find((entry) => entry.tier === target);
     if (!isDowngrade(current, target) || offer === undefined) {
@@ -232,7 +246,7 @@ export function SubscriptionScreen(props: {
             waiting={waitingForPayment}
             onCloseProblem={() => setProblem(null)}
             onSubscribe={(tier, period) => void startCheckout(state.view, tier, period)}
-            onContinue={(url) => openUrl(url)}
+            onContinue={continueToPayment}
             onAbandon={() => void act(abandonSubscriptionCheckout)}
           />
         )

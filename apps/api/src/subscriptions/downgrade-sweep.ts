@@ -9,7 +9,7 @@
 //
 // Two alerts guard the window: the owner hears if the downgrade is still unsent 6 hours
 // before the period ends, and if the period turned over before it was sent (the renewal
-// then charged the old plan's price; the downgrade is sent at once and refunding the
+// may have charged the old plan's price; the downgrade is sent at once and refunding the
 // difference is the owner's call).
 
 import type { Subscription } from '@prisma/client';
@@ -87,10 +87,29 @@ async function alertIfMissed(
     (now.getTime() < row.currentPeriodEnd.getTime() ||
       row.pendingChangeAlertedAt.getTime() >= row.currentPeriodEnd.getTime());
   if (alreadyToldAfterEnd || !(await claimAlert(runtime, row))) return;
+  const charged = await hasRecordedRenewal(runtime, row);
+  const consequence = charged
+    ? "so the renewal was charged at the old plan's price"
+    : "so the renewal may have been charged at the old plan's price (no renewal payment is recorded yet)";
   await runtime.ownerAlert.notify({
     subject: 'Scheduled downgrade missed its window',
-    detail: `Subscription ${row.providerSubscriptionId} (account ${row.accountId}): the downgrade to ${row.pendingTier ?? '?'} was not sent before the period turned over, so the renewal was charged at the old plan's price. It is being sent now. Refunding the difference is your call.`,
+    detail: `Subscription ${row.providerSubscriptionId} (account ${row.accountId}): the downgrade to ${row.pendingTier ?? '?'} was not sent before the period turned over, ${consequence}. It is being sent now. Refunding the difference is your call.`,
   });
+}
+
+/** Whether a renewal payment of the current period is on record. */
+async function hasRecordedRenewal(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+): Promise<boolean> {
+  const count = await runtime.prisma.subscriptionPayment.count({
+    where: {
+      subscriptionId: row.id,
+      kind: 'renewal',
+      paidAt: { gte: new Date(row.currentPeriodStart.getTime() - HOUR_MS) },
+    },
+  });
+  return count > 0;
 }
 
 /** Still unsent shortly before the period ends: the owner can act before the renewal is charged. */

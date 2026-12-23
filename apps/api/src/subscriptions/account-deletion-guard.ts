@@ -4,13 +4,14 @@
 // Before the deletion transaction opens:
 //  * the deletion is REFUSED while the account has an unexpired open checkout (D-C30):
 //    the customer finishes it or waits for it to expire. (A checkout that is paid later
-//    anyway finds no account and is cancelled and refunded, see subscription-sync.ts.)
+//    anyway finds no account and is cancelled and refunded, see orphan-subscription.ts.)
 //  * every live subscription of the account (the base plan and the extra-site add-on)
 //    is cancelled IMMEDIATELY at Creem. If Creem cannot do it the deletion is aborted
 //    and nothing is erased, so the account is still there for the customer to retry.
-//    A subscription Creem cannot return at all (unknown, or from the other mode) is
-//    marked cancelled here with the reason, the owner is told, and the deletion goes on:
-//    otherwise the account could never be deleted.
+//    A subscription Creem will not return (unknown, or from the other mode) is still sent
+//    the cancel first: only when that cancel is refused for good too is it marked
+//    cancelled here, the owner told, and the deletion let go on. A read that merely failed
+//    to find it must never be taken for "it is gone" while Creem keeps charging the card.
 // The customer is told, before they confirm, that the rest of the paid period is
 // forfeited (web account screen).
 
@@ -19,6 +20,8 @@ import { TERMINAL_SUBSCRIPTION_STATUSES } from '@fluxradar/contracts';
 
 import { conflict } from '../http/errors.ts';
 import { fetchAndApply } from './apply-snapshot.ts';
+import { queueImmediateCancel } from './cancel-queue.ts';
+import { isFinalRefusal } from './cancel-requests.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { isEndedAtCreem } from './subscription-state.ts';
 
@@ -81,11 +84,11 @@ async function cancelOne(
 ): Promise<void> {
   const snapshot = await runtime.client.getSubscription(providerSubscriptionId);
   if (snapshot === null) {
-    await abandonUnreadable(runtime, row, providerSubscriptionId, 'creem-unknown');
+    await cancelUnreadable(runtime, row, providerSubscriptionId, 'creem-unknown');
     return;
   }
   if (snapshot.isLive !== null && snapshot.isLive !== runtime.config.creem.liveMode) {
-    await abandonUnreadable(runtime, row, providerSubscriptionId, 'creem-other-mode');
+    await cancelUnreadable(runtime, row, providerSubscriptionId, 'creem-other-mode');
     return;
   }
   if (!isEndedAtCreem(snapshot.status)) {
@@ -95,9 +98,34 @@ async function cancelOne(
 }
 
 /**
- * Creem will not return this subscription (HTTP 404, or it belongs to the other mode), so
- * nothing can be cancelled and nothing will ever bill from here: record that, tell the
- * owner, and let the deletion go on.
+ * Creem would not return this subscription. The cancel is sent anyway: if Creem accepts it
+ * the subscription is ended, and if Creem refuses it for good there is nothing to cancel
+ * and the deletion goes on. Any other outcome (an outage, a rate limit) aborts the deletion
+ * like a failed cancel of a readable subscription, and leaves a durable cancel request so
+ * the hourly pass keeps trying.
+ */
+async function cancelUnreadable(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+  providerSubscriptionId: string,
+  reason: 'creem-unknown' | 'creem-other-mode',
+): Promise<void> {
+  try {
+    await runtime.client.cancel(providerSubscriptionId, 'immediate');
+  } catch (error) {
+    if (!isFinalRefusal(error)) {
+      await runtime.prisma.$transaction((tx) =>
+        queueImmediateCancel(tx, { providerSubscriptionId, reason: `account-deletion-${reason}` }),
+      );
+      throw error;
+    }
+  }
+  await abandonUnreadable(runtime, row, providerSubscriptionId, reason);
+}
+
+/**
+ * Creem will not return this subscription (HTTP 404, or it belongs to the other mode) and
+ * the cancel that followed ended too: record that, tell the owner, and let the deletion go on.
  */
 async function abandonUnreadable(
   runtime: SubscriptionRuntime,

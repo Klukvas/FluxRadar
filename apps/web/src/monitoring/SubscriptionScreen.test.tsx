@@ -168,6 +168,29 @@ describe('the subscription screen, without a subscription', () => {
     });
   });
 
+  it('shows an error instead of doing nothing when the server sends a payment link that is not a Creem page', async () => {
+    const calls = stubApi(
+      () => view(null),
+      (call) =>
+        call.path.endsWith('/checkout')
+          ? envelope(
+              { reference: 'ref-1', checkoutUrl: 'https://evil.example/pay', expiresAt: 'x' },
+              201,
+            )
+          : null,
+    );
+    // No openUrl: the screen's own rule decides where the browser may go.
+    render(<SubscriptionScreen language="en" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Pro: Choose' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: copy.expressConsent }));
+    fireEvent.click(screen.getByRole('button', { name: copy.subscribe }));
+
+    expect(await screen.findByText(copy.unsafeLink)).toBeTruthy();
+    expect(calls.some((call) => call.path.endsWith('/checkout'))).toBe(true);
+    expect(window.location.hostname).not.toBe('evil.example');
+  });
+
   it('offers only the periods that are on sale', async () => {
     stubApi(() => view(null));
     render(<SubscriptionScreen language="en" />);

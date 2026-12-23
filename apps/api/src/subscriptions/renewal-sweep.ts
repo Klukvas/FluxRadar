@@ -13,7 +13,7 @@ import { describeError } from '../http/logger.ts';
 import { refreshSubscriptionNow } from './access-refresh.ts';
 import { enforceSubscriptionState } from './enforce-limits.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
-import { DAY_MS, HOUR_MS } from './subscription-state.ts';
+import { DAY_MS, HOUR_MS, LATE_RENEWAL_SITE_PAUSE_DELAY_HOURS } from './subscription-state.ts';
 
 const BATCH = 200;
 /** A renewal that ended within this long is the sweep's first concern. */
@@ -53,7 +53,43 @@ export async function runRenewalSweep(runtime: SubscriptionRuntime): Promise<Ren
       }
     }
   }
+  refreshed += await refreshExpiredPastDueAddons(runtime, now);
   return { refreshed, enforced: await enforceEndedAccess(runtime) };
+}
+
+/**
+ * A past-due add-on keeps its units for the grace window only. Nothing may arrive from
+ * Creem once it stops retrying, so the sweep re-reads those whose grace ran out: applying
+ * the snapshot is what drops the units.
+ */
+async function refreshExpiredPastDueAddons(
+  runtime: SubscriptionRuntime,
+  now: Date,
+): Promise<number> {
+  const rows = await runtime.prisma.subscription.findMany({
+    where: {
+      addonStatus: 'past_due',
+      extraSiteUnits: { gt: 0 },
+      addonPastDueSince: { lte: new Date(now.getTime() - runtime.config.graceDays * DAY_MS) },
+    },
+    select: { addonProviderSubscriptionId: true },
+    take: BATCH,
+  });
+  let refreshed = 0;
+  for (const { addonProviderSubscriptionId } of rows) {
+    if (addonProviderSubscriptionId === null) continue;
+    try {
+      const changed = await refreshSubscriptionNow(
+        runtime,
+        addonProviderSubscriptionId,
+        'addon-grace-ended',
+      );
+      if (changed) refreshed += 1;
+    } catch (error) {
+      runtime.logger.warn('past-due add-on refresh failed', { error: describeError(error) });
+    }
+  }
+  return refreshed;
 }
 
 /**
@@ -100,26 +136,36 @@ function dueInWindow(runtime: SubscriptionRuntime, from: Date, to: Date, take: n
   });
 }
 
-/** Pauses what the plan no longer pays for: a grace window that ran out, a period that ended. */
+/**
+ * Pauses what the plan no longer pays for: a grace window that ran out, a period that ended.
+ * An active or scheduled-to-cancel row waits 48 hours past its period end first and is
+ * re-read from Creem before anything is paused: a renewal that is merely late must not
+ * leave the customer's sites paused.
+ */
 export async function enforceEndedAccess(runtime: SubscriptionRuntime): Promise<number> {
   const now = runtime.now();
+  const lateRenewalCutoff = new Date(now.getTime() - LATE_RENEWAL_SITE_PAUSE_DELAY_HOURS * HOUR_MS);
   const rows = await runtime.prisma.subscription.findMany({
     where: {
       sites: { some: { status: 'active' } },
       OR: [
+        { status: 'canceled', currentPeriodEnd: { lte: now } },
         {
-          status: { in: ['canceled', 'scheduled_cancel', 'active'] },
-          currentPeriodEnd: { lte: now },
+          status: { in: ['scheduled_cancel', 'active'] },
+          currentPeriodEnd: { lte: lateRenewalCutoff },
         },
         { status: { in: ['past_due', 'paused'] } },
       ],
     },
-    select: { id: true },
+    select: { id: true, status: true, providerSubscriptionId: true },
     take: BATCH,
   });
   let enforced = 0;
   for (const row of rows) {
     try {
+      if (row.status === 'active' || row.status === 'scheduled_cancel') {
+        await refreshSubscriptionNow(runtime, row.providerSubscriptionId, 'ended-access-check');
+      }
       const result = await enforceSubscriptionState(runtime.prisma, {
         subscriptionId: row.id,
         now,

@@ -35,18 +35,16 @@ import type {
 } from './creem-subscription-client.ts';
 import { hashCustomerEmail } from './customer-hash.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
+import { resolveUnknownCheckout } from './orphan-subscription.ts';
 import { requestRefundOfPayment } from './payment-refund.ts';
-import {
-  applyRecordedRefund,
-  isPaidLike,
-  recordSubscriptionPayment,
-} from './subscription-payments.ts';
+import { applyRecordedRefund, recordSubscriptionPayment } from './subscription-payments.ts';
 import {
   SUBSCRIPTION_REFERENCE_KEY,
   EXTRA_SITE_TIER,
   isAccessibleStatus,
   isEndedAtCreem,
   isUpgrade,
+  HOUR_MS,
   limitsFor,
 } from './subscription-state.ts';
 
@@ -131,14 +129,14 @@ async function createFromCheckout(
   }
   const checkout = await tx.subscriptionCheckout.findUnique({ where: { reference } });
   if (checkout === null) {
-    // Our own reference key on one of our products, but no checkout row: the account was
-    // deleted after it opened this checkout (D-C30). Whoever paid is not to be kept.
+    // Our own reference key on one of our products, but no checkout row: either the account
+    // was deleted after it opened this checkout, or this deployment never issued it (D-C30).
     if (
       snapshot.metadata[SUBSCRIPTION_REFERENCE_KEY] !== undefined &&
       snapshot.productId !== null &&
       describeSubscriptionProduct(context.config, snapshot.productId) !== null
     ) {
-      return cancelOrphanSubscription(tx, snapshot);
+      return resolveUnknownCheckout(tx, snapshot, reference, context.now);
     }
     return outcome('unlinked', null, 'checkout reference does not belong to this environment');
   }
@@ -162,34 +160,6 @@ async function createFromCheckout(
     return attachAddonFromCheckout(tx, checkout, snapshot, context);
   }
   return createBaseSubscription(tx, checkout, snapshot, context);
-}
-
-/**
- * A paid subscription whose checkout, and so whose account, no longer exists: it is
- * cancelled at once and its payment refunded in full, durably (the request outlives the
- * account), and the owner is told it was requested.
- */
-async function cancelOrphanSubscription(
-  tx: Prisma.TransactionClient,
-  snapshot: CreemSubscriptionSnapshot,
-): Promise<SyncOutcome> {
-  const paid = snapshot.lastTransaction;
-  const refundTransactionIds =
-    paid !== null && isPaidLike(paid) && paid.refundedCents < paid.amountCents ? [paid.id] : [];
-  const cancel = await queueImmediateCancel(tx, {
-    providerSubscriptionId: snapshot.id,
-    reason: 'orphan-checkout',
-    refundTransactionIds,
-  });
-  const reason = 'subscription paid for a checkout whose account no longer exists';
-  return outcome('rejected', null, reason, [
-    cancel,
-    {
-      kind: 'owner-alert',
-      subject: 'Payment for a deleted account',
-      detail: `Creem subscription ${snapshot.id} was paid after the account that opened its checkout was deleted. Cancellation and a full refund of its payment have been requested.`,
-    },
-  ]);
 }
 
 async function rejectCheckout(
@@ -224,7 +194,8 @@ async function createBaseSubscription(
     where: { id: checkout.accountId },
     select: { email: true },
   });
-  if (account === null) return cancelOrphanSubscription(tx, snapshot);
+  if (account === null)
+    return resolveUnknownCheckout(tx, snapshot, checkout.reference, context.now);
 
   // The same account paying twice: the second subscription is cancelled and refunded.
   const live = await tx.subscription.findFirst({
@@ -509,12 +480,16 @@ async function paidPeriod(
     start.getTime() > row.currentPeriodStart.getTime() ||
     end.getTime() > row.currentPeriodEnd.getTime();
   if (!movesForward) return { start, end, advanced: false };
+  // A payment covers the new period when it states one that reaches its end, or when it is a
+  // renewal paid at (or an hour before) the end of the period that is closing: a transaction
+  // that did not state its dates (recorded by the reconciliation) still counts.
+  const renewalPaidFrom = new Date(row.currentPeriodEnd.getTime() - HOUR_MS);
   const covering = await tx.subscriptionPayment.count({
     where: {
       subscriptionId: row.id,
       kind: { in: ['initial', 'renewal', 'proration'] },
-      periodEnd: { gte: end },
       refundedCents: 0,
+      OR: [{ periodEnd: { gte: end } }, { kind: 'renewal', paidAt: { gte: renewalPaidFrom } }],
     },
   });
   if (covering === 0) {

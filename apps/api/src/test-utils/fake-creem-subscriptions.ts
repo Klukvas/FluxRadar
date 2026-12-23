@@ -107,6 +107,8 @@ export interface FakeTransaction {
   readonly createdAt: Date;
   readonly periodStart: Date;
   readonly periodEnd: Date;
+  /** Creem sometimes states no period on a transaction: render it without `period_start` / `period_end`. */
+  readonly omitPeriodDates?: boolean;
   status?: string;
   refundedCents?: number;
 }
@@ -185,6 +187,11 @@ export class FakeCreemApi {
     this.transactions.push(transaction);
     const sub = this.subs.get(transaction.subscriptionId);
     if (sub !== undefined) sub.lastTransactionId = transaction.id;
+  }
+
+  /** The subscription no longer names its latest transaction (as when Creem omits `last_transaction`). */
+  detachLastTransaction(subscriptionId: string): void {
+    this.require(subscriptionId).lastTransactionId = null;
   }
 
   /** A renewal: a new period and a new paid transaction, as Creem records it. */
@@ -378,8 +385,12 @@ export class FakeCreemApi {
       status: entry.status ?? 'paid',
       type: 'invoice',
       created_at: entry.createdAt.getTime(),
-      period_start: entry.periodStart.getTime(),
-      period_end: entry.periodEnd.getTime(),
+      ...(entry.omitPeriodDates === true
+        ? {}
+        : {
+            period_start: entry.periodStart.getTime(),
+            period_end: entry.periodEnd.getTime(),
+          }),
     };
   }
 }

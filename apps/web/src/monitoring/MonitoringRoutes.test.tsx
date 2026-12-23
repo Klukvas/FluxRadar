@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../app-model';
 import { MonitoringRoutes } from './MonitoringRoutes';
 import { resetMonitoringEnabledCache } from './monitoring-api';
+import { subscriptionCopy } from './subscription-copy';
 
 function envelope(data: unknown): Response {
   return new Response(JSON.stringify({ success: true, data, error: null }), {
@@ -79,24 +80,36 @@ describe('MonitoringRoutes behind the monitoring flag', () => {
   });
 
   it('opens the subscription screen from the no-subscription action', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) =>
-        new URL(url).pathname === '/billing/prices'
-          ? envelope({ plans: [], monitoringEnabled: true })
-          : envelope({
-              access: { state: 'none', reason: 'no-subscription', accessEndsAt: null },
-              limits: null,
-              sites: [],
-            }),
-      ),
-    );
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path === '/billing/prices') return envelope({ plans: [], monitoringEnabled: true });
+      if (path === '/monitoring/subscription') {
+        return envelope({
+          terms: { renewalTermsVersion: 'monitoring-renewal-terms-v1', noticeVersion: 'notice-v1' },
+          subscription: null,
+          openCheckout: null,
+        });
+      }
+      return envelope({
+        access: { state: 'none', reason: 'no-subscription', accessEndsAt: null },
+        limits: null,
+        sites: [],
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
     window.history.replaceState(null, '', '/monitoring');
     render(<MonitoringRoutes app={appModel()} />);
 
     (await screen.findByRole('button', { name: 'Open subscription' })).click();
 
     await waitFor(() => expect(window.location.pathname).toBe('/monitoring/subscription'));
-    expect(await screen.findByText('Coming soon')).toBeTruthy();
+    // The real screen: it loads the subscription and offers instead of showing a placeholder.
+    expect(await screen.findByText(subscriptionCopy.en.intro)).toBeTruthy();
+    expect(screen.queryByText('Coming soon')).toBeNull();
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([url]) => new URL(url).pathname === '/monitoring/subscription'),
+      ).toBe(true),
+    );
   });
 });

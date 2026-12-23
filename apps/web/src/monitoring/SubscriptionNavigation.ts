@@ -1,17 +1,33 @@
 // Where the subscription screen may send the browser.
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const PAYMENT_PROVIDER_DOMAIN = 'creem.io';
+
+export interface NavigationPolicy {
+  /** The local fake Creem lives on a loopback address; never in a production build. */
+  readonly allowLoopback: boolean;
+}
+
+const DEFAULT_POLICY: NavigationPolicy = { allowLoopback: !import.meta.env.PROD };
+
+function isCreemHost(hostname: string): boolean {
+  return hostname === PAYMENT_PROVIDER_DOMAIN || hostname.endsWith(`.${PAYMENT_PROVIDER_DOMAIN}`);
+}
 
 /**
- * Only an https address is ever navigated to: a link from the server is not trusted blindly.
- * A loopback address is accepted too, for the local fake Creem (the server refuses it in production).
+ * A link from the server is not trusted blindly: only https on creem.io or one of its
+ * subdomains is followed (checkout and billing pages), plus plain http on a loopback address
+ * outside production for the local fake Creem.
  */
-export function isSafeNavigationTarget(url: string): boolean {
+export function isSafeNavigationTarget(
+  url: string,
+  policy: NavigationPolicy = DEFAULT_POLICY,
+): boolean {
   try {
     const target = new URL(url);
+    if (target.protocol === 'https:') return isCreemHost(target.hostname);
     return (
-      target.protocol === 'https:' ||
-      (target.protocol === 'http:' && LOOPBACK_HOSTS.has(target.hostname))
+      policy.allowLoopback && target.protocol === 'http:' && LOOPBACK_HOSTS.has(target.hostname)
     );
   } catch {
     return false;

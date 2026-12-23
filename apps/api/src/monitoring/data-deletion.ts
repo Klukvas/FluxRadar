@@ -7,11 +7,16 @@
 
 import type { Prisma } from '@prisma/client';
 
+import { writeDeletionTombstones } from '../subscriptions/deletion-tombstones.ts';
+
 export async function deleteMonitoringData(
   tx: Prisma.TransactionClient,
   accountId: string,
 ): Promise<void> {
   const own = { where: { accountId } } as const;
+  // Before the checkouts and subscriptions below go: what a late Creem event needs to be
+  // recognised outlives the account (see subscriptions/deletion-tombstones.ts).
+  await writeDeletionTombstones(tx, accountId);
   await tx.telegramNotification.deleteMany(own);
   await tx.telegramLink.deleteMany(own);
   await tx.actionDraft.deleteMany(own);

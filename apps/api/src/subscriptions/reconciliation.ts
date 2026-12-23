@@ -14,7 +14,10 @@ import { CREEM_PROVIDER } from '../billing/creem/config.ts';
 import { describeError } from '../http/logger.ts';
 import { refreshSubscriptionNow } from './access-refresh.ts';
 import { applySnapshot } from './apply-snapshot.ts';
-import type { CreemTransactionSnapshot } from './creem-subscription-client.ts';
+import type {
+  CreemSubscriptionSnapshot,
+  CreemTransactionSnapshot,
+} from './creem-subscription-client.ts';
 import { applyPaymentRefund } from './payment-refund.ts';
 import { runCancelRequests } from './cancel-requests.ts';
 import { runRefundRequests } from './refunds.ts';
@@ -112,11 +115,13 @@ async function reconcileTransactions(
   }
   let recorded = 0;
   let refunds = 0;
+  const snapshots = new Map<string, CreemSubscriptionSnapshot | null>();
   for (const transaction of transactions) {
     if (transaction.subscriptionId === null || !isPaidLike(transaction)) continue;
+    const period = await owningPeriod(runtime, transaction, snapshots);
     const effects: SubscriptionEffect[] = [];
     const outcome = await runtime.prisma.$transaction((tx) =>
-      reconcileOne(tx, runtime, transaction, effects),
+      reconcileOne(tx, runtime, transaction, period, effects),
     );
     recorded += outcome.recorded ? 1 : 0;
     refunds += outcome.refunded ? 1 : 0;
@@ -125,10 +130,40 @@ async function reconcileTransactions(
   return { recorded, refunds };
 }
 
+interface PaymentPeriod {
+  readonly start: Date | null;
+  readonly end: Date | null;
+}
+
+/**
+ * The period of a transaction that states none: the owning subscription's, but only when
+ * that subscription's latest transaction is this very one (an older transaction's period
+ * is not the current one). Read before the database transaction opens.
+ */
+async function owningPeriod(
+  runtime: SubscriptionRuntime,
+  transaction: CreemTransactionSnapshot,
+  snapshots: Map<string, CreemSubscriptionSnapshot | null>,
+): Promise<PaymentPeriod> {
+  const own = { start: transaction.periodStart, end: transaction.periodEnd };
+  const subscriptionId = transaction.subscriptionId;
+  if (subscriptionId === null || (own.start !== null && own.end !== null)) return own;
+  if (!snapshots.has(subscriptionId)) {
+    snapshots.set(
+      subscriptionId,
+      await guarded(runtime, () => runtime.client.getSubscription(subscriptionId)),
+    );
+  }
+  const snapshot = snapshots.get(subscriptionId) ?? null;
+  if (snapshot === null || snapshot.lastTransaction?.id !== transaction.id) return own;
+  return { start: own.start ?? snapshot.periodStart, end: own.end ?? snapshot.periodEnd };
+}
+
 async function reconcileOne(
   tx: Prisma.TransactionClient,
   runtime: SubscriptionRuntime,
   transaction: CreemTransactionSnapshot,
+  period: PaymentPeriod,
   effects: SubscriptionEffect[],
 ): Promise<{ recorded: boolean; refunded: boolean }> {
   const subscriptionId = transaction.subscriptionId;
@@ -146,8 +181,8 @@ async function reconcileOne(
   const recorded = await recordSubscriptionPayment(tx, transaction, {
     subscriptionId: owner.id,
     now: runtime.now(),
-    periodStart: transaction.periodStart,
-    periodEnd: transaction.periodEnd,
+    periodStart: period.start,
+    periodEnd: period.end,
     isAddon,
   });
   const payment = await tx.subscriptionPayment.findUnique({

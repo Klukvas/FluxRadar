@@ -15,6 +15,8 @@ export interface SubscriptionCopy {
   readonly loadFailed: string;
   readonly retry: string;
   readonly genericError: string;
+  /** The server sent a link that is not a Creem page: nothing is opened. */
+  readonly unsafeLink: string;
   readonly errors: Readonly<Record<string, string>>;
   readonly unavailable: string;
   readonly plansTitle: string;
@@ -95,6 +97,8 @@ const EN: SubscriptionCopy = {
   loadFailed: 'Your subscription could not be loaded.',
   retry: 'Try again',
   genericError: 'Something went wrong. Nothing was charged for this step; try again in a moment.',
+  unsafeLink:
+    'The payment page link did not look right, so it was not opened. Nothing was charged; try again in a moment.',
   errors: {
     SUBSCRIPTION_NOT_AVAILABLE: 'Subscriptions are not available right now. Try again later.',
     SUBSCRIPTION_EXISTS: 'You already have a subscription.',
@@ -222,6 +226,8 @@ const UK: SubscriptionCopy = {
   loadFailed: 'Не вдалося завантажити вашу підписку.',
   retry: 'Спробувати ще раз',
   genericError: 'Щось пішло не так. За цей крок нічого не списано, спробуйте за мить.',
+  unsafeLink:
+    'Посилання на сторінку оплати виглядало неправильно, тому його не відкрито. Нічого не списано, спробуйте за мить.',
   errors: {
     SUBSCRIPTION_NOT_AVAILABLE: 'Підписки зараз недоступні. Спробуйте пізніше.',
     SUBSCRIPTION_EXISTS: 'У вас уже є підписка.',
@@ -346,6 +352,8 @@ const RU: SubscriptionCopy = {
   loadFailed: 'Не удалось загрузить вашу подписку.',
   retry: 'Попробовать ещё раз',
   genericError: 'Что-то пошло не так. За этот шаг ничего не списано, попробуйте через минуту.',
+  unsafeLink:
+    'Ссылка на страницу оплаты выглядела неправильно, поэтому её не открыли. Ничего не списано, попробуйте через минуту.',
   errors: {
     SUBSCRIPTION_NOT_AVAILABLE: 'Подписки сейчас недоступны. Попробуйте позже.',
     SUBSCRIPTION_EXISTS: 'У вас уже есть подписка.',

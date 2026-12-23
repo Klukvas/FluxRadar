@@ -25,6 +25,13 @@ export function downgradeSendAt(periodEnd: Date, configuredLeadHours: number): D
   return new Date(periodEnd.getTime() - leadHours * HOUR_MS);
 }
 
+/**
+ * A renewal Creem charges a little after the period end must not pause the customer's sites
+ * in the meantime: an active subscription whose period just ended is given this long before
+ * its sites are paused (and is re-read from Creem first).
+ */
+export const LATE_RENEWAL_SITE_PAUSE_DELAY_HOURS = 48;
+
 /** The 14-day withdrawal window of a monthly plan, counted from its first payment. */
 export const REFUND_WINDOW_DAYS = 14;
 

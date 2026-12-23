@@ -10,6 +10,7 @@ import type { SubscriptionKeepChoice } from '@fluxradar/contracts';
 
 import { selectSitesToPause } from '../monitoring/sites/limits.ts';
 import { monitoringAccess } from './access.ts';
+import { HOUR_MS, LATE_RENEWAL_SITE_PAUSE_DELAY_HOURS } from './subscription-state.ts';
 
 export type PauseReason = 'downgrade' | 'unpaid' | 'ended' | 'refunded';
 
@@ -79,6 +80,14 @@ async function enforceInTransaction(
     // An incomplete or never-started subscription has nothing to pause.
     if (access.reason === 'no-subscription' || access.reason === 'not-started')
       return NOTHING_CHANGED;
+    if (
+      params.endedReason === undefined &&
+      access.reason === 'period-ended' &&
+      isWithinLateRenewalDelay(subscription.currentPeriodEnd, params.now)
+    ) {
+      // The renewal may simply be a little late: sites are paused only if it stays missing.
+      return NOTHING_CHANGED;
+    }
     const reason: PauseReason =
       params.endedReason ?? (access.reason === 'unpaid' ? 'unpaid' : 'ended');
     const paused = await tx.monitoredSite.updateMany({
@@ -112,13 +121,18 @@ async function enforceInTransaction(
   );
   const resumedSites =
     access.state === 'active'
-      ? await resumeUnpaidSites(
+      ? await resumePausedSites(
           tx,
+          subscription.id,
           accountId,
           access.siteLimit - (activeSites.length - sitesToPause.length),
         )
       : 0;
   return { pausedSites: sitesToPause.length, pausedQuestions, resumedSites };
+}
+
+function isWithinLateRenewalDelay(periodEnd: Date, now: Date): boolean {
+  return now.getTime() < periodEnd.getTime() + LATE_RENEWAL_SITE_PAUSE_DELAY_HOURS * HOUR_MS;
 }
 
 async function pauseSurplusQuestions(
@@ -140,15 +154,24 @@ async function pauseSurplusQuestions(
   return result.count;
 }
 
-/** Sites paused only because a payment failed come back when it is paid, oldest first, up to the free slots. */
-async function resumeUnpaidSites(
+/**
+ * Sites paused only because the money stopped come back when it is paid again, oldest first,
+ * up to the free slots: a failed payment (`unpaid`), or a period that ended before a late
+ * renewal arrived (`ended`, of this same subscription: a new subscription starts afresh).
+ */
+async function resumePausedSites(
   tx: Prisma.TransactionClient,
+  subscriptionId: string,
   accountId: string,
   freeSlots: number,
 ): Promise<number> {
   if (freeSlots <= 0) return 0;
   const candidates = await tx.monitoredSite.findMany({
-    where: { accountId, status: 'paused', pausedReason: 'unpaid' },
+    where: {
+      accountId,
+      status: 'paused',
+      OR: [{ pausedReason: 'unpaid' }, { pausedReason: 'ended', subscriptionId }],
+    },
     orderBy: [{ activatedAt: 'asc' }, { id: 'asc' }],
     take: freeSlots,
     select: { id: true },

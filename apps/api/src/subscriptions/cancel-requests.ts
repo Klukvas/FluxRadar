@@ -27,7 +27,7 @@ export type EffectRunner = (
 /** Requests being settled in this process, so a snapshot that shows the subscription live cannot recurse. */
 const settling = new Set<string>();
 
-function isFinalRefusal(error: unknown): error is CreemApiError {
+export function isFinalRefusal(error: unknown): error is CreemApiError {
   return (
     error instanceof CreemApiError &&
     error.status >= 400 &&
@@ -70,9 +70,14 @@ async function confirmCancelled(
   runEffects: EffectRunner,
 ): Promise<void> {
   const snapshot = await runtime.client.getSubscription(providerSubscriptionId);
-  // A subscription Creem does not know any more has nothing left to cancel.
-  if (snapshot !== null && !isEndedAtCreem(snapshot.status)) {
-    await runtime.client.cancel(providerSubscriptionId, 'immediate');
+  if (snapshot === null || !isEndedAtCreem(snapshot.status)) {
+    try {
+      await runtime.client.cancel(providerSubscriptionId, 'immediate');
+    } catch (error) {
+      // A subscription Creem does not know (the read said 404 and the cancel is refused
+      // for good too) has nothing left to cancel; anything else is tried again.
+      if (snapshot !== null || !isFinalRefusal(error)) throw error;
+    }
   }
   const outcome = await fetchAndApply(runtime, providerSubscriptionId, 'cancel-request');
   if (outcome !== null) await runEffects(runtime, outcome.effects);

@@ -80,8 +80,17 @@ export async function recordSubscriptionPayment(
   });
   // A refund is never folded in silently here: it changes what the customer may use, so
   // only the refund handlers (the webhook and the reconciliation) record and act on it.
-  if (existing !== null) return describeTransaction(existing, transaction, false);
-  const periodStart = transaction.periodStart ?? context.periodStart ?? context.now;
+  if (existing !== null) {
+    return describeTransaction(
+      await fillKnownPeriod(tx, existing, transaction, context),
+      transaction,
+      false,
+    );
+  }
+  // A transaction that states no period is recorded at the moment it was paid, and its dates
+  // are filled in as soon as a snapshot of the owning subscription knows them.
+  const periodStart =
+    transaction.periodStart ?? context.periodStart ?? transaction.createdAt ?? context.now;
   const kind =
     context.kindOverride ??
     (context.isAddon ? 'addon' : await paymentKind(tx, context.subscriptionId, periodStart));
@@ -100,6 +109,25 @@ export async function recordSubscriptionPayment(
     },
   });
   return describeTransaction(payment, transaction, true);
+}
+
+/** A payment recorded without its period (zero length) takes the dates a later snapshot states. */
+async function fillKnownPeriod(
+  tx: Prisma.TransactionClient,
+  payment: SubscriptionPayment,
+  transaction: CreemTransactionSnapshot,
+  context: PaymentContext,
+): Promise<SubscriptionPayment> {
+  const start = transaction.periodStart ?? context.periodStart;
+  const end = transaction.periodEnd ?? context.periodEnd;
+  const isPlaceholder = payment.periodEnd.getTime() <= payment.periodStart.getTime();
+  if (!isPlaceholder || start === null || end === null || end.getTime() <= start.getTime()) {
+    return payment;
+  }
+  return tx.subscriptionPayment.update({
+    where: { id: payment.id },
+    data: { periodStart: start, periodEnd: end },
+  });
 }
 
 /**

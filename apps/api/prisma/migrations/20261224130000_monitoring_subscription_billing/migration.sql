@@ -20,6 +20,12 @@
 --    (decision D-C29). It has no foreign key to "Account" or "Subscription" on
 --    purpose: a checkout paid after its account was deleted still has to be
 --    cancelled and refunded. It holds Creem ids only, never a customer detail.
+--  * addonPastDueSince: when the add-on went past due, so its units are dropped once the
+--    grace window has run out.
+--  * "DeletedCheckoutReference": SHA-256 of each checkout reference of an erased account
+--    (decision D-C30), kept 30 days, so a payment that lands after the deletion is told
+--    apart from a subscription this deployment never issued. No foreign key on purpose
+--    and no personal data.
 --
 -- Rollback: the previous release ignores the table; the columns and the new
 -- table are inert (nothing in the old release reads or writes them).
@@ -33,7 +39,8 @@ ALTER TABLE "Subscription"
   ADD COLUMN "endReason" TEXT,
   ADD COLUMN "pendingChangeAlertedAt" TIMESTAMP(3),
   ADD COLUMN "planChangeStartedAt" TIMESTAMP(3),
-  ADD COLUMN "addonEndForDowngrade" BOOLEAN NOT NULL DEFAULT false;
+  ADD COLUMN "addonEndForDowngrade" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "addonPastDueSince" TIMESTAMP(3);
 
 CREATE TABLE "SubscriptionCancelRequest" (
   "id" TEXT NOT NULL,
@@ -55,3 +62,16 @@ CREATE UNIQUE INDEX "SubscriptionCancelRequest_providerSubscriptionId_key"
   ON "SubscriptionCancelRequest"("providerSubscriptionId");
 CREATE INDEX "SubscriptionCancelRequest_status_createdAt_idx"
   ON "SubscriptionCancelRequest"("status", "createdAt");
+
+CREATE TABLE "DeletedCheckoutReference" (
+  "id" TEXT NOT NULL,
+  "referenceHash" TEXT NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT "DeletedCheckoutReference_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "DeletedCheckoutReference_referenceHash_key"
+  ON "DeletedCheckoutReference"("referenceHash");
+CREATE INDEX "DeletedCheckoutReference_createdAt_idx"
+  ON "DeletedCheckoutReference"("createdAt");
