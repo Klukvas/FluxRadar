@@ -63,6 +63,11 @@ function answered(sequence: number, purpose: 'awareness' | 'discovery') {
   };
 }
 
+function answeredBy(provider: AiRequest['provider'], sequence: number, purpose: 'discovery') {
+  const base = answered(sequence, purpose);
+  return { ...base, request: { ...base.request, provider } };
+}
+
 function refused(sequence: number, purpose: 'awareness' | 'discovery') {
   return {
     kind: 'unavailable' as const,
@@ -494,6 +499,29 @@ describe('AI SEO / GEO module row', () => {
   // A scan bought under an older accepted notice still asks its questions, and
   // no evidence of the site is ever sent for judging them. A row that describes
   // the evaluation anyway sells a check that never ran for that customer.
+  it('names Gemini as searchless only when this scan asked Gemini', () => {
+    const withGemini = buildRow(
+      geoResult({
+        outcomes: [answeredBy('anthropic', 1, 'discovery'), answeredBy('google', 2, 'discovery')],
+      }),
+      generationResult(),
+      AI_CRAWLER_READINESS,
+    );
+    const withoutGemini = buildRow(
+      geoResult({
+        outcomes: [answeredBy('anthropic', 1, 'discovery'), answeredBy('openai', 2, 'discovery')],
+      }),
+      generationResult(),
+      AI_CRAWLER_READINESS,
+    );
+    const searchOf = (row: ReturnType<typeof geoModuleRow>) =>
+      visibilityOf(row).webSearch as unknown as Record<string, unknown>;
+    expect(searchOf(withGemini).discoveryWithoutSearch).toEqual(['google']);
+    expect(searchOf(withoutGemini).discoveryWithoutSearch).toEqual([]);
+    expect(wordingOf(withGemini).method).toContain('except Gemini');
+    expect(wordingOf(withoutGemini).method).not.toContain('Gemini');
+  });
+
   it('says no answer was evaluated when the scan sent no evidence', () => {
     const row = buildRow(
       geoResult({ outcomes: [answered(1, 'awareness'), answered(2, 'discovery')] }),

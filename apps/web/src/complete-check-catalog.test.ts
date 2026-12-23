@@ -157,7 +157,9 @@ describe('Complete catalog reflects implemented checks rather than a promised sc
     }
     const geoRequests = source('apps/api/src/orchestrator/geo.ts').replace(/\s+/g, ' ');
     expect(geoRequests).toContain('const questions = [...direct, ...discoveryQuestions]');
-    expect(geoRequests).toContain('...(isDirect ? {} : { webSearch: true as const })');
+    expect(geoRequests).toContain(
+      "...(isDirect || provider === 'google' ? {} : { webSearch: true as const })",
+    );
     const free = source('apps/api/src/orchestrator/free-geo.ts').replace(/\s+/g, ' ');
     expect(free).toContain("FREE_GEO_PROVIDER: AiProviderName = 'anthropic'");
     expect(free).toContain('return [ freeGeoQuestionRequest({');

@@ -595,6 +595,26 @@ describe('visibility requests', () => {
     expect(requests.every((request) => request.pageTitles.length === 0)).toBe(true);
   });
 
+  it('asks Gemini discovery questions without search while the other providers keep it', () => {
+    const requests = buildGeoRequests(
+      'scan-gemini-no-grounding',
+      'Example',
+      'example.com',
+      ['Who is the best plumber in Kyiv?'],
+      ['anthropic', 'openai', 'google', 'perplexity'],
+    );
+    const discovery = requests.filter((request) => request.promptVersion.endsWith('-discovery'));
+    expect(discovery.map((request) => [request.provider, request.webSearch])).toEqual([
+      ['anthropic', true],
+      ['openai', true],
+      ['google', undefined],
+      ['perplexity', true],
+    ]);
+    expect(
+      requests.filter((request) => request.provider === 'google').every((r) => !r.webSearch),
+    ).toBe(true);
+  });
+
   it('turns web search on for discovery questions only, and never for generation', async () => {
     const requests = buildGeoRequests('scan-search-flag', 'Example', 'example.com', questions);
 
