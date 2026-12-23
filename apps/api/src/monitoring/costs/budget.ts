@@ -1,0 +1,500 @@
+// The database SpendLedger: reserve before a paid call, settle to what it cost.
+//
+// One reservation is ONE transaction across every budget the call draws on, each
+// a conditional UPDATE (`committed + x <= cap`). The row lock of the UPDATE is the
+// arbiter, so concurrent reservations can never exceed a cap, and a refusal on any
+// scope rolls back the ones already taken. Lock order is fixed (snapshot day, day,
+// account budget, grant, run) so two reservations cannot deadlock.
+//
+//   * service day  (ServiceBudgetDay 'all')      MONITORING_DAILY_USD_CAP
+//   * snapshot day (ServiceBudgetDay 'snapshot') MONITORING_SNAPSHOT_DAILY_USD_CAP, stops first
+//   * account      (MonitoringBudget per kind)   per billing period, per kind
+//   * grant        (MonthlyScanGrant)            one scan's own budget
+//   * run          (VisibilityRun.costMicroUsd)  the tier's per-run USD bound
+//
+// Settlement follows D-C4: the actual cost is booked even when it exceeds the
+// reservation, which then blocks the account budget (or the snapshot day) and
+// tells the owner once. Releasing is the guard's call and only for errors proven
+// to have happened before billing; nothing in this module ever releases on its
+// own, so a crashed worker's reservation stays committed at its bound.
+//
+// The reservation id carries the UTC day it was made on, so a settlement after
+// midnight adjusts the day it reserved from. The returned scope is fully
+// resolved (subscription, period), so settle needs no lookup that could fail.
+
+import { randomUUID } from 'node:crypto';
+
+import type { Prisma, PrismaClient } from '@prisma/client';
+import {
+  SpendLimitReachedError,
+  type SpendLedger,
+  type SpendLimitKind,
+  type SpendReservation,
+  type SpendReservationRequest,
+  type SpendScope,
+  type SpendScopeKind,
+  type SpendSettlement,
+} from '@fluxradar/ai';
+import type { SubscriptionTier } from '@fluxradar/contracts';
+
+import { monitoringTiers, type MonitoringTiersConfig } from '../config.ts';
+import { nextUtcDayStart, utcDayKey } from '../scheduler/periods.ts';
+import type { OwnerAlerter } from './owner-alert.ts';
+
+export type AccountBudgetKind = Exclude<SpendScopeKind, 'snapshot'>;
+export const ACCOUNT_BUDGET_KINDS: readonly AccountBudgetKind[] = [
+  'weekly-runs',
+  'monthly-runs',
+  'grant-scans',
+  'generation',
+];
+
+export interface DbSpendLedgerOptions {
+  readonly prisma: PrismaClient;
+  readonly now: () => Date;
+  /** MONITORING_DAILY_USD_CAP in micro-USD: the service-wide ceiling per UTC day. */
+  readonly dailyCapMicroUsd: number;
+  /** MONITORING_SNAPSHOT_DAILY_USD_CAP in micro-USD: stops the free snapshot before the ceiling. */
+  readonly snapshotDailyCapMicroUsd: number;
+  readonly alerter: OwnerAlerter;
+  /** Defaults to the validated tiers.json; a test passes its own. */
+  readonly tiers?: MonitoringTiersConfig;
+}
+
+interface ResolvedTarget {
+  readonly scope: SpendScope;
+  /** The per-run USD bound, when the scope names a run. */
+  readonly runCapMicroUsd: number | null;
+}
+
+type Db = Prisma.TransactionClient;
+
+function refuse(limit: SpendLimitKind, detail: string): never {
+  throw new SpendLimitReachedError(limit, detail);
+}
+
+function assertWholeAmount(value: number, what: string, minimum: number): void {
+  if (!Number.isSafeInteger(value) || value < minimum) {
+    throw new RangeError(
+      `${what} is a ${minimum === 0 ? 'non-negative' : 'positive'} whole number of micro-USD`,
+    );
+  }
+}
+
+function reservationDay(reservation: SpendReservation): string {
+  const day = reservation.id.split('|')[0] ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    throw new RangeError('a reservation id from this ledger starts with its UTC day');
+  }
+  return day;
+}
+
+export class DbSpendLedger implements SpendLedger {
+  private readonly options: DbSpendLedgerOptions;
+
+  constructor(options: DbSpendLedgerOptions) {
+    this.options = options;
+  }
+
+  async reserve(request: SpendReservationRequest): Promise<SpendReservation> {
+    assertWholeAmount(request.amountMicroUsd, 'a reservation', 1);
+    const target = await this.resolve(request.scope);
+    const now = this.options.now();
+    const day = utcDayKey(now);
+    try {
+      await this.options.prisma.$transaction(async (tx) => {
+        await this.takeFromDays(tx, day, now, target.scope.kind, request.amountMicroUsd);
+        await this.takeFromAccountBudget(tx, target.scope, now, request.amountMicroUsd);
+        await this.takeFromGrant(tx, target.scope, request.amountMicroUsd);
+        await this.takeFromRun(tx, target, request.amountMicroUsd);
+      });
+    } catch (error) {
+      if (error instanceof SpendLimitReachedError && error.limit === 'service-cap') {
+        await this.alertServiceCapOnce(day, now);
+      }
+      throw error;
+    }
+    return {
+      id: `${day}|${randomUUID()}`,
+      amountMicroUsd: request.amountMicroUsd,
+      scope: target.scope,
+    };
+  }
+
+  async settle(reservation: SpendReservation, actualMicroUsd: number): Promise<SpendSettlement> {
+    assertWholeAmount(actualMicroUsd, 'a settlement', 0);
+    const day = reservationDay(reservation);
+    const now = this.options.now();
+    const boundViolation = actualMicroUsd > reservation.amountMicroUsd;
+    const delta = actualMicroUsd - reservation.amountMicroUsd;
+    const firstViolation = await this.options.prisma.$transaction(async (tx) => {
+      await this.applyDelta(tx, reservation.scope, day, now, delta);
+      return boundViolation ? this.blockAfterViolation(tx, reservation.scope, day, now) : false;
+    });
+    if (boundViolation) await this.reportViolation(reservation, actualMicroUsd, firstViolation);
+    return { boundViolation };
+  }
+
+  async release(reservation: SpendReservation): Promise<void> {
+    const day = reservationDay(reservation);
+    await this.options.prisma.$transaction(async (tx) => {
+      await this.applyDelta(
+        tx,
+        reservation.scope,
+        day,
+        this.options.now(),
+        -reservation.amountMicroUsd,
+      );
+    });
+  }
+
+  // -- reserve ---------------------------------------------------------------
+
+  /** The budgets a scope draws on, looked up once and written into the reservation. */
+  private async resolve(scope: SpendScope): Promise<ResolvedTarget> {
+    if (scope.kind === 'snapshot') return { scope: { kind: 'snapshot' }, runCapMicroUsd: null };
+    const { prisma } = this.options;
+    let { accountId, subscriptionId, billingPeriodStart } = scope;
+    let runCapMicroUsd: number | null = null;
+
+    if (scope.grantId !== undefined) {
+      const grant = await prisma.monthlyScanGrant.findUnique({
+        where: { id: scope.grantId },
+        select: { accountId: true, subscriptionId: true, billingPeriodStart: true, status: true },
+      });
+      if (grant === null) refuse('budget', 'the scan grant no longer exists');
+      if (grant.status === 'void') refuse('blocked', 'the scan grant is void');
+      accountId = grant.accountId;
+      subscriptionId = grant.subscriptionId ?? undefined;
+      billingPeriodStart = grant.billingPeriodStart.toISOString();
+    }
+    if (scope.runId !== undefined) {
+      const run = await prisma.visibilityRun.findUnique({
+        where: { id: scope.runId },
+        select: {
+          accountId: true,
+          subscriptionId: true,
+          billingPeriodStart: true,
+          cadence: true,
+        },
+      });
+      if (run === null) refuse('budget', 'the run no longer exists');
+      accountId = run.accountId;
+      subscriptionId = run.subscriptionId ?? undefined;
+      billingPeriodStart = run.billingPeriodStart.toISOString();
+      const subscription =
+        run.subscriptionId === null
+          ? null
+          : await prisma.subscription.findUnique({
+              where: { id: run.subscriptionId },
+              select: { tier: true },
+            });
+      runCapMicroUsd = this.runBound(subscription?.tier ?? null, run.cadence);
+    }
+    if (subscriptionId === undefined || billingPeriodStart === undefined) {
+      refuse('budget', 'the scope names no subscription period to draw on');
+    }
+    return {
+      scope: {
+        kind: scope.kind,
+        ...(accountId === undefined ? {} : { accountId }),
+        subscriptionId,
+        billingPeriodStart: new Date(billingPeriodStart).toISOString(),
+        ...(scope.grantId === undefined ? {} : { grantId: scope.grantId }),
+        ...(scope.runId === undefined ? {} : { runId: scope.runId }),
+      },
+      runCapMicroUsd,
+    };
+  }
+
+  private runBound(tier: string | null, cadence: string): number {
+    if (tier === null) return refuse('budget', 'the run has no subscription to price it by');
+    const tiers = this.options.tiers ?? monitoringTiers();
+    const config = tiers.tiers[tier as SubscriptionTier] as
+      MonitoringTiersConfig['tiers'][SubscriptionTier] | undefined;
+    if (config === undefined) return refuse('budget', 'the run belongs to an unknown tier');
+    const bound =
+      cadence === 'monthly' ? config.monthlyRunBoundMicroUsd : config.weeklyRunBoundMicroUsd;
+    // A tier with no monthly runs has a zero bound: nothing may be spent on one.
+    return bound;
+  }
+
+  private async ensureDayRow(
+    tx: Db,
+    day: string,
+    kind: 'all' | 'snapshot',
+    now: Date,
+  ): Promise<void> {
+    const cap =
+      kind === 'all' ? this.options.dailyCapMicroUsd : this.options.snapshotDailyCapMicroUsd;
+    await tx.$executeRaw`
+      INSERT INTO "ServiceBudgetDay" ("day", "kind", "capMicroUsd", "committedMicroUsd", "updatedAt")
+      VALUES (${day}, ${kind}, ${BigInt(cap)}, 0, ${now})
+      ON CONFLICT ("day", "kind") DO NOTHING`;
+  }
+
+  private async takeFromDays(
+    tx: Db,
+    day: string,
+    now: Date,
+    kind: SpendScopeKind,
+    amount: number,
+  ): Promise<void> {
+    const wanted = BigInt(amount);
+    if (kind === 'snapshot') {
+      await this.ensureDayRow(tx, day, 'snapshot', now);
+      const taken = await tx.$executeRaw`
+        UPDATE "ServiceBudgetDay"
+        SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${now}
+        WHERE "day" = ${day} AND "kind" = 'snapshot'
+          AND "committedMicroUsd" + ${wanted} <= "capMicroUsd"`;
+      if (taken === 0) refuse('budget', 'the snapshot daily cap is reached');
+    }
+    await this.ensureDayRow(tx, day, 'all', now);
+    const taken = await tx.$executeRaw`
+      UPDATE "ServiceBudgetDay"
+      SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${now}
+      WHERE "day" = ${day} AND "kind" = 'all'
+        AND "committedMicroUsd" + ${wanted} <= "capMicroUsd"`;
+    if (taken === 0) refuse('service-cap', 'the service daily cap is reached');
+  }
+
+  private async takeFromAccountBudget(
+    tx: Db,
+    scope: SpendScope,
+    now: Date,
+    amount: number,
+  ): Promise<void> {
+    if (scope.kind === 'snapshot') return;
+    const wanted = BigInt(amount);
+    const start = new Date(scope.billingPeriodStart!);
+    const taken = await tx.$executeRaw`
+      UPDATE "MonitoringBudget"
+      SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${now}
+      WHERE "subscriptionId" = ${scope.subscriptionId!} AND "billingPeriodStart" = ${start}
+        AND "kind" = ${scope.kind} AND "boundViolationAt" IS NULL
+        AND "committedMicroUsd" + ${wanted} <= "capMicroUsd"`;
+    if (taken === 1) return;
+    const row = await tx.monitoringBudget.findUnique({
+      where: {
+        subscriptionId_billingPeriodStart_kind: {
+          subscriptionId: scope.subscriptionId!,
+          billingPeriodStart: start,
+          kind: scope.kind,
+        },
+      },
+      select: { boundViolationAt: true },
+    });
+    if (row === null) refuse('budget', `no ${scope.kind} budget is open for this period`);
+    if (row.boundViolationAt !== null) {
+      refuse('blocked', `the ${scope.kind} budget is blocked after a bound violation`);
+    }
+    refuse('budget', `the ${scope.kind} budget is spent`);
+  }
+
+  private async takeFromGrant(tx: Db, scope: SpendScope, amount: number): Promise<void> {
+    if (scope.grantId === undefined) return;
+    const wanted = BigInt(amount);
+    const taken = await tx.$executeRaw`
+      UPDATE "MonthlyScanGrant"
+      SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}
+      WHERE "id" = ${scope.grantId} AND "status" <> 'void'
+        AND "committedMicroUsd" + ${wanted} <= "budgetMicroUsd"`;
+    if (taken === 0) refuse('budget', "the scan grant's own budget is spent");
+  }
+
+  private async takeFromRun(tx: Db, target: ResolvedTarget, amount: number): Promise<void> {
+    if (target.scope.runId === undefined || target.runCapMicroUsd === null) return;
+    const taken = await tx.$executeRaw`
+      UPDATE "VisibilityRun"
+      SET "costMicroUsd" = "costMicroUsd" + ${amount}
+      WHERE "id" = ${target.scope.runId}
+        AND "costMicroUsd" + ${amount} <= ${target.runCapMicroUsd}`;
+    if (taken === 0) refuse('budget', "the run's own USD bound is spent");
+  }
+
+  // -- settle and release ----------------------------------------------------
+
+  /** Moves every row the reservation touched by `delta`; the caps are not rechecked. */
+  private async applyDelta(
+    tx: Db,
+    scope: SpendScope,
+    day: string,
+    now: Date,
+    delta: number,
+  ): Promise<void> {
+    if (delta === 0) return;
+    const amount = BigInt(delta);
+    if (scope.kind === 'snapshot') {
+      await tx.$executeRaw`
+        UPDATE "ServiceBudgetDay"
+        SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${now}
+        WHERE "day" = ${day} AND "kind" = 'snapshot'`;
+    }
+    await tx.$executeRaw`
+      UPDATE "ServiceBudgetDay"
+      SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${now}
+      WHERE "day" = ${day} AND "kind" = 'all'`;
+    if (scope.kind === 'snapshot') return;
+    await tx.$executeRaw`
+      UPDATE "MonitoringBudget"
+      SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${now}
+      WHERE "subscriptionId" = ${scope.subscriptionId!}
+        AND "billingPeriodStart" = ${new Date(scope.billingPeriodStart!)}
+        AND "kind" = ${scope.kind}`;
+    if (scope.grantId !== undefined) {
+      await tx.$executeRaw`
+        UPDATE "MonthlyScanGrant"
+        SET "committedMicroUsd" = "committedMicroUsd" + ${amount}
+        WHERE "id" = ${scope.grantId}`;
+    }
+    if (scope.runId !== undefined) {
+      await tx.$executeRaw`
+        UPDATE "VisibilityRun" SET "costMicroUsd" = "costMicroUsd" + ${delta}
+        WHERE "id" = ${scope.runId}`;
+    }
+  }
+
+  /**
+   * Blocks what the violating call drew on. True when this is the first block,
+   * which is what makes the owner alert fire once.
+   */
+  private async blockAfterViolation(
+    tx: Db,
+    scope: SpendScope,
+    day: string,
+    now: Date,
+  ): Promise<boolean> {
+    if (scope.kind === 'snapshot') {
+      // The day row has no block flag: closing the cap at what is committed is one.
+      const closed = await tx.$executeRaw`
+        UPDATE "ServiceBudgetDay" SET "capMicroUsd" = "committedMicroUsd", "updatedAt" = ${now}
+        WHERE "day" = ${day} AND "kind" = 'snapshot' AND "capMicroUsd" > "committedMicroUsd"`;
+      return closed === 1;
+    }
+    const blocked = await tx.$executeRaw`
+      UPDATE "MonitoringBudget" SET "boundViolationAt" = ${now}, "updatedAt" = ${now}
+      WHERE "subscriptionId" = ${scope.subscriptionId!}
+        AND "billingPeriodStart" = ${new Date(scope.billingPeriodStart!)}
+        AND "kind" = ${scope.kind} AND "boundViolationAt" IS NULL`;
+    return blocked === 1;
+  }
+
+  private async reportViolation(
+    reservation: SpendReservation,
+    actualMicroUsd: number,
+    firstViolation: boolean,
+  ): Promise<void> {
+    if (!firstViolation) return;
+    const { scope } = reservation;
+    await this.options.alerter.alert({
+      key: 'bound-violation',
+      subject: `A ${scope.kind} request cost more than its bound`,
+      detail: {
+        kind: scope.kind,
+        accountId: scope.accountId ?? null,
+        subscriptionId: scope.subscriptionId ?? null,
+        billingPeriodStart: scope.billingPeriodStart ?? null,
+        reservedMicroUsd: reservation.amountMicroUsd,
+        actualMicroUsd,
+        effect: 'the budget accepts no further reservation until the owner reviews it',
+      },
+    });
+  }
+
+  private async alertServiceCapOnce(day: string, now: Date): Promise<void> {
+    const flipped = await this.options.prisma.serviceBudgetDay.updateMany({
+      where: { day, kind: 'all', ownerAlertedAt: null },
+      data: { ownerAlertedAt: now },
+    });
+    if (flipped.count === 0) return;
+    await this.options.alerter.alert({
+      key: 'service-cap-reached',
+      subject: 'The monitoring daily spend cap is reached',
+      detail: {
+        day,
+        capMicroUsd: this.options.dailyCapMicroUsd,
+        effect: `jobs wait until ${nextUtcDayStart(now).toISOString()}`,
+      },
+    });
+  }
+}
+
+// -- period budgets -----------------------------------------------------------
+
+export interface PeriodBudgetKey {
+  readonly accountId: string;
+  readonly subscriptionId: string;
+  readonly billingPeriodStart: Date;
+}
+
+/** Opens a budget row with `capMicroUsd`; an existing row is left exactly as it is. */
+export async function ensureBudget(
+  db: Pick<PrismaClient, 'monitoringBudget'>,
+  key: PeriodBudgetKey,
+  kind: AccountBudgetKind,
+  capMicroUsd: bigint,
+): Promise<void> {
+  await db.monitoringBudget.upsert({
+    where: {
+      subscriptionId_billingPeriodStart_kind: {
+        subscriptionId: key.subscriptionId,
+        billingPeriodStart: key.billingPeriodStart,
+        kind,
+      },
+    },
+    create: { ...key, kind, capMicroUsd },
+    update: {},
+  });
+}
+
+/** Adds to a cap: the allowance of one service month, applied when its first row is created. */
+export async function addToBudgetCap(
+  db: Pick<PrismaClient, 'monitoringBudget'>,
+  key: PeriodBudgetKey,
+  kind: AccountBudgetKind,
+  addMicroUsd: bigint,
+): Promise<void> {
+  await db.monitoringBudget.updateMany({
+    where: {
+      subscriptionId: key.subscriptionId,
+      billingPeriodStart: key.billingPeriodStart,
+      kind,
+    },
+    data: { capMicroUsd: { increment: addMicroUsd } },
+  });
+}
+
+/** Raises a cap to `floorMicroUsd` when it is lower; never lowers one (committed spend is kept). */
+export async function raiseBudgetCapTo(
+  db: Pick<PrismaClient, 'monitoringBudget'>,
+  key: PeriodBudgetKey,
+  kind: AccountBudgetKind,
+  floorMicroUsd: bigint,
+): Promise<void> {
+  await db.monitoringBudget.updateMany({
+    where: {
+      subscriptionId: key.subscriptionId,
+      billingPeriodStart: key.billingPeriodStart,
+      kind,
+      capMicroUsd: { lt: floorMicroUsd },
+    },
+    data: { capMicroUsd: floorMicroUsd },
+  });
+}
+
+export async function budgetRemaining(
+  db: Pick<PrismaClient, 'monitoringBudget'>,
+  subscriptionId: string,
+  billingPeriodStart: Date,
+  kind: AccountBudgetKind,
+): Promise<bigint | null> {
+  const row = await db.monitoringBudget.findUnique({
+    where: { subscriptionId_billingPeriodStart_kind: { subscriptionId, billingPeriodStart, kind } },
+    select: { capMicroUsd: true, committedMicroUsd: true, boundViolationAt: true },
+  });
+  if (row === null) return null;
+  if (row.boundViolationAt !== null) return 0n;
+  const left = row.capMicroUsd - row.committedMicroUsd;
+  return left > 0n ? left : 0n;
+}
