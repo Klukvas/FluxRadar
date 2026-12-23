@@ -18,6 +18,7 @@ import { scanScopeSchema } from '@fluxradar/contracts';
 import { cancelScan } from '../billing/cancel-scan.ts';
 import { silentLogger } from '../http/logger.ts';
 import { captureExecutionConfig } from '../profiles/execution-config.ts';
+import { seedGrant, seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-seed.ts';
 import { fakePerformanceRunner } from '../test-utils/performance-fixtures.ts';
 import { defaultGeoFixtures, GEO_VISIBILITY_PROVIDERS } from './geo.ts';
 import { decodeCoverageProof, type CoverageRead } from './run-coverage.ts';
@@ -1227,5 +1228,86 @@ describe('Resolved across two Complete runs of the same profile', () => {
     expect(await prisma.ruleCoverageProof.count({ where: { scanId: newest } })).toBeGreaterThan(0);
     // The report of the pruned scan is untouched: only the internal proof goes.
     expect(await prisma.scanModule.count({ where: { scanId: oldest } })).toBeGreaterThan(0);
+  });
+});
+
+describe('a monthly grant scan the subscription can no longer pay for', () => {
+  let db: TestDb | undefined;
+
+  afterEach(async () => {
+    await db?.cleanup();
+    db = undefined;
+  });
+
+  const DURING = new Date('2027-01-20T10:00:00Z');
+  const SHAPE: SiteShape = { policyLink: true, robotsTxt: true, pricing: true };
+
+  async function queueGrantScan(
+    prisma: PrismaClient,
+    grant: { readonly status?: string; readonly periodKey?: string },
+  ): Promise<Scan> {
+    const account = await seedAccountWithProfile(prisma);
+    const scan = await queueCompleteScan(prisma, account);
+    const subscription = await seedSubscription(prisma, { accountId: account.accountId });
+    const site = await seedMonitoredSite(prisma, {
+      accountId: account.accountId,
+      siteProfileId: account.siteProfileId,
+      subscriptionId: subscription.id,
+    });
+    await seedGrant(prisma, {
+      accountId: account.accountId,
+      monitoredSiteId: site.id,
+      subscriptionId: subscription.id,
+      scanId: scan.id,
+      ...grant,
+    });
+    return scan;
+  }
+
+  function countingDeps(prisma: PrismaClient): { deps: WorkerDeps; sent: () => number } {
+    const inner = aiProvider();
+    let sent = 0;
+    const provider: AiProvider = {
+      config: inner.config,
+      send: async (...args) => {
+        sent += 1;
+        return inner.send(...args);
+      },
+    };
+    return {
+      deps: workerDeps(prisma, SHAPE, { createAiProvider: () => provider, now: () => DURING }),
+      sent: () => sent,
+    };
+  }
+
+  it('ends in a result state instead of staying queued, and pays for no AI answer', async () => {
+    db = await createTestDb();
+    // An earlier service month: the grant may not do more work, but the scan must
+    // still reach a terminal state, or it would sit in the queue forever.
+    const scan = await queueGrantScan(db.prisma, { periodKey: 'sm-2026-12-10' });
+    const { deps, sent } = countingDeps(db.prisma);
+
+    const result = await processScan(deps, scan.id);
+
+    expect(['Completed', 'Partial', 'Failed']).toContain(result.outcome);
+    const after = await db.prisma.scan.findUniqueOrThrow({ where: { id: scan.id } });
+    expect(['Pending', 'Queued', 'Running']).not.toContain(after.status);
+    expect((await db.prisma.job.findUniqueOrThrow({ where: { scanId: scan.id } })).status).toBe(
+      'Done',
+    );
+    expect(sent()).toBe(0);
+  });
+
+  it('is not run at all once the grant is void, and keeps its state for reconciliation', async () => {
+    db = await createTestDb();
+    const scan = await queueGrantScan(db.prisma, { status: 'void' });
+    const { deps, sent } = countingDeps(db.prisma);
+
+    await processScan(deps, scan.id);
+
+    const after = await db.prisma.scan.findUniqueOrThrow({ where: { id: scan.id } });
+    expect(after.status).toBe('Pending');
+    expect(await db.prisma.scanModule.count({ where: { scanId: scan.id } })).toBe(0);
+    expect(sent()).toBe(0);
   });
 });

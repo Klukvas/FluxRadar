@@ -9,7 +9,7 @@ import type { PrismaClient, Scan } from '@prisma/client';
 
 import { InvalidTransitionError } from '../billing/errors.ts';
 import { requestRefund } from '../billing/refund.ts';
-import { paidAccessDenial } from '../billing/report-access.ts';
+import { PAID_ACCESS_INCLUDE, paidAccessDenial } from '../billing/report-access.ts';
 import { resolveScanOutcome } from '../billing/resolve-outcome.ts';
 import { transitionScan } from '../billing/state-machine.ts';
 import { persistAnalyticsModule } from './analytics-module.ts';
@@ -162,8 +162,8 @@ async function processClaimedJob(
       if (scan === null) {
         throw new Error(`worker: scan ${scanId} not found`);
       }
-      if (await isBillingBlocked(prisma, scan.purchaseId, deps.now?.() ?? new Date())) {
-        // A refund/dispute overlay must not consume the paid job. The scan is
+      if (await isBillingBlocked(prisma, scan.id, deps.now?.() ?? new Date())) {
+        // A refund/dispute/void overlay must not consume the paid job. The scan is
         // left in its current state for the billing/admin reconciliation flow.
         await finishJob(prisma, activeJobId);
         return resultFromExisting(scanId, scan.status as ScanRuntimeStatus);
@@ -584,19 +584,20 @@ function moduleFromRetryJob(jobType: string): string | undefined {
  * scan. The rule itself lives in billing/report-access.ts, next to the one the
  * read paths apply, so the worker and the API can no longer drift apart.
  */
-async function isBillingBlocked(
-  prisma: PrismaClient,
-  purchaseId: string | null,
-  now: Date,
-): Promise<boolean> {
-  if (purchaseId === null) {
+async function isBillingBlocked(prisma: PrismaClient, scanId: string, now: Date): Promise<boolean> {
+  const scan = await prisma.scan.findUnique({
+    where: { id: scanId },
+    include: PAID_ACCESS_INCLUDE,
+  });
+  if (scan === null) {
     return false;
   }
-  const purchase = await prisma.purchase.findUnique({
-    where: { id: purchaseId },
-    include: { entitlement: true },
-  });
-  return paidAccessDenial({ purchaseId, purchase }, { now }) !== null;
+  const denial = paidAccessDenial(scan, { now });
+  // A grant scan that is merely out of month, budget or subscription is NOT
+  // blocked here: leaving it queued would strand it non-terminal forever. It runs
+  // its attempt, the spend guard refuses every paid call, and the normal outcome
+  // path ends it Partial. Refunds, suspension and a voided grant still stop it.
+  return denial !== null && denial !== 'grant-inactive';
 }
 
 async function persistUnavailableModules(prisma: PrismaClient, scanId: string): Promise<void> {

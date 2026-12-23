@@ -331,7 +331,7 @@ export function PurchasesPanel(props: {
   );
 }
 
-function DeletionPanel(props: {
+export function DeletionPanel(props: {
   account: Account;
   language: Language;
   onDeleted: () => void;
@@ -349,7 +349,16 @@ function DeletionPanel(props: {
       await apiRequest<{ deleted: boolean }>('/account', { method: 'DELETE' });
       props.onDeleted();
     } catch (caught) {
-      props.onError(caught instanceof Error ? caught.message : t.submit);
+      // A live subscription must be cancelled first; say so in the page language.
+      const blockedBySubscription =
+        caught instanceof ApiRequestError && caught.code === 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION';
+      props.onError(
+        blockedBySubscription
+          ? t.hasSubscription
+          : caught instanceof Error
+            ? caught.message
+            : t.submit,
+      );
       setDeleting(false);
     }
   };

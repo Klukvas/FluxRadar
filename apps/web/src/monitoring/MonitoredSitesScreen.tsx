@@ -1,0 +1,443 @@
+// The account's monitored sites: which of its sites are watched, who is paused
+// and why, how many places the plan has left, and how to add or release one.
+//
+// All limits are the server's: this screen shows them and relays a refusal in
+// words, it never decides one. Its address is /monitoring.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { ApiRequestError, type SiteProfile } from '../api';
+import {
+  AlertDialog,
+  Button,
+  EmptyState,
+  LoadingState,
+  Panel,
+  SelectField,
+  StatusChip,
+  Window,
+} from '../components';
+import { formatDate } from '../format-date';
+import type { Language } from '../i18n';
+import {
+  MONITORING_MARKET_LANGUAGES,
+  activateMonitoredSite,
+  loadMonitoredSites,
+  pauseMonitoredSite,
+  removeMonitoredSite,
+  resumeMonitoredSite,
+  type MonitoredSiteView,
+  type MonitoringMarketLanguage,
+  type MonitoringSitesResponse,
+} from './monitoring-api';
+import { sitesCopy, type SitesCopy } from './sites-copy';
+import '../styles/monitoring-base.css';
+
+type LoadState =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'ready'; readonly data: MonitoringSitesResponse };
+
+function errorMessage(copy: SitesCopy, caught: unknown): string {
+  // The write limiter answers 429 whatever the code says: one sentence, not a guess.
+  if (caught instanceof ApiRequestError && caught.status === 429) return copy.tooManyChanges;
+  const code = caught instanceof ApiRequestError ? caught.code : null;
+  return (code !== null ? copy.errors[code] : undefined) ?? copy.genericError;
+}
+
+/**
+ * The language the questions are asked in by default: Ukrainian or English, from
+ * the profile's own language. Russian and Polish are never a default: they are
+ * options the customer picks (Polish only for a .pl address, see languageOptions).
+ */
+export function defaultMarketLanguage(profile: SiteProfile | undefined): MonitoringMarketLanguage {
+  const own = profile?.language ?? null;
+  return own === 'uk' || own === 'en' ? own : 'en';
+}
+
+/** A site's language choices: Polish only for a .pl address, as the server enforces. */
+function languageOptions(copy: SitesCopy, domain: string) {
+  return MONITORING_MARKET_LANGUAGES.filter(
+    (value) => value !== 'pl' || new URL(domain).hostname.endsWith('.pl'),
+  ).map((value) => ({ value, label: copy.languageNames[value] ?? value }));
+}
+
+function safeHostname(domain: string): string {
+  try {
+    return new URL(domain).hostname;
+  } catch {
+    return domain;
+  }
+}
+
+function isNameShared(candidates: readonly SiteProfile[], candidate: SiteProfile): boolean {
+  return candidates.some((other) => other.id !== candidate.id && other.name === candidate.name);
+}
+
+const INTRO_ID = 'monitoring-intro';
+const LIST_HEADING_ID = 'monitoring-sites-heading';
+const rowId = (siteId: string): string => `monitoring-site-${siteId}`;
+
+/** Where keyboard focus goes after an action: the first of these that is still on the page. */
+function focusFirstPresent(ids: readonly string[]): void {
+  for (const id of ids) {
+    const element = document.getElementById(id);
+    if (element !== null) {
+      element.focus();
+      return;
+    }
+  }
+}
+
+function SiteRow(props: {
+  readonly site: MonitoredSiteView;
+  readonly copy: SitesCopy;
+  readonly language: Language;
+  readonly busy: boolean;
+  readonly canSwitchOn: boolean;
+  /** No subscription to act under: the row is a record, not a control surface. */
+  readonly readOnly: boolean;
+  readonly onPause: () => void;
+  readonly onResume: () => void;
+  readonly onRemove: () => void;
+}) {
+  const { site, copy, language, busy } = props;
+  const [confirming, setConfirming] = useState(false);
+  const removeTriggerRef = useRef<HTMLButtonElement>(null);
+  const keepButtonRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    // Opening the question puts focus on the safe answer; closing it without
+    // removing anything gives focus back to the button that opened it.
+    if (confirming) keepButtonRef.current?.focus();
+    else if (wasConfirming.current) removeTriggerRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
+  const isActive = site.status === 'active';
+  return (
+    <li className="monitoring-site" data-status={site.status} id={rowId(site.id)} tabIndex={-1}>
+      <div className="monitoring-site__head">
+        <div>
+          <strong>{site.name}</strong>
+          <span className="monitoring-site__domain technical">{safeHostname(site.domain)}</span>
+        </div>
+        <StatusChip
+          status={isActive ? 'Completed' : 'Paused'}
+          label={isActive ? copy.statusActive : copy.statusPaused}
+        />
+      </div>
+      <p className="monitoring-site__meta">
+        {isActive
+          ? copy.activeSince(formatDate(site.activatedAt, language))
+          : (copy.pausedBy[site.pausedReason ?? 'user'] ?? copy.pausedBy.user)}
+        {' · '}
+        {copy.languageNames[site.marketLanguage] ?? site.marketLanguage}
+      </p>
+      {props.readOnly ? null : confirming ? (
+        <div className="monitoring-site__confirm" role="group" aria-label={copy.remove}>
+          <p>{copy.removeConfirm(safeHostname(site.domain))}</p>
+          <div className="button-row">
+            <Button variant="danger" disabled={busy} onClick={props.onRemove}>
+              {copy.remove}
+            </Button>
+            {/* A plain button with the shared classes: it needs a ref for focus. */}
+            <button
+              ref={keepButtonRef}
+              type="button"
+              className="button button--default"
+              onClick={() => setConfirming(false)}
+            >
+              {copy.keepIt}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="button-row">
+          {isActive ? (
+            <Button disabled={busy} onClick={props.onPause}>
+              {copy.pause}
+            </Button>
+          ) : (
+            <Button disabled={busy || !props.canSwitchOn} onClick={props.onResume}>
+              {copy.resume}
+            </Button>
+          )}
+          <button
+            ref={removeTriggerRef}
+            type="button"
+            className="button button--default"
+            disabled={busy}
+            onClick={() => setConfirming(true)}
+          >
+            {copy.remove}
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function AddSiteForm(props: {
+  readonly copy: SitesCopy;
+  readonly candidates: readonly SiteProfile[];
+  readonly busy: boolean;
+  readonly canSwitchOn: boolean;
+  readonly onActivate: (profileId: string, marketLanguage: MonitoringMarketLanguage) => void;
+}) {
+  const { copy, candidates } = props;
+  const [profileId, setProfileId] = useState(candidates[0]?.id ?? '');
+  const [chosenLanguage, setChosenLanguage] = useState<MonitoringMarketLanguage | null>(null);
+  const chosen = candidates.find((candidate) => candidate.id === profileId) ?? candidates[0];
+  if (chosen === undefined) return null;
+  // The customer's own pick wins; until then the site's language is the default.
+  const marketLanguage = chosenLanguage ?? defaultMarketLanguage(chosen);
+  const options = languageOptions(copy, chosen.domain);
+  const language = options.some((option) => option.value === marketLanguage)
+    ? marketLanguage
+    : (options[0]?.value ?? 'en');
+  return (
+    <Panel title={copy.addTitle}>
+      <form
+        className="monitoring-add"
+        onSubmit={(event) => {
+          event.preventDefault();
+          props.onActivate(chosen.id, language);
+        }}
+      >
+        <SelectField
+          label={copy.siteLabel}
+          value={chosen.id}
+          onChange={setProfileId}
+          hint={safeHostname(chosen.domain)}
+          options={candidates.map((candidate) => ({
+            value: candidate.id,
+            // The domain is shown whole under the field; inside the option it would
+            // be cut off on a phone. Equal names still need it to tell them apart.
+            label: isNameShared(candidates, candidate)
+              ? `${candidate.name} (${safeHostname(candidate.domain)})`
+              : candidate.name,
+          }))}
+        />
+        <SelectField
+          label={copy.languageLabel}
+          hint={copy.languageHint}
+          value={language}
+          onChange={(value) => setChosenLanguage(value as MonitoringMarketLanguage)}
+          options={options}
+        />
+        <Button type="submit" variant="primary" disabled={props.busy || !props.canSwitchOn}>
+          {copy.activate}
+        </Button>
+      </form>
+    </Panel>
+  );
+}
+
+export function MonitoredSitesScreen(props: {
+  readonly language: Language;
+  readonly profiles: readonly SiteProfile[];
+  /** Where the customer goes to subscribe; the subscription screen fills it in later. */
+  readonly onOpenSubscription: () => void;
+}) {
+  const { language, profiles } = props;
+  const copy = sitesCopy[language];
+  const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<readonly string[] | null>(null);
+
+  const load = useCallback(async () => {
+    setState({ kind: 'loading' });
+    try {
+      setState({ kind: 'ready', data: await loadMonitoredSites() });
+    } catch {
+      setState({ kind: 'failed' });
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (pendingFocus === null) return;
+    focusFirstPresent(pendingFocus);
+    setPendingFocus(null);
+  }, [pendingFocus, state]);
+
+  /**
+   * Runs one change. On success focus moves to `focusIds` (the first one still on
+   * the page), so a keyboard user is not dropped at the top of the document when
+   * the button they pressed re-renders or disappears; on failure the error
+   * dialog takes focus instead.
+   */
+  async function act(action: () => Promise<unknown>, focusIds: readonly string[]): Promise<void> {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await action();
+      setState({ kind: 'ready', data: await loadMonitoredSites() });
+      setPendingFocus(focusIds);
+    } catch (caught) {
+      setProblem(errorMessage(copy, caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Window title={copy.windowTitle} className="monitoring-window">
+      <p id={INTRO_ID} tabIndex={-1}>
+        {copy.intro}
+      </p>
+      {problem !== null ? (
+        <AlertDialog
+          message={problem}
+          language={language}
+          floating
+          onClose={() => setProblem(null)}
+        />
+      ) : null}
+      {state.kind === 'loading' ? (
+        <div role="status" aria-label={copy.loading}>
+          <LoadingState />
+        </div>
+      ) : null}
+      {state.kind === 'failed' ? (
+        <div role="alert">
+          <EmptyState
+            title={copy.loadFailed}
+            action={<Button onClick={() => void load()}>{copy.retry}</Button>}
+          />
+        </div>
+      ) : null}
+      {state.kind === 'ready' ? (
+        <SitesBody
+          data={state.data}
+          copy={copy}
+          language={language}
+          profiles={profiles}
+          busy={busy}
+          act={act}
+          onOpenSubscription={props.onOpenSubscription}
+        />
+      ) : null}
+    </Window>
+  );
+}
+
+function SitesBody(props: {
+  readonly data: MonitoringSitesResponse;
+  readonly copy: SitesCopy;
+  readonly language: Language;
+  readonly profiles: readonly SiteProfile[];
+  readonly busy: boolean;
+  readonly act: (action: () => Promise<unknown>, focusIds: readonly string[]) => Promise<void>;
+  readonly onOpenSubscription: () => void;
+}) {
+  const { data, copy, language, profiles, busy, act } = props;
+  const { access, limits, sites } = data;
+  if (limits === null || access.state === 'none') {
+    const reason = access.reason ?? 'no-subscription';
+    return (
+      <>
+        <Panel>
+          <p role="status">{copy.noAccess[reason]}</p>
+          <div className="button-row">
+            <Button variant="primary" onClick={props.onOpenSubscription}>
+              {copy.openSubscription}
+            </Button>
+          </div>
+        </Panel>
+        {sites.length > 0 ? <SiteList {...props} readOnly /> : null}
+      </>
+    );
+  }
+  // Weekly checks go on during grace, but nothing new is switched on until paid.
+  const canSwitchOn = access.state === 'active';
+  const monitoredProfileIds = new Set(sites.map((site) => site.siteProfileId));
+  const candidates = profiles.filter((profile) => !monitoredProfileIds.has(profile.id));
+  return (
+    <>
+      {access.state === 'grace' && access.accessEndsAt !== null ? (
+        <Panel>
+          <p role="status">{copy.graceNotice(formatDate(access.accessEndsAt, language))}</p>
+          <div className="button-row">
+            <Button variant="primary" onClick={props.onOpenSubscription}>
+              {copy.openSubscription}
+            </Button>
+          </div>
+        </Panel>
+      ) : null}
+      <p className="monitoring-limits technical">
+        {copy.limits({
+          tier: limits.tier,
+          active: limits.activeSites,
+          siteLimit: limits.siteLimit,
+          used: limits.activationsUsed,
+          allowed: limits.activationsAllowed,
+        })}
+      </p>
+      {access.state === 'grace' ? <p>{copy.graceSwitchingHint}</p> : null}
+      {sites.length === 0 ? (
+        <EmptyState title={copy.emptyTitle} description={copy.emptyBody} />
+      ) : (
+        <SiteList {...props} canSwitchOn={canSwitchOn} />
+      )}
+      {profiles.length === 0 ? <p>{copy.noProfiles}</p> : null}
+      {profiles.length > 0 && candidates.length === 0 ? <p>{copy.allMonitored}</p> : null}
+      {candidates.length > 0 ? (
+        <AddSiteForm
+          key={candidates.map((candidate) => candidate.id).join(',')}
+          copy={copy}
+          candidates={candidates}
+          busy={busy}
+          canSwitchOn={canSwitchOn}
+          onActivate={(siteProfileId, marketLanguage) =>
+            void act(
+              () => activateMonitoredSite({ siteProfileId, marketLanguage }),
+              [LIST_HEADING_ID, INTRO_ID],
+            )
+          }
+        />
+      ) : null}
+    </>
+  );
+}
+
+function SiteList(props: {
+  readonly data: MonitoringSitesResponse;
+  readonly copy: SitesCopy;
+  readonly language: Language;
+  readonly busy: boolean;
+  readonly canSwitchOn?: boolean;
+  readonly readOnly?: boolean;
+  readonly act: (action: () => Promise<unknown>, focusIds: readonly string[]) => Promise<void>;
+}) {
+  const { data, copy, language, busy, act } = props;
+  // A removed row is gone, so focus falls back to the list heading, then the intro.
+  const afterRemoval = [LIST_HEADING_ID, INTRO_ID];
+  return (
+    <>
+      <h2 id={LIST_HEADING_ID} tabIndex={-1} className="monitoring-list-title">
+        {copy.listTitle}
+      </h2>
+      <ul className="monitoring-sites">
+        {data.sites.map((site) => (
+          <SiteRow
+            key={site.id}
+            site={site}
+            copy={copy}
+            language={language}
+            busy={busy}
+            canSwitchOn={props.canSwitchOn ?? false}
+            readOnly={props.readOnly ?? false}
+            onPause={() => void act(() => pauseMonitoredSite(site.id), [rowId(site.id)])}
+            onResume={() => void act(() => resumeMonitoredSite(site.id), [rowId(site.id)])}
+            onRemove={() => void act(() => removeMonitoredSite(site.id), afterRemoval)}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}

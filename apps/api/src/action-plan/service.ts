@@ -18,7 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { ACTION_PLAN_LIMITS, planSupports } from '@fluxradar/contracts';
 import type { Prisma, PrismaClient, Scan } from '@prisma/client';
 
-import { PAID_ACCESS_INCLUDE, paidAccessDenial } from '../billing/report-access.ts';
+import { PAID_ACCESS_INCLUDE, isGrantScan, paidAccessDenial } from '../billing/report-access.ts';
 import type { PaidAccessScan } from '../billing/report-access.ts';
 import { conflict, forbidden } from '../http/errors.ts';
 import { OPEN_ISSUE_STATUSES } from '../issues/summary.ts';
@@ -93,6 +93,12 @@ export async function assertPlanGenerationAllowed(
   // and Complete include it (2026-10-19). Free is refused, and so is a retired
   // plan, which has no tariff row and therefore no capability.
   if (!planSupports(scan.plan, 'actionPlan')) {
+    throw forbidden('ACTION_PLAN_NOT_INCLUDED', 'the AI Action Plan is not included in this plan');
+  }
+  // A monthly grant scan is paid for by the monitoring subscription, and its AI
+  // calls are the only ones the spend guard covers: the Action Plan provider has
+  // no guard, so a grant scan must not reach it, whatever plan the scan has.
+  if (await isGrantScanRow(prisma, scan)) {
     throw forbidden('ACTION_PLAN_NOT_INCLUDED', 'the AI Action Plan is not included in this plan');
   }
   const job = await prisma.job.findUnique({ where: { scanId: scan.id }, select: { status: true } });
@@ -299,6 +305,7 @@ const AUTHORIZATION_SELECT = {
   status: true,
   completedAt: true,
   purchaseId: true,
+  monitoringGrantKey: true,
   actionPlanRunAttemptId: true,
   job: { select: { status: true } },
   ...PAID_ACCESS_INCLUDE,
@@ -466,7 +473,9 @@ export async function refusalBeforeProvider(
   // Generating is new paid work (D-194), so an entitlement that expired since
   // the claim refuses here — while `completePlanRun`, which only stores what was
   // already bought, deliberately lets expiry through.
-  if (scan === null || paidAccessDenial(scan, { now }) !== null) return 'AccessRevoked';
+  if (scan === null || paidAccessDenial(scan, { now }) !== null || isGrantScan(scan)) {
+    return 'AccessRevoked';
+  }
   const windowEndsAt = planWindowEndsAt(scan);
   if (windowEndsAt === null || now.getTime() > windowEndsAt.getTime()) return 'WindowClosed';
   return null;
@@ -560,4 +569,13 @@ export async function clearActionPlansInTransaction(
     where: { scanId, clearedAt: null },
     data: { clearedAt: now },
   });
+}
+
+/** The marker, the loaded grant, or a grant row found by the scan id: any of them is enough. */
+async function isGrantScanRow(
+  prisma: PrismaClient,
+  scan: Pick<Scan, 'id' | 'monitoringGrantKey'>,
+): Promise<boolean> {
+  if (scan.monitoringGrantKey !== null) return true;
+  return (await prisma.monthlyScanGrant.count({ where: { scanId: scan.id } })) > 0;
 }

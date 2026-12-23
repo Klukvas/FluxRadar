@@ -10,6 +10,7 @@ import {
   runRetentionSweep,
   unpaidGuestWhere,
 } from './data-retention.ts';
+import { seedSubscription } from './test-utils/monitoring-seed.ts';
 import { createTestDb, seedScan, type SeededAccount, type TestDb } from './test-utils/test-db.ts';
 
 // Retention of guest accounts: the ones `POST /auth/guest` makes from a typed
@@ -164,6 +165,56 @@ describe('unpaid guest retention', () => {
     expect(result).toEqual({ deleted: false, orphanedArtifactCount: 0 });
     expect(await exists(guest.accountId)).toBe(true);
     expect(await db.prisma.accountDeletionAudit.count()).toBe(0);
+  });
+
+  // A subscriber is never a guest, whatever state the subscription is in.
+  it.each(['active', 'past_due', 'canceled', 'incomplete'])(
+    'keeps an account whose subscription is %s',
+    async (status) => {
+      const guest = await seedGuest();
+      await seedSubscription(db.prisma, {
+        accountId: guest.accountId,
+        status,
+        live: status !== 'canceled',
+      });
+
+      const result = await purgeUnpaidGuests(db.prisma, NOW, null);
+
+      expect(result.deletedGuestAccountCount).toBe(0);
+      expect(await exists(guest.accountId)).toBe(true);
+      expect(await db.prisma.subscription.count({ where: { accountId: guest.accountId } })).toBe(1);
+    },
+  );
+
+  it('keeps a guest with a subscription checkout that can still be paid, and deletes one whose checkout expired', async () => {
+    const waiting = await seedGuest();
+    const stale = await seedGuest();
+    for (const [guest, expiresAt] of [
+      [waiting, new Date(NOW.getTime() + DAY_MS)],
+      [stale, new Date(NOW.getTime() - DAY_MS)],
+    ] as const) {
+      await db.prisma.subscriptionCheckout.create({
+        data: {
+          reference: `sub_ref_${randomUUID()}`,
+          accountId: guest.accountId,
+          tier: 'Pro',
+          billingPeriod: 'month',
+          kind: 'base',
+          productId: 'prod_x',
+          consentProvidersJson: '[]',
+          consentNoticeVersion: 'monitoring-processing-notice-v1',
+          renewalTermsVersion: 'v1',
+          expressStartConsentAt: PAST_RETENTION,
+          expiresAt,
+          createdAt: PAST_RETENTION,
+        },
+      });
+    }
+
+    await purgeUnpaidGuests(db.prisma, NOW, null);
+
+    expect(await exists(waiting.accountId)).toBe(true);
+    expect(await exists(stale.accountId)).toBe(false);
   });
 
   it('runs as part of the retention sweep and reports what it deleted', async () => {

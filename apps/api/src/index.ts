@@ -55,7 +55,11 @@ import { googleIntegrationRouter } from './integrations/google/routes.ts';
 import { createGoogleDataRunner } from './integrations/google/runner.ts';
 import { integrationsRouter } from './integrations/routes.ts';
 import { validateRuntimeConfig } from './integrations/config.ts';
-import { logIntegrationStatuses, logPerformanceAuditMode } from './integrations/diagnostics.ts';
+import {
+  logIntegrationStatuses,
+  logMonitoringState,
+  logPerformanceAuditMode,
+} from './integrations/diagnostics.ts';
 import { availableOptInAiProviders } from './integrations/opt-in-ai-config.ts';
 import { readCrawlEgressLocations } from './integrations/crawl-egress-config.ts';
 import { readEgressProbeOptions } from './integrations/crawl-egress-health.ts';
@@ -70,6 +74,9 @@ import { createDefaultPerformanceRunner } from './integrations/performance/index
 import { createDefaultAiProvider } from './orchestrator/geo.ts';
 import { createRenderRuntime } from './orchestrator/render-config.ts';
 import { sweepRetention } from './data-retention.ts';
+import { monitoringRouter } from './monitoring/router.ts';
+import { monitoringRuntimePlan, type MonitoringRuntimePlan } from './monitoring/runtime-plan.ts';
+import { startMonitoring } from './monitoring/timers.ts';
 import type { DomainVerificationDeps } from './profiles/domain-verification.ts';
 import type { WorkerCrawlOptions, WorkerDeps } from './orchestrator/deps.ts';
 import { recoverClaimedJobs } from './orchestrator/claim.ts';
@@ -173,6 +180,12 @@ export interface CreateAppOptions {
    * from the CRAWL_EGRESS_PROXY_URL* environment and re-checks it on a timer.
    */
   readonly egress?: EgressLocationMonitor;
+  /**
+   * What this process does about the monitoring subscription. Test seam;
+   * production reads the MONITORING_* environment, and with none of it set
+   * every part of the feature is off.
+   */
+  readonly monitoring?: MonitoringRuntimePlan;
 }
 
 /** The monitor of every egress location this environment configures. */
@@ -202,6 +215,7 @@ export function createApp(options: CreateAppOptions): Express {
   const freeCheckAllowedOrigins =
     options.freeCheckAllowedOrigins ?? resolveFreeCheckAllowedOrigins(logger);
   const requestRateLimiter = options.requestRateLimiter ?? new RequestRateLimiter();
+  const monitoring = options.monitoring ?? monitoringRuntimePlan(process.env);
   const mailer = options.mailer ?? createMailer();
   const afterPurchaseRuns = options.conversionRuns ?? new BackgroundRuns();
   const creem = options.creem ?? readCreemConfig();
@@ -393,6 +407,8 @@ export function createApp(options: CreateAppOptions): Express {
       requestRateLimiter,
       optInAiProviders,
       egress,
+      monitoring,
+      logger,
       keepOpenAiOppref: openAiAds.state === 'configured',
       ...(options.creemFetch !== undefined ? { fetchImpl: options.creemFetch } : {}),
     }),
@@ -408,6 +424,13 @@ export function createApp(options: CreateAppOptions): Express {
       egress,
     }),
   );
+  // Not mounted at all when monitoring is off: its paths answer 404 like any
+  // path that does not exist, which is what makes the flag a real off switch.
+  if (monitoring.enabled) {
+    app.use(
+      monitoringRouter({ prisma: options.prisma, now, plan: monitoring, requestRateLimiter }),
+    );
+  }
   app.use(
     scansRouter({
       prisma: options.prisma,
@@ -514,9 +537,12 @@ export async function startServer(
   // Read once: the routes waive the Free limits for these origins and the worker
   // skips their Free GEO preview (D-236), so both must see the same set.
   const freeCheckAllowedOrigins = resolveFreeCheckAllowedOrigins(logger);
+  const monitoring = monitoringRuntimePlan(process.env);
+  logMonitoringState(logger, monitoring);
   const app = createApp({
     prisma,
     logger,
+    monitoring,
     mailer,
     objectStore,
     actionPlanRuns,
@@ -668,10 +694,14 @@ export async function startServer(
   }, QUEUE_RECOVERY_INTERVAL_MS);
   queueRecoveryTimer.unref();
   void drainQueue();
+  // After the server is up and the queue is recovered: the emergency stop
+  // (MONITORING_SCHEDULER_ENABLED=false) is simply that this starts nothing.
+  const monitoringTimers = startMonitoring(monitoring, { prisma, now: () => new Date() });
   return {
     app,
     server,
     close: async () => {
+      monitoringTimers.stop();
       clearInterval(retentionTimer);
       clearInterval(pendingRefundTimer);
       clearInterval(refundDispatchTimer);

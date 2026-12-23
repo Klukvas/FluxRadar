@@ -1,0 +1,243 @@
+// The words of the monitored sites screen, in every interface language.
+
+import type { Language } from '../i18n';
+import type { MonitoringAccessDenialReason } from './monitoring-api';
+
+export interface SitesCopy {
+  readonly navLabel: string;
+  readonly windowTitle: string;
+  readonly intro: string;
+  readonly loading: string;
+  readonly loadFailed: string;
+  readonly retry: string;
+  readonly limits: (limits: {
+    tier: string;
+    active: number;
+    siteLimit: number;
+    used: number;
+    allowed: number;
+  }) => string;
+  readonly statusActive: string;
+  readonly statusPaused: string;
+  readonly pausedBy: Readonly<Record<string, string>>;
+  readonly activeSince: (date: string) => string;
+  readonly pause: string;
+  readonly resume: string;
+  readonly graceSwitchingHint: string;
+  readonly remove: string;
+  readonly removeConfirm: (domain: string) => string;
+  readonly keepIt: string;
+  readonly addTitle: string;
+  readonly addSite: string;
+  readonly siteLabel: string;
+  readonly languageLabel: string;
+  readonly languageHint: string;
+  readonly languageNames: Readonly<Record<string, string>>;
+  readonly activate: string;
+  readonly noProfiles: string;
+  readonly allMonitored: string;
+  readonly emptyTitle: string;
+  readonly emptyBody: string;
+  readonly noAccess: Readonly<Record<MonitoringAccessDenialReason, string>>;
+  readonly graceNotice: (date: string) => string;
+  readonly errors: Readonly<Record<string, string>>;
+  readonly genericError: string;
+  readonly tooManyChanges: string;
+  readonly openSubscription: string;
+  readonly listTitle: string;
+}
+
+const EN: SitesCopy = {
+  navLabel: 'Monitoring',
+  windowTitle: 'Monitored sites',
+  intro:
+    'Sites FluxRadar re-checks on a schedule and asks the AI assistants about every week. Each site takes one place on your plan.',
+  loading: 'Loading your monitored sites…',
+  loadFailed: 'The monitored sites could not be loaded.',
+  retry: 'Try again',
+  limits: ({ tier, active, siteLimit, used, allowed }) =>
+    `${tier} plan: ${active} of ${siteLimit} sites in use. Switches this period: ${used} of ${allowed}.`,
+  statusActive: 'Monitored',
+  statusPaused: 'Paused',
+  pausedBy: {
+    user: 'Paused by you',
+    downgrade: 'Paused after a plan change',
+    unpaid: 'Paused: payment problem',
+    ended: 'Paused: subscription ended',
+    refunded: 'Paused: refunded',
+  },
+  activeSince: (date) => `Monitored since ${date}`,
+  pause: 'Pause',
+  resume: 'Resume',
+  graceSwitchingHint: 'Sites cannot be switched on or resumed until the payment goes through.',
+  remove: 'Stop monitoring',
+  removeConfirm: (domain) =>
+    `Stop monitoring ${domain}? Its history is kept for a while, but its place on your plan is freed.`,
+  keepIt: 'Keep monitoring',
+  addTitle: 'Add a site',
+  addSite: 'Site',
+  siteLabel: 'Site',
+  languageLabel: 'Language of the questions',
+  languageHint: 'The assistants are asked in this language. Pick the one your customers use.',
+  languageNames: { uk: 'Ukrainian', en: 'English', ru: 'Russian', pl: 'Polish' },
+  activate: 'Start monitoring',
+  noProfiles: 'Add a site on the Sites tab first, then come back to monitor it.',
+  allMonitored: 'Every site you have is already monitored.',
+  emptyTitle: 'No site is monitored yet',
+  emptyBody: 'Choose one of your sites below to start.',
+  noAccess: {
+    'no-subscription': 'Monitoring needs a subscription, and you do not have one yet.',
+    'not-started':
+      'Your subscription has not started yet. It begins once the first payment arrives.',
+    'period-ended': 'Your paid period has ended, so monitoring is paused.',
+    unpaid: 'The last payment did not go through, so monitoring is paused.',
+    canceled: 'Your subscription was cancelled, so monitoring is stopped.',
+    paused: 'Your subscription is paused, so monitoring is paused too.',
+  },
+  graceNotice: (date) =>
+    `The last payment did not go through. Weekly checks continue until ${date}; update your payment details to keep everything running.`,
+  errors: {
+    SITE_LIMIT_REACHED: 'Your plan has no free place. Pause or stop another site first.',
+    SITE_SWAP_LIMIT_REACHED:
+      'You have switched sites too often this period. Try again next period, or pick a site you already monitor.',
+    SITE_ALREADY_MONITORED: 'This site is already monitored.',
+    MONITORING_NOT_AVAILABLE: 'Monitoring needs an active subscription.',
+    MONITORING_IN_GRACE:
+      'The last payment did not go through. Sites can be switched on again once it is paid.',
+  },
+  genericError: 'That did not work. Try again in a moment.',
+  tooManyChanges: 'Too many changes in a short time. Try again in a few minutes.',
+  openSubscription: 'Open subscription',
+  listTitle: 'Your sites',
+};
+
+const UK: SitesCopy = {
+  navLabel: 'Моніторинг',
+  windowTitle: 'Сайти під моніторингом',
+  intro:
+    'Сайти, які FluxRadar регулярно перевіряє й щотижня питає про них AI-асистентів. Кожен сайт займає одне місце у вашому тарифі.',
+  loading: 'Завантажуємо сайти під моніторингом…',
+  loadFailed: 'Не вдалося завантажити сайти під моніторингом.',
+  retry: 'Спробувати знову',
+  limits: ({ tier, active, siteLimit, used, allowed }) =>
+    `Тариф ${tier}: використано ${active} із ${siteLimit} сайтів. Перемикань за період: ${used} із ${allowed}.`,
+  statusActive: 'Під моніторингом',
+  statusPaused: 'Призупинено',
+  pausedBy: {
+    user: 'Призупинено вами',
+    downgrade: 'Призупинено після зміни тарифу',
+    unpaid: 'Призупинено: проблема з оплатою',
+    ended: 'Призупинено: підписка закінчилась',
+    refunded: 'Призупинено: повернення коштів',
+  },
+  activeSince: (date) => `Під моніторингом з ${date}`,
+  pause: 'Призупинити',
+  resume: 'Відновити',
+  graceSwitchingHint: 'Поки платіж не пройде, сайти не можна вмикати чи відновлювати.',
+  remove: 'Зупинити моніторинг',
+  removeConfirm: (domain) =>
+    `Зупинити моніторинг ${domain}? Історія ще якийсь час зберігається, але місце у тарифі звільниться.`,
+  keepIt: 'Залишити моніторинг',
+  addTitle: 'Додати сайт',
+  addSite: 'Сайт',
+  siteLabel: 'Сайт',
+  languageLabel: 'Мова запитань',
+  languageHint: 'Асистентів питають цією мовою. Оберіть ту, якою говорять ваші клієнти.',
+  languageNames: { uk: 'Українська', en: 'Англійська', ru: 'Російська', pl: 'Польська' },
+  activate: 'Почати моніторинг',
+  noProfiles: 'Спершу додайте сайт на вкладці «Сайти», а потім поверніться сюди.',
+  allMonitored: 'Усі ваші сайти вже під моніторингом.',
+  emptyTitle: 'Жоден сайт ще не під моніторингом',
+  emptyBody: 'Оберіть один зі своїх сайтів нижче, щоб почати.',
+  noAccess: {
+    'no-subscription': 'Для моніторингу потрібна підписка, а у вас її ще немає.',
+    'not-started': 'Підписка ще не почалась. Вона розпочнеться після першого платежу.',
+    'period-ended': 'Оплачений період закінчився, тому моніторинг призупинено.',
+    unpaid: 'Останній платіж не пройшов, тому моніторинг призупинено.',
+    canceled: 'Підписку скасовано, тому моніторинг зупинено.',
+    paused: 'Підписку призупинено, тож моніторинг теж призупинено.',
+  },
+  graceNotice: (date) =>
+    `Останній платіж не пройшов. Щотижневі перевірки тривають до ${date}; оновіть платіжні дані, щоб усе працювало далі.`,
+  errors: {
+    SITE_LIMIT_REACHED:
+      'У вашому тарифі немає вільного місця. Спершу призупиніть або зупиніть інший сайт.',
+    SITE_SWAP_LIMIT_REACHED:
+      'Ви надто часто міняли сайти за цей період. Спробуйте в наступному періоді або оберіть сайт, який уже під моніторингом.',
+    SITE_ALREADY_MONITORED: 'Цей сайт уже під моніторингом.',
+    MONITORING_NOT_AVAILABLE: 'Для моніторингу потрібна активна підписка.',
+    MONITORING_IN_GRACE:
+      'Останній платіж не пройшов. Сайти можна буде вмикати знову, щойно його буде сплачено.',
+  },
+  genericError: 'Не вийшло. Спробуйте за хвилину.',
+  tooManyChanges: 'Забагато змін за короткий час. Спробуйте за кілька хвилин.',
+  openSubscription: 'Відкрити підписку',
+  listTitle: 'Ваші сайти',
+};
+
+const RU: SitesCopy = {
+  navLabel: 'Мониторинг',
+  windowTitle: 'Сайты на мониторинге',
+  intro:
+    'Сайты, которые FluxRadar регулярно проверяет и каждую неделю спрашивает о них AI-ассистентов. Каждый сайт занимает одно место в вашем тарифе.',
+  loading: 'Загружаем сайты на мониторинге…',
+  loadFailed: 'Не удалось загрузить сайты на мониторинге.',
+  retry: 'Попробовать снова',
+  limits: ({ tier, active, siteLimit, used, allowed }) =>
+    `Тариф ${tier}: использовано ${active} из ${siteLimit} сайтов. Переключений за период: ${used} из ${allowed}.`,
+  statusActive: 'На мониторинге',
+  statusPaused: 'Приостановлен',
+  pausedBy: {
+    user: 'Приостановлен вами',
+    downgrade: 'Приостановлен после смены тарифа',
+    unpaid: 'Приостановлен: проблема с оплатой',
+    ended: 'Приостановлен: подписка закончилась',
+    refunded: 'Приостановлен: возврат средств',
+  },
+  activeSince: (date) => `На мониторинге с ${date}`,
+  pause: 'Приостановить',
+  resume: 'Возобновить',
+  graceSwitchingHint: 'Пока платёж не пройдёт, сайты нельзя включать или возобновлять.',
+  remove: 'Остановить мониторинг',
+  removeConfirm: (domain) =>
+    `Остановить мониторинг ${domain}? История ещё некоторое время хранится, но место в тарифе освободится.`,
+  keepIt: 'Оставить мониторинг',
+  addTitle: 'Добавить сайт',
+  addSite: 'Сайт',
+  siteLabel: 'Сайт',
+  languageLabel: 'Язык вопросов',
+  languageHint:
+    'Ассистентов спрашивают на этом языке. Выберите тот, на котором говорят ваши клиенты.',
+  languageNames: { uk: 'Украинский', en: 'Английский', ru: 'Русский', pl: 'Польский' },
+  activate: 'Начать мониторинг',
+  noProfiles: 'Сначала добавьте сайт на вкладке «Сайты», затем вернитесь сюда.',
+  allMonitored: 'Все ваши сайты уже на мониторинге.',
+  emptyTitle: 'Ни один сайт пока не на мониторинге',
+  emptyBody: 'Выберите один из своих сайтов ниже, чтобы начать.',
+  noAccess: {
+    'no-subscription': 'Для мониторинга нужна подписка, а у вас её пока нет.',
+    'not-started': 'Подписка ещё не началась. Она начнётся после первого платежа.',
+    'period-ended': 'Оплаченный период закончился, поэтому мониторинг приостановлен.',
+    unpaid: 'Последний платёж не прошёл, поэтому мониторинг приостановлен.',
+    canceled: 'Подписка отменена, поэтому мониторинг остановлен.',
+    paused: 'Подписка приостановлена, поэтому мониторинг тоже приостановлен.',
+  },
+  graceNotice: (date) =>
+    `Последний платёж не прошёл. Еженедельные проверки продолжаются до ${date}; обновите платёжные данные, чтобы всё работало дальше.`,
+  errors: {
+    SITE_LIMIT_REACHED:
+      'В вашем тарифе нет свободного места. Сначала приостановите или остановите другой сайт.',
+    SITE_SWAP_LIMIT_REACHED:
+      'Вы слишком часто меняли сайты в этом периоде. Попробуйте в следующем или выберите сайт, который уже на мониторинге.',
+    SITE_ALREADY_MONITORED: 'Этот сайт уже на мониторинге.',
+    MONITORING_NOT_AVAILABLE: 'Для мониторинга нужна активная подписка.',
+    MONITORING_IN_GRACE:
+      'Последний платёж не прошёл. Сайты можно будет включать снова, как только он будет оплачен.',
+  },
+  genericError: 'Не получилось. Попробуйте через минуту.',
+  tooManyChanges: 'Слишком много изменений за короткое время. Попробуйте через несколько минут.',
+  openSubscription: 'Открыть подписку',
+  listTitle: 'Ваши сайты',
+};
+
+export const sitesCopy: Readonly<Record<Language, SitesCopy>> = { en: EN, uk: UK, ru: RU };

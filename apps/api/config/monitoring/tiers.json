@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "siteActivationAllowance": 1,
+  "pools": {
+    "weeklyRetryFraction": 0.2,
+    "monthlyRetryFraction": 0.1
+  },
+  "grantScan": {
+    "aiRequestLimit": 100
+  },
+  "reserveStepOverheadTokens": 1000,
+  "providerRequestsPerMinute": {
+    "openai": 60,
+    "perplexity": 40,
+    "google": 60,
+    "anthropic": 40
+  },
+  "tiers": {
+    "Monitor": {
+      "priceMonthlyCents": 2900,
+      "priceAnnualCents": 29000,
+      "siteLimit": 1,
+      "questionLimit": 25,
+      "weeklyQuestions": 25,
+      "monthlyRotationQuestions": 0,
+      "claudeQuestions": 0,
+      "competitorLimit": 3,
+      "scanPlan": "Basic",
+      "report": "none",
+      "plannedWeeklyAnswers": 75,
+      "weeklyRetryPoolAnswers": 15,
+      "plannedMonthlyAnswers": 0,
+      "monthlyRetryPoolAnswers": 0,
+      "weeklyRunBoundMicroUsd": 1080000,
+      "monthlyRunBoundMicroUsd": 0,
+      "grantScanBudgetMicroUsd": 1200000,
+      "generationBudgetMicroUsd": 70000
+    },
+    "Pro": {
+      "priceMonthlyCents": 7900,
+      "priceAnnualCents": 79000,
+      "siteLimit": 3,
+      "questionLimit": 100,
+      "weeklyQuestions": 50,
+      "monthlyRotationQuestions": 50,
+      "claudeQuestions": 25,
+      "competitorLimit": 5,
+      "scanPlan": "Complete",
+      "report": "pdf",
+      "plannedWeeklyAnswers": 150,
+      "weeklyRetryPoolAnswers": 30,
+      "plannedMonthlyAnswers": 175,
+      "monthlyRetryPoolAnswers": 18,
+      "weeklyRunBoundMicroUsd": 2150000,
+      "monthlyRunBoundMicroUsd": 3720000,
+      "grantScanBudgetMicroUsd": 1300000,
+      "generationBudgetMicroUsd": 70000
+    },
+    "Agency": {
+      "priceMonthlyCents": 24900,
+      "priceAnnualCents": 249000,
+      "siteLimit": 10,
+      "questionLimit": 300,
+      "weeklyQuestions": 100,
+      "monthlyRotationQuestions": 200,
+      "claudeQuestions": 100,
+      "competitorLimit": 5,
+      "scanPlan": "Complete",
+      "report": "branded-pdf",
+      "plannedWeeklyAnswers": 300,
+      "weeklyRetryPoolAnswers": 60,
+      "plannedMonthlyAnswers": 700,
+      "monthlyRetryPoolAnswers": 70,
+      "weeklyRunBoundMicroUsd": 4290000,
+      "monthlyRunBoundMicroUsd": 14750000,
+      "grantScanBudgetMicroUsd": 1300000,
+      "generationBudgetMicroUsd": 70000
+    }
+  },
+  "extraSite": {
+    "priceMonthlyCents": 1500,
+    "priceAnnualCents": 15000,
+    "grantScanBudgetMicroUsd": 1300000,
+    "generationBudgetMicroUsd": 70000
+  }
+}

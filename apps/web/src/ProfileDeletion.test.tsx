@@ -86,6 +86,7 @@ describe('profile deletion', () => {
     ['PROFILE_HAS_ACTIVE_SCAN', t.deleteProfileActiveScan],
     ['PROFILE_HAS_OPEN_CHECKOUT', t.deleteProfileOpenCheckout],
     ['PROFILE_HAS_OPEN_REFUND', t.deleteProfileOpenRefund],
+    ['PROFILE_IS_MONITORED', t.deleteProfileMonitored],
   ])("explains a %s refusal in the owner's words and keeps the profile", async (code, sentence) => {
     stubFetch(
       jsonResponse({ success: false, data: null, error: { code, message: 'server prose' } }, 409),
@@ -98,5 +99,13 @@ describe('profile deletion', () => {
     await waitFor(() => expect(onError).toHaveBeenCalledWith(sentence));
     expect(onDeleted).not.toHaveBeenCalled();
     expect(button).toBeEnabled();
+  });
+
+  it('has its own monitored-site sentence in every interface language', () => {
+    const sentences = (['en', 'uk', 'ru'] as const).map(
+      (language) => copy[language].workspace.deleteProfileMonitored,
+    );
+    expect(new Set(sentences).size).toBe(3);
+    for (const sentence of sentences) expect(sentence.length).toBeGreaterThan(20);
   });
 });

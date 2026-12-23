@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "verifiedOn": "2026-12-23",
+  "unit": "micro-USD per 1,000,000 tokens; search in micro-USD per call",
+  "models": {
+    "gpt-6-luna": {
+      "provider": "openai",
+      "inputMicroUsdPerMillionTokens": 100000,
+      "outputMicroUsdPerMillionTokens": 500000,
+      "searchMicroUsdPerCall": 10000,
+      "reasoningBilledSeparately": false
+    },
+    "gpt-5.6-luna": {
+      "provider": "openai",
+      "inputMicroUsdPerMillionTokens": 200000,
+      "outputMicroUsdPerMillionTokens": 1200000,
+      "searchMicroUsdPerCall": 10000,
+      "reasoningBilledSeparately": false
+    },
+    "perplexity/sonar": {
+      "provider": "perplexity",
+      "inputMicroUsdPerMillionTokens": 250000,
+      "outputMicroUsdPerMillionTokens": 2500000,
+      "searchMicroUsdPerCall": 1000,
+      "reasoningBilledSeparately": false
+    },
+    "gemini-3.8-flash": {
+      "provider": "google",
+      "inputMicroUsdPerMillionTokens": 1500000,
+      "outputMicroUsdPerMillionTokens": 7500000,
+      "searchMicroUsdPerCall": 0,
+      "reasoningBilledSeparately": true
+    },
+    "claude-sonnet-5": {
+      "provider": "anthropic",
+      "inputMicroUsdPerMillionTokens": 2000000,
+      "outputMicroUsdPerMillionTokens": 10000000,
+      "searchMicroUsdPerCall": 10000,
+      "reasoningBilledSeparately": false
+    }
+  }
+}
