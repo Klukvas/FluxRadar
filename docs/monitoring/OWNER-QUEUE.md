@@ -95,3 +95,7 @@ Found by QA, not introduced here: a request with a malformed JSON body gets a ge
 ## 23. One paid capture run before real AI providers in production (recommended: yes, about 10 minutes, at most $1)
 
 Several per-answer cost bounds rest on provider behaviour that cannot be measured with fake engines (Gemini thinking tokens with `thinkingBudget: 0`, Perplexity search steps, Claude multi-step search). Before setting `MONITORING_PROVIDERS=real` in production (D-C41), run `apps/api/scripts/monitoring-capture-fixtures.ts --confirm-paid` once with the real keys. It refuses to start if its total could exceed $1, stops at $1 while running, and prints bound vs actual cost per engine. If any engine's actual is above its bound, keep `MONITORING_PROVIDERS=fake` and send the printout back for a bound fix. Until then monitoring can be enabled only with fake providers (no real answers).
+
+## 24. Review the local-directories list before launch (recommended: yes, about 15 minutes)
+
+`apps/api/config/monitoring/local-directories.json` lists the directories the dashboard suggests under "Where to appear" for Ukrainian and Polish sites. It was compiled without your review. 2GIS has been removed. Please check the remaining domains (for example doc.ua, helsi.me, panoramafirm.pl), and consider adding Rozetka, DOU, Booksy, Ceneo and Opineo, and dropping Yelp and Bing Places for UA and PL, where they matter little. Directories that the dashboard finds in answers can also be news, wiki or video sites; the screen labels them as found in answers.
