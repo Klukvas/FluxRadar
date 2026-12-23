@@ -163,6 +163,10 @@ export const subscriptionViewSchema = z.object({
       extraSiteUnits: z.number().int(),
       pendingExtraSiteUnits: z.number().int().nullable(),
       addonStatus: z.string().nullable(),
+      /** When the extra sites' own billing period ends: they end, or a decrease starts, on this date. */
+      addonCurrentPeriodEnd: z.string().nullable().optional(),
+      /** True when the extra sites are overdue with no paid time left: removing them ends them at once. */
+      addonLapsed: z.boolean().optional(),
       pendingTier: z.enum(SUBSCRIPTION_TIERS).nullable(),
       pendingChangeAt: z.string().nullable(),
       /** True from the moment a downgrade was sent to the payment provider until the period ends. */

@@ -46,6 +46,10 @@ export const EN: SubscriptionCopy = {
     SUBSCRIPTION_NOT_RESUMABLE: 'This subscription cannot be resumed.',
     BASE_PLAN_REQUIRED: 'Extra sites need an active Agency plan.',
     ADDON_MISSING: 'There are no extra sites on this plan yet. Add them first.',
+    ADDON_ENDING:
+      'The extra sites are ending, so their number cannot be changed. You can add sites again after they end.',
+    ADDON_CHANGE_PENDING:
+      'A decrease of the extra sites is already waiting for the end of their billing period. Raise the number after that date.',
     ADDON_EXISTS: 'Extra sites are already added. Change their number instead.',
     PERIOD_MISMATCH: 'Extra sites are billed in the same period as your plan.',
     ADDON_UNREADABLE: 'Extra sites cannot be changed right now. Try again later.',
@@ -54,7 +58,7 @@ export const EN: SubscriptionCopy = {
     VALIDATION_ERROR: 'Please check your choice and try again.',
     RATE_LIMITED: 'Too many attempts. Wait a minute and try again.',
   },
-  offersFailed: 'The plans and prices could not be loaded. Nothing was charged.',
+  offersFailed: 'The plans and prices could not be loaded.',
   unavailable: 'Subscriptions are not open for purchase yet.',
   plansTitle: 'Plans',
   resubscribeTitle: 'Subscribe again',
@@ -136,9 +140,11 @@ export const EN: SubscriptionCopy = {
   upgradeConfirm: (tier, price) =>
     `Switch to ${tier} now? It costs ${price}. You pay the difference for the rest of this period right now, and ${tier} starts at once.`,
   confirmUpgrade: (tier) => `Switch to ${tier} and pay`,
-  downgradeExtraSitesConfirm: (tier, date, units) =>
+  downgradeExtraSitesConfirm: (tier, date, units, extraSitesEndDate = null) =>
     endSentence(
-      `Switch to ${tier} at the end of the period? Your ${counted('en', units, EXTRA_SITES)} end then too, because extra sites are only part of the Agency plan. Until ${date} nothing changes`,
+      extraSitesEndDate === null
+        ? `Switch to ${tier} at the end of the period? Your ${counted('en', units, EXTRA_SITES)} end then too, because extra sites are only part of the Agency plan. Until ${date} nothing changes`
+        : `Switch to ${tier} at the end of the period? Your ${counted('en', units, EXTRA_SITES)} end on ${extraSitesEndDate}, when their own billing period ends, because extra sites are only part of the Agency plan. Until ${date} the plan itself does not change`,
     ),
   confirmDowngrade: (tier) => `Schedule the switch to ${tier}`,
   planChanged: (tier) => `You are on ${tier} now. The difference for this period was charged.`,
@@ -161,6 +167,8 @@ export const EN: SubscriptionCopy = {
   confirmExtraSitesAdd: 'Add the sites and pay',
   extraSitesRemoveConfirm:
     'Remove all extra sites? They end at the end of the extra-sites billing period, and you keep them until then. This cannot be undone on this screen. You can buy extra sites again after that period ends.',
+  extraSitesRemoveConfirmLapsed:
+    'Remove all extra sites? Their payment is overdue, so they end now. This cannot be undone on this screen. You can buy extra sites again afterwards.',
   confirmExtraSitesRemove: 'Yes, remove them',
   extraSitesCharged: (units) =>
     `Done. You have ${counted('en', units, EXTRA_SITES)}. The part for the rest of this extra-sites period was charged now.`,
@@ -172,6 +180,17 @@ export const EN: SubscriptionCopy = {
     `Changes to ${counted('en', units, EXTRA_SITES)} at the end of the extra-sites billing period. You keep the current number until then.`,
   extraSitesUpdated: (units) => `Done. You have ${counted('en', units, EXTRA_SITES)}.`,
   extraSitesEnding: 'The extra sites end at the end of the extra-sites billing period.',
+  extraSitesEndingOn: (date) => endSentence(`The extra sites end on ${date}`),
+  extraSitesDecreaseNoteOn: (date) =>
+    endSentence(
+      `Fewer extra sites start on ${date}, when the extra-sites billing period ends. You keep all of them until then`,
+    ),
+  extraSitesPendingOn: (units, date) =>
+    endSentence(
+      `Changes to ${counted('en', units, EXTRA_SITES)} on ${date}, when the extra-sites billing period ends. You keep the current number until then`,
+    ),
+  extraSitesRemoveConfirmOn: (date) =>
+    `Remove all extra sites? They end on ${date}, and you keep them until then. This cannot be undone on this screen. You can buy extra sites again after that date.`,
   extraSitesHeld: 'Your extra sites are paid and start as soon as the plan is active.',
   cancelAction: 'Cancel subscription',
   cancelConfirm: (date) =>

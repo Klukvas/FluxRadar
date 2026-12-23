@@ -217,7 +217,9 @@ export async function applyAddonSnapshot(
   if (status === 'canceled' || status === 'expired') addonStatus = 'canceled';
 
   const periodEnd = snapshot.periodEnd ?? base.addonCurrentPeriodEnd;
-  const units = holdsDecrease(base, snapshot, target, now) ? base.extraSiteUnits : target;
+  const canHold = carries && baseCanCarry && !graceRanOut;
+  const units =
+    canHold && holdsDecrease(base, snapshot, target, now) ? base.extraSiteUnits : target;
   const pending = units === base.pendingExtraSiteUnits ? null : base.pendingExtraSiteUnits;
   // Units dropped for want of payment end any decrease that was waiting for the period end:
   // there is nothing left to decrease, and the add-on view must not offer to wait for it.
@@ -264,10 +266,15 @@ function addonPastDueSince(base: Subscription, status: string, now: Date): Date 
 }
 
 /**
- * Creem lowers the units when we send the decrease, a day before the add-on's period
+ * Creem lowers the units when we send the decrease, 72 hours before the add-on's period
  * ends, but the customer paid for the old count until then. The old count is held only
  * until the period END STORED WHEN THE DECREASE WAS SENT: once that moment has passed, or
  * the snapshot's period has started a new one, the lower count is what the add-on is.
+ *
+ * A decrease is outstanding when Creem holds fewer units than the row while a stored
+ * `pending` is at or below that count. The stored value may be lower than Creem's: after a
+ * decrease 5 to 2 was sent, a request for none (0) or for fewer than 2 changes only the
+ * stored value, and the paid 5 still run to the period end.
  */
 function holdsDecrease(
   base: Subscription,
@@ -275,7 +282,8 @@ function holdsDecrease(
   target: number,
   now: Date,
 ): boolean {
-  if (base.pendingExtraSiteUnits !== target || target >= base.extraSiteUnits) return false;
+  const pending = base.pendingExtraSiteUnits;
+  if (pending === null || pending > target || target >= base.extraSiteUnits) return false;
   const sentPeriodEnd = base.addonCurrentPeriodEnd ?? snapshot.periodEnd;
   if (sentPeriodEnd === null || now.getTime() >= sentPeriodEnd.getTime()) return false;
   const renewed =

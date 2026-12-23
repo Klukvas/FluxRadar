@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import { SelectField } from '../components';
 import { formatDate } from '../format-date';
+import { addonEndBeforePlan } from './subscription-addon-text';
 import type { Language } from '../i18n';
 import type { CurrentActions } from './subscription-actions';
 import {
@@ -78,7 +79,12 @@ export function ChangePlan(props: {
 
   function confirmText(offer: SubscriptionTierOffer, tier: SubscriptionTier): string {
     if (confirming === 'downgrade-extra-sites') {
-      return copy.downgradeExtraSitesConfirm(tier, periodEnd, details.extraSiteUnits);
+      return copy.downgradeExtraSitesConfirm(
+        tier,
+        periodEnd,
+        details.extraSiteUnits,
+        addonEndBeforePlan(details, language),
+      );
     }
     const cents = offerPrice(offer, details.billingPeriod);
     const approximate = approximateLocalAmount(cents, language);

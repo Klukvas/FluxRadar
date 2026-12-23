@@ -243,7 +243,7 @@ describe('MONITORING_* environment', () => {
       snapshotDailyLimit: 20,
       snapshotEnabled: false,
       graceDays: 7,
-      downgradeLeadHours: 24,
+      downgradeLeadHours: 72,
       ownerAlertEmail: null,
       telegram: null,
       qaOriginMap: null,

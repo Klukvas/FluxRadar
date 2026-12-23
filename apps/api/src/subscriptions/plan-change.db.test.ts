@@ -95,7 +95,7 @@ describe('plan changes', () => {
     expect(payments.map((payment) => payment.kind).sort()).toEqual(['initial', 'proration']);
   });
 
-  it('a downgrade is only stored: Creem hears of it a day before the period ends, with no refund of the unused time', async () => {
+  it('a downgrade is only stored: Creem hears of it 72 hours before the period ends, with no refund of the unused time', async () => {
     await startPro();
     expect(await changePlan(kit.runtime, accountId, { tier: 'Monitor' })).toBe(
       'downgrade-scheduled',
@@ -112,7 +112,7 @@ describe('plan changes', () => {
     kit.clock.advanceDays(10);
     expect((await runDowngradeSweep(kit.runtime)).downgradesSent).toBe(0);
 
-    kit.clock.advanceDays(19.5); // within 24 hours of the period end
+    kit.clock.advanceDays(19.5); // within 72 hours of the period end
     expect((await runDowngradeSweep(kit.runtime)).downgradesSent).toBe(1);
     expect(kit.api.callsTo('/upgrade')[0]?.body).toEqual({
       product_id: testProductId('Monitor', 'month'),

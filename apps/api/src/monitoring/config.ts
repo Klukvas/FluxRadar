@@ -361,7 +361,7 @@ export function readMonitoringEnv(env: EnvSource = process.env): MonitoringEnvRe
     snapshotEnabled: flag(reader, 'MONITORING_SNAPSHOT_ENABLED', false),
     ownerAlertEmail: text(reader, 'MONITORING_OWNER_ALERT_EMAIL'),
     graceDays: integer(reader, 'MONITORING_GRACE_DAYS', 7, { min: 0, max: 60 }),
-    downgradeLeadHours: integer(reader, 'MONITORING_DOWNGRADE_LEAD_HOURS', 24, {
+    downgradeLeadHours: integer(reader, 'MONITORING_DOWNGRADE_LEAD_HOURS', 72, {
       min: 1,
       max: 168,
     }),

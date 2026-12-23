@@ -53,7 +53,7 @@ describe('Creem subscription configuration', () => {
   });
 
   it('defaults the grace window and the downgrade lead, and ignores malformed overrides', () => {
-    expect(configured()).toMatchObject({ graceDays: 7, downgradeLeadHours: 24 });
+    expect(configured()).toMatchObject({ graceDays: 7, downgradeLeadHours: 72 });
     expect(
       configured({ MONITORING_GRACE_DAYS: '3', MONITORING_DOWNGRADE_LEAD_HOURS: '12' }),
     ).toMatchObject({

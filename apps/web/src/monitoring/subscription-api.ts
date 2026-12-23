@@ -47,6 +47,10 @@ export interface SubscriptionDetails {
   readonly extraSiteUnits: number;
   readonly pendingExtraSiteUnits: number | null;
   readonly addonStatus: string | null;
+  /** When the extra sites' own billing period ends; absent from older responses. */
+  readonly addonCurrentPeriodEnd?: string | null;
+  /** True when the extra sites are overdue with no paid time left; absent from older responses. */
+  readonly addonLapsed?: boolean;
   readonly pendingTier: SubscriptionTier | null;
   readonly pendingChangeAt: string | null;
   readonly planChangeLocked: boolean;

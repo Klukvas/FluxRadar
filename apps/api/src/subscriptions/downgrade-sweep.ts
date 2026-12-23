@@ -20,7 +20,7 @@ import { fetchAndApply } from './apply-snapshot.ts';
 import { subscriptionProductId } from './creem-subscription-config.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
-import { DOWNGRADE_UNSENT_ALERT_HOURS, HOUR_MS } from './subscription-state.ts';
+import { DOWNGRADE_UNSENT_ALERT_HOURS, HOUR_MS, downgradeLeadMs } from './subscription-state.ts';
 
 export interface DowngradeSweepResult {
   readonly downgradesSent: number;
@@ -200,10 +200,42 @@ async function sendDowngrade(
   return true;
 }
 
-/** A decrease (not an end) of the add-on units, due a lead before the add-on's own period ends. */
+/** True while the row still holds the decrease that was loaded, so it is still the customer's wish. */
+async function claimAddonDecrease(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+  pending: number,
+): Promise<boolean> {
+  const claimed = await runtime.prisma.subscription.updateMany({
+    where: {
+      id: row.id,
+      pendingExtraSiteUnits: pending,
+      extraSiteUnits: row.extraSiteUnits,
+      addonStatus: 'active',
+    },
+    data: { pendingExtraSiteUnits: pending },
+  });
+  return claimed.count === 1;
+}
+
+/** The one call that is left unguarded: a customer change that landed during it needs a person to reconcile. */
+async function alertIfDecreaseRaced(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+  pending: number,
+): Promise<void> {
+  const after = await runtime.prisma.subscription.findUnique({ where: { id: row.id } });
+  if (after !== null && after.pendingExtraSiteUnits === pending) return;
+  await runtime.ownerAlert.notify({
+    subject: 'Extra-site decrease raced with a customer change',
+    detail: `Subscription ${row.providerSubscriptionId} (account ${row.accountId}): a decrease to ${pending} extra sites was sent to Creem while the customer changed them. Check the add-on units at Creem against what the customer asked for.`,
+  });
+}
+
+/** A decrease (not an end) of the add-on units, due the base's lead (72 h floor) before the add-on's own period ends. */
 async function sendAddonDecreases(runtime: SubscriptionRuntime): Promise<number> {
   const now = runtime.now();
-  const leadMs = runtime.config.downgradeLeadHours * HOUR_MS;
+  const leadMs = downgradeLeadMs(runtime.config.downgradeLeadHours);
   const rows = await runtime.prisma.subscription.findMany({
     where: {
       pendingExtraSiteUnits: { gt: 0 },
@@ -223,6 +255,9 @@ async function sendAddonDecreases(runtime: SubscriptionRuntime): Promise<number>
       const item = snapshot?.items[0];
       if (item?.id == null || snapshot === null) continue;
       if (item.units !== pending) {
+        // The row is checked again right before the call: a raise made since it was loaded
+        // cleared the stored decrease, and a stale decrease would take the paid units away.
+        if (!(await claimAddonDecrease(runtime, row, pending))) continue;
         await runtime.client.updateUnits({
           subscriptionId: addonId,
           itemId: item.id,
@@ -230,6 +265,7 @@ async function sendAddonDecreases(runtime: SubscriptionRuntime): Promise<number>
           updateBehavior: 'proration-none',
         });
         sent += 1;
+        await alertIfDecreaseRaced(runtime, row, pending);
       }
       const outcome = await fetchAndApply(runtime, addonId, 'addon-decrease-sweep');
       if (outcome !== null) await runSubscriptionEffects(runtime, outcome.effects);

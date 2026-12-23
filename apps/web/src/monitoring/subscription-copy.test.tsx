@@ -25,6 +25,11 @@ describe('a date at the end of a sentence', () => {
       copy.pendingChange('Pro', date),
       copy.downgradeScheduled('Pro', date),
       copy.downgradeExtraSitesConfirm('Pro', date, 2),
+      copy.downgradeExtraSitesConfirm('Pro', date, 2, date),
+      copy.extraSitesEndingOn(date),
+      copy.extraSitesDecreaseNoteOn(date),
+      copy.extraSitesPendingOn(3, date),
+      copy.extraSitesRemoveConfirmOn(date),
       copy.cancelConfirm(date),
       copy.scheduledCancelBody(date),
       copy.pastDueBody(date),
@@ -117,7 +122,13 @@ describe('what a failed money change never claims', () => {
 describe('the words every state needs', () => {
   it.each(LANGUAGES)('has a refusal in %s for the add-on codes', (language) => {
     const { errors, genericError } = subscriptionCopy[language];
-    for (const code of ['ADDON_MISSING', 'ADDON_EXISTS', 'PERIOD_MISMATCH']) {
+    for (const code of [
+      'ADDON_MISSING',
+      'ADDON_EXISTS',
+      'PERIOD_MISMATCH',
+      'ADDON_ENDING',
+      'ADDON_CHANGE_PENDING',
+    ]) {
       expect(errors[code]).toBeTruthy();
       expect(errors[code]).not.toBe(genericError);
     }
