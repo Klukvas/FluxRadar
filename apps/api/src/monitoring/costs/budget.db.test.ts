@@ -2,6 +2,7 @@
 // the money rules the contract cannot know about (service cap, snapshot sub-cap,
 // per-kind budgets, grants, runs, midnight, alerts).
 
+import { Prisma, type PrismaClient } from '@prisma/client';
 import { SpendLimitReachedError, type SpendLedger, type SpendScope } from '@fluxradar/ai';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,13 +67,17 @@ const ENDED_ACCESS: ReadonlyArray<readonly [string, Record<string, unknown>]> = 
   ['paused', { status: 'paused' }],
 ];
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 let db: TestDb;
 const clock = fixedClock(NOW);
 const alerter = new RecordingOwnerAlerter();
 
-function ledgerOf(overrides: { daily?: number; snapshot?: number } = {}): DbSpendLedger {
+function ledgerOf(
+  overrides: { daily?: number; snapshot?: number; prisma?: PrismaClient } = {},
+): DbSpendLedger {
   return new DbSpendLedger({
-    prisma: db.prisma,
+    prisma: overrides.prisma ?? db.prisma,
     now: clock.now,
     dailyCapMicroUsd: overrides.daily ?? DAILY_CAP,
     snapshotDailyCapMicroUsd: overrides.snapshot ?? SNAPSHOT_CAP,
@@ -378,6 +383,158 @@ describe('DbSpendLedger', () => {
     });
   });
 
+  describe('the account lock', () => {
+    /** Holds the account row the way a snapshot apply does, for `holdMs`. */
+    function holdAccountLock(
+      accountId: string,
+      holdMs: number,
+    ): { taken: Promise<void>; released: Promise<void> } {
+      let locked!: () => void;
+      const taken = new Promise<void>((resolve) => (locked = resolve));
+      const holder = db.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${accountId} FOR UPDATE`;
+          locked();
+          await sleep(holdMs);
+        },
+        { timeout: 20_000, maxWait: 10_000 },
+      );
+      return { taken, released: holder };
+    }
+
+    it('settles and releases behind an account lock held longer than the default 5 s transaction timeout', async () => {
+      const f = await fixture();
+      const ledger = ledgerOf();
+      const toSettle = await ledger.reserve({
+        amountMicroUsd: 5_000,
+        scope: f.scope(),
+        label: 'a',
+      });
+      const toRelease = await ledger.reserve({
+        amountMicroUsd: 3_000,
+        scope: f.scope(),
+        label: 'b',
+      });
+      expect(await committed(f)).toBe(8_000);
+
+      const holder = holdAccountLock(f.accountId, 6_500);
+      await holder.taken;
+      const outcome = Promise.all([ledger.settle(toSettle, 1_000), ledger.release(toRelease)]);
+      await holder.released;
+      await expect(outcome).resolves.toEqual([{ boundViolation: false }, undefined]);
+
+      // Settle recorded the actual cost; release gave the reservation back.
+      expect(await committed(f)).toBe(1_000);
+    }, 30_000);
+
+    describe('a transaction that expired before it finished', () => {
+      /** A client whose next `failures` transactions expire, as Prisma reports it (P2028). */
+      function expiringClient(failures: number): { client: PrismaClient; attempts: () => number } {
+        let attempts = 0;
+        const client = new Proxy(db.prisma, {
+          get(target, property, receiver) {
+            if (property === '$transaction') {
+              return (...args: unknown[]) => {
+                attempts += 1;
+                if (attempts <= failures) {
+                  return Promise.reject(
+                    new Prisma.PrismaClientKnownRequestError('Transaction already closed', {
+                      code: 'P2028',
+                      clientVersion: 'test',
+                    }),
+                  );
+                }
+                return (target.$transaction as (...a: unknown[]) => Promise<unknown>)(...args);
+              };
+            }
+            const value = Reflect.get(target, property, receiver) as unknown;
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+        return { client, attempts: () => attempts };
+      }
+
+      it('is run again once by a settle, which books the actual cost exactly once', async () => {
+        const f = await fixture();
+        const reservation = await ledgerOf().reserve({
+          amountMicroUsd: 5_000,
+          scope: f.scope(),
+          label: 'a',
+        });
+        const { client, attempts } = expiringClient(1);
+        await ledgerOf({ prisma: client }).settle(reservation, 1_000);
+        expect(attempts()).toBe(2);
+        expect(await committed(f)).toBe(1_000);
+      });
+
+      it('is run again once by a release, which gives the reservation back exactly once', async () => {
+        const f = await fixture();
+        const reservation = await ledgerOf().reserve({
+          amountMicroUsd: 5_000,
+          scope: f.scope(),
+          label: 'a',
+        });
+        const { client, attempts } = expiringClient(1);
+        await ledgerOf({ prisma: client }).release(reservation);
+        expect(attempts()).toBe(2);
+        expect(await committed(f)).toBe(0);
+      });
+
+      it('is not run a third time: a second expiry reaches the caller', async () => {
+        const f = await fixture();
+        const reservation = await ledgerOf().reserve({
+          amountMicroUsd: 5_000,
+          scope: f.scope(),
+          label: 'a',
+        });
+        const { client, attempts } = expiringClient(2);
+        await expect(ledgerOf({ prisma: client }).settle(reservation, 1_000)).rejects.toMatchObject(
+          {
+            code: 'P2028',
+          },
+        );
+        expect(attempts()).toBe(2);
+        expect(await committed(f)).toBe(5_000);
+      });
+
+      it('is not run again by a reserve, which has nothing to give back yet', async () => {
+        const f = await fixture();
+        const { client, attempts } = expiringClient(1);
+        await expect(
+          ledgerOf({ prisma: client }).reserve({
+            amountMicroUsd: 5_000,
+            scope: f.scope(),
+            label: 'a',
+          }),
+        ).rejects.toMatchObject({ code: 'P2028' });
+        expect(attempts()).toBe(1);
+        expect(await committed(f)).toBe(0);
+      });
+    });
+  });
+
+  describe('a snapshot scope that names a row', () => {
+    it.each([
+      ['an account', { accountId: 'acc' }],
+      ['a subscription', { subscriptionId: 'sub' }],
+      ['a run', { runId: 'run' }],
+      ['a grant', { grantId: 'grant' }],
+    ])('is refused when it also names %s, and commits nothing', async (_name, extra) => {
+      await expect(
+        ledgerOf().reserve({
+          amountMicroUsd: 100,
+          scope: { kind: 'snapshot', ...extra },
+          label: 'snapshot',
+        }),
+      ).rejects.toMatchObject({
+        limit: 'blocked',
+        message: expect.stringContaining('snapshot scope names no account'),
+      });
+      expect(await dayCommitted('2027-01-12', 'snapshot')).toBe(0);
+      expect(await dayCommitted('2027-01-12', 'all')).toBe(0);
+    });
+  });
+
   describe('the snapshot sub-cap', () => {
     const snapshotScope: SpendScope = { kind: 'snapshot' };
 
@@ -564,12 +721,15 @@ describe('DbSpendLedger', () => {
       let locked!: () => void;
       const lockTaken = new Promise<void>((resolve) => (locked = resolve));
       // The erasure's own order: the account row first, then the grants, then the budgets.
+      // The spend starts once the account is locked and before any row is deleted, so it
+      // resolves its scope from rows that still exist and then has to wait for the lock.
       const erasure = db.prisma.$transaction(
         async (tx) => {
           await tx.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${f.accountId} FOR UPDATE`;
-          await tx.monthlyScanGrant.deleteMany({ where: { accountId: f.accountId } });
           locked();
-          await new Promise((resolve) => setTimeout(resolve, 500));
+          await sleep(600);
+          await tx.monthlyScanGrant.deleteMany({ where: { accountId: f.accountId } });
+          await sleep(200);
           await tx.monitoringBudget.deleteMany({ where: { accountId: f.accountId } });
         },
         { timeout: 20_000, maxWait: 10_000 },
@@ -580,13 +740,22 @@ describe('DbSpendLedger', () => {
         scope: { kind: 'grant-scans', grantId: grant.id },
         label: 'scan',
       });
+      const spendOutcome = spend.then(
+        () => 'reserved',
+        (error: unknown) => error,
+      );
 
-      const [erased, spent] = await Promise.allSettled([erasure, spend]);
+      const earlyOutcome = await Promise.race([spendOutcome, sleep(300).then(() => 'waiting')]);
+      const [erased, spent] = await Promise.all([erasure.then(() => 'erased'), spendOutcome]);
 
-      expect(erased.status).toBe('fulfilled');
-      // The grant is gone by the time the spend gets its turn: refused as a spend, not a deadlock.
-      expect(spent.status).toBe('rejected');
-      expect((spent as PromiseRejectedResult).reason).toBeInstanceOf(SpendLimitReachedError);
+      // It was still waiting for the account lock while the erasure held it.
+      expect(earlyOutcome).toBe('waiting');
+      expect(erased).toBe('erased');
+      // The budget is gone by the time the spend gets its turn: refused as a spend, not a
+      // deadlock (40P01), and nothing it took before the refusal stays committed.
+      expect(spent).toBeInstanceOf(SpendLimitReachedError);
+      expect(spent).toMatchObject({ limit: 'budget' });
+      expect(await dayCommitted('2027-01-12')).toBe(0);
     });
 
     it("refuses what does not fit the grant's own budget even if the account has room", async () => {

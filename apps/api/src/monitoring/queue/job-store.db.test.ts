@@ -125,6 +125,41 @@ describe('leases', () => {
     expect(liveRow.status).toBe('claimed');
   });
 
+  it('lets two recoveries over the same expired jobs run together: no deadlock, each job recovered once', async () => {
+    const jobCount = 40;
+    for (let round = 0; round < 5; round += 1) {
+      await db.prisma.monitoringJob.deleteMany();
+      for (let index = 0; index < jobCount; index += 1) await queue();
+      const claimed = [];
+      for (let index = 0; index < jobCount; index += 1) {
+        claimed.push((await claimNextJob(db.prisma, clock.now()))!);
+      }
+      // Half have used every attempt, so recovery fails them; the rest it requeues.
+      const exhausted = claimed.slice(0, jobCount / 2).map((job) => job.id);
+      await db.prisma.monitoringJob.updateMany({
+        where: { id: { in: exhausted } },
+        data: { attempts: MONITORING_JOB_MAX_ATTEMPTS },
+      });
+      clock.advanceMs(MONITORING_JOB_LEASE_MS + 1);
+
+      const results = await Promise.all([
+        recoverExpiredJobs(db.prisma, clock.now()),
+        recoverExpiredJobs(db.prisma, clock.now()),
+        recoverExpiredJobs(db.prisma, clock.now()),
+      ]);
+
+      expect(results.reduce((sum, result) => sum + result.requeued, 0)).toBe(jobCount / 2);
+      expect(results.reduce((sum, result) => sum + result.failed, 0)).toBe(jobCount / 2);
+      expect(await db.prisma.monitoringJob.count({ where: { status: 'pending' } })).toBe(
+        jobCount / 2,
+      );
+      expect(await db.prisma.monitoringJob.count({ where: { status: 'failed' } })).toBe(
+        jobCount / 2,
+      );
+      clock.set('2027-01-12T10:00:00Z');
+    }
+  }, 60_000);
+
   it('fails a job whose lease keeps expiring after its last attempt', async () => {
     await queue();
     for (let attempt = 1; attempt <= MONITORING_JOB_MAX_ATTEMPTS; attempt += 1) {

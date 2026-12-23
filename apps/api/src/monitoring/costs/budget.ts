@@ -24,7 +24,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { Prisma, PrismaClient, Subscription } from '@prisma/client';
+import { Prisma, type PrismaClient, type Subscription } from '@prisma/client';
 import {
   SpendLimitReachedError,
   type SpendLedger,
@@ -98,6 +98,23 @@ const FINISHED_RUN_STATUSES: ReadonlySet<string> = new Set([
   'skipped',
 ]);
 
+/**
+ * Every ledger transaction first waits for the account lock, which a snapshot apply
+ * holds for up to 20 s. Prisma's default 5 s timeout would expire a settle or a
+ * release queued behind it and leave the money committed at its bound, so the
+ * longest holder plus a margin is the budget here.
+ */
+const LEDGER_TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 25_000 } as const;
+
+/** Prisma's code for a transaction that expired or was closed before it finished. */
+const TRANSACTION_EXPIRED_CODE = 'P2028';
+
+function isExpiredTransaction(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError && error.code === TRANSACTION_EXPIRED_CODE
+  );
+}
+
 const BUDGET_KIND_OF_CADENCE: Readonly<Record<string, AccountBudgetKind>> = {
   weekly: 'weekly-runs',
   monthly: 'monthly-runs',
@@ -123,6 +140,9 @@ function reservationDay(reservation: SpendReservation): string {
   return day;
 }
 
+// Never call reserve, settle or release from inside a transaction that already holds
+// the account row lock: each opens its own transaction and takes that lock first, so
+// the call would wait on the very transaction that is making it.
 export class DbSpendLedger implements SpendLedger {
   private readonly options: DbSpendLedgerOptions;
 
@@ -144,7 +164,7 @@ export class DbSpendLedger implements SpendLedger {
         await this.takeFromAccountBudget(tx, target.scope, now, request.amountMicroUsd);
         await this.takeFromGrant(tx, target.scope, request.amountMicroUsd);
         await this.takeFromRun(tx, target, request.amountMicroUsd);
-      });
+      }, LEDGER_TRANSACTION_OPTIONS);
     } catch (error) {
       if (error instanceof SpendLimitReachedError && error.limit === 'service-cap') {
         await this.alertServiceCapOnce(day, now);
@@ -164,27 +184,45 @@ export class DbSpendLedger implements SpendLedger {
     const now = this.options.now();
     const boundViolation = actualMicroUsd > reservation.amountMicroUsd;
     const delta = actualMicroUsd - reservation.amountMicroUsd;
-    const firstViolation = await this.options.prisma.$transaction(async (tx) => {
-      await this.lockOwner(tx, reservation.scope);
-      await this.applyDelta(tx, reservation.scope, day, now, delta);
-      return boundViolation ? this.blockAfterViolation(tx, reservation.scope, day, now) : false;
-    });
+    const firstViolation = await this.retryOnceIfExpired(() =>
+      this.options.prisma.$transaction(async (tx) => {
+        await this.lockOwner(tx, reservation.scope);
+        await this.applyDelta(tx, reservation.scope, day, now, delta);
+        return boundViolation ? this.blockAfterViolation(tx, reservation.scope, day, now) : false;
+      }, LEDGER_TRANSACTION_OPTIONS),
+    );
     if (boundViolation) await this.reportViolation(reservation, actualMicroUsd, firstViolation);
     return { boundViolation };
   }
 
   async release(reservation: SpendReservation): Promise<void> {
     const day = reservationDay(reservation);
-    await this.options.prisma.$transaction(async (tx) => {
-      await this.lockOwner(tx, reservation.scope);
-      await this.applyDelta(
-        tx,
-        reservation.scope,
-        day,
-        this.options.now(),
-        -reservation.amountMicroUsd,
-      );
-    });
+    await this.retryOnceIfExpired(() =>
+      this.options.prisma.$transaction(async (tx) => {
+        await this.lockOwner(tx, reservation.scope);
+        await this.applyDelta(
+          tx,
+          reservation.scope,
+          day,
+          this.options.now(),
+          -reservation.amountMicroUsd,
+        );
+      }, LEDGER_TRANSACTION_OPTIONS),
+    );
+  }
+
+  /**
+   * An expired transaction was rolled back whole, so running it again cannot count
+   * anything twice. Reserve is not retried: its caller has not spent anything yet and
+   * can simply be refused or requeued, while a settle or release has money to give back.
+   */
+  private async retryOnceIfExpired<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (!isExpiredTransaction(error)) throw error;
+      return run();
+    }
   }
 
   /**
@@ -206,7 +244,19 @@ export class DbSpendLedger implements SpendLedger {
    * a grant on the grant-scan pool.
    */
   private async resolve(scope: MonitoringSpendScope): Promise<ResolvedTarget> {
-    if (scope.kind === 'snapshot') return { scope: { kind: 'snapshot' }, runCapMicroUsd: null };
+    if (scope.kind === 'snapshot') {
+      // A snapshot draws on the service day only. A scope that also names a row would
+      // look like a paid call and be booked as a free one, so it is refused, not trimmed.
+      if (
+        scope.accountId !== undefined ||
+        scope.subscriptionId !== undefined ||
+        scope.runId !== undefined ||
+        scope.grantId !== undefined
+      ) {
+        refuse('blocked', 'a snapshot scope names no account, subscription, run or grant');
+      }
+      return { scope: { kind: 'snapshot' }, runCapMicroUsd: null };
+    }
     if (scope.grantId !== undefined && scope.runId !== undefined) {
       refuse('blocked', 'a scope names a grant or a run, not both');
     }

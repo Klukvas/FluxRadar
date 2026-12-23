@@ -169,6 +169,16 @@ export interface LeaseRecovery {
 export async function recoverExpiredJobs(prisma: PrismaClient, now: Date): Promise<LeaseRecovery> {
   const expired = { status: 'claimed', leaseUntil: { lte: now } } as const;
   return prisma.$transaction(async (tx) => {
+    // Take the expired rows one by one in id order before the two multi-row updates
+    // below, which lock them in whatever order the planner scans. A second recovery
+    // or an account erasure then meets these rows in the same order and waits
+    // instead of deadlocking. Rows that finished or were refreshed in the meantime
+    // no longer match once the lock is granted and drop out.
+    await tx.$queryRaw`
+      SELECT "id" FROM "MonitoringJob"
+      WHERE "status" = 'claimed' AND "leaseUntil" <= ${now}
+      ORDER BY "id"
+      FOR UPDATE`;
     // The runs to fail are the rows this statement itself changed: a worker that
     // finished or refreshed its job a moment ago holds the row lock, and its job
     // no longer matches by the time this update gets to it, so its run is left alone.
