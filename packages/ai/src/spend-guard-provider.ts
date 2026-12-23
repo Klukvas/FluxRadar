@@ -143,12 +143,23 @@ export type ProviderFailureClass = 'pre-billing' | 'maybe-billed';
  * Everything else — timeouts, network drops, 5xx, an unreadable body — happened
  * after the request left and may have been billed.
  */
+const PROVIDER_REJECTION_REASON = /\brejected the request$/;
+
 const PRE_BILLING_REASONS: readonly RegExp[] = [
-  /\brejected the request$/,
+  PROVIDER_REJECTION_REASON,
   /\bHTTP 429$/,
   /\bAPI key is not configured$/,
   /\bdoes not support constrained JSON output$/,
 ];
+
+/**
+ * The provider refused the request itself as invalid (a 4xx other than 429): the same
+ * request is refused again, so a caller never retries it. 408, 429 and 5xx are worded
+ * differently, because asking again can succeed.
+ */
+export function isProviderRejection(reason: string): boolean {
+  return PROVIDER_REJECTION_REASON.test(reason);
+}
 
 export function classifyProviderFailure(error: unknown): ProviderFailureClass {
   if (

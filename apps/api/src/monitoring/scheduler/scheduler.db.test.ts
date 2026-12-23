@@ -2,12 +2,13 @@
 // often, and what it refuses to create.
 
 import type { MonitoredSite, Subscription } from '@prisma/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { silentLogger } from '../../http/logger.ts';
 import { seedMonitoredSite, seedSubscription } from '../../test-utils/monitoring-seed.ts';
 import { createTestDb, seedAccountWithProfile, type TestDb } from '../../test-utils/test-db.ts';
 import type { AccessRefresher } from '../access-port.ts';
+import { MonitoringBoundsError } from '../ai-factory.ts';
 import { fixedClock } from '../clock.ts';
 import { monitoringTiers } from '../config.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
@@ -16,7 +17,12 @@ import { MONITORING_JOB_KINDS, type MonitoringJobKind } from '../queue/job-store
 import { scheduledKinds } from '../queue/handlers.ts';
 import { monthlySlotFor, weeklySlotFor, isoWeekOf } from './periods.ts';
 import { createScheduler, type Scheduler } from './scheduler.ts';
-import { buildMonitoringRuntime, startMonitoringTimers } from './timers.ts';
+import {
+  BOUNDS_ALERT_KIND,
+  alertBoundsFailureOnce,
+  buildMonitoringRuntime,
+  startMonitoringTimers,
+} from './timers.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const START = new Date('2027-01-10T12:00:00Z');
@@ -637,12 +643,37 @@ describe('the runtime that spends', () => {
     const env = envOf({ MONITORING_OPENAI_MODEL: 'a-model-without-a-price' });
     const deps = { prisma: db.prisma, now: clock.now, env, logger: silentLogger, alerter };
     expect(buildMonitoringRuntime(deps)).toBeNull();
-    expect(alerter.alerts.map((alert) => alert.key)).toEqual(['monitoring-bounds']);
+    await vi.waitFor(() =>
+      expect(alerter.alerts.map((alert) => alert.key)).toEqual(['monitoring-bounds']),
+    );
 
     // The timers start as no-ops: nothing is scheduled and nothing throws.
     const started = startMonitoringTimers(deps);
     started.stop();
     expect(await db.prisma.visibilityRun.count()).toBe(0);
-    expect(await db.prisma.monitoringJob.count()).toBe(0);
+    expect(
+      await db.prisma.monitoringJob.count({ where: { kind: { not: BOUNDS_ALERT_KIND } } }),
+    ).toBe(0);
+  });
+
+  it('tells the owner once per model set and day, however often the process boots', async () => {
+    const alerter = new RecordingOwnerAlerter();
+    const logger = silentLogger;
+    const error = new MonitoringBoundsError(['openai: no price'], null);
+    const boot = (env: ReturnType<typeof envOf>) =>
+      alertBoundsFailureOnce({ prisma: db.prisma, now: clock.now, env, alerter, logger, error });
+
+    const env = envOf({ MONITORING_OPENAI_MODEL: 'a-model-without-a-price' });
+    await boot(env);
+    await boot(env);
+    await boot(env);
+    expect(alerter.alerts).toHaveLength(1);
+
+    // Another set of models is another problem; the next day is another reminder.
+    await boot(envOf({ MONITORING_OPENAI_MODEL: 'another-model-without-a-price' }));
+    expect(alerter.alerts).toHaveLength(2);
+    clock.advanceMs(24 * 60 * 60 * 1000);
+    await boot(env);
+    expect(alerter.alerts).toHaveLength(3);
   });
 });

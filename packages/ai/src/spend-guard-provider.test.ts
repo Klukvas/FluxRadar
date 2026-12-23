@@ -6,6 +6,7 @@ import {
   SpendLimitReachedError,
   UnpricedRequestError,
   classifyProviderFailure,
+  isProviderRejection,
   withSpendGuard,
   type SpendEstimator,
   type SpendGuardEvent,
@@ -338,5 +339,22 @@ describe('classifyProviderFailure', () => {
     expect(classifyProviderFailure(httpFailure('Google', 500))).toBe('maybe-billed');
     expect(classifyProviderFailure(httpFailure('Google', 502))).toBe('maybe-billed');
     expect(classifyProviderFailure(httpFailure('Google', 408))).toBe('maybe-billed');
+  });
+});
+
+describe('isProviderRejection', () => {
+  // The monitoring engines never retry a request the provider refused as invalid;
+  // they read it with this, so it must follow the wording httpFailure gives.
+  it('is true for a 4xx the provider refused as invalid and false for a request that can succeed again', () => {
+    for (const status of [400, 401, 404, 422]) {
+      expect(isProviderRejection(httpFailure('Google', status).reason)).toBe(true);
+    }
+    for (const status of [408, 429, 500, 502]) {
+      expect(isProviderRejection(httpFailure('Google', status).reason)).toBe(false);
+    }
+  });
+
+  it('does not match a reason that only mentions a rejection', () => {
+    expect(isProviderRejection('the provider rejected the request and then timed out')).toBe(false);
   });
 });

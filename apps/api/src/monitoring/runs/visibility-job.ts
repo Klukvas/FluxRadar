@@ -31,10 +31,16 @@ import {
   type MonitoringTierConfig,
 } from '../config.ts';
 import type { HandlerOutcome, JobContext, MonitoringJobHandler } from '../queue/handler-types.ts';
+import { jobEntitlementProblem } from '../queue/entitlement.ts';
+import { MONITORING_JOB_MAX_ATTEMPTS, type ClaimedJob } from '../queue/job-store.ts';
 import { answerHash } from './answer-json.ts';
-import { parseAnswer } from './answer-parse.ts';
+import { bareAnswerRow, budgetSkippedRow, okAnswerRow, type RowSubject } from './answer-rows.ts';
 import { ENGINE_MODEL_KEY, ENGINE_PROVIDER } from './engine-requests.ts';
-import type { EngineAnswer, ExtractionResult } from './engines.ts';
+import {
+  CancelledAfterReservationError,
+  type EngineAnswer,
+  type ExtractionResult,
+} from './engines.ts';
 import { fallbackResult } from './extraction.ts';
 import { buildRunPlan, type PlanItem } from './run-plan.ts';
 import {
@@ -48,6 +54,8 @@ import {
   itemKey,
   lastModelOf,
   loadAnswers,
+  loadPlannedAnswers,
+  loadQuestionTexts,
   loadResultKeys,
   previousMentions,
   releaseSlot,
@@ -56,7 +64,6 @@ import {
   writeModelIds,
   writePlan,
   writeResult,
-  type NewAnswer,
   type RunEnd,
   type StoredAnswer,
 } from './run-store.ts';
@@ -90,11 +97,11 @@ interface Item {
   isClosedToRetry: boolean;
 }
 
-/** Which slot a call spends. `reused` is the item's first slot, unspent because nothing was billed. */
+/** Which slot a call holds: every call claims one, and gives it back when nothing was billed. */
 interface Call {
   readonly item: Item;
   readonly attempt: number;
-  readonly slot: 'first' | 'extra' | 'reused';
+  readonly slot: 'first' | 'extra';
 }
 
 /** Whether an answer was billed: only a failure that was released at $0 was not. */
@@ -210,12 +217,16 @@ class RunExecution {
       // it counts are what bounds this worker too.
       await writePlan(this.prisma, run.id, plan);
     }
-    const [answers, finished] = await Promise.all([
+    const [answers, finished, plannedAnswers] = await Promise.all([
       loadAnswers(this.prisma, run.id),
       loadResultKeys(this.prisma, run.id),
+      loadPlannedAnswers(this.prisma, run.id),
     ]);
-    this.plannedItemCount = plan.plannedAnswers;
-    this.items = plan.items
+    // The stored plan decides how many items the run was to reach, not the live rows
+    // (a question paused since is still owed its place in the "N of M").
+    this.plannedItemCount = plannedAnswers;
+    const planned = [...plan.items, ...(await this.answeredOutsidePlan(plan.items, answers))];
+    this.items = planned
       .filter((planned) => !finished.has(itemKey(planned.questionId, planned.engine)))
       .map((planned) => ({
         plan: planned,
@@ -232,6 +243,46 @@ class RunExecution {
     return true;
   }
 
+  /**
+   * A resume rebuilds the plan from live rows, and a question paused or removed from
+   * the rotation since the run began is gone from it. Whatever was paid for in this run
+   * stays an item, so it gets its result and its re-ask or retry like any other.
+   */
+  private async answeredOutsidePlan(
+    planned: readonly PlanItem[],
+    answers: readonly StoredAnswer[],
+  ): Promise<PlanItem[]> {
+    const known = new Set(planned.map((item) => itemKey(item.questionId, item.engine)));
+    const missing = new Map<string, StoredAnswer>();
+    for (const answer of answers) {
+      const key = itemKey(answer.questionId, answer.engine);
+      if (!known.has(key) && !missing.has(key)) missing.set(key, answer);
+    }
+    if (missing.size === 0) return [];
+    const questions = await loadQuestionTexts(this.prisma, [
+      ...new Set([...missing.values()].map((answer) => answer.questionId)),
+    ]);
+    const sequences = new Map<string, number>();
+    let sequence = planned.reduce((highest, item) => Math.max(highest, item.sequence), 0);
+    const items: PlanItem[] = [];
+    for (const answer of missing.values()) {
+      const question = questions.get(answer.questionId);
+      if (question === undefined) continue;
+      if (!sequences.has(answer.questionId)) {
+        sequence += 1;
+        sequences.set(answer.questionId, sequence);
+      }
+      items.push({
+        questionId: answer.questionId,
+        text: question.text,
+        language: question.language,
+        engine: answer.engine,
+        sequence: sequences.get(answer.questionId) ?? sequence,
+      });
+    }
+    return items;
+  }
+
   // -- phases ----------------------------------------------------------------------
 
   async runPhases(): Promise<void> {
@@ -240,8 +291,9 @@ class RunExecution {
         .filter((item) => item.answers.length === 0)
         .map((item) => ({ item, attempt: FIRST_ATTEMPT, slot: 'first' as const })),
     );
-    // A retry after a failure that cost nothing reuses the item's first slot; one after
-    // a possibly billed failure draws on the pool. At most three calls an item.
+    // A retry after a failure that cost nothing claims a first slot again (the failed
+    // call gave its own back); one after a possibly billed failure draws on the pool.
+    // At most three calls an item.
     for (let round = 1; round < MAX_CALLS_PER_ITEM && !this.hasStopped; round += 1) {
       const retries = this.items
         .filter((item) => this.canRetry(item))
@@ -272,7 +324,7 @@ class RunExecution {
     return {
       item,
       attempt: item.answers.length + 1,
-      slot: item.answers.some(isBilled) ? 'extra' : 'reused',
+      slot: item.answers.some(isBilled) ? 'extra' : 'first',
     };
   }
 
@@ -334,7 +386,6 @@ class RunExecution {
   // -- one call --------------------------------------------------------------------
 
   private claimSlot(call: Call): Promise<boolean> {
-    if (call.slot === 'reused') return Promise.resolve(true);
     const now = this.context.now();
     return call.slot === 'first'
       ? claimFirstSlot(this.prisma, this.run.id, now)
@@ -362,28 +413,78 @@ class RunExecution {
         signal: this.context.signal,
       });
     } catch (error) {
-      // A refusal by the ledger means nothing was sent, so the slot was never spent.
-      if (error instanceof SpendLimitReachedError && call.slot !== 'reused') {
-        await releaseSlot(this.prisma, this.run.id, call.slot, this.context.now());
-      }
-      throw error;
+      throw await this.settleSlotAfterError(call, error);
     }
     if (answer.rejectedByProvider === true) item.isClosedToRetry = true;
     await this.recordAnswer(call, answer);
   }
 
+  /**
+   * What happens to a slot when the engines threw, and the error to rethrow. Nothing
+   * was sent for a refusal by the ledger or a cancellation before the reservation, so
+   * the slot goes back. A cancellation after the reservation may have been billed: the
+   * committed bound is written as a failed answer, the slot stays spent, and the
+   * resume retries the item through the pool.
+   */
+  private async settleSlotAfterError(call: Call, error: unknown): Promise<unknown> {
+    if (!(error instanceof CancelledAfterReservationError)) {
+      await releaseSlot(this.prisma, this.run.id, call.slot, this.context.now());
+      return error;
+    }
+    await this.recordAnswer(call, {
+      engine: call.item.plan.engine,
+      provider: ENGINE_PROVIDER[call.item.plan.engine],
+      modelId: error.modelId,
+      webSearch: error.webSearch,
+      status: 'failed',
+      text: null,
+      citations: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      reasoningTokens: 0,
+      searchUnits: 0,
+      costMicroUsd: error.costMicroUsd,
+      failureClass: 'maybe-billed',
+    });
+    return error.cause ?? error;
+  }
+
   /** Reads the answer, extracts what it names and writes the row; the row is written whatever the extraction does. */
   private async recordAnswer(call: Call, answer: EngineAnswer): Promise<void> {
     const { item } = call;
+    // A call that failed before the provider billed anything gives its slot back first:
+    // if the process dies before the row is written, the resume asks the item again
+    // with a slot of its own instead of finding one that was never spent.
+    if (
+      answer.status === 'failed' &&
+      answer.failureClass === 'pre-billing' &&
+      answer.costMicroUsd === 0
+    ) {
+      await releaseSlot(this.prisma, this.run.id, call.slot, this.context.now());
+    }
     const row =
       answer.status === 'ok' && answer.text !== null
-        ? this.okRow(call, answer, answer.text, await this.extract(answer.text))
-        : this.bareRow(call, answer);
+        ? okAnswerRow(this.rowSubject(call), answer, answer.text, await this.extract(answer.text))
+        : bareAnswerRow(this.rowSubject(call), answer);
     const stored = await writeAnswer(this.prisma, row);
     item.answers = [...item.answers.filter((known) => known.id !== stored.id), stored].sort(
       (a, b) => a.attempt - b.attempt,
     );
     if (answer.status === 'ok') this.modelIds[item.plan.engine] ??= answer.modelId;
+  }
+
+  private rowSubject(call: Call): RowSubject {
+    return {
+      runId: this.run.id,
+      accountId: this.run.accountId,
+      questionId: call.item.plan.questionId,
+      questionText: call.item.plan.text,
+      engine: call.item.plan.engine,
+      attempt: call.attempt,
+      brand: this.run.brand,
+      trackedCompetitors: this.run.trackedCompetitors,
+      askedAt: this.context.now(),
+    };
   }
 
   /** A paid answer is kept when its extraction is refused or fails: the fallback is read instead. */
@@ -397,78 +498,11 @@ class RunExecution {
         signal: this.context.signal,
       });
     } catch (error) {
-      this.noteStop(error);
+      this.noteStop(
+        error instanceof CancelledAfterReservationError ? (error.cause ?? error) : error,
+      );
       return fallbackResult(0);
     }
-  }
-
-  private baseRow(call: Call, answer: EngineAnswer) {
-    return {
-      runId: this.run.id,
-      accountId: this.run.accountId,
-      questionId: call.item.plan.questionId,
-      engine: call.item.plan.engine,
-      provider: answer.provider,
-      modelId: answer.modelId,
-      attempt: call.attempt,
-      webSearch: answer.webSearch,
-      inputTokens: answer.inputTokens,
-      outputTokens: answer.outputTokens,
-      reasoningTokens: answer.reasoningTokens,
-      searchUnits: answer.searchUnits,
-      askedAt: this.context.now(),
-    };
-  }
-
-  private okRow(
-    call: Call,
-    answer: EngineAnswer,
-    text: string,
-    extraction: ExtractionResult,
-  ): NewAnswer {
-    const parsed = parseAnswer({
-      text,
-      citations: answer.citations,
-      brand: { name: this.run.brand.name, aliases: [], domain: this.run.brand.domain },
-      trackedCompetitors: this.run.trackedCompetitors,
-      extracted: extraction,
-      question: call.item.plan.text,
-    });
-    return {
-      ...this.baseRow(call, answer),
-      status: 'ok',
-      rawText: text,
-      answerHash: answerHash(text),
-      citationsJson: JSON.stringify(parsed.citations),
-      citationCount: parsed.citations.length,
-      brandMentioned: parsed.brandMentioned,
-      position: parsed.position,
-      positionKind: parsed.positionKind,
-      competitorsJson: JSON.stringify(parsed.competitors),
-      competitorCount: parsed.competitors.length,
-      sourceDomainsJson: JSON.stringify(parsed.sourceDomains),
-      costMicroUsd: answer.costMicroUsd + extraction.costMicroUsd,
-    };
-  }
-
-  /** A failed or refused call: what was spent and nothing read from it. */
-  private bareRow(call: Call, answer: EngineAnswer): NewAnswer {
-    const refused = answer.status === 'refused';
-    return {
-      ...this.baseRow(call, answer),
-      status: refused ? 'refused' : 'failed',
-      rawText: refused ? answer.text : null,
-      answerHash: answerHash(refused ? (answer.text ?? '') : ''),
-      citationsJson: null,
-      citationCount: 0,
-      brandMentioned: null,
-      position: null,
-      positionKind: null,
-      competitorsJson: null,
-      competitorCount: 0,
-      sourceDomainsJson: null,
-      costMicroUsd: answer.costMicroUsd,
-    };
   }
 
   // -- the end ---------------------------------------------------------------------
@@ -479,33 +513,17 @@ class RunExecution {
       if (item.answers.length > 0) continue;
       const { engine, questionId } = item.plan;
       item.answers = [
-        await writeAnswer(this.prisma, {
-          runId: this.run.id,
-          accountId: this.run.accountId,
-          questionId,
-          engine,
-          provider: ENGINE_PROVIDER[engine],
-          modelId: await this.modelOf(engine),
-          attempt: FIRST_ATTEMPT,
-          webSearch: false,
-          status: 'budget-skipped',
-          rawText: null,
-          answerHash: answerHash(''),
-          citationsJson: null,
-          citationCount: 0,
-          brandMentioned: null,
-          position: null,
-          positionKind: null,
-          competitorsJson: null,
-          competitorCount: 0,
-          sourceDomainsJson: null,
-          inputTokens: 0,
-          outputTokens: 0,
-          reasoningTokens: 0,
-          searchUnits: 0,
-          costMicroUsd: 0,
-          askedAt: this.context.now(),
-        }),
+        await writeAnswer(
+          this.prisma,
+          budgetSkippedRow({
+            runId: this.run.id,
+            accountId: this.run.accountId,
+            questionId,
+            engine,
+            modelId: await this.modelOf(engine),
+            askedAt: this.context.now(),
+          }),
+        ),
       ];
     }
   }
@@ -608,6 +626,36 @@ class RunExecution {
   get isBudgetStopped(): boolean {
     return this.budgetStop !== null;
   }
+
+  /**
+   * The ledger says `blocked` for a bound violation and for an account whose access
+   * ended mid-run. Only the first is a budget: the second is a run nobody is entitled
+   * to any more, which must not tell the owner a budget ran out. Null when the run
+   * still has its access (or the stop was not `blocked`).
+   */
+  async entitlementProblemAfterBlock(job: ClaimedJob): Promise<string | null> {
+    if (this.budgetStop?.limit !== 'blocked') return null;
+    return jobEntitlementProblem(this.prisma, job, this.context.now(), this.context.graceDays);
+  }
+
+  /**
+   * On the attempt after which the job fails for good, whatever was paid for must read
+   * as a result: nothing resumes this run to write them later (Interface B). A job
+   * whose lease was lost is someone else's by now and may still be asking.
+   */
+  async settleBeforeFailingForGood(job: ClaimedJob): Promise<void> {
+    if (this.fault === null || this.context.signal.aborted) return;
+    if (job.attempts < MONITORING_JOB_MAX_ATTEMPTS) return;
+    try {
+      await this.writeResults();
+    } catch (error) {
+      this.context.logger.error(
+        'visibility run results were not written before the job failed',
+        { runId: this.run.id, error: describeError(error) },
+        error,
+      );
+    }
+  }
 }
 
 async function skipRun(
@@ -666,9 +714,14 @@ export const handle: MonitoringJobHandler = async (job, context) => {
       runId: run.id,
       error: describeError(pending),
     });
+    await execution.settleBeforeFailingForGood(job);
     throw pending;
   }
-  if (execution.isBudgetStopped) await execution.writeBudgetSkips();
+  if (execution.isBudgetStopped) {
+    const problem = await execution.entitlementProblemAfterBlock(job);
+    if (problem !== null) return skipRun(context, run.id, problem);
+    await execution.writeBudgetSkips();
+  }
   await execution.writeResults();
   await execution.finish();
   return { outcome: 'done' };

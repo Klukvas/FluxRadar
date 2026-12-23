@@ -11,7 +11,9 @@
 //
 // `ask` and `extract` never throw for a provider or contract failure: that is a
 // `failed` answer with its cost and its billing class, so the run can decide.
-// A spend limit, a cancellation and an infrastructure fault do throw, unchanged.
+// A spend limit, a cancellation before anything was reserved and an infrastructure
+// fault do throw, unchanged. A cancellation after the reservation throws
+// CancelledAfterReservationError, which carries what the guard committed.
 
 import type { PrismaClient } from '@prisma/client';
 import {
@@ -25,6 +27,7 @@ import {
   buildPrompt,
   enforceInputCap,
   ensureConsent,
+  isProviderRejection,
   capsFor,
   redact,
   validateNormalizedResponse,
@@ -263,22 +266,45 @@ export type Road =
       readonly rejectedByProvider?: boolean;
     };
 
-/**
- * How the shared adapters word a request the provider refused as invalid (`httpFailure`
- * in the ai package; the spend guard's pre-billing list holds the same pattern). 408,
- * 429 and 5xx are worded differently: they can succeed when asked again.
- */
-const PROVIDER_REJECTION_REASON = /\brejected the request$/;
-
-function isProviderRejection(
+function isRejectedByProvider(
   error: unknown,
   failureClass: 'pre-billing' | 'maybe-billed',
 ): boolean {
   return (
     failureClass === 'pre-billing' &&
     error instanceof UnavailableError &&
-    PROVIDER_REJECTION_REASON.test(error.reason)
+    isProviderRejection(error.reason)
   );
+}
+
+/**
+ * A call was cancelled after its money was reserved: the request may have reached the
+ * provider, so the guard settled it at the reserved bound. Thrown in place of the
+ * cancellation itself (kept as `cause`) so the caller can record what was committed
+ * and retry the item through the pool. A cancellation before any reservation is
+ * thrown unchanged: nothing was sent and nothing is owed.
+ */
+export class CancelledAfterReservationError extends AiRequestCancelledError {
+  readonly modelId: string;
+  readonly webSearch: boolean;
+  readonly costMicroUsd: number;
+
+  constructor(
+    cancellation: unknown,
+    committed: {
+      readonly modelId: string;
+      readonly webSearch: boolean;
+      readonly costMicroUsd: number;
+    },
+  ) {
+    super(
+      { cause: cancellation },
+      cancellation instanceof Error ? cancellation.message : undefined,
+    );
+    this.modelId = committed.modelId;
+    this.webSearch = committed.webSearch;
+    this.costMicroUsd = committed.costMicroUsd;
+  }
 }
 
 function isCancellation(error: unknown, signal: AbortSignal): boolean {
@@ -344,7 +370,14 @@ export async function sendThroughRoad(
     if (error instanceof SpendLimitReachedError || error instanceof GeminiSearchRefusedError) {
       throw error;
     }
-    if (isCancellation(error, call.signal)) throw error;
+    if (isCancellation(error, call.signal)) {
+      if (!trace.wasReserved) throw error;
+      throw new CancelledAfterReservationError(error, {
+        modelId: inner.config.modelId,
+        webSearch: request.webSearch === true,
+        costMicroUsd: trace.costMicroUsd,
+      });
+    }
     // A fault before any reservation that is not a provider's own refusal (the
     // ledger's database, a bug) must fail the job, not read as a failed answer.
     if (!trace.wasReserved && !(error instanceof UnavailableError)) throw error;
@@ -352,7 +385,7 @@ export async function sendThroughRoad(
       kind: 'failed',
       failureClass: trace.failureClass,
       costMicroUsd: trace.costMicroUsd,
-      ...(isProviderRejection(error, trace.failureClass) ? { rejectedByProvider: true } : {}),
+      ...(isRejectedByProvider(error, trace.failureClass) ? { rejectedByProvider: true } : {}),
     };
   }
 

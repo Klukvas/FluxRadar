@@ -33,6 +33,7 @@ import {
   inputAllowanceFor,
 } from './engine-requests.ts';
 import {
+  CancelledAfterReservationError,
   GeminiSearchRefusedError,
   createEngines,
   type EngineAskInput,
@@ -369,6 +370,38 @@ describe.each(MONITORING_ENGINES)('engine %s through the whole road', (engine) =
     });
     expect(answer.rejectedByProvider).toBeUndefined();
     expect(await rig.committed(SCOPE_OF[engine])).toBe(bound);
+  });
+
+  it('throws a cancellation after the reservation with the bound the guard committed', async () => {
+    const rig = await buildRig();
+    const lease = new AbortController();
+    rig.setReply(() => {
+      lease.abort(new Error('lease lost'));
+      throw new Error('lease lost');
+    });
+    const outcome: unknown = await rig.engines
+      .ask(engine, rig.askInput(engine, { signal: lease.signal }))
+      .catch((error: unknown) => error);
+    const bound = boundOf(rig.sent[0]!, modelId);
+    expect(outcome).toBeInstanceOf(CancelledAfterReservationError);
+    expect(outcome).toMatchObject({ costMicroUsd: bound, modelId });
+    expect((outcome as CancelledAfterReservationError).cause).toMatchObject({
+      message: 'lease lost',
+    });
+    expect(await rig.committed(SCOPE_OF[engine])).toBe(bound);
+  });
+
+  it('throws a cancellation before any reservation unchanged, with nothing sent or committed', async () => {
+    const rig = await buildRig();
+    const lease = new AbortController();
+    lease.abort(new Error('lease lost'));
+    const outcome: unknown = await rig.engines
+      .ask(engine, rig.askInput(engine, { signal: lease.signal }))
+      .catch((error: unknown) => error);
+    expect(outcome).not.toBeInstanceOf(CancelledAfterReservationError);
+    expect(outcome).toMatchObject({ message: 'lease lost' });
+    expect(rig.sent).toEqual([]);
+    expect(await rig.committed(SCOPE_OF[engine])).toBe(0);
   });
 
   it('surfaces a spent budget as a typed error and sends nothing', async () => {

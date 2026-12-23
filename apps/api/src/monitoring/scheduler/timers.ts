@@ -6,6 +6,8 @@
 // process (or `stop()`) clears the timers and aborts running handlers; their
 // claims are requeued by lease recovery on the next start.
 
+import { createHash } from 'node:crypto';
+
 import type { PrismaClient } from '@prisma/client';
 
 import { createMailer, type Mailer } from '../../email/mailer.ts';
@@ -58,6 +60,65 @@ export interface MonitoringRuntime {
   readonly worker: MonitoringWorker;
 }
 
+export const BOUNDS_ALERT_KIND = 'monitoring-bounds-alert';
+
+/**
+ * True for the first boot of a day with a given set of configured models: the marker
+ * is a finished job with no finish time (the sweep of finished jobs never matches it),
+ * unique by key, the pattern of the budget-stop marker. A restart loop therefore
+ * mails the owner once a day, not once a boot.
+ */
+export async function claimBoundsAlert(
+  prisma: PrismaClient,
+  models: MonitoringEnv['models'],
+  now: Date,
+): Promise<boolean> {
+  const modelSet = createHash('sha256')
+    .update(JSON.stringify(Object.entries(models).sort(([a], [b]) => (a < b ? -1 : 1))))
+    .digest('hex')
+    .slice(0, 16);
+  const { count } = await prisma.monitoringJob.createMany({
+    data: [
+      {
+        kind: BOUNDS_ALERT_KIND,
+        dedupKey: `${BOUNDS_ALERT_KIND}:${modelSet}:${now.toISOString().slice(0, 10)}`,
+        status: 'done',
+        statusReason: 'marker',
+        notBefore: now,
+      },
+    ],
+    skipDuplicates: true,
+  });
+  return count === 1;
+}
+
+/** Alerts the owner of a bounds failure once per model set and UTC day; never throws. */
+export async function alertBoundsFailureOnce(deps: {
+  readonly prisma: PrismaClient;
+  readonly now: () => Date;
+  readonly env: MonitoringEnv;
+  readonly alerter: OwnerAlerter;
+  readonly logger: ApiLogger;
+  readonly error: MonitoringBoundsError;
+}): Promise<void> {
+  const { prisma, now, env, alerter, logger, error } = deps;
+  let isFirst = true;
+  try {
+    isFirst = await claimBoundsAlert(prisma, env.models, now());
+  } catch (claimError) {
+    // A mail that may repeat is better than none: the alert is the only way the owner hears.
+    logger.warn('the bounds alert marker could not be written', {
+      error: describeError(claimError),
+    });
+  }
+  if (!isFirst) return;
+  await alerter.alert({
+    key: 'monitoring-bounds',
+    subject: 'Monitoring did not start: the configured models do not fit the tier budgets',
+    detail: { problems: error.problems.join(' | '), effect: 'no scheduler and no worker' },
+  });
+}
+
 /**
  * The scheduler and the worker wired to their ledger, engines, limiter and alerts.
  * The timers below run it on the wall clock; the QA clock script runs the same parts
@@ -92,12 +153,12 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
       { problems: error.problems },
       error,
     );
-    // Delivery never throws into the caller; there is nothing to wait for.
-    void alerter.alert({
-      key: 'monitoring-bounds',
-      subject: 'Monitoring did not start: the configured models do not fit the tier budgets',
-      detail: { problems: error.problems.join(' | '), effect: 'no scheduler and no worker' },
-    });
+    // Nothing waits for the mail, and nothing in it may throw into the boot.
+    void alertBoundsFailureOnce({ prisma, now, env, alerter, logger, error }).catch(
+      (alertError: unknown) => {
+        logger.error('the bounds alert failed', { error: describeError(alertError) }, alertError);
+      },
+    );
     return null;
   }
   const ledger = new DbSpendLedger({
@@ -133,7 +194,7 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     });
   const worker = createMonitoringWorker({
     handlers: handlerRegistry(deps.handlerModules),
-    context: { prisma, now, logger, ledger, limiter, alerter, engines },
+    context: { prisma, now, logger, ledger, limiter, alerter, engines, graceDays: env.graceDays },
     concurrency: env.workerConcurrency,
     logger,
     graceDays: env.graceDays,

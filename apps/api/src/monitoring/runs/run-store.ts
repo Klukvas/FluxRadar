@@ -131,6 +131,15 @@ export async function writePlan(
   return count === 1;
 }
 
+/** The plan as it is stored now: the first writer's, whoever this worker was. */
+export async function loadPlannedAnswers(prisma: PrismaClient, runId: string): Promise<number> {
+  const run = await prisma.visibilityRun.findUniqueOrThrow({
+    where: { id: runId },
+    select: { plannedAnswers: true },
+  });
+  return run.plannedAnswers;
+}
+
 export async function writeModelIds(
   prisma: PrismaClient,
   runId: string,
@@ -171,9 +180,11 @@ export async function claimExtraSlot(
 }
 
 /**
- * Gives a slot back after a call the ledger refused: nothing was sent, so no call was
- * made, and a slot that stayed claimed would leave an item of the run with no slot to
- * be asked on when the run resumes.
+ * Gives a slot back after a call that sent nothing or billed nothing (the ledger
+ * refused it, it was cancelled before anything was reserved, the provider failed it
+ * before billing): the next call of the item claims a slot of its own, so a slot that
+ * stayed claimed would leave an item of the run with no slot to be asked on when the
+ * run resumes.
  */
 export async function releaseSlot(
   prisma: PrismaClient,
@@ -239,6 +250,19 @@ export async function loadAnswers(prisma: PrismaClient, runId: string): Promise<
     select: STORED_SELECT,
   });
   return rows.map(storedOf);
+}
+
+/** The text and language of questions by id, whatever their status now. */
+export async function loadQuestionTexts(
+  prisma: PrismaClient,
+  questionIds: readonly string[],
+): Promise<Map<string, { readonly text: string; readonly language: string }>> {
+  if (questionIds.length === 0) return new Map();
+  const rows = await prisma.monitoredQuestion.findMany({
+    where: { id: { in: [...questionIds] } },
+    select: { id: true, text: true, language: true },
+  });
+  return new Map(rows.map((row) => [row.id, { text: row.text, language: row.language }]));
 }
 
 /**

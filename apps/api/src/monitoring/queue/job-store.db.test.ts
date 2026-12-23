@@ -292,6 +292,7 @@ describe('the worker loop', () => {
         alerter: new RecordingOwnerAlerter(),
         // These handlers are stubs: nothing here may ask an engine.
         engines: ENGINES_NOT_USED,
+        graceDays: 7,
       },
     });
   }
@@ -472,6 +473,7 @@ describe('a queued job after the access it was queued under', () => {
         alerter: new RecordingOwnerAlerter(),
         // These handlers are stubs: nothing here may ask an engine.
         engines: ENGINES_NOT_USED,
+        graceDays: 7,
       },
     }).drain();
   }
