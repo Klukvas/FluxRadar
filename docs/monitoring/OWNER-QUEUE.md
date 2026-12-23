@@ -22,7 +22,7 @@ In test mode confirm: a scheduled cancel can be resumed; an upgrade with `prorat
 
 ## 5. Accept the monthly-scan USD budget instead of "costed at its AI-request limit" (recommended: accept)
 
-The brief costs each monthly full scan at its AI-request limit. Counted literally (100 requests at the costliest bound, $9.40) that alone is above Monitor's whole 30% allowance ($7.25). The plan enforces a USD budget per scan ($1.20 Basic, $1.30 Complete) with 1 search per request. A scan reaching the budget is marked Partial with the reason. See `COSTS.md` section 3.
+The brief costs each monthly full scan at its AI-request limit. Counted literally (100 requests at the costliest bound, $9.80) that alone is above Monitor's whole 30% allowance ($7.25). The plan enforces a USD budget per scan ($1.20 Basic, $1.30 Complete) with 1 search per request. A scan reaching the budget is marked Partial with the reason. See `COSTS.md` section 3.
 
 ## 6. Scan credit for buyers of a one-time scan (recommended: build later, after the checks below)
 
@@ -34,7 +34,7 @@ The Creem refund API is full-only. Monthly 14-day refunds are automated. A pro-r
 
 ## 8. Provider access and limits (recommended: yes, before enabling)
 
-Monitoring uses: Perplexity Agent API (`perplexity/sonar` + `web_search`, Fast Search); OpenAI `gpt-6-luna` as the ChatGPT engine and for extraction and drafts; Gemini `gemini-3.8-flash` (doubles in price on 2027-01-01, already counted); Claude `claude-sonnet-5` for the monthly Claude questions. Check that the existing keys can use these models and that rate limits cover Agency peaks; raise paid limits only if needed (new spend).
+Monitoring uses: Perplexity Agent API (`perplexity/sonar` + `web_search`, Fast Search); OpenAI `gpt-6-luna` as the ChatGPT engine and for extraction and drafts; Gemini `gemini-3.8-flash` (doubles in price on 2027-01-01, already counted); Claude `claude-sonnet-5` for the monthly Claude questions. Check that the existing keys can use these models and that rate limits cover Agency peaks, and whether `gpt-6-luna` accepts `search_context_size: 'low'` on `web_search` (set when accepted; costs do not rely on it); raise paid limits only if needed (new spend).
 
 ## 9. Capture real answer fixtures once (recommended: yes, about $1)
 
@@ -42,7 +42,7 @@ Run `apps/api/scripts/monitoring-capture-fixtures.ts` once with real keys. It as
 
 ## 10. Enabling sequence (recommended: as listed)
 
-1) Deploy with nothing set. 2) Creem products and webhook (item 3), checks (item 4). 3) Set `MONITORING_ENABLED=true`, `MONITORING_DAILY_USD_CAP=10` for the first week, `MONITORING_OWNER_ALERT_EMAIL`. `MONITORING_PROVIDERS` defaults to `real`; `fake` cannot be set in production. 4) Buy one Monitor subscription yourself and watch the first weekly run and monthly scan. 5) Then raise the daily cap. Every monitoring call in production, monthly scans included, spends real money.
+1) Deploy with nothing set. 2) Creem products and webhook (item 3), checks (item 4). 3) Set `MONITORING_ENABLED=true`, `MONITORING_DAILY_USD_CAP=10` for the first week, `MONITORING_OWNER_ALERT_EMAIL`. `MONITORING_PROVIDERS` defaults to `real`; `fake` cannot be set in production. 4) Buy one Monitor subscription yourself and watch the first weekly run and monthly scan. 5) After the first week compare settled actuals with the reserved bounds per engine — especially Gemini: if billed thinking + output exceeds `maxOutputTokens` (bound-violation alerts), lower `maxOutputTokens` or the Gemini share in `tiers.json` before raising caps. 6) Then raise the daily cap. Every monitoring call in production, monthly scans included, spends real money.
 
 ## 11. Daily service cap (recommended: $10 the first week, then Σ live accounts' monthly worst case / 28 × 1.5)
 
@@ -71,3 +71,7 @@ The current Perplexity adapter for one-time scans targets the retired Sonar Chat
 ## 17. Google AI Overviews / AI Mode (recommended: later, not in this delivery)
 
 There is no official API. The product says plainly that they are not measured. Revisit after launch.
+
+## 18. Monthly scan budgets after the first month (recommended: review first-month actuals, raise only within the 30% rule)
+
+Grant-scan budgets are $1.20 (Basic) and $1.30 (Complete) per site per month. With the honest bounds some scans may end Partial ("monthly cost limit reached"). After the first month, look at the share of Partial grant scans and their settled cost. Headroom to 30% in the worst billing month: Monitor $0.58, Pro $1.17 (≈ $0.39 per site), Agency $12.35 (`COSTS.md` section 6). Raising beyond that needs a further invisible lever first (a verified single Perplexity invocation frees ≈ 2.5 pp).
