@@ -1,0 +1,1 @@
+Refusing to run: the database host "db.example.com" is not this machine. These scripts write test data and only run against a local database.
