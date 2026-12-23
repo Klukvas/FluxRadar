@@ -7,6 +7,7 @@ import type { SpendLedger } from '@fluxradar/ai';
 import type { ApiLogger } from '../../http/logger.ts';
 import type { OwnerAlerter } from '../costs/owner-alert.ts';
 import type { ClaimedJob } from './job-store.ts';
+import type { VisibilityEngines } from '../runs/engines.ts';
 import type { ProviderRateLimiter } from './provider-limiter.ts';
 
 export interface JobContext {
@@ -18,6 +19,8 @@ export interface JobContext {
   readonly ledger: SpendLedger;
   readonly limiter: ProviderRateLimiter;
   readonly alerter: OwnerAlerter;
+  /** The engines a visibility run asks: every call through them is guarded and reserved. */
+  readonly engines: VisibilityEngines;
 }
 
 export type HandlerOutcome =

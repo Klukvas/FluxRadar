@@ -91,6 +91,11 @@ export interface EngineAnswer {
   readonly searchUnits: number;
   readonly costMicroUsd: number;
   readonly failureClass: 'pre-billing' | 'maybe-billed' | null;
+  /**
+   * The provider rejected the request itself (a 4xx other than 429, before any
+   * billing). The same request is rejected again, so a caller never retries it (D-C52).
+   */
+  readonly rejectedByProvider?: boolean;
 }
 
 export interface ExtractionResult {
@@ -255,7 +260,26 @@ export type Road =
       readonly kind: 'failed';
       readonly failureClass: 'pre-billing' | 'maybe-billed';
       readonly costMicroUsd: number;
+      readonly rejectedByProvider?: boolean;
     };
+
+/**
+ * How the shared adapters word a request the provider refused as invalid (`httpFailure`
+ * in the ai package; the spend guard's pre-billing list holds the same pattern). 408,
+ * 429 and 5xx are worded differently: they can succeed when asked again.
+ */
+const PROVIDER_REJECTION_REASON = /\brejected the request$/;
+
+function isProviderRejection(
+  error: unknown,
+  failureClass: 'pre-billing' | 'maybe-billed',
+): boolean {
+  return (
+    failureClass === 'pre-billing' &&
+    error instanceof UnavailableError &&
+    PROVIDER_REJECTION_REASON.test(error.reason)
+  );
+}
 
 function isCancellation(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || error instanceof AiRequestCancelledError;
@@ -324,7 +348,12 @@ export async function sendThroughRoad(
     // A fault before any reservation that is not a provider's own refusal (the
     // ledger's database, a bug) must fail the job, not read as a failed answer.
     if (!trace.wasReserved && !(error instanceof UnavailableError)) throw error;
-    return { kind: 'failed', failureClass: trace.failureClass, costMicroUsd: trace.costMicroUsd };
+    return {
+      kind: 'failed',
+      failureClass: trace.failureClass,
+      costMicroUsd: trace.costMicroUsd,
+      ...(isProviderRejection(error, trace.failureClass) ? { rejectedByProvider: true } : {}),
+    };
   }
 
   // The call happened and was paid for. An answer outside the contract is still
@@ -361,6 +390,7 @@ function failedAnswer(
     readonly failureClass: 'pre-billing' | 'maybe-billed';
     readonly costMicroUsd: number;
     readonly response?: NormalizedAiResponse;
+    readonly rejectedByProvider?: boolean;
   },
 ): EngineAnswer {
   const usage = fields.response?.usage;
@@ -378,6 +408,7 @@ function failedAnswer(
     searchUnits: usage?.searchUnits ?? 0,
     costMicroUsd: fields.costMicroUsd,
     failureClass: fields.failureClass,
+    ...(fields.rejectedByProvider === true ? { rejectedByProvider: true } : {}),
   };
 }
 

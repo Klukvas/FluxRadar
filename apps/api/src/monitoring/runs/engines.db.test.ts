@@ -336,6 +336,23 @@ describe.each(MONITORING_ENGINES)('engine %s through the whole road', (engine) =
       costMicroUsd: 0,
     });
     expect(await rig.committed(SCOPE_OF[engine])).toBe(0);
+    // A 429 passes with time: it is retried, so it is not a rejection.
+    expect(answer.rejectedByProvider).toBeUndefined();
+  });
+
+  it('marks a request the provider rejected as invalid, so it is never retried (D-C52)', async () => {
+    const rig = await buildRig();
+    rig.setReply(() => {
+      throw new UnavailableError('Provider rejected the request');
+    });
+    const answer = await rig.engines.ask(engine, rig.askInput(engine));
+    expect(answer).toMatchObject({
+      status: 'failed',
+      failureClass: 'pre-billing',
+      costMicroUsd: 0,
+      rejectedByProvider: true,
+    });
+    expect(await rig.committed(SCOPE_OF[engine])).toBe(0);
   });
 
   it('keeps the bound committed when the provider times out or answers 5xx', async () => {
@@ -350,6 +367,7 @@ describe.each(MONITORING_ENGINES)('engine %s through the whole road', (engine) =
       failureClass: 'maybe-billed',
       costMicroUsd: bound,
     });
+    expect(answer.rejectedByProvider).toBeUndefined();
     expect(await rig.committed(SCOPE_OF[engine])).toBe(bound);
   });
 

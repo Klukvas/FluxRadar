@@ -10,10 +10,13 @@ import { createTestDb, seedAccountWithProfile, type TestDb } from '../../test-ut
 import type { AccessRefresher } from '../access-port.ts';
 import { fixedClock } from '../clock.ts';
 import { monitoringTiers } from '../config.ts';
+import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
+import { monitoringRuntimePlan } from '../runtime-plan.ts';
 import { MONITORING_JOB_KINDS, type MonitoringJobKind } from '../queue/job-store.ts';
 import { scheduledKinds } from '../queue/handlers.ts';
 import { monthlySlotFor, weeklySlotFor, isoWeekOf } from './periods.ts';
 import { createScheduler, type Scheduler } from './scheduler.ts';
+import { buildMonitoringRuntime, startMonitoringTimers } from './timers.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const START = new Date('2027-01-10T12:00:00Z');
@@ -231,18 +234,21 @@ describe('weekly runs', () => {
     expect(digests[0]!.notBefore.toISOString()).toBe('2027-01-18T12:00:00.000Z');
   });
 
-  it('creates nothing for a kind whose handler is still a stub', async () => {
+  it('creates visibility runs and nothing for the kinds whose handlers are still stubs', async () => {
     await world();
-    expect(scheduledKinds().size).toBe(0);
+    expect([...scheduledKinds()]).toEqual(['visibility-run']);
     const result = await schedulerOf(undefined, scheduledKinds()).tick();
-    expect(result?.weeklyRunsCreated).toBe(0);
-    // Only the budget and slot markers exist: no work of any kind was queued.
+    expect(result?.weeklyRunsCreated).toBe(1);
+    expect(await db.prisma.visibilityRun.count({ where: { cadence: 'weekly' } })).toBe(1);
+    // The run has its job; the health, digest and monthly-scan kinds were not queued.
+    expect(await db.prisma.monitoringJob.count({ where: { kind: 'visibility-run' } })).toBe(1);
     expect(
       await db.prisma.monitoringJob.count({
-        where: { kind: { notIn: ['month-open', 'weekly-cap', 'grant-slot'] } },
+        where: {
+          kind: { notIn: ['visibility-run', 'month-open', 'weekly-cap', 'grant-slot'] },
+        },
       }),
     ).toBe(0);
-    expect(await db.prisma.visibilityRun.count()).toBe(0);
   });
 });
 
@@ -604,5 +610,39 @@ describe('the end of a paid period', () => {
     const result = await schedulerOf().tick();
     expect(result?.skippedNoAccess).toBe(1);
     expect(await db.prisma.visibilityRun.count()).toBe(0);
+  });
+});
+
+describe('the runtime that spends', () => {
+  function envOf(overrides: Record<string, string> = {}) {
+    const plan = monitoringRuntimePlan({ MONITORING_ENABLED: 'true', ...overrides });
+    if (plan.env === null) throw new Error('the test environment is not valid');
+    return plan.env;
+  }
+
+  it('builds a scheduler and a worker on the default models', () => {
+    const runtime = buildMonitoringRuntime({
+      prisma: db.prisma,
+      now: clock.now,
+      env: envOf(),
+      logger: silentLogger,
+      alerter: new RecordingOwnerAlerter(),
+    });
+    expect(runtime).not.toBeNull();
+  });
+
+  it('builds nothing and tells the owner when a model cannot be priced, and the process goes on', async () => {
+    await world();
+    const alerter = new RecordingOwnerAlerter();
+    const env = envOf({ MONITORING_OPENAI_MODEL: 'a-model-without-a-price' });
+    const deps = { prisma: db.prisma, now: clock.now, env, logger: silentLogger, alerter };
+    expect(buildMonitoringRuntime(deps)).toBeNull();
+    expect(alerter.alerts.map((alert) => alert.key)).toEqual(['monitoring-bounds']);
+
+    // The timers start as no-ops: nothing is scheduled and nothing throws.
+    const started = startMonitoringTimers(deps);
+    started.stop();
+    expect(await db.prisma.visibilityRun.count()).toBe(0);
+    expect(await db.prisma.monitoringJob.count()).toBe(0);
   });
 });

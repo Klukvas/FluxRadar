@@ -62,7 +62,13 @@ export interface FakeEngineScript {
   readonly failures: Partial<
     Record<
       MonitoringEngine,
-      { readonly preBilling: number; readonly maybeBilled: number; readonly refused: number }
+      {
+        readonly preBilling: number;
+        readonly maybeBilled: number;
+        readonly refused: number;
+        /** Share of calls the provider rejects as invalid (a 4xx other than 429); none when absent. */
+        readonly rejected?: number;
+      }
     >
   >;
   /** Reported usage as a fraction of the request bound; default 0.6; above 1 = above the bound. */
@@ -84,20 +90,28 @@ const STEADY: Omit<FakeEngineScript, 'seed'> = {
   usageFactor: DEFAULT_USAGE_FACTOR,
 };
 
-/** Pure: no env, no DB, no file read. */
-export function fakeScript(name: FakeScriptName, seed: string = DEFAULT_SEED): FakeEngineScript {
+/**
+ * Pure: no env, no DB, no file read. `changeWeek` (an ISO week key) moves the week the
+ * `flip` and `model-switch` scripts take effect from, so a backfill that starts after the
+ * default week can still see the change.
+ */
+export function fakeScript(
+  name: FakeScriptName,
+  seed: string = DEFAULT_SEED,
+  changeWeek: string = DEFAULT_CHANGE_WEEK,
+): FakeEngineScript {
   const base: FakeEngineScript = { ...STEADY, seed };
   switch (name) {
     case 'steady':
       return base;
     case 'flip':
-      return { ...base, flipWeek: DEFAULT_CHANGE_WEEK };
+      return { ...base, flipWeek: changeWeek };
     case 'model-switch':
       return {
         ...base,
         modelSwitch: {
           engine: 'chatgpt',
-          fromPeriod: DEFAULT_CHANGE_WEEK,
+          fromPeriod: changeWeek,
           // A dated id of the configured model, the way a provider reports a
           // silent update: it prices like the configured row, so the switch
           // week stays inside its reservations.
@@ -382,6 +396,19 @@ export class FakeAnswerProvider implements AiProvider {
       context.periodKey,
       String(context.attempt),
     );
+    if (
+      failure?.rejected !== undefined &&
+      unit(
+        script.seed,
+        'rejected',
+        context.questionId,
+        context.engine,
+        context.periodKey,
+        String(context.attempt),
+      ) < failure.rejected
+    ) {
+      throw new UnavailableError(`Fake ${context.engine} rejected the request`);
+    }
     if (failure !== undefined) {
       if (luck < failure.preBilling) {
         throw new UnavailableError(`Fake ${context.engine} HTTP 429`);

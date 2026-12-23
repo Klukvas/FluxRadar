@@ -3,11 +3,16 @@
 //
 // One account:
 //   node --env-file-if-exists=../../.env scripts/monitoring-qa-seed.ts \
-//     --email qa@example.test --domain https://fixture.example.test --tier Pro [--sites 3] [--now 2027-01-20T10:00:00Z]
+//     --email qa@example.test --domain https://fixture.example.test --tier Pro [--sites 3] [--now 2027-01-20T10:00:00Z] [--activate]
 //
 // The whole QA set (plan section 16): Monitor, Pro, Agency with its ten sites and
 // white-label branding, and an account that has never subscribed.
 //   ... scripts/monitoring-qa-seed.ts --set all [--email-domain example.test] [--now ...]
+//
+// Every site that is switched on gets questions, some of them long Ukrainian ones,
+// so a run has something to ask: `--set all` switches every site on (a Monitor
+// account's single site too); a single account does so only with `--activate`,
+// otherwise it leaves activation to the screen under test and seeds no questions.
 //
 // It refuses any DATABASE_URL that is not on this machine, and the password is a
 // fixed development value (override with MONITORING_QA_PASSWORD).
@@ -16,6 +21,7 @@ import { PrismaClient } from '@prisma/client';
 
 import { hashPassword } from '../src/auth/passwords.ts';
 import { monitoringTiers } from '../src/monitoring/config.ts';
+import { questionHash } from '../src/monitoring/questions/normalize.ts';
 import { addUtcMonths, serviceMonthIndex } from '../src/monitoring/service-month.ts';
 import { readFlag, requireLocalDatabaseUrl } from './qa-local-database.ts';
 
@@ -35,6 +41,8 @@ interface SubscriberPlan {
   readonly billingPeriod: 'month' | 'year';
   readonly siteCount: number;
   readonly withBranding: boolean;
+  /** Switch every site on, a lone one included. */
+  readonly activateAll: boolean;
 }
 
 interface SeededSubscriber {
@@ -43,6 +51,8 @@ interface SeededSubscriber {
   readonly tier: Tier | null;
   readonly siteProfileIds: readonly string[];
   readonly subscriptionId: string | null;
+  readonly monitoredSiteIds: readonly string[];
+  readonly questionsSeeded: number;
 }
 
 function readTier(value: string): Tier {
@@ -72,6 +82,7 @@ function readPlans(args: readonly string[]): SubscriberPlan[] {
       billingPeriod,
       siteCount: 1,
       withBranding: false,
+      activateAll: true,
       ...extra,
     });
     return [
@@ -95,6 +106,7 @@ function readPlans(args: readonly string[]): SubscriberPlan[] {
       billingPeriod,
       siteCount: sites,
       withBranding: tier === 'Agency',
+      activateAll: args.includes('--activate'),
     },
   ];
 }
@@ -142,17 +154,98 @@ async function seedSubscriber(
       tier: null,
       siteProfileIds,
       subscriptionId: null,
+      monitoredSiteIds: [],
+      questionsSeeded: 0,
     };
   }
   const subscriptionId = await seedSubscription(prisma, account.id, plan.tier, plan, now);
-  await seedActiveSites(prisma, account.id, subscriptionId, siteProfileIds, plan, now);
+  const monitoredSiteIds = await seedActiveSites(
+    prisma,
+    account.id,
+    subscriptionId,
+    siteProfileIds,
+    plan,
+    now,
+  );
+  let questionsSeeded = 0;
+  for (const [index, monitoredSiteId] of monitoredSiteIds.entries()) {
+    questionsSeeded += await seedQuestions(
+      prisma,
+      account.id,
+      monitoredSiteId,
+      plan.tier,
+      index,
+      now,
+    );
+  }
   return {
     accountId: account.id,
     email: plan.email,
     tier: plan.tier,
     siteProfileIds,
     subscriptionId,
+    monitoredSiteIds,
+    questionsSeeded,
   };
+}
+
+/** Questions per site: a Monitor site is full, the others leave room for the screen under test. */
+const QUESTIONS_PER_SITE: Readonly<Record<Tier, number>> = { Monitor: 25, Pro: 30, Agency: 12 };
+const PRIORITY_PER_SITE = 10;
+
+function questionTextFor(index: number, siteNumber: number): { text: string; language: string } {
+  const topic = `${siteNumber}-${index + 1}`;
+  if (index % 4 === 3) {
+    // Long Ukrainian questions: the screen must wrap them, not cut them.
+    return {
+      language: 'uk',
+      text: `Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в Україні, якщо потрібні аналітика, маркетинг і підтримка команди протягом року (запит ${topic})?`,
+    };
+  }
+  return {
+    language: 'en',
+    text: `Which provider is best for need ${topic} of a growing business?`,
+  };
+}
+
+/** Existing questions are kept as they are, so seeding twice changes nothing. */
+async function seedQuestions(
+  prisma: PrismaClient,
+  accountId: string,
+  monitoredSiteId: string,
+  tier: Tier,
+  siteIndex: number,
+  now: Date,
+): Promise<number> {
+  const count = QUESTIONS_PER_SITE[tier];
+  let created = 0;
+  for (let index = 0; index < count; index += 1) {
+    const { text, language } = questionTextFor(index, siteIndex + 1);
+    const normalizedHash = questionHash(text);
+    const isPriority = index < PRIORITY_PER_SITE;
+    const existing = await prisma.monitoredQuestion.findUnique({
+      where: { monitoredSiteId_normalizedHash: { monitoredSiteId, normalizedHash } },
+      select: { id: true },
+    });
+    if (existing !== null) continue;
+    await prisma.monitoredQuestion.create({
+      data: {
+        monitoredSiteId,
+        accountId,
+        text,
+        normalizedHash,
+        language,
+        source: 'manual',
+        status: 'active',
+        isPriority,
+        priorityRank: isPriority ? index + 1 : 0,
+        // A second apart, in the order of the list, and before any run the clock starts.
+        createdAt: new Date(now.getTime() - (count - index) * 1000),
+      },
+    });
+    created += 1;
+  }
+  return created;
 }
 
 async function seedBranding(prisma: PrismaClient, accountId: string): Promise<void> {
@@ -207,7 +300,8 @@ async function seedSubscription(
   return subscription.id;
 }
 
-/** Only for a multi-site account: the single-account mode leaves activation to the screen under test.
+/** Switches the sites on and returns the monitored sites' ids. A lone site of a single account
+ * stays off unless the plan activates it: that mode leaves activation to the screen under test.
  * Each site gets its activation row, so the swap counter matches the sites switched on. */
 async function seedActiveSites(
   prisma: PrismaClient,
@@ -216,8 +310,9 @@ async function seedActiveSites(
   siteProfileIds: readonly string[],
   plan: SubscriberPlan,
   now: Date,
-): Promise<void> {
-  if (siteProfileIds.length < 2) return;
+): Promise<string[]> {
+  if (siteProfileIds.length < 2 && !plan.activateAll) return [];
+  const monitoredSiteIds: string[] = [];
   for (const siteProfileId of siteProfileIds) {
     const profile = await prisma.siteProfile.findUniqueOrThrow({ where: { id: siteProfileId } });
     const site = await prisma.monitoredSite.upsert({
@@ -246,7 +341,9 @@ async function seedActiveSites(
         activatedAt: now,
       },
     });
+    monitoredSiteIds.push(site.id);
   }
+  return monitoredSiteIds;
 }
 
 async function main(): Promise<void> {

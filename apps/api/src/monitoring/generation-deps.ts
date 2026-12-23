@@ -19,6 +19,14 @@ import type { QuestionGenerationDeps } from './questions/generate.ts';
 import { providerRateLimiter, type ProviderRateLimiter } from './queue/provider-limiter.ts';
 import type { MonitoringRuntimePlan } from './runtime-plan.ts';
 
+/**
+ * How long a customer's request waits behind a long account lock (a snapshot apply
+ * holds it for up to 20 s) before the ledger answers `ledger-unavailable` and the
+ * questions fall back to templates. Reserve only: settle and release keep the long
+ * wait, because a settle that gave up would leave money stuck at its bound (D-C53).
+ */
+export const HTTP_LEDGER_LOCK_TIMEOUT_MS = 5_000;
+
 export interface GenerationDepsOptions {
   readonly prisma: PrismaClient;
   readonly now: () => Date;
@@ -54,6 +62,7 @@ export function createQuestionGenerationDeps(
       }),
       graceDays: env.graceDays,
       tiers,
+      lockTimeoutMs: HTTP_LEDGER_LOCK_TIMEOUT_MS,
     });
   const provider =
     options.provider ??
