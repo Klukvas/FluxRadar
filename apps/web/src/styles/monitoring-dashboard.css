@@ -22,6 +22,9 @@
   margin: 0 0 var(--sp-3);
   font-size: 12px;
 }
+#dashboard-directories {
+  scroll-margin-top: var(--sp-4);
+}
 #dashboard-directories:focus,
 #dashboard-title:focus,
 #question-detail-title:focus,
@@ -59,7 +62,29 @@
   margin-top: var(--sp-2);
 }
 
-/* "How reliable is this?" folds the re-check and exclusion counts away. */
+/* "How reliable is this?" folds the re-check and exclusion counts away. The
+   flex layout drops the native triangle, so a chevron says the line opens. */
+.dash-reliability {
+  margin-bottom: var(--sp-2);
+}
+.dash-reliability > summary,
+.trend-table > summary {
+  list-style: none;
+}
+.dash-reliability > summary::-webkit-details-marker,
+.trend-table > summary::-webkit-details-marker {
+  display: none;
+}
+.dash-reliability > summary::before,
+.trend-table > summary::before {
+  content: '\25b8';
+  margin-right: var(--sp-1);
+  color: var(--selection);
+}
+.dash-reliability[open] > summary::before,
+.trend-table[open] > summary::before {
+  content: '\25be';
+}
 .dash-reliability > summary {
   display: flex;
   align-items: center;

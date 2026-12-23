@@ -181,6 +181,12 @@ describe('the trend chart', () => {
     expect(within(table).getByText('Gemini: gemini-3.8-flash')).toBeTruthy();
   });
 
+  it('shows a dash with a hidden label in a week without a model change', () => {
+    renderChart([series('gemini', [0.1, 0.1, 0.2, 0.2, 0.2])], { modelChanges: [gemini] });
+    const table = screen.getByRole('table', { name: en.chartLabel });
+    expect(within(table).getAllByText(en.noModelChange).length).toBeGreaterThan(0);
+  });
+
   it('draws nothing when there are no weeks at all', () => {
     const { container } = renderChart([]);
     expect(container.firstChild).toBeNull();

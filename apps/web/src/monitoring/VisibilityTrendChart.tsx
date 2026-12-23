@@ -196,12 +196,7 @@ function TrendTable(props: {
                   );
                 })}
                 {hasChanges ? (
-                  <td data-label={copy.tableChange}>
-                    {modelChanges
-                      .filter((change) => change.periodKey === week)
-                      .map((change) => `${copy.engineNames[change.engine]}: ${change.toModelId}`)
-                      .join('; ')}
-                  </td>
+                  <td data-label={copy.tableChange}>{changeText(copy, modelChanges, week)}</td>
                 ) : null}
               </tr>
             ))}
@@ -209,6 +204,22 @@ function TrendTable(props: {
         </table>
       </div>
     </details>
+  );
+}
+
+function changeText(copy: DashboardCopy, modelChanges: readonly ModelChangeView[], week: string) {
+  const text = modelChanges
+    .filter((change) => change.periodKey === week)
+    .map((change) => `${copy.engineNames[change.engine]}: ${change.toModelId}`)
+    .join('; ');
+  if (text !== '') return text;
+  return (
+    <>
+      <span aria-hidden="true" className="muted">
+        {'\u2014'}
+      </span>
+      <span className="sr-only">{copy.noModelChange}</span>
+    </>
   );
 }
 

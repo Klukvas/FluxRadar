@@ -143,7 +143,9 @@ function Notices({ copy, language, data }: ViewContext) {
         <Notice
           action={
             // A site the customer paused is resumed from the list of sites, not here.
-            site.status !== 'active' && (site.pausedReason ?? 'user') === 'user' ? undefined : (
+            site.status !== 'active' && (site.pausedReason ?? 'user') === 'user' ? (
+              <MonitoringLink to="/monitoring">{copy.resumeLink}</MonitoringLink>
+            ) : (
               <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.subscriptionLink}</MonitoringLink>
             )
           }

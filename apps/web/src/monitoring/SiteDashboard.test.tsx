@@ -472,6 +472,9 @@ describe('the states of the dashboard', () => {
     cleanup();
     await renderSample(with_({ site: { ...sample.site, status: 'paused', pausedReason: 'user' } }));
     expect(screen.queryByRole('link', { name: en.subscriptionLink })).toBeNull();
+    expect(screen.getByRole('link', { name: en.resumeLink }).getAttribute('href')).toBe(
+      '/monitoring',
+    );
   });
 
   it('says a postponed check is not in the results yet', async () => {

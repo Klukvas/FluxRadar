@@ -53,6 +53,7 @@ export interface DashboardCopy {
   readonly noAccess: string;
   readonly pausedKeep: string;
   readonly subscriptionLink: string;
+  readonly resumeLink: string;
   readonly noPooledEngines: string;
   readonly budgetStopped: (asked: number, planned: number, period: string) => string;
   readonly deferred: string;
@@ -86,6 +87,7 @@ export interface DashboardCopy {
   readonly yAxis: string;
   readonly gapLegend: string;
   readonly gapCell: string;
+  readonly noModelChange: string;
   readonly showTable: string;
   readonly tableWeek: string;
   readonly tableChange: string;
@@ -209,6 +211,7 @@ const en: DashboardCopy = {
   noAccess: 'Your subscription gives no access right now.',
   pausedKeep: 'The results below are the last ones collected.',
   subscriptionLink: 'Open the subscription page',
+  resumeLink: 'Resume it from the list of sites.',
   noPooledEngines: 'No assistant measured yet',
   budgetStopped: (asked, planned, period) =>
     `The latest check (${period}) stopped early: ${asked} of ${planned} questions were asked. The rest were skipped to stay within your plan's checking allowance, so this period covers fewer questions.`,
@@ -264,6 +267,7 @@ const en: DashboardCopy = {
   yAxis: 'Share',
   gapLegend: 'Hatched band: no finished check that week. That is missing data, not 0%.',
   gapCell: 'No data that week',
+  noModelChange: 'No model change',
   showTable: 'Show the chart as a table',
   tableWeek: 'Week',
   tableChange: 'Model change',
