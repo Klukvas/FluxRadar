@@ -198,6 +198,8 @@ describe('home page names standards after plain words', () => {
     return [
       home.hero.title,
       home.hero.lede,
+      home.hero.scope,
+      home.hero.linkNote,
       home.hero.note,
       ...home.hero.example.findings.flatMap((finding) => [finding.problem, finding.action]),
       ...belowHeroSentences(language),
@@ -282,7 +284,8 @@ describe('home page below the hero, in an owner’s words', () => {
       home.workflow.step3Title,
       `${home.lastCall.titleLine1} ${home.lastCall.titleEm}`,
       home.pricingTitle,
-      pricing.explainer.title,
+      pricing.cards.basic.title,
+      pricing.cards.complete.title,
     ];
     expect(headlines.filter((headline) => /\s[—–-]\s/.test(headline))).toEqual([]);
   });

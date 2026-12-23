@@ -1,4 +1,5 @@
 import type { PublicDocumentScreen } from './app-routes';
+import { AboutPage } from './AboutPage';
 import { PricingPage } from './PricingPage';
 import { GeoAuditPage } from './GeoAuditPage';
 import type { PlanActions } from './plan-actions';
@@ -23,8 +24,8 @@ export function PublicDocument({
   readonly onLanguageChange: (language: Language) => void;
   readonly signedIn: boolean;
 }) {
-  if (screen === 'pricing' || screen === 'geo-audit') {
-    const Page = screen === 'pricing' ? PricingPage : GeoAuditPage;
+  if (screen === 'pricing' || screen === 'geo-audit' || screen === 'about') {
+    const Page = { pricing: PricingPage, 'geo-audit': GeoAuditPage, about: AboutPage }[screen];
     return (
       <Page
         language={language}
@@ -61,6 +62,7 @@ export function PublicDocument({
   if (screen === 'example-report') {
     return (
       <ExampleReportScreen
+        planActions={planActions}
         language={language}
         onLanguageChange={onLanguageChange}
         signedIn={signedIn}

@@ -11,6 +11,7 @@ export const PUBLIC_PAGE_PATHS = {
   cookies: '/cookies',
   pricing: '/pricing',
   geoAudit: '/geo-audit',
+  about: '/about',
 } as const;
 export type PublicPageId = keyof typeof PUBLIC_PAGE_PATHS;
 export function screenForPublicPage(page: PublicPageId) {

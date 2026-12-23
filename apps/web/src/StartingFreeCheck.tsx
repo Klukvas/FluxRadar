@@ -9,6 +9,7 @@
 // when the next screen opens.
 
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 import { displayDomain } from './scan-status';
 import type { Language } from './i18n';
@@ -35,15 +36,39 @@ const startingCopy: Readonly<Record<Language, { title: string; body: (site: stri
 
 export function StartingFreeCheck(props: { site: string | null; language: Language }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const open = props.site !== null;
-  // The button that started this is covered; the focus goes to what replaced it.
   useEffect(() => {
-    if (open) heading.current?.focus();
+    if (!open) return;
+    const previous = document.activeElement;
+    const background = Array.from(document.body.children).filter(
+      (element) => element !== backdrop.current && !element.hasAttribute('inert'),
+    );
+    // A backdrop click can leave focus on body. The heading is the only focus target.
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      heading.current?.focus();
+    };
+    document.addEventListener('keydown', trapFocus);
+    heading.current?.focus();
+    for (const element of background) element.setAttribute('inert', '');
+    return () => {
+      document.removeEventListener('keydown', trapFocus);
+      for (const element of background) element.removeAttribute('inert');
+      if (document.activeElement !== document.body) return;
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      // The pending form may have disabled and blurred the submitter before launch.
+      if (document.activeElement === document.body) {
+        document.querySelector<HTMLElement>('.home__site-input:enabled')?.focus();
+      }
+    };
   }, [open]);
   if (props.site === null) return null;
   const t = startingCopy[props.language];
-  return (
-    <div className="modal-backdrop">
+  // Keep the dialog outside the inert app, even when launched deep inside a page.
+  return createPortal(
+    <div className="modal-backdrop" ref={backdrop}>
       <section
         className="window window--dialog"
         role="dialog"
@@ -60,6 +85,7 @@ export function StartingFreeCheck(props: { site: string | null; language: Langua
           <LoadingState />
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

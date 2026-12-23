@@ -70,6 +70,27 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fluxradar.net/pricing"/>
   </url>
   <url>
+    <loc>https://fluxradar.net/about</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fluxradar.net/about"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://fluxradar.net/uk/about"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://fluxradar.net/ru/about"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fluxradar.net/about"/>
+  </url>
+  <url>
+    <loc>https://fluxradar.net/uk/about</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fluxradar.net/about"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://fluxradar.net/uk/about"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://fluxradar.net/ru/about"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fluxradar.net/about"/>
+  </url>
+  <url>
+    <loc>https://fluxradar.net/ru/about</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fluxradar.net/about"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://fluxradar.net/uk/about"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://fluxradar.net/ru/about"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fluxradar.net/about"/>
+  </url>
+  <url>
     <loc>https://fluxradar.net/geo-audit</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://fluxradar.net/geo-audit"/>
     <xhtml:link rel="alternate" hreflang="uk" href="https://fluxradar.net/uk/geo-audit"/>

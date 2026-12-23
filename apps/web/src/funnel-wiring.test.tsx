@@ -3,7 +3,7 @@
 // its upgrade buttons, and the dashboard's next step.
 
 import { StrictMode, type ReactElement } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './App';
@@ -12,7 +12,13 @@ import type { CheckoutConfig, IssueSummary, Scan, SiteProfile } from './api';
 import { EVERYTHING_ALLOWED, NECESSARY_ONLY, saveCookieConsent } from './browser-consent';
 import { CheckoutPending } from './Checkout';
 import { resetCheckoutAnalyticsForTests } from './checkout-analytics';
+import { expressBasicCopy } from './express-basic-copy';
+import { freeCheckLinkCopy } from './free-check-link';
 import { resetFunnelAnalyticsForTests } from './funnel-analytics';
+import { CompleteCheckCatalog } from './CompleteCheckCatalog';
+import { completeCatalogCopy } from './complete-catalog-copy';
+import { ReportUpgradeLock } from './use-report-upgrade';
+import { GeoAuditPage } from './GeoAuditPage';
 import { HomeScreen } from './HomeScreen';
 import { choosePlanCard } from './new-scan-test-support';
 import { requestScan, type ScanRequest } from './new-scan-request';
@@ -147,23 +153,20 @@ afterEach(() => {
   visit('http://localhost:3000/');
 });
 
-describe('free_check_requested from the home hero', () => {
-  function renderHome(signedIn: boolean) {
+describe('free_check_requested from home', () => {
+  function renderHome(signedIn: boolean, freeCheckOpen = false) {
     const onStartSite = vi.fn();
     strictRender(
       <HomeScreen
         signedIn={signedIn}
-        onStart={vi.fn()}
         onStartSite={onStartSite}
         onChoosePlan={vi.fn()}
-        onLogin={vi.fn()}
-        onRegister={vi.fn()}
         onOpenWorkspace={vi.fn()}
         language="en"
         onLanguageChange={vi.fn()}
-        authOpen={false}
+        authOpen={freeCheckOpen}
         authAction={null}
-        authMode="register"
+        authMode={freeCheckOpen ? 'free-check' : 'register'}
         authError={null}
         onAuthError={vi.fn()}
         onAuthed={vi.fn(async () => undefined)}
@@ -196,10 +199,27 @@ describe('free_check_requested from the home hero', () => {
     expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: true }]);
   });
 
-  it('does not fire for an empty or invalid address, or without consent', () => {
+  it('uses the current session when a site is entered in an open dialog', async () => {
+    allowAnalytics();
+    stubApi(() => envelope({ status: 'accepted' }, 202));
+    renderHome(true, true);
+    fireEvent.change(screen.getByLabelText('Website address'), { target: { value: SITE } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Email me the free check' }));
+    await screen.findByRole('heading', { name: 'Check your inbox' });
+    expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: true }]);
+  });
+
+  it('does not fire for an empty address', () => {
+    allowAnalytics();
+    const { form } = renderHome(false);
+    fireEvent.submit(form);
+    expect(eventsNamed('free_check_requested')).toEqual([]);
+  });
+
+  it('does not fire for an invalid address or without consent', () => {
     allowAnalytics();
     const { input, form } = renderHome(false);
-    fireEvent.submit(form);
     fireEvent.change(input, { target: { value: 'not a site' } });
     fireEvent.submit(form);
     expect(eventsNamed('free_check_requested')).toEqual([]);
@@ -209,6 +229,215 @@ describe('free_check_requested from the home hero', () => {
     fireEvent.submit(form);
     expect(eventsNamed('free_check_requested')).toEqual([]);
   });
+});
+
+it.each(['/', '/geo-audit'])('opens one guest check for synchronous hero clicks on %s', async (path) => {
+  visit('https://fluxradar.net' + path);
+  allowAnalytics();
+  stubApi((endpoint) => (endpoint === '/auth/me' ? new Response(null, { status: 401 }) : null));
+  render(<App />);
+  const input = await screen.findByLabelText('Your website address');
+  fireEvent.change(input, { target: { value: SITE } });
+  const button = screen.getByRole('button', { name: 'Check my site for free' });
+  act(() => {
+    button.click();
+    button.click();
+  });
+
+  const dialog = await screen.findByRole('dialog', { name: 'Email me the free check' });
+  expect(dialog).toHaveTextContent(SITE);
+  expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: false }]);
+
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: 'Email me the free check' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Your website address'), { target: { value: SITE } });
+  fireEvent.click(screen.getByRole('button', { name: 'Check my site for free' }));
+  expect(eventsNamed('free_check_requested')).toHaveLength(2);
+});
+
+it.each([
+  ['/', 1],
+  ['/', 2],
+  ['/geo-audit', 1],
+  ['/geo-audit', 2],
+] as const)('hands a claimed site on %s to Basic once for %i click(s)', async (path, clicks) => {
+  visit('https://fluxradar.net' + path);
+  allowAnalytics();
+  const requests: string[] = [];
+  stubApi((endpoint) => {
+    requests.push(endpoint);
+    if (endpoint === '/auth/me') return new Response(null, { status: 401 });
+    if (endpoint === '/auth/free-check-link') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          data: null,
+          error: { code: 'FREE_CHECK_DOMAIN_USED', message: 'Already checked' },
+        }),
+        { status: 409, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    if (endpoint === '/billing/prices') {
+      return envelope({ plans: [{ plan: 'Basic', priceUsd: 39, available: true }] });
+    }
+    return null;
+  });
+  await act(async () => {
+    strictRender(<App />);
+  });
+  const start = () => {
+    fireEvent.change(screen.getByLabelText('Your website address'), { target: { value: SITE } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check my site for free' }));
+  };
+  start();
+  const free = { name: 'Email me the free check' };
+  const dialog = within(await screen.findByRole('dialog', free));
+  fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'buyer@example.com' } });
+  fireEvent.click(dialog.getByRole('button', free));
+  const basic = await dialog.findByRole('button', { name: 'Start with Basic' });
+  act(() => {
+    basic.click();
+    if (clicks === 2) basic.click();
+  });
+
+  const t = expressBasicCopy.en;
+  const checkout = await screen.findByRole('dialog', { name: t.title });
+  expect(await within(checkout).findByText(t.lead('$39'))).toBeVisible();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(requests.filter((url) => url === '/auth/free-check-link')).toHaveLength(1);
+  expect(requests.filter((url) => url === '/billing/prices')).toHaveLength(1);
+  expect(requests).not.toContain('/auth/guest');
+  expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: false }]);
+  expect(eventsNamed('upgrade_clicked')).toEqual([
+    { plan: 'Basic', source: 'free_check_domain_used' },
+  ]);
+
+  fireEvent.click(within(checkout).getByRole('button', { name: t.close }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  start();
+  expect(await screen.findByRole('dialog', free)).toHaveTextContent(SITE);
+  expect(eventsNamed('free_check_requested')).toHaveLength(2);
+});
+
+it.each([true, false])('tracks a valid GEO address once (signed in %s)', (signedIn) => {
+  allowAnalytics();
+  const onStartSite = vi.fn();
+  render(
+    <StrictMode>
+      <GeoAuditPage
+        language="en"
+        signedIn={signedIn}
+        onLanguageChange={vi.fn()}
+        planActions={{ onChoosePlan: vi.fn(), onStartSite }}
+      />
+    </StrictMode>
+  );
+  const input = screen.getByLabelText('Your website address');
+  const form = input.closest('form')!;
+  fireEvent.change(input, { target: { value: 'not a site' } });
+  fireEvent.submit(form);
+  expect(eventsNamed('free_check_requested')).toEqual([]);
+  expect(onStartSite).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: 'Shop.Example.com/pricing' } });
+  fireEvent.submit(form);
+  expect(onStartSite).toHaveBeenCalledExactlyOnceWith('https://shop.example.com');
+  expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: signedIn }]);
+  expect(JSON.stringify(window.dataLayer)).not.toContain('shop.example.com');
+});
+
+it('counts and opens a signed-in GEO submission once while navigation is pending', async () => {
+  visit('https://fluxradar.net/geo-audit');
+  allowAnalytics();
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+  stubApi((path) =>
+    path === '/auth/me' ? envelope({ accountId: 'owner', email: 'owner@example.test' }) : null,
+  );
+  render(<App />);
+  await screen.findByRole('link', { name: 'My sites' });
+  const input = screen.getByLabelText('Your website address');
+  const form = input.closest('form')!;
+  fireEvent.change(input, { target: { value: 'Shop.Example.com/pricing' } });
+  act(() => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
+
+  expect(assign).toHaveBeenCalledExactlyOnceWith(
+    '/profiles?add=https%3A%2F%2Fshop.example.com&lang=en',
+  );
+  expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: true }]);
+  expect(screen.getByText('Opening your workspace…')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Check my site for free' })).toBeDisabled();
+});
+
+it.each([
+  ['/pricing', 'en'],
+  ['/uk/pricing', 'uk'],
+  ['/ru/pricing', 'ru'],
+] as const)('counts one request after two synchronous free check clicks on %s', async (path, lang) => {
+  visit('https://fluxradar.net' + path);
+  allowAnalytics();
+  stubApi((endpoint) =>
+    endpoint === '/auth/me' ? new Response(null, { status: 401 }) : envelope({ status: 'accepted' }, 202),
+  );
+  render(<App />);
+  const t = freeCheckLinkCopy[lang];
+  const opener = screen.getByRole('button', { name: t.pricing });
+  opener.focus();
+  act(() => {
+    opener.click();
+    opener.click();
+  });
+  expect(eventsNamed('free_check_requested')).toEqual([]);
+  fireEvent.change(screen.getByLabelText(t.site), { target: { value: SITE } });
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } });
+  fireEvent.click(screen.getByRole('button', { name: t.send }));
+  await screen.findByRole('heading', { name: t.inbox });
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(window.location.pathname).toBe(path);
+  expect(opener).toHaveFocus();
+  expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: false }]);
+});
+
+it.each([
+  ['/pricing', 'Email me a free check link'],
+  ['/example-report', 'Check my site for free'],
+  ['/', 'Start a free homepage check'],
+  ['/', 'Email me a free check link'],
+  ['/', 'Check my homepage for free'],
+  ['/', 'Check my site for free'],
+  ['/geo-audit', 'Check my site for free'],
+])('counts one site entered in the dialog from %s via "%s"', async (path, name) => {
+  visit('https://fluxradar.net' + path);
+  allowAnalytics();
+  let sends = 0;
+  stubApi((endpoint) => {
+    if (endpoint === '/auth/me') return new Response(null, { status: 401 });
+    if (endpoint !== '/auth/free-check-link') return null;
+    sends++;
+    return envelope({ status: 'accepted' }, 202);
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name }));
+  const site = await screen.findByLabelText('Website address');
+  const send = screen.getByRole('button', { name: 'Email me the free check' });
+  expect(eventsNamed('free_check_requested')).toEqual([]);
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'buyer@example.com' } });
+  fireEvent.change(site, { target: { value: 'not a site' } });
+  fireEvent.click(send);
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid website address.');
+  expect(eventsNamed('free_check_requested')).toEqual([]);
+  expect(sends).toBe(0);
+
+  fireEvent.change(site, { target: { value: 'shop.example.com/pricing' } });
+  act(() => {
+    send.click();
+    send.click();
+  });
+  await screen.findByRole('heading', { name: 'Check your inbox' });
+  expect(sends).toBe(1);
+  expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: false }]);
+  expect(JSON.stringify(window.dataLayer)).not.toMatch(/shop\.example|buyer@/);
 });
 
 describe('scan_started and begin_checkout from the scan request', () => {
@@ -493,6 +722,24 @@ describe('upgrade_clicked from its three buttons', () => {
     expect(eventsNamed('upgrade_clicked')).toEqual([{ plan: 'Complete', source: 'action_plan' }]);
   });
 
+  it('reports and opens Complete once for two synchronous catalog clicks', () => {
+    allowAnalytics();
+    const onUpgrade = vi.fn();
+    strictRender(
+      <ReportUpgradeLock.Provider value={{ current: false }}>
+        <CompleteCheckCatalog modules={[]} language="en" onUpgrade={onUpgrade} />
+      </ReportUpgradeLock.Provider>,
+    );
+    const button = screen.getByRole('button', { name: completeCatalogCopy.en.upgrade });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(onUpgrade).toHaveBeenCalledExactlyOnceWith('Complete');
+    expect(eventsNamed('upgrade_clicked')).toEqual([
+      { plan: 'Complete', source: 'free_locked_preview' },
+    ]);
+  });
+
   it('reports the dashboard next step after a free check, and not its other steps', () => {
     allowAnalytics();
     const onNewScan = vi.fn();
@@ -514,9 +761,12 @@ describe('upgrade_clicked from its three buttons', () => {
         <NextStepActions {...props} kind="freeDone" latest={scanOf('Free')} />
       </StrictMode>,
     );
-    fireEvent.click(screen.getAllByRole('button')[0]!);
+    onNewScan.mockClear();
+    const button = screen.getAllByRole('button')[0]!;
+    fireEvent.click(button);
+    fireEvent.click(button);
 
-    expect(onNewScan).toHaveBeenLastCalledWith(profile, 'Basic');
+    expect(onNewScan).toHaveBeenCalledExactlyOnceWith(profile, 'Basic');
     expect(eventsNamed('upgrade_clicked')).toEqual([{ plan: 'Basic', source: 'dashboard' }]);
   });
 

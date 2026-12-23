@@ -6,7 +6,7 @@
 // `example-report-test-support.tsx`.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import { EXAMPLE_REPORT_PATH } from './app-routes';
 import { exampleReportCopy } from './example-report-copy';
@@ -350,4 +350,12 @@ describe('the card a jump lands on', () => {
     });
     expect(card?.hasAttribute('open')).toBe(true);
   });
+});
+
+it('starts with an editable site when a guest leaves the example for Free', async () => {
+  await openExample();
+  fireEvent.click(screen.getByRole('button', { name: exampleReportCopy.en.ctaFree }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByLabelText('Website address')).toHaveValue('');
+  expect(dialog.queryByText(/bloom-nails/)).toBeNull();
 });

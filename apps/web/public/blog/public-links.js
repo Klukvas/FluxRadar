@@ -12,6 +12,9 @@
     var prefix = PREFIX[language] || '';
     var home = prefix === '' ? '/' : prefix;
     var faq = prefix + '/faq';
+    document.querySelectorAll('a[data-about]').forEach(function (link) {
+      link.setAttribute('href', prefix + '/about');
+    });
     document
       .querySelectorAll(
         '.menubar__apple, .menubar a[data-t="nav.home"], .site-footer a[data-t="blog.footerHome"]',

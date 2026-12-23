@@ -3,6 +3,16 @@ import { useEffect, useRef, type RefObject } from 'react';
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], select:not([disabled])';
 
+/** Only for actions that unmount this step. Ignore a second click before React commits the swap. */
+export function useDialogHandoff(next: () => void) {
+  const leaving = useRef(false);
+  return () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    next();
+  };
+}
+
 /**
  * The behavior of a modal that holds a form: the sign-in dialog and the Basic
  * dialog over the home page. The page under it does not scroll, Escape closes
@@ -25,31 +35,46 @@ export function useFormDialog(
   useEffect(() => {
     if (!open) return undefined;
     const previousOverflow = document.body.style.overflow;
-    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousFocus = document.activeElement;
+    const page = dialogRef.current?.closest('main.legal-main');
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeRef.current();
       if (event.key !== 'Tab') return;
-      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE);
-      if (!focusable || focusable.length === 0) return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = dialog.querySelectorAll<HTMLElement>(FOCUSABLE);
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      // A disabled or removed control can leave focus on body between steps.
+      if (!dialog.contains(active) || active === (event.shiftKey ? first : last)) {
         event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
+        (event.shiftKey ? last : first)?.focus();
       }
     };
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
-    window.requestAnimationFrame(() =>
-      dialogRef.current?.querySelector<HTMLElement>('input, button')?.focus(),
-    );
+    const frame = window.requestAnimationFrame(() => {
+      const dialog = dialogRef.current;
+      if (dialog && !dialog.contains(document.activeElement)) {
+        dialog.querySelector<HTMLElement>('input, button')?.focus();
+      }
+    });
     return () => {
+      window.cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKeyDown);
-      previousFocus?.focus();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+      // Session discovery can remove the guest CTA while the dialog is open.
+      if (page?.isConnected && document.activeElement === document.body) {
+        const target =
+          page.querySelector<HTMLElement>('.home__site-input:enabled') ??
+          page.querySelector<HTMLElement>('h1');
+        if (target?.tagName === 'H1') target.tabIndex = -1;
+        target?.focus();
+      }
     };
   }, [dialogRef, open]);
 }

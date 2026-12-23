@@ -1,9 +1,8 @@
 export const geoAuditCopy = {
   en: {
-    title: 'AI visibility audit: does ChatGPT see your site?',
+    title: 'Who do ChatGPT and Claude recommend in your market?',
     link: 'AI visibility audit',
-    intro:
-      'See whether ChatGPT and Claude mention your business or link to your site when asked about your market. Each audit records the answers from that run.',
+    intro: 'See which businesses appear in AI answers. Read the questions and answers and see what to improve on your site. Add competitors before the scan to track their mentions.',
     checksTitle: 'What we check',
     checks: [
       'Which search, training and user-requested crawlers your robots.txt rules allow.',
@@ -19,10 +18,9 @@ export const geoAuditCopy = {
     price: 'Basic and Complete both include the AI visibility audit.',
   },
   uk: {
-    title: 'GEO-аудит сайту: чи бачить ChatGPT ваш сайт',
+    title: 'Кого ChatGPT і Claude радять у вашій сфері?',
     link: 'GEO-аудит сайту',
-    intro:
-      'Чи бачить ChatGPT мій сайт? Під час аудиту ми ставимо ChatGPT і Claude запитання про ваш ринок. У звіті видно, чи згадали вони ваш бізнес і чи дали посилання на сайт саме цього разу.',
+    intro: 'Подивіться, які компанії згадують ШІ-асистенти. Прочитайте запитання й відповіді та дізнайтеся, що змінити на сайті. Щоб відстежувати згадки конкурентів, додайте їх перед перевіркою.',
     checksTitle: 'Що перевіряємо',
     checks: [
       'Яким роботам robots.txt дозволяє читати сайт для пошуку, навчання чи за запитом користувача.',
@@ -38,10 +36,9 @@ export const geoAuditCopy = {
     price: 'GEO-аудит входить до обох тарифів: Basic і Complete.',
   },
   ru: {
-    title: 'Аудит видимости в ИИ: видит ли ChatGPT ваш сайт?',
+    title: 'Кого ChatGPT и Claude рекомендуют в вашей сфере?',
     link: 'Аудит видимости в ИИ',
-    intro:
-      'Мы задаём ChatGPT и Claude вопросы о вашем рынке. В отчёте видно, упомянули ли они вашу компанию и дали ли ссылку на сайт во время этой проверки.',
+    intro: 'Посмотрите, какие компании упоминают ИИ-ассистенты. Прочитайте вопросы и ответы и узнайте, что изменить на сайте. Чтобы отслеживать упоминания конкурентов, добавьте их перед проверкой.',
     checksTitle: 'Что мы проверяем',
     checks: [
       'Каким роботам robots.txt разрешает читать сайт для поиска, обучения и по запросу пользователя.',

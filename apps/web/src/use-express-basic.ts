@@ -44,10 +44,12 @@ export type Step = 'details' | 'email-taken' | 'confirm';
 export type LinkState = 'idle' | 'sending' | 'sent' | 'failed';
 
 export function useBasicOffer(): Offer {
+  const request = useRef<ReturnType<typeof readBasicOffer> | null>(null);
   const [offer, setOffer] = useState<Offer>({ state: 'loading' });
   useEffect(() => {
     let current = true;
-    void readBasicOffer().then((read) => {
+    request.current ??= readBasicOffer();
+    void request.current.then((read) => {
       if (!current) return;
       setOffer(
         read !== null && read.available
@@ -89,6 +91,7 @@ export function useExpressBasic(
   const [suggesting, setSuggesting] = useState(false);
   const [siteCheck, setSiteCheck] = useState<SiteCheck>({ state: 'checking' });
   const [link, setLink] = useState<LinkState>('idle');
+  const submitting = useRef(false);
   const offeringsTouched = useRef(false);
   // One key for this purchase attempt: Pay pressed again after a failure must
   // find the checkout the first press opened, never open a second one.
@@ -156,7 +159,8 @@ export function useExpressBasic(
     const badEmail = !EMAIL_PATTERN.test(address);
     setSiteError(badSite ? t.invalidSite : null);
     setEmailError(badEmail ? t.invalidEmail : null);
-    if (!normalized.ok || badEmail) return;
+    if (!normalized.ok || badEmail || submitting.current) return;
+    submitting.current = true;
     setError(null);
     setBusy(true);
     try {
@@ -171,37 +175,42 @@ export function useExpressBasic(
       void runSiteCheck(saved.profile);
       void prefill(saved.profile);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
 
   const pay = async (): Promise<void> => {
-    if (account === null || profile === null) return;
+    if (submitting.current || account === null || profile === null) return;
     if (offerings.trim() === '') {
       setError(t.businessRequired);
       return;
     }
     setError(null);
     setBusy(true);
-    const stale =
-      siteCheck.state !== 'ok' || Date.now() - siteCheck.checkedAt > SITE_CHECK_FRESH_MS;
-    if (stale && !(await runSiteCheck(profile))) {
-      setBusy(false);
-      return;
-    }
-    const result = await payForBasic({
-      account,
-      profile,
-      knownSite: Boolean(known),
-      offerings,
-      language,
-      ...(known && { aiLanguage: aiLanguage.language, onCheckoutStarted: known.onCheckoutStarted }),
-      idempotencyKey: (idempotencyKey.current ??= mintIdempotencyKey()),
-    });
-    // On success the tab is leaving for Creem: the button stays busy until it does.
-    if (result.kind === 'failed') {
-      setError(result.message);
-      setBusy(false);
+    submitting.current = true;
+    let leaving = false;
+    try {
+      const stale =
+        siteCheck.state !== 'ok' || Date.now() - siteCheck.checkedAt > SITE_CHECK_FRESH_MS;
+      if (stale && !(await runSiteCheck(profile))) return;
+      const result = await payForBasic({
+        account,
+        profile,
+        knownSite: Boolean(known),
+        offerings,
+        language,
+        ...(known && { aiLanguage: aiLanguage.language, onCheckoutStarted: known.onCheckoutStarted }),
+        idempotencyKey: (idempotencyKey.current ??= mintIdempotencyKey()),
+      });
+      if (result.kind === 'failed') setError(result.message);
+      else leaving = true;
+    } finally {
+      // Keep the lock while the tab leaves for checkout.
+      if (!leaving) {
+        submitting.current = false;
+        setBusy(false);
+      }
     }
   };
 

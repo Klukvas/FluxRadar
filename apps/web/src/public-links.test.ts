@@ -90,7 +90,7 @@ describe('internal links between blog and knowledge-base pages', () => {
   const pages = sitemapDocuments();
   const contentPages = pages.filter((page) => /^\/(blog|knowledge-base)(\/|$)/.test(page.path));
 
-  it('links to pricing and the GEO audit from at least three other pages in each locale', () => {
+  it('links to pricing, About and the GEO audit from at least three other pages in each locale', () => {
     const inbound = inboundSources(
       pages.map((page) => ({
         ...page,
@@ -98,7 +98,7 @@ describe('internal links between blog and knowledge-base pages', () => {
       })),
     );
     for (const language of PUBLIC_LOCALES) {
-      for (const page of ['pricing', 'geoAudit'] as const) {
+      for (const page of ['pricing', 'geoAudit', 'about'] as const) {
         const path = publicPagePath(page, language);
         expect(inbound.get(path)?.size ?? 0, path).toBeGreaterThanOrEqual(3);
       }
