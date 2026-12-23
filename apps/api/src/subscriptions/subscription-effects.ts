@@ -9,7 +9,6 @@ import { fetchAndApply } from './apply-snapshot.ts';
 import { settleCancelRequest } from './cancel-requests.ts';
 import { describeError } from '../http/logger.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
-import { enforceSubscriptionState } from './enforce-limits.ts';
 import { runRefundRequests } from './refunds.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 
@@ -41,15 +40,6 @@ async function runEffect(runtime: SubscriptionRuntime, effect: SubscriptionEffec
       return;
     case 'refund-transaction':
       await runtime.client.refundTransaction(effect.transactionId);
-      return;
-    case 'enforce':
-      await enforceSubscriptionState(runtime.prisma, {
-        subscriptionId: effect.subscriptionId,
-        now: runtime.now(),
-        graceDays: runtime.config.graceDays,
-        keep: effect.keep,
-        ...(effect.endedReason === undefined ? {} : { endedReason: effect.endedReason }),
-      });
       return;
     case 'refresh-addon': {
       const row = await runtime.prisma.subscription.findUnique({

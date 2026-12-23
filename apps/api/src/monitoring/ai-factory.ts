@@ -9,6 +9,10 @@
 import type { PrismaClient } from '@prisma/client';
 import {
   FailClosedSpendLedger,
+  OpenAiProvider,
+  RoutingAiProvider,
+  UnconfiguredProvider,
+  mockRoutingProvider,
   withSpendGuard,
   type AiProvider,
   type SpendEstimator,
@@ -16,7 +20,11 @@ import {
   type SpendLedger,
 } from '@fluxradar/ai';
 
+import { readIntegrationConfig } from '../integrations/config.ts';
+import type { MonitoringEnv, MonitoringProviderMode } from './config.ts';
 import { createSpendEstimator } from './costs/request-bound.ts';
+import { fakeGenerationFixtures } from './fake-generation-answers.ts';
+import { RateLimitedProvider, type ProviderRateLimiter } from './queue/provider-limiter.ts';
 
 export interface GrantSpendDeps {
   readonly ledger: SpendLedger;
@@ -80,4 +88,44 @@ export async function guardGrantScanProvider(
     },
     ...(deps.onEvent === undefined ? {} : { onEvent: deps.onEvent }),
   });
+}
+
+export interface MonitoringProviderOptions {
+  readonly mode: MonitoringProviderMode;
+  readonly models: MonitoringEnv['models'];
+  /** Every call waits its turn here, and a 429 backs the provider off. */
+  readonly limiter: ProviderRateLimiter;
+  /** Where the OpenAI key comes from; the process environment when omitted. */
+  readonly environment?: NodeJS.ProcessEnv;
+}
+
+function isTestProcess(environment: NodeJS.ProcessEnv): boolean {
+  return environment.NODE_ENV === 'test' || environment.VITEST === 'true';
+}
+
+/**
+ * The provider monitoring's own calls (question generation today, the cheap-model
+ * drafts and extractions later) go through. Whatever answers, the call first waits
+ * for the provider's rate limit: a burst of customers must not turn into a burst
+ * of 429s that cost a retry and a penalty.
+ *
+ * Without a key the provider refuses (never an invented answer), and a test
+ * process never builds a real transport, whatever its environment holds.
+ */
+export function createMonitoringProvider(options: MonitoringProviderOptions): AiProvider {
+  const environment = options.environment ?? process.env;
+  const modelId = options.models.draft;
+  const inner: AiProvider =
+    options.mode === 'fake'
+      ? mockRoutingProvider(fakeGenerationFixtures(), ['openai'], { modelIds: { openai: modelId } })
+      : new RoutingAiProvider([openAiOrRefusal(modelId, environment)]);
+  return new RateLimitedProvider(inner, options.limiter);
+}
+
+function openAiOrRefusal(modelId: string, environment: NodeJS.ProcessEnv): AiProvider {
+  const { openAiApiKey } = readIntegrationConfig(environment);
+  if (openAiApiKey === null || isTestProcess(environment)) {
+    return new UnconfiguredProvider('openai', modelId, 'v1', 'OpenAI');
+  }
+  return new OpenAiProvider({ apiKey: openAiApiKey, modelId });
 }

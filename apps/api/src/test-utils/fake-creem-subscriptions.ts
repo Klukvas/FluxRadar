@@ -293,6 +293,10 @@ export class FakeCreemApi {
         sub.status = 'scheduled_cancel';
       }
     } else if (action === 'resume') {
+      // Creem resumes a paused or scheduled-to-cancel subscription and refuses the rest.
+      if (sub.status !== 'paused' && sub.status !== 'scheduled_cancel') {
+        return json(400, { message: `cannot resume a ${sub.status} subscription` });
+      }
       sub.status = 'active';
     } else if (action === 'upgrade') {
       sub.productId = String(body['product_id']);

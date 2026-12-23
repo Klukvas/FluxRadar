@@ -12,12 +12,14 @@ import {
   type SignedInUser,
 } from '../test-utils/monitoring-app.ts';
 import { createTestDb, type TestDb } from '../test-utils/test-db.ts';
+import { refreshSubscriptionNow } from './access-refresh.ts';
 import { subscriptionsRouter } from './routes.ts';
 import {
   createSubscriptionTestKit,
   creemPaidSubscription,
   deliverCheckoutCompleted,
   seedOpenCheckout,
+  testProductId,
   type SubscriptionTestKit,
 } from './test-support.ts';
 
@@ -167,6 +169,83 @@ describe('subscription routes', () => {
       .set('Cookie', owner.cookie);
     expect(portalOwn.status).toBe(200);
     expect(portalOwn.body.data.url).toContain('cust_fake');
+  });
+
+  it('answers a resume that brought the base back but not the add-on with 200, the updated view and a partial flag', async () => {
+    const day = 86_400_000;
+    const start = kit.clock.now();
+    const base = await seedOpenCheckout(db.prisma, {
+      accountId: owner.accountId,
+      tier: 'Agency',
+      now: start,
+    });
+    creemPaidSubscription(kit, base.reference, {
+      subscriptionId: 'sub_owner',
+      transactionId: 'txn_base',
+      tier: 'Agency',
+      priceCents: 24900,
+    });
+    await deliverCheckoutCompleted(kit, db.prisma, {
+      reference: base.reference,
+      subscriptionId: 'sub_owner',
+      transactionId: 'txn_base',
+      tier: 'Agency',
+    });
+    const addon = await seedOpenCheckout(db.prisma, {
+      accountId: owner.accountId,
+      kind: 'extra-sites',
+      units: 2,
+      now: start,
+    });
+    kit.api.addSubscription(
+      {
+        subscriptionId: 'sub_addon',
+        customerId: 'cust_fake',
+        productId: testProductId('extra-sites', 'month'),
+        periodStart: start,
+        periodEnd: new Date(start.getTime() + 30 * day),
+        priceCents: 3000,
+        units: 2,
+        reference: addon.reference,
+        updatedAt: start,
+      },
+      { transactionId: 'txn_addon', amountCents: 3000 },
+    );
+    await deliverCheckoutCompleted(kit, db.prisma, {
+      reference: addon.reference,
+      subscriptionId: 'sub_addon',
+      transactionId: 'txn_addon',
+      tier: 'extra-sites',
+    });
+    for (const id of ['sub_addon', 'sub_owner']) {
+      kit.api.setStatus(id, 'paused');
+      await refreshSubscriptionNow(kit.runtime, id, 'test');
+    }
+    kit.api.failNext('/v1/subscriptions/sub_addon/resume', 503);
+    const server = app();
+
+    const resumed = await request(server)
+      .post('/monitoring/subscription/resume')
+      .set('Cookie', owner.cookie);
+
+    expect(resumed.status).toBe(200);
+    const body = subscriptionViewSchema.parse(resumed.body.data);
+    expect(body.addonResumeFailed).toBe(true);
+    expect(body.subscription).toMatchObject({
+      status: 'active',
+      addonStatus: 'paused',
+      canResume: true,
+    });
+    expect(kit.alerts.messages).toHaveLength(1);
+
+    const again = await request(server)
+      .post('/monitoring/subscription/resume')
+      .set('Cookie', owner.cookie);
+    expect(again.status).toBe(200);
+    expect(subscriptionViewSchema.parse(again.body.data)).toMatchObject({
+      subscription: { addonStatus: 'active', canResume: false },
+    });
+    expect(again.body.data).not.toHaveProperty('addonResumeFailed');
   });
 
   it("lists only the signed-in account's active sites and questions as downgrade candidates", async () => {

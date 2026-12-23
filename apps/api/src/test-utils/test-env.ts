@@ -10,4 +10,9 @@
  * environment already provides, and production validation still lives in
  * integrations/config.ts.
  */
+import { installLoopbackListen } from './loopback-listen.ts';
+
+// Every test server listens on loopback only (see loopback-listen.ts).
+installLoopbackListen();
+
 process.env.INTEGRATION_ENCRYPTION_KEY ??= 'test-only-integration-encryption-key';

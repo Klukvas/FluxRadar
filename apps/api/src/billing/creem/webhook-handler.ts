@@ -26,6 +26,7 @@ import { resolveCreemOrderAmount } from './order-amount.ts';
 import { applyPendingCreemRefundEvents } from './pending-refunds.ts';
 import { processCreemDispute, processCreemRefund } from './refund-events.ts';
 import { verifyCreemSignature } from './signature.ts';
+import { DEFAULT_GRACE_DAYS } from '../../subscriptions/creem-subscription-config.ts';
 import { defaultSubscriptionRuntime } from '../../subscriptions/runtime-default.ts';
 import type { SubscriptionRuntime } from '../../subscriptions/runtime.ts';
 import type { SubscriptionEffect } from '../../subscriptions/effect-types.ts';
@@ -374,6 +375,7 @@ async function dispatch(
     case CREEM_EVENT_TYPES.refundCreated: {
       const subscriptionRefund = await handleSubscriptionRefund(tx, normalized.event, {
         now: context.now,
+        graceDays: context.subscriptions?.config.graceDays ?? DEFAULT_GRACE_DAYS,
         transactionRefundedCents: normalized.event.transactionRefundedAmount,
       });
       if (subscriptionRefund !== null) {
@@ -388,6 +390,7 @@ async function dispatch(
         tx,
         normalized.event,
         context.now,
+        context.subscriptions?.config.graceDays ?? DEFAULT_GRACE_DAYS,
       );
       if (subscriptionDispute !== null) {
         context.effects.push(...subscriptionDispute.effects);

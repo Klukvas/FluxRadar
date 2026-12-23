@@ -44,7 +44,7 @@ export type CreemSubscriptionConfigResult =
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const DEFAULT_GRACE_DAYS = 7;
+export const DEFAULT_GRACE_DAYS = 7;
 const DEFAULT_DOWNGRADE_LEAD_HOURS = 24;
 const PERIOD_SUFFIX: Readonly<Record<SubscriptionBillingPeriod, string>> = {
   month: 'MONTHLY',

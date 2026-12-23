@@ -11,6 +11,8 @@ import type { SubscriptionTier } from '@fluxradar/contracts';
 
 import { queueImmediateCancel } from './cancel-queue.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
+import { enforceInTransaction } from './enforce-limits.ts';
+import { lockAccountRow, lockSubscription } from './sync-types.ts';
 import { limitsFor } from './subscription-state.ts';
 
 const OPEN_REQUEST_STATUSES = ['requested', 'sent', 'owner-action'];
@@ -130,6 +132,8 @@ async function settleRequests(
  * Records that a payment has been refunded up to `refundedCents` and does what that
  * means for the subscription: its grants are voided on a full refund, access ends now,
  * the cancellation at Creem is queued, and the owner hears of a refund nobody asked for here.
+ * The sites and questions that access no longer covers are paused in the same transaction,
+ * under the account lock, so there is no commit where a refunded plan still runs.
  */
 export async function applyPaymentRefund(
   tx: Prisma.TransactionClient,
@@ -137,24 +141,29 @@ export async function applyPaymentRefund(
   refundedCents: number,
   refundId: string | null,
   now: Date,
+  graceDays: number,
 ): Promise<{ effects: SubscriptionEffect[]; reason: string }> {
-  const subscription = payment.subscription;
-  const refunded = Math.min(payment.amountCents, Math.max(payment.refundedCents, refundedCents));
+  await lockAccountRow(tx, payment.subscription.accountId);
+  // The rows the caller read were read before this lock: a snapshot, another refund or a
+  // cancellation may have committed while it was awaited. Decide on what is there now.
+  const subscription = await lockSubscription(tx, payment.subscriptionId);
+  const stored = await tx.subscriptionPayment.findUniqueOrThrow({ where: { id: payment.id } });
+  const refunded = Math.min(stored.amountCents, Math.max(stored.refundedCents, refundedCents));
   await tx.subscriptionPayment.update({
     where: { id: payment.id },
     data: { refundedCents: refunded },
   });
-  const full = refunded >= payment.amountCents;
+  const full = refunded >= stored.amountCents;
   const matched = await settleRequests(tx, subscription.id, payment.id, refundId, now);
 
   // A refused add-on's payment belongs to no add-on of this account: only its request settles.
-  if (payment.kind === 'addon-refused') {
+  if (stored.kind === 'addon-refused') {
     return { effects: [], reason: 'refused add-on payment refunded' };
   }
-  if (payment.kind === 'addon') {
+  if (stored.kind === 'addon') {
     const effects = full ? await endAddonLocally(tx, subscription, 'addon-refunded') : [];
     if (effects.length > 0) {
-      effects.push({ kind: 'enforce', subscriptionId: subscription.id, keep: null });
+      await enforceInTransaction(tx, { subscriptionId: subscription.id, now, graceDays });
     }
     return { effects, reason: 'add-on payment refunded' };
   }
@@ -164,10 +173,10 @@ export async function applyPaymentRefund(
     subscription.status === 'canceled'
       ? []
       : await endAccessLocally(tx, subscription, now, 'refunded');
-  effects.push({
-    kind: 'enforce',
+  await enforceInTransaction(tx, {
     subscriptionId: subscription.id,
-    keep: null,
+    now,
+    graceDays,
     endedReason: 'refunded',
   });
   if (!matched) {

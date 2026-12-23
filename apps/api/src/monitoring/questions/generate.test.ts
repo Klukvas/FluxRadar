@@ -32,7 +32,7 @@ const CONSENT = { providers: ['openai'], noticeVersion: 'monitoring-processing-n
 const BUDGET = {
   accountId: 'acc-1',
   subscriptionId: 'sub-1',
-  billingPeriodStart: new Date('2027-01-10T12:00:00Z'),
+  monitoredSiteId: 'site-1',
 };
 
 function input(overrides: Partial<GenerationInput> = {}): GenerationInput {
@@ -193,7 +193,10 @@ describe('runQuestionGeneration', () => {
       kind: 'generation',
       accountId: 'acc-1',
       subscriptionId: 'sub-1',
+      monitoredSiteId: 'site-1',
     });
+    // The period is the ledger's to read from the subscription row, never the caller's to say.
+    expect(reserved[0]?.scope).not.toHaveProperty('billingPeriodStart');
     expect(reserved[0]?.amountMicroUsd).toBeGreaterThan(0);
     expect(reserved[0]?.amountMicroUsd).toBeLessThan(70_000);
     expect(settled).toHaveLength(1);

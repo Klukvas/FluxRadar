@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../test-utils/test-db.ts';
 import { seedMonitoredSite } from '../test-utils/monitoring-seed.ts';
 import { resumeSubscription, scheduleCancellation } from './cancel.ts';
+import { buildSubscriptionView } from './subscription-view.ts';
 import { runRenewalSweep } from './renewal-sweep.ts';
 import {
   createSubscriptionTestKit,
@@ -182,6 +183,57 @@ describe('subscription lifecycle', () => {
       where: { providerSubscriptionId: SUB },
     });
     expect(resumed).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+  });
+
+  describe('a paused subscription', () => {
+    const readRow = () =>
+      db.prisma.subscription.findUniqueOrThrow({ where: { providerSubscriptionId: SUB } });
+    const viewOf = async () =>
+      (await buildSubscriptionView(db.prisma, accountId, kit.clock.now(), 7)).subscription;
+
+    it('can be resumed: it holds the live slot, access returns only once Creem reports it active', async () => {
+      await startPaidSubscription();
+      kit.api.setStatus(SUB, 'paused');
+      await deliverSubscriptionEvent(kit, db.prisma, 'subscription.update', SUB);
+      const paused = await readRow();
+      expect(paused).toMatchObject({ status: 'paused', accountActiveKey: accountId });
+      expect(await viewOf()).toMatchObject({ status: 'paused', canResume: true });
+      expect((await viewOf())?.accessState).toBe('none');
+
+      await resumeSubscription(kit.runtime, accountId);
+
+      expect(kit.api.callsTo('/resume')).toHaveLength(1);
+      expect(await readRow()).toMatchObject({ status: 'active', accountActiveKey: accountId });
+      expect(await viewOf()).toMatchObject({ status: 'active', canResume: false });
+    });
+
+    it('stays paused when the resume call fails', async () => {
+      await startPaidSubscription();
+      kit.api.setStatus(SUB, 'paused');
+      await deliverSubscriptionEvent(kit, db.prisma, 'subscription.update', SUB);
+      kit.api.failNext('/v1/subscriptions/sub_life/resume', 503);
+
+      await expect(resumeSubscription(kit.runtime, accountId)).rejects.toBeDefined();
+
+      expect(await readRow()).toMatchObject({ status: 'paused' });
+      expect((await viewOf())?.accessState).toBe('none');
+    });
+
+    it('is refused for a canceled subscription, and for an active one', async () => {
+      await startPaidSubscription();
+      await expect(resumeSubscription(kit.runtime, accountId)).rejects.toMatchObject({
+        status: 409,
+        code: 'SUBSCRIPTION_NOT_RESUMABLE',
+      });
+      expect((await viewOf())?.canResume).toBe(false);
+
+      kit.api.setStatus(SUB, 'canceled');
+      await deliverSubscriptionEvent(kit, db.prisma, 'subscription.canceled', SUB);
+      await expect(resumeSubscription(kit.runtime, accountId)).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(kit.api.callsTo('/resume')).toHaveLength(0);
+    });
   });
 
   it('ends the subscription for good when Creem reports it canceled, freeing the account for a new one', async () => {

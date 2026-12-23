@@ -15,7 +15,11 @@ import { monitoringTiers, type MonitoringEnv } from '../config.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
 import { createOwnerAlerter } from '../costs/owner-alert.ts';
 import { handlerRegistry, scheduledKinds, type HandlerModules } from '../queue/handlers.ts';
-import { providerRateLimiter, type Sleep } from '../queue/provider-limiter.ts';
+import {
+  providerRateLimiter,
+  type ProviderRateLimiter,
+  type Sleep,
+} from '../queue/provider-limiter.ts';
 import { createMonitoringWorker, type MonitoringWorker } from '../queue/worker-loop.ts';
 import { createScheduler, type Scheduler } from './scheduler.ts';
 
@@ -26,6 +30,11 @@ export interface MonitoringTimersDeps {
   readonly logger?: ApiLogger;
   readonly mailer?: Mailer;
   readonly refresher?: AccessRefresher;
+  /**
+   * The process's one provider limiter, shared with question generation in the API: the
+   * providers' request rates are limits of the whole process, not of one caller.
+   */
+  readonly limiter?: ProviderRateLimiter;
   /** Test seams. */
   readonly handlerModules?: HandlerModules;
   readonly sleep?: Sleep;
@@ -63,7 +72,7 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     graceDays: env.graceDays,
     tiers,
   });
-  const limiter = providerRateLimiter(tiers, now, deps.sleep);
+  const limiter = deps.limiter ?? providerRateLimiter(tiers, now, deps.sleep);
   const worker = createMonitoringWorker({
     handlers: handlerRegistry(deps.handlerModules),
     context: { prisma, now, logger, ledger, limiter, alerter },

@@ -12,6 +12,7 @@ import {
 import { CURRENT_MONITORING_PROCESSING_NOTICE_VERSION } from '@fluxradar/ai';
 
 import { monitoringAccess } from './access.ts';
+import { isResumable } from './cancel.ts';
 import { refundEligibility } from './refunds.ts';
 import { DAY_MS } from './subscription-state.ts';
 
@@ -71,7 +72,7 @@ export async function buildSubscriptionView(
       pendingTier: row.pendingTier as SubscriptionTier | null,
       pendingChangeAt: row.pendingChangeAt?.toISOString() ?? null,
       planChangeLocked: row.pendingChangeSentAt !== null && periodRunning,
-      canResume: row.status === 'scheduled_cancel' && periodRunning,
+      canResume: isResumable(row, now),
       refund: await refundEligibility(prisma, row, now),
     },
   };

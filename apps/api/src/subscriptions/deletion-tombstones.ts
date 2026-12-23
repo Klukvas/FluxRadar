@@ -7,8 +7,12 @@
 //  * one cancel request per subscription and add-on id, reason `account-deleted`: it is
 //    the cancellation WE asked for, so an event about that subscription is never
 //    mistaken for a stranger's payment and never refunded;
-//  * the SHA-256 of each checkout reference, kept 30 days: a payment that arrives with
-//    one of them after the deletion was made for the deleted account.
+//  * the SHA-256 of each checkout reference that never finished, kept 30 days: a payment
+//    that arrives with one of them after the deletion was made for the deleted account.
+//    A finished checkout is not one of them. It was linked to a subscription, and the
+//    subscriptions the account still holds got their own cancel request above; a late
+//    event about an earlier, already used add-on (its id since overwritten by a later
+//    one) must reach the owner as an alert, never be refunded as if it were unpaid.
 // Refunds the account still had queued travel with the cancel request, because the
 // refund request itself is removed with the subscription.
 
@@ -38,7 +42,7 @@ export async function writeDeletionTombstones(
   now: Date = new Date(),
 ): Promise<void> {
   const checkouts = await tx.subscriptionCheckout.findMany({
-    where: { accountId },
+    where: { accountId, status: { not: 'completed' } },
     select: { reference: true },
   });
   if (checkouts.length > 0) {

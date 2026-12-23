@@ -6,7 +6,11 @@ import type { PrismaClient } from '@prisma/client';
 
 import { createApp } from '../index.ts';
 import { silentLogger } from '../http/logger.ts';
+import { installLoopbackListen } from './loopback-listen.ts';
 import { monitoringRuntimePlan } from '../monitoring/runtime-plan.ts';
+
+// supertest binds the app it is given to the wildcard address; loopback keeps the port its own.
+installLoopbackListen();
 
 export const MONITORING_TEST_NOW = new Date('2027-01-20T10:00:00Z');
 

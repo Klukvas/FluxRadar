@@ -21,6 +21,7 @@ import {
 import { CREEM_PROVIDER } from '../billing/creem/config.ts';
 import { nextServiceMonthStart } from '../monitoring/service-month.ts';
 import {
+  lockAccountRow,
   lockSubscription,
   type SyncContext,
   type SyncOutcome,
@@ -36,6 +37,7 @@ import type {
 import { hashCustomerEmail } from './customer-hash.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
 import { resolveUnknownCheckout } from './orphan-subscription.ts';
+import { enforceInTransaction } from './enforce-limits.ts';
 import { requestRefundOfPayment } from './payment-refund.ts';
 import { applyRecordedRefund, recordSubscriptionPayment } from './subscription-payments.ts';
 import {
@@ -105,13 +107,19 @@ export async function applySubscriptionSnapshot(
   if (snapshot.isLive !== null && snapshot.isLive !== context.config.creem.liveMode) {
     return outcome('rejected', null, 'subscription belongs to the other Creem mode');
   }
+  // The account lock comes before the subscription's row lock, the order every other
+  // limit-changing write uses: what a snapshot shrinks is paused in this same transaction.
   const own = await tx.subscription.findUnique({ where: { providerSubscriptionId: snapshot.id } });
-  if (own !== null) return applyBase(tx, await lockSubscription(tx, own.id), snapshot, context);
+  if (own !== null) {
+    await lockAccountRow(tx, own.accountId);
+    return applyBase(tx, await lockSubscription(tx, own.id), snapshot, context);
+  }
 
   const addonOwner = await tx.subscription.findUnique({
     where: { addonProviderSubscriptionId: snapshot.id },
   });
   if (addonOwner !== null) {
+    await lockAccountRow(tx, addonOwner.accountId);
     return applyAddonSnapshot(tx, await lockSubscription(tx, addonOwner.id), snapshot, context);
   }
   return createFromCheckout(tx, snapshot, context);
@@ -140,6 +148,7 @@ async function createFromCheckout(
     }
     return outcome('unlinked', null, 'checkout reference does not belong to this environment');
   }
+  await lockAccountRow(tx, checkout.accountId);
   if (checkout.liveMode !== context.config.creem.liveMode) {
     return rejectCheckout(
       tx,
@@ -275,7 +284,9 @@ async function handleDuplicate(
     isAddon: false,
   });
   if (recorded !== null) {
-    effects.push(...(await applyRecordedRefund(tx, recorded, row, context.now)));
+    effects.push(
+      ...(await applyRecordedRefund(tx, recorded, row, context.now, context.config.graceDays)),
+    );
     if (await requestRefundOfPayment(tx, row.id, 'full-14-day', recorded.payment)) {
       effects.push({ kind: 'refund-requests', subscriptionId: row.id });
     }
@@ -306,7 +317,10 @@ async function applyBase(
     periodEnd: snapshot.periodEnd,
     isAddon: false,
   });
-  const refundEffects = recorded === null ? [] : await applyRecordedRefund(tx, recorded, row, now);
+  const refundEffects =
+    recorded === null
+      ? []
+      : await applyRecordedRefund(tx, recorded, row, now, context.config.graceDays);
   if (refundEffects.length > 0) {
     // First seen already refunded: access ended with that payment, there is nothing to grant.
     return outcome('applied', row, 'payment already refunded: subscription ended', refundEffects);
@@ -329,13 +343,6 @@ async function applyBase(
   const periodAdvanced = period.advanced;
 
   const plan = resolvePlan(row, product, periodAdvanced, hasPaid, now, snapshot);
-  if (plan.downgradeLanded) {
-    effects.push({
-      kind: 'enforce',
-      subscriptionId: row.id,
-      keep: parseKeepChoice(row.pendingKeepJson),
-    });
-  }
 
   let extraSiteUnits = row.extraSiteUnits;
   let addonStatus = row.addonStatus;
@@ -401,9 +408,16 @@ async function applyBase(
     },
   });
 
+  // The new limits are written above; the sites and questions they no longer cover are
+  // paused here, in the same transaction and under the account lock taken at the entry.
   const changed = status !== row.status || plan.tier !== row.tier || periodAdvanced;
-  if (changed && !plan.downgradeLanded) {
-    effects.push({ kind: 'enforce', subscriptionId: row.id, keep: null });
+  if (plan.downgradeLanded || changed) {
+    await enforceInTransaction(tx, {
+      subscriptionId: row.id,
+      now,
+      graceDays: context.config.graceDays,
+      keep: plan.downgradeLanded ? parseKeepChoice(row.pendingKeepJson) : null,
+    });
   }
   if (isAccessibleStatus(status) && row.addonStatus === 'held') {
     effects.push({ kind: 'refresh-addon', subscriptionId: row.id });

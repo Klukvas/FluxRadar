@@ -9,7 +9,9 @@ import { deleteAccountData } from '../data-retention.ts';
 import { createTestDb, type TestDb } from '../test-utils/test-db.ts';
 import { cancelSubscriptionsBeforeDeletion } from './account-deletion-guard.ts';
 import { refreshSubscriptionNow } from './access-refresh.ts';
+import { fetchAndApply } from './apply-snapshot.ts';
 import { isFinalRefusal, runCancelRequests } from './cancel-requests.ts';
+import { hashCheckoutReference } from './deletion-tombstones.ts';
 import { runReconciliation } from './reconciliation.ts';
 import { runSubscriptionRetention } from './retention.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
@@ -96,6 +98,105 @@ describe('subscription fix round 3', () => {
       expect(kit.alerts.messages[0]?.detail).toContain('was deleted at');
       expect(await db.prisma.subscriptionCancelRequest.findMany()).toMatchObject([
         { providerSubscriptionId: 'sub_lost', reason: 'orphan-checkout', status: 'done' },
+      ]);
+    });
+  });
+
+  describe('1b: a finished checkout leaves no reference tombstone', () => {
+    async function startAgency() {
+      const checkout = await seedOpenCheckout(db.prisma, {
+        accountId,
+        tier: 'Agency',
+        now: kit.clock.now(),
+      });
+      creemPaidSubscription(kit, checkout.reference, {
+        subscriptionId: 'sub_agency',
+        transactionId: 'txn_base',
+        tier: 'Agency',
+        priceCents: 24900,
+      });
+      await deliverCheckoutCompleted(kit, db.prisma, {
+        reference: checkout.reference,
+        subscriptionId: 'sub_agency',
+        transactionId: 'txn_base',
+        tier: 'Agency',
+        amountCents: 24900,
+      });
+    }
+
+    async function addAddon(subscriptionId: string, transactionId: string) {
+      const checkout = await seedOpenCheckout(db.prisma, {
+        accountId,
+        kind: 'extra-sites',
+        units: 2,
+        now: kit.clock.now(),
+      });
+      const start = kit.clock.now();
+      kit.api.addSubscription(
+        {
+          subscriptionId,
+          customerId: 'cust_fake',
+          productId: testProductId('extra-sites', 'month'),
+          periodStart: start,
+          periodEnd: new Date(start.getTime() + 30 * DAY),
+          priceCents: 3000,
+          units: 2,
+          reference: checkout.reference,
+          updatedAt: start,
+        },
+        { transactionId, amountCents: 3000 },
+      );
+      await deliverCheckoutCompleted(kit, db.prisma, {
+        reference: checkout.reference,
+        subscriptionId,
+        transactionId,
+        tier: 'extra-sites',
+      });
+    }
+
+    it('P11: a late event about an earlier, used add-on is reported, not refunded, after the deletion', async () => {
+      await startAgency();
+      await addAddon('sub_addon_a', 'txn_addon_a');
+      // Add-on A is used for a few days and then ended; add-on B takes its place on the row.
+      kit.clock.advanceDays(3);
+      kit.api.setStatus('sub_addon_a', 'canceled', kit.clock.now());
+      await refreshSubscriptionNow(kit.runtime, 'sub_addon_a', 'test');
+      kit.clock.advanceDays(1);
+      await addAddon('sub_addon_b', 'txn_addon_b');
+      kit.clock.advanceDays(1);
+      await cancelSubscriptionsBeforeDeletion(kit.runtime, db.prisma, accountId, kit.clock.now());
+      await deleteAccountData(db.prisma, accountId, null);
+      await db.prisma.deletedCheckoutReference.updateMany({ data: { createdAt: kit.clock.now() } });
+      kit.clock.advanceDays(0.1);
+
+      // A resent event about the old add-on.
+      const outcome = await fetchAndApply(kit.runtime, 'sub_addon_a', 'webhook');
+      if (outcome !== null) await runSubscriptionEffects(kit.runtime, outcome.effects);
+      await runCancelRequests(kit.runtime, runSubscriptionEffects);
+
+      expect(refundedOf('txn_addon_a')).toBe(0);
+      expect(kit.api.callsTo('refund').map((call) => call.body)).not.toContainEqual(
+        expect.objectContaining({ transaction_id: 'txn_addon_a' }),
+      );
+      expect(kit.alerts.messages.map((message) => message.subject)).toContain(UNKNOWN_SUBJECT);
+    });
+
+    it('keeps a tombstone only for the checkouts that never finished', async () => {
+      await startAgency();
+      const unfinished = await seedOpenCheckout(db.prisma, {
+        accountId,
+        kind: 'extra-sites',
+        units: 1,
+        now: kit.clock.now(),
+      });
+      // Deletion waits for an unexpired checkout; this one has run out.
+      kit.clock.advanceDays(1.2);
+      await cancelSubscriptionsBeforeDeletion(kit.runtime, db.prisma, accountId, kit.clock.now());
+      await deleteAccountData(db.prisma, accountId, null);
+
+      const kept = await db.prisma.deletedCheckoutReference.findMany();
+      expect(kept.map((row) => row.referenceHash)).toEqual([
+        hashCheckoutReference(unfinished.reference),
       ]);
     });
   });

@@ -75,9 +75,11 @@ import { createDefaultPerformanceRunner } from './integrations/performance/index
 import { createDefaultAiProvider } from './orchestrator/geo.ts';
 import { createRenderRuntime } from './orchestrator/render-config.ts';
 import { sweepRetention } from './data-retention.ts';
+import type { QuestionGenerationDeps } from './monitoring/questions/generate.ts';
 import { monitoringRouter } from './monitoring/router.ts';
 import { monitoringRuntimePlan, type MonitoringRuntimePlan } from './monitoring/runtime-plan.ts';
-import { startMonitoring } from './monitoring/timers.ts';
+import type { ProviderRateLimiter } from './monitoring/queue/provider-limiter.ts';
+import { createSharedProviderLimiter, startMonitoring } from './monitoring/timers.ts';
 import { countPayingSubscriptions } from './subscriptions/monitoring-off-report.ts';
 import { defaultSubscriptionRuntime } from './subscriptions/runtime-default.ts';
 import { startSubscriptionSweeps } from './subscriptions/sweeps.ts';
@@ -190,6 +192,10 @@ export interface CreateAppOptions {
    * every part of the feature is off.
    */
   readonly monitoring?: MonitoringRuntimePlan;
+  /** Test seam: what question generation spends with, instead of the configured provider and ledger. */
+  readonly monitoringGeneration?: QuestionGenerationDeps;
+  /** The provider limiter shared with the monitoring worker; `startServer` creates the one for the process. */
+  readonly monitoringProviderLimiter?: ProviderRateLimiter;
 }
 
 /** The monitor of every egress location this environment configures. */
@@ -432,7 +438,20 @@ export function createApp(options: CreateAppOptions): Express {
   // path that does not exist, which is what makes the flag a real off switch.
   if (monitoring.enabled) {
     app.use(
-      monitoringRouter({ prisma: options.prisma, now, plan: monitoring, requestRateLimiter }),
+      monitoringRouter({
+        prisma: options.prisma,
+        now,
+        plan: monitoring,
+        requestRateLimiter,
+        logger,
+        mailer,
+        ...(options.monitoringGeneration === undefined
+          ? {}
+          : { generation: options.monitoringGeneration }),
+        ...(options.monitoringProviderLimiter === undefined
+          ? {}
+          : { providerLimiter: options.monitoringProviderLimiter }),
+      }),
     );
   }
   app.use(
@@ -562,10 +581,18 @@ export async function startServer(
   const monitoring = monitoringRuntimePlan(process.env);
   logMonitoringState(logger, monitoring);
   await warnAboutSubscriptionsWhileMonitoringIsOff(prisma, logger, monitoring);
+  // One limiter for the process: question generation (HTTP) and the worker's runs draw on
+  // the same provider request rates.
+  const monitoringProviderLimiter = createSharedProviderLimiter(
+    monitoring,
+    () => new Date(),
+    logger,
+  );
   const app = createApp({
     prisma,
     logger,
     monitoring,
+    ...(monitoringProviderLimiter === undefined ? {} : { monitoringProviderLimiter }),
     mailer,
     objectStore,
     actionPlanRuns,
@@ -719,7 +746,13 @@ export async function startServer(
   void drainQueue();
   // After the server is up and the queue is recovered: the emergency stop
   // (MONITORING_SCHEDULER_ENABLED=false) is simply that this starts nothing.
-  const monitoringTimers = startMonitoring(monitoring, { prisma, now: () => new Date() });
+  const monitoringTimers = startMonitoring(monitoring, {
+    prisma,
+    now: () => new Date(),
+    ...(monitoringProviderLimiter === undefined
+      ? {}
+      : { providerLimiter: monitoringProviderLimiter }),
+  });
   // Whenever Creem subscriptions are configured, whatever the monitoring flag says: a paying
   // customer is still renewed, cancelled and refunded correctly (and the owner told if the
   // product they bought is off). Starting them again from the monitoring timers is a no-op.
