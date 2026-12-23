@@ -3,7 +3,16 @@ import type { Account } from './api';
 import type { AppModel } from './app-model';
 import { isPublicDocument, isWorkspaceScreen } from './app-routes';
 import type { ChosenPlan } from './Pricing';
+import { publicPagePath } from './public-page-routing';
 import { WORKSPACE_PATHS } from './workspace-paths';
+
+/** Marks the history entry the sign-in dialog pushed over a public page. */
+export const AUTH_DIALOG_ENTRY_KEY = 'fluxAuthDialog';
+
+function isAuthDialogEntry(): boolean {
+  const state: unknown = window.history.state;
+  return typeof state === 'object' && state !== null && AUTH_DIALOG_ENTRY_KEY in state;
+}
 
 /** Guest offers share the email link, sign-in and paid plan dialogs. */
 export function visitorHandlers(app: AppModel) {
@@ -17,6 +26,11 @@ export function visitorHandlers(app: AppModel) {
       : null;
     app.setAuthOrigin((current) => current ?? origin);
     navigate('auth');
+    // Close pops this entry, so the page is not left in history twice.
+    // A second opener in the same batch replaces the entry and marks it again.
+    if (origin !== null || app.authOrigin !== null) {
+      window.history.replaceState({ [AUTH_DIALOG_ENTRY_KEY]: true }, '', window.location.href);
+    }
   }
   return {
     // The Basic dialog made a guest account: the page is now the signed-in one.
@@ -39,12 +53,18 @@ export function visitorHandlers(app: AppModel) {
       setIntent(null);
       if (app.authOrigin) {
         const { screen, href } = app.authOrigin;
-        if (window.location.href !== href) window.history.replaceState(null, '', href);
         app.setScreen(screen);
         app.setAuthOrigin(null);
+        // A signed-in owner's hand-off to Basic calls location.assign right
+        // after this close, and a pending Back could race that navigation.
+        const leavesPageNext = app.account !== null;
+        if (isAuthDialogEntry() && !leavesPageNext) window.history.back();
+        else if (window.location.href !== href) window.history.replaceState(null, '', href);
         return;
       }
-      navigate('home');
+      // Replace: the dialog arrived without its own entry (/login, a deep link).
+      window.history.replaceState(null, '', publicPagePath('home', app.language));
+      app.setScreen('home');
     },
   };
 }
