@@ -36,12 +36,25 @@
   }
 }
 .subscription-plan {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--sp-2);
   padding: var(--sp-3);
   border: 1px solid var(--plat-400);
   background: var(--plat-50);
+}
+/* The three plan cards are as tall as the tallest, and each button sits on the card's
+   bottom edge, so the row of buttons is level whatever the length of the limits line. */
+.subscription-plan > .button {
+  margin-top: auto;
+}
+.subscription-plan__approx {
+  font-size: 12px;
+}
+.subscription-plan__chosen {
+  font-size: 12px;
+  font-weight: 600;
 }
 .subscription-plan[data-chosen='true'] {
   background: var(--plat-100);
@@ -72,14 +85,90 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+/* The dialog scrolls as a whole when it is taller than the screen, so its buttons stay
+   reachable on a phone. A group's own list may not squeeze the rows of a long label
+   (the rows used to overlap), so rows size to their content. */
+.subscription-keep {
+  max-height: calc(100dvh - 2 * var(--sp-3));
+  overflow-y: auto;
+}
 .subscription-keep .subscription-keep__group {
   display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: var(--sp-2);
   margin: 0;
   padding: var(--sp-3);
   border: 1px solid var(--plat-400);
-  max-height: 40vh;
-  overflow-y: auto;
+  min-width: 0;
+}
+.subscription-keep .subscription-keep__group > p {
+  margin: 0;
+}
+.subscription-keep .checkbox {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.subscription-keep .checkbox > span:last-child {
+  min-width: 0;
+}
+.subscription-main {
+  display: block;
+}
+.subscription-back {
+  margin-bottom: var(--sp-3);
+}
+.subscription-title {
+  margin: 0 0 var(--sp-2);
+  font-size: 15px;
+}
+.subscription-screen h3.panel__label {
+  margin-top: 0;
+}
+#subscription-intro:focus,
+.subscription-title:focus,
+.subscription-panel__title:focus,
+.subscription-result:focus,
+.subscription-confirm:focus,
+.subscription-load-error:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.subscription-result {
+  margin: 0;
+}
+.subscription-confirm {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-100);
+}
+.subscription-confirm p {
+  margin: 0;
+}
+.subscription__error {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.subscription__error p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.subscription-load-error {
+  margin: var(--sp-3) 0;
+}
+.subscription-screen .button[aria-pressed='true'] {
+  background: var(--plat-300);
+  box-shadow:
+    inset 1px 1px 0 var(--plat-400),
+    inset -1px -1px 0 #fff;
+  font-weight: 700;
+}
+.subscription-screen .button[aria-pressed='true']::before {
+  content: '\2713\00a0';
 }
 
 /* Touch targets: at least 44px on a phone or any touch screen. */

@@ -4,10 +4,13 @@
 
 import { useMemo, useState } from 'react';
 
-import { Button, Checkbox } from '../components';
+import { Checkbox } from '../components';
 import { useModalDialogBehavior } from '../use-modal-dialog';
 import type { KeepCandidates, KeepChoice } from './subscription-api';
 import type { SubscriptionCopy } from './subscription-copy';
+import { controlId } from './subscription-ids';
+import { SubscriptionAlert } from './SubscriptionAlert';
+import { SubscriptionButton } from './SubscriptionButton';
 
 export interface KeepLimits {
   readonly siteLimit: number;
@@ -35,6 +38,9 @@ export function DowngradeKeepDialog(props: {
   readonly limits: KeepLimits;
   readonly candidates: KeepCandidates;
   readonly busy: boolean;
+  /** A refusal of the change, shown inside the dialog: the page behind it is out of reach. */
+  readonly problem: string | null;
+  readonly onDismissProblem: () => void;
   readonly onConfirm: (choice: KeepChoice) => void;
   readonly onCancel: () => void;
 }) {
@@ -57,7 +63,15 @@ export function DowngradeKeepDialog(props: {
     questionIds.length <= limits.questionLimit;
 
   return (
-    <div className="modal-backdrop" onMouseDown={props.onCancel}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        // Without this the browser moves focus to the page after the dialog is gone,
+        // undoing the return of focus to the plan button.
+        event.preventDefault();
+        props.onCancel();
+      }}
+    >
       <section
         ref={dialogRef}
         className="window window--dialog subscription-keep"
@@ -107,17 +121,25 @@ export function DowngradeKeepDialog(props: {
               ))}
             </fieldset>
           ) : null}
+          {props.problem === null ? null : (
+            <SubscriptionAlert
+              message={props.problem}
+              dismissLabel={copy.dismiss}
+              onDismiss={props.onDismissProblem}
+            />
+          )}
           <div className="button-row">
-            <Button onClick={props.onCancel} disabled={props.busy}>
+            <SubscriptionButton onClick={props.onCancel} disabled={props.busy}>
               {text.cancel}
-            </Button>
-            <Button
+            </SubscriptionButton>
+            <SubscriptionButton
+              id={controlId('keep-confirm')}
               variant="primary"
               disabled={props.busy || !fits}
               onClick={() => props.onConfirm({ siteIds: choice.siteIds, questionIds })}
             >
               {text.confirm}
-            </Button>
+            </SubscriptionButton>
           </div>
         </div>
       </section>

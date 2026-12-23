@@ -5,8 +5,10 @@
 import { useEffect, useState } from 'react';
 
 import type { AppModel } from '../app-model';
-import { LoadingState } from '../components';
+import { EmptyState, LoadingState, Window } from '../components';
 import { useMonitoringAvailability } from './monitoring-api';
+import { monitoringRoutesCopy } from './monitoring-routes-copy';
+import { SubscriptionButton } from './SubscriptionButton';
 import { pathForScreen } from '../app-routes';
 import { MonitoredSitesScreen } from './MonitoredSitesScreen';
 import { QuestionsScreen } from './QuestionsScreen';
@@ -36,18 +38,38 @@ export function monitoringViewFor(pathname: string): MonitoringView {
   return { kind: 'sites' };
 }
 
+/** The answer about monitoring could not be read: say so and offer a retry, never leave the address. */
+function MonitoringUnavailable(props: { readonly app: AppModel; readonly onRetry: () => void }) {
+  const copy = monitoringRoutesCopy[props.app.language];
+  return (
+    <Window title={copy.windowTitle} className="monitoring-window">
+      <div role="alert">
+        <EmptyState
+          title={copy.unavailableTitle}
+          action={<SubscriptionButton onClick={props.onRetry}>{copy.retry}</SubscriptionButton>}
+        />
+      </div>
+    </Window>
+  );
+}
+
 export function MonitoringRoutes({ app }: { readonly app: AppModel }) {
-  const availability = useMonitoringAvailability();
+  const [attempt, setAttempt] = useState(0);
+  const availability = useMonitoringAvailability(attempt);
   const { navigate } = app;
   useEffect(() => {
     if (availability !== 'off') return;
-    // A deployment without monitoring has no such address. The entry is replaced,
-    // not pushed, so Back does not land on /monitoring and bounce again.
+    // Only an explicit "off" from the server sends the visitor away. A deployment
+    // without monitoring has no such address; the entry is replaced, not pushed, so
+    // Back does not land on /monitoring and bounce again.
     window.history.replaceState(null, '', pathForScreen('desktop', null));
     navigate('desktop');
   }, [availability, navigate]);
   if (availability === 'checking') return <LoadingState />;
   if (availability === 'off') return null;
+  if (availability === 'unknown') {
+    return <MonitoringUnavailable app={app} onRetry={() => setAttempt((count) => count + 1)} />;
+  }
   return <EnabledMonitoringRoutes app={app} />;
 }
 
@@ -60,12 +82,6 @@ function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
-  const openSubscription = () => {
-    window.history.pushState(null, '', `${MONITORING_BASE_PATH}/subscription`);
-    setView({ kind: 'subscription' });
-    window.scrollTo({ top: 0, left: 0 });
-  };
-
   switch (view.kind) {
     case 'subscription':
       return <SubscriptionScreen language={app.language} />;
@@ -74,12 +90,6 @@ function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
     case 'questions':
       return <QuestionsScreen language={app.language} siteId={view.siteId} />;
     default:
-      return (
-        <MonitoredSitesScreen
-          language={app.language}
-          profiles={app.profiles}
-          onOpenSubscription={openSubscription}
-        />
-      );
+      return <MonitoredSitesScreen language={app.language} profiles={app.profiles} />;
   }
 }

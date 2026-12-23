@@ -35,7 +35,7 @@ export function AccountRoute({
   readonly app: AppModel;
   readonly account: Account;
 }) {
-  const { language, openScanById, setError, setNotice, signOutLocally } = app;
+  const { language, navigate, openScanById, setError, setNotice, signOutLocally } = app;
   const ac = accountCopy[language];
   return (
     <AccountScreen
@@ -48,6 +48,11 @@ export function AccountRoute({
       }}
       onNotice={setNotice}
       onError={setError}
+      onOpenSubscription={() => {
+        // The screen reads its address when it opens, so the address is set before it draws.
+        navigate('monitoring');
+        window.history.replaceState(null, '', '/monitoring/subscription');
+      }}
     />
   );
 }

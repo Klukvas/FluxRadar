@@ -76,6 +76,7 @@ function isNameShared(candidates: readonly SiteProfile[], candidate: SiteProfile
 }
 
 const INTRO_ID = 'monitoring-intro';
+const SUBSCRIPTION_PATH = '/monitoring/subscription';
 const LIST_HEADING_ID = 'monitoring-sites-heading';
 const rowId = (siteId: string): string => `monitoring-site-${siteId}`;
 
@@ -248,8 +249,6 @@ function AddSiteForm(props: {
 export function MonitoredSitesScreen(props: {
   readonly language: Language;
   readonly profiles: readonly SiteProfile[];
-  /** Where the customer goes to subscribe; the subscription screen fills it in later. */
-  readonly onOpenSubscription: () => void;
 }) {
   const { language, profiles } = props;
   const copy = sitesCopy[language];
@@ -302,6 +301,10 @@ export function MonitoredSitesScreen(props: {
       <p id={INTRO_ID} tabIndex={-1}>
         {copy.intro}
       </p>
+      {/* On the screen whatever the subscription is doing, so a customer can always reach it. */}
+      <div className="monitoring-subscription-link">
+        <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.subscriptionLink}</MonitoringLink>
+      </div>
       {problem !== null ? (
         <AlertDialog
           message={problem}
@@ -331,7 +334,6 @@ export function MonitoredSitesScreen(props: {
           profiles={profiles}
           busy={busy}
           act={act}
-          onOpenSubscription={props.onOpenSubscription}
         />
       ) : null}
     </Window>
@@ -345,7 +347,6 @@ function SitesBody(props: {
   readonly profiles: readonly SiteProfile[];
   readonly busy: boolean;
   readonly act: (action: () => Promise<unknown>, focusIds: readonly string[]) => Promise<void>;
-  readonly onOpenSubscription: () => void;
 }) {
   const { data, copy, language, profiles, busy, act } = props;
   const { access, limits, sites } = data;
@@ -356,9 +357,7 @@ function SitesBody(props: {
         <Panel>
           <p role="status">{copy.noAccess[reason]}</p>
           <div className="button-row">
-            <Button variant="primary" onClick={props.onOpenSubscription}>
-              {copy.openSubscription}
-            </Button>
+            <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.openSubscription}</MonitoringLink>
           </div>
         </Panel>
         {sites.length > 0 ? <SiteList {...props} readOnly /> : null}
@@ -375,9 +374,7 @@ function SitesBody(props: {
         <Panel>
           <p role="status">{copy.graceNotice(formatDate(access.accessEndsAt, language))}</p>
           <div className="button-row">
-            <Button variant="primary" onClick={props.onOpenSubscription}>
-              {copy.openSubscription}
-            </Button>
+            <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.openSubscription}</MonitoringLink>
           </div>
         </Panel>
       ) : null}

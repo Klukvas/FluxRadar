@@ -42,6 +42,8 @@ export interface QuestionsCopy {
   readonly savedTitle: (count: number) => string;
   readonly toolsTitle: string;
   readonly backToSites: string;
+  /** The link that is on the screen in every state, whatever the subscription is doing. */
+  readonly subscriptionLink: string;
   readonly dismiss: string;
   readonly loadRateLimited: string;
   readonly loadNotFound: string;
@@ -122,6 +124,7 @@ const EN: QuestionsCopy = {
   savedTitle: (count) => `Saved questions (${count})`,
   toolsTitle: 'Add or generate questions',
   backToSites: 'Back to sites',
+  subscriptionLink: 'Subscription and billing',
   dismiss: 'Dismiss',
   loadRateLimited:
     'Too many requests just now, so the questions could not be loaded. Wait a moment and try again.',
@@ -235,6 +238,7 @@ const UK: QuestionsCopy = {
   savedTitle: (count) => `Збережені запитання (${count})`,
   toolsTitle: 'Додати або згенерувати запитання',
   backToSites: 'Назад до сайтів',
+  subscriptionLink: 'Підписка та оплата',
   dismiss: 'Закрити',
   loadRateLimited:
     'Забагато запитів просто зараз, тому запитання не вдалося завантажити. Зачекайте трохи й спробуйте знову.',
@@ -347,6 +351,7 @@ const RU: QuestionsCopy = {
   savedTitle: (count) => `Сохранённые вопросы (${count})`,
   toolsTitle: 'Добавить или сгенерировать вопросы',
   backToSites: 'Назад к сайтам',
+  subscriptionLink: 'Подписка и оплата',
   dismiss: 'Закрыть',
   loadRateLimited:
     'Слишком много запросов прямо сейчас, поэтому вопросы не удалось загрузить. Подождите немного и попробуйте снова.',

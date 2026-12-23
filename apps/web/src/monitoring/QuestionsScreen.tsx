@@ -190,6 +190,9 @@ export function QuestionsScreen(props: { readonly language: Language; readonly s
           {copy.backToSites}
         </MonitoringLink>
       </div>
+      <div className="monitoring-subscription-link">
+        <MonitoringLink to="/monitoring/subscription">{copy.subscriptionLink}</MonitoringLink>
+      </div>
       <h2 id={TITLE_ID} tabIndex={-1} className="questions-title">
         {copy.pageTitle}
       </h2>
