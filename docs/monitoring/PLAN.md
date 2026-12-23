@@ -1,0 +1,462 @@
+# AI visibility monitoring subscription — implementation plan
+
+Status: plan v2 (council: approve with changes, applied), 2026-12-23. Branch `feat/monitoring-subscription`, merged to `main` only by the owner.
+Inputs: `docs/monitoring/BRIEF.md` (scope), `docs/monitoring/FACTS.md` (verified provider facts and prices, 2026-12-23), the code audit of `74c2271a` (file:line references below), `docs/monitoring/COSTS.md` (cost model; tariff config values come from it), `docs/monitoring/OWNER-QUEUE.md`.
+
+---
+
+## 1. Goal and success criterion
+
+Sell a subscription that tells a business, every week, whether AI assistants recommend it, who they recommend instead, which sources they lean on, and what to fix — with numbers that are honestly labelled (engine, period, method) and stable against single-answer randomness.
+
+Done means all three hold:
+
+1. **Understandable.** A site dashboard answers "Am I recommended?" (visibility share per engine), "Who instead?" (share of voice + named competitors), "What do I fix?" (action list tied to findings).
+2. **Trustworthy.** Every number carries its engine, period and method; a weekly result that flips is re-asked once and settled by majority; monthly numbers are labelled single observations; model changes are marked; Gemini is labelled "model knowledge, no search".
+3. **Never at a loss.** Worst-case API cost of every tier ≤ 30% of (annual price / 12) — the plan targets ≤ 26% — proven in `COSTS.md` and enforced at runtime by reserve-before-call USD budgets per billing period and per service day. Overshoot is bounded by one request.
+
+---
+
+## 2. Key decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | `Plan` stays closed (`Free/Basic/Complete`). New vocabulary `SubscriptionTier = Monitor | Pro | Agency` in `packages/contracts/src/subscription.ts`. | `Plan` has ~60 exhaustive consumers incl. web duplicates (audit 1.2, R15). |
+| D2 | All tables land in **one additive migration in package 2a** (`20261224120000_monitoring_subscription`). Package 2b may add one additive migration of its own if it needs a column; packages 3–9 never edit `schema.prisma`. A schema checkpoint follows wave 2b‖3‖4. | Parallel waves never touch the schema; one production migration for the owner to review. |
+| D3 | Own queue table `MonitoringJob`, own loop and concurrency. `Job` untouched. | Polymorphic `Job` is unsafe on rollback (R5); the scan drain is single-flight (`index.ts:548`). |
+| D4 | Own answer tables (`VisibilityAnswer`, `VisibilityResult`). `AiResponseRecord` untouched; monitoring builds `AiConsent { scanId: 'mon:<runId>' }` from `MonitoringConsent`. | `AiResponseRecord.scanId` is a required FK in the CSV export contract (R6). |
+| D5 | Tier limits, budgets, RPM limits and model prices live in JSON files under `apps/api/config/monitoring/`, read and zod-validated by `apps/api/src/monitoring/config.ts`, pinned by a loader test. Chosen over typed constants because the brief asks for "config, not constants in code", a data-only diff is easy to review in the PR, and `Dockerfile.api:27,47` already ships all of `apps/api`. Paths resolve relative to the module (`new URL('../../config/monitoring/…', import.meta.url)` works from `src/` and `dist/`); the loader test proves it. | |
+| D6 | Money in integer micro-USD. Per-row costs `Int` with a zod max; budget aggregates (`capMicroUsd`, `committedMicroUsd`) are `BigInt`. | Exact sums; no overflow on annual Agency budgets. |
+| D7 | Runtime cost control = **reserve the request's worst case before the call** (from `request.caps` and the price table), settle to actual after. Reservations are atomic conditional `UPDATE … WHERE committed + x <= cap`. **Overshoot is bounded by one request**: an actual above its bound is still settled, blocks further reservations on that budget, logs `bound-violation` and alerts the owner. | Search counts are known only after the call (R13). |
+| D8 | Monitoring requests run under **monitoring caps** (section 10). They change no tariff value the customer sees. | Without caps every tier is far above 30% (`COSTS.md` §4). |
+| D9 | Subscription webhooks are processed even when `MONITORING_ENABLED=false`. The flag gates customer routes, scheduler, pricing and nav. | Payment state is money truth; ignored events burn their ids (R7). |
+| D10 | Access is decided by the pure `monitoringAccess(subscription, now)`, never by `Entitlement`. One-time Entitlements are unchanged. | Brief. |
+| D11 | Monthly subscription scans are created by `createGrantScan` (mirrors `billing/internal-checkout.ts:32`) with `purchaseId = null` + `MonthlyScanGrant`. Access, retry, white-label and Action Plan for these scans are decided by the grant (D-C6). | R1, R2; the Free path spends `freeCheckUsedAt`/`FreeCheckClaim`. |
+| D12 | Monitoring uses Perplexity's **Agent API** (`perplexity/sonar` + `web_search`, Fast Search) through a new adapter. One-time scans keep the current adapter (owner queue). | Sonar Chat Completions is retired (FACTS C.5). |
+| D13 | Engines: weekly = ChatGPT (search), Perplexity (search), Gemini (no search, always). Monthly = the same three on rotation questions + Claude (search) on priority questions. Gemini never gets a search tool in monitoring (test). | Brief + Google terms (FACTS B.1, B.2). |
+| D14 | Headline "AI visibility" = ChatGPT + Perplexity. Gemini and Claude have their own panels. | D-C1 (Q5). |
+| D15 | Cancel = `mode: scheduled` sent explicitly; resume until period end. Upgrade = `proration-charge-immediately`. Downgrade = stored by us, sent with `proration-none` 24 h before `current_period_end`; local limits change at period end. | FACTS A.5, A.6. |
+| D16 | Monthly↔annual switching is not offered in v1. | Proration across intervals undocumented (FACTS UNVERIFIED 3). |
+| D17 | Privacy/terms changes are DRAFT documents under `docs/monitoring/legal/`, never edits to `apps/web/src/legal/*`. | Merging is deploying. |
+| D18 | Competitors per site reuse `SiteProfile.competitorsJson`; the tier limit (3 for Monitor) is applied at read and shown. | One editor, one source of truth. |
+| D19 | Budgets are keyed to the **billing period** (`currentPeriodStart..currentPeriodEnd`) and split into **service months** (monthly slices from `currentPeriodStart`; a monthly subscription has one). Monthly runs and grant scans are keyed to service months. | D-C4, D-C6. |
+| D20 | Every time-dependent module takes `now: () => Date`; no `Date.now()`/`new Date()` in access, scheduler, worker, settle, metrics, budget, sweeps, digest. | D-C10. |
+
+---
+
+## 3. Council decisions
+
+- **D-C1** Q1–Q8 all take option (a): per-answer search caps; "unconfirmed" flips counted and flagged; synchronous v1, batch later; Agency extra sites as a coupled add-on subscription; headline = ChatGPT + Perplexity; re-ask only on mention flips; account deletion cancels immediately at Creem first; no Action Plan on grant scans. Q4 coupling: add-on access never exceeds base; base cancel/downgrade/refund auto-cancels the add-on; unit decreases apply at period end with `proration-none`; reconciliation flags orphan add-ons. Q7: Creem cancel (`mode: immediate`) outside the DB transaction, deletion aborted if Creem fails, customer told remaining paid time is forfeited. — *Reason: preserves the promised tariff, keeps Creem upgrades single-item, never charges after deletion.*
+- **D-C2** Package 2 is split: **2a** (runs alone: migration with all tables, config/flags, scaffolding, access, sites, consent policy, SpendGuard decorator, stubs for later parallel packages, QA harness base) and **2b** (Creem lifecycle, parallel with 3 and 4 on disjoint paths). Schema checkpoint after 2b‖3‖4; package 9 stays last. — *Reason: shortens the critical path without shared-file conflicts.*
+- **D-C3** Every `subscription.*` webhook is only a trigger: fetch `GET /v1/subscriptions?subscription_id=` and apply the snapshot ordered by `object.updated_at`; payments keyed on transaction id; `WebhookEvent.accountId` written once resolved. — *Reason: out-of-order and resent events can never regress state.*
+- **D-C4** Spend rules: release a reservation only for errors proven pre-billing (4xx validation, 429, provider-errored search); timeouts, aborts and 5xx settle at the reserved bound; lease recovery never releases as 0; actual > bound settles and blocks. Budgets = per-run request cap + per-billing-period account USD with per-kind sub-budgets (weekly runs, monthly runs with a 10% retry pool, grant scans, generation/drafts) + service daily cap; no separate weekly USD scope. Weekly runs per paid period ≤ ceil(days/7) incl. baseline. Snapshots have their own daily USD sub-cap that stops first. Service cap hit → defer the job to the next day, same period. — *Reason: cost bounded even under failures and retries.*
+- **D-C5** Costs recomputed with multi-step input for search engines (the v1 Perplexity bound was low; Monitor and Pro were ≈ 31% under the billing-period model). Brought to ≤ 26% with invisible levers: Gemini minimal thinking with `maxOutputTokens` as the bound, Perplexity Fast Search with 4k context, ChatGPT on `gpt-6-luna`. Grant scans 1 search per request (test). The USD budget replaces the brief's "monthly scan at its AI-request limit" — owner item for explicit acceptance. — *Reason: honest bounds with margin, no visible tariff change.*
+- **D-C6** Grant-scan `/scans/:id/retry`, `/process` and `worker.ts:592` require `monitoringAccess(now)` active, `grant.periodKey` = current service month, and remaining grant budget (`committedMicroUsd` on the grant, also drawn from the account period budget). Site activations ≤ `siteLimit + 1` per billing period (per service month for annual periods). Full refund or dispute voids the period's grants and denies report reads. — *Reason: closes R1 completely; blocks grant farming.*
+- **D-C7** Billing gaps closed (section 14): one live subscription/open checkout per account; duplicate subscription auto-cancel + refund; downgrade sweep state guards and change lock; refund coverage incl. proration; lost-renewal on-demand fetch + hourly sweep near period end; master-flag-off warning; annual renewal reminder; renewal terms and EU express-consent record at checkout. — *Reason: money and consumer-law correctness.*
+- **D-C8** `MONITORING_PROVIDERS` defaults to `real` (missing key → `UnconfiguredProvider`); `fake` is refused in production (boot fails when enabled). In production every monitoring call, grant scans included, spends real money. — *Reason: no silent fake data in production.*
+- **D-C9** A live-QA harness is part of 2a (extended by 3 and 5): seed, injected clock backfill, fake Creem server, fake engines for every monitoring call incl. grant-scan GEO, dev-only origin map + fixture site, mock email, fixture capture script. Until real fixtures are captured, fixtures are "synthetic, shape from docs" and QA marks real-answer parsing "not measured". — *Reason: QA must run end to end without keys or real money.*
+- **D-C10** Clock injection everywhere time matters, scripted/seeded fake engines, pure `settle`, Creem client with a required `FetchLike`, `monitoringRuntimePlan(env)`, prerender golden test, budget concurrency test on Postgres, injected health probes, e2e stubs typed against contracts. — *Reason: deterministic tests for dates, money and flags.*
+- **D-C11** The one-time-scan credit is **not built** in this delivery; design and checks go to the owner queue and the PR "Not finished". — *Reason: two unverified Creem behaviours plus abuse rules.*
+- **D-C12** Package 6 owns an `EmailNotification` retry sweep, mailer headers, RFC 8058 one-click POST unsubscribe, strong Telegram link codes; email alerts and digest are built before Telegram. Package 8 builds the plain PDF before branding. — *Reason: matches the cut order.*
+- **D-C13** Notifications carry metrics and links into the app only; PDFs show aggregates and cited URLs, no raw Perplexity text. 12-month purge covers raw text and derived JSON; retention rules for jobs, health, notifications, drafts; snapshot claims survive the 30-day purge; verified email for snapshots. — *Reason: terms (display within our app) and data minimisation.*
+- **D-C14** Every UI package carries the design check in its acceptance; a closing "QA + PR" step; the portal link is in 2b with a test. — *Reason: the brief's design and Done criteria.*
+- **D-C15** Simplify: FX as an in-memory 24 h cache on `/billing/prices` (no table, no flag); RPM limits in `tiers.json`; cut-line flags only when a cut actually happens; one price row per model at the 2027 price; no admin stats; no `TelegramUpdate` table; config stays JSON + loader test (D5). — *Reason: less surface for the same behaviour.*
+- **D-C16** Migration/rollback tests in billing-007 style (old release deletes account/profile/scan/purchase while new rows exist); rollback leftovers noted in the migration header; re-adding a disabled question text re-enables the old row; `router.ts` applies no global `requireAuth`. — *Reason: safe rollback and public routes that must stay public.*
+
+---
+
+## 4. Code audit vs brief
+
+| # | Finding | Plan handling | Pkg |
+|---|---|---|---|
+| A1 | `Plan` widening breaks ~60 files | Separate `SubscriptionTier`; grant scans keep `plan: 'Basic' | 'Complete'`. | 2a |
+| A2 | `Job.scanId` required/unique | `MonitoringJob` with own lease (5 min), heartbeat (lease/3), recovery, concurrency. | 3 |
+| A3 | `AiRequest.scanId`, `AiResponseRecord` FK | Own tables; `AiConsent { scanId: 'mon:<runId>' }` built in memory from `MonitoringConsent`. | 2a, 5 |
+| A4 | `AiQuotaTracker` counts requests, not money | `SpendGuard` **AiProvider decorator** (`packages/ai/src/spend-guard-provider.ts`): `send()` reserves the bound from `request.caps`, settles from `response.usage`, throws `SpendLimitReachedError` (a `ProviderUnavailable` subclass) when spent. Wrapped at `run-attempt.ts` `deps.createAiProvider` (grant scans) and in the monitoring AI factory. `run-request.ts` untouched. | 2a |
+| A5 | R1: `paidAccessDenial` allows `purchaseId === null` (`billing/report-access.ts:74`, `worker.ts:592`) | Grant-aware rule (D-C6). Internal free scans keep today's behaviour (noted, out of scope). | 2a |
+| A6 | R2: white-label via `planSupports` (`export/pdf-routes.ts:167`) | Grant scans: `grant.whiteLabel` (Agency only). One-time Complete unchanged. | 8 |
+| A7 | R3: guest purge deletes guests without a `Purchase` | `unpaidGuestWhere` also requires no `Subscription` and no open `SubscriptionCheckout`. | 2a |
+| A8 | R4: old release's deletion code doesn't know new tables | FKs cascade (SetNull where the row must outlive the parent); current release deletes explicitly; billing-007-style raw-SQL tests (D-C16). | 2a |
+| A9 | R11: Basic scans purged after 30 days | Grant scans keep 365 days; full retention list in section 15. | 2a |
+| A10 | R12: consent per scan | `ensureConsent` gains a consent-policy argument (accepted notice list + required disclosures); monitoring passes `MONITORING_PROCESSING_NOTICE_VERSIONS`; scans keep the default policy, so neither list can claim the other. Grant scans get a stored `AiConsent` derived from `MonitoringConsent`, default providers only. | 2a |
+| A11 | Telegram support bot owns `TELEGRAM_BOT_TOKEN` | `MONITORING_TELEGRAM_BOT_TOKEN`, `_BOT_USERNAME`, `_WEBHOOK_SECRET`; token redaction as `support/support-channel.ts:64-66`. | 6 |
+| A12 | Pricing prerendered | Static HTML unchanged (golden test); monitoring block hydrates from `/billing/prices` (`subscriptions: null` when off). | 2a, 9 |
+| A13 | nginx route parity | 2a registers all cabinet paths; 9 adds `/ai-visibility-monitoring` and `/visibility-snapshot` (client-rendered, not prerendered). | 2a, 9 |
+| A14 | R9: `readCreemConfig` all-or-nothing | `readCreemSubscriptionConfig` with optional `MONITORING_CREEM_PRODUCT_*` names outside `CREEM_ENV_VARS`. | 2b |
+| A15 | DEPLOY-019 wiring | Workflows untouched; new vars travel in `PRODUCTION_ENV_FILE` (owner). `CREEM_API_BASE_URL` already exists and is reused by the QA fake server. | 2b |
+| A16 | Manual resend gets a new event id | D-C3: webhook = trigger + fetched snapshot; payments unique on `(provider, providerTransactionId)`. | 2b |
+| A17 | R8: subscription `checkout.completed` would run `createPaidScan` | Route by `metadata.fluxradarSubscriptionRef` → `SubscriptionCheckout` before the existing path; refunds/disputes resolve via `SubscriptionPayment` before `unlinked`. | 2b |
+| A18 | R7: events before deploy are burned | Owner creates products/webhooks after deploy; reconciliation rebuilds from the Creem API. | 2b |
+| A19 | R10: admin stats purchase-only | Not changed in this delivery (D-C15); PR "Not finished". | – |
+| A20 | R14: profile domain can change | Domain frozen while monitored; profile deletion requires removing it from monitoring first. | 2a |
+| A21 | R16/R17: in-memory limiter; global `FreeCheckClaim` | Own snapshot claims (per domain, per account), DB daily caps, account/IP limiter. | 9 |
+| A22 | Rules live in `packages/rules` | Health = `crawl({ maxPages: 11, seedUrls })` + page-level rule subset (pattern `orchestrator/free-check.ts:14`). | 6 |
+| A23 | `EmailNotification` outbox exists, no retry sweep for these kinds | Package 6 adds the retry sweep (claim by status + `nextAttemptAt` with lease). | 6 |
+| A24 | Gemini searched in one-time discovery | Package 0, commit `1a9d7b40` (owner queue 1). | 0 |
+| A25 | Crawl egress allowance | Health ≤ 11 pages/site/week through the existing egress accounting. | 6 |
+| A26 | Account deletion runs in `auth/routes.ts:418` | Deletion guard cancels the subscription at Creem before `deleteAccountData`. | 2b |
+
+---
+
+## 5. Facts vs brief
+
+| # | Fact (FACTS.md) | Decision |
+|---|---|---|
+| F1 | Sonar Chat Completions retired (C.5) | Agent API adapter, Fast Search ($0.001/invocation), context `max_tokens` 4,000; invocations per request not documented as cappable → 2 reserved, 3 model steps budgeted. One-time scan migration → owner queue. |
+| F2 | Creem plan changes apply immediately; default downgrade refunds (A.5) | Downgrade stored and sent with `proration-none` 24 h before period end; plan changes locked from `pendingChangeSentAt` to period end. Upgrades `proration-charge-immediately`, clearing any pending downgrade. |
+| F3 | Discounts can't be bound to a customer; unit ambiguous (A.11) | Scan credit not built (D-C11). |
+| F4 | Refund API full-only (A.12) | 14-day monthly refund automated (all transactions of the period, incl. upgrade proration); annual pro-rata → owner task. |
+| F5 | Buyer may be charged in local currency (A.10) | Pricing note: "Prices are set in USD. Your bank or the payment page may show the amount in your currency. ≈ ₴/zł at the NBU/NBP rate of <date>." |
+| F6 | Gemini 3.8 Flash doubles on 2027-01-01 (C.4) | One price row per model at the 2027 price. |
+| F7 | Vertex = Gemini API terms (B.2) | No owner proposal. |
+| F8 | `created_at` epoch ms; `expired` up to a day late; `paid` has `customer` null (A.1–A.3) | D-C3 fetch-and-apply; access end from `current_period_end_date`; customer from `object.customer`. |
+| F9 | Citations must be displayed (C.2, C.3) | Answers shown in the app always with clickable citations (test); PDF lists cited URLs. |
+| F10 | Perplexity output displayable "within the Customer Applications" (D) | Raw Perplexity text only inside the app; notifications and PDFs carry aggregates and links (D-C13). |
+| F11 | Batch (C) | Synchronous v1 (D-C1); `COSTS.md` does not rely on batch. |
+| F12 | OpenAI search content billed at model rates; reasoning default `medium` (C.2) | `reasoning.effort: 'low'`, `max_output_tokens: 2000`; two model steps budgeted. |
+| F13 | Past-due retry length unknown (A.14) | Our grace = 7 days from the first `past_due`/`unpaid`. |
+| F14 | Scheduled cancel resumable; portal plan changes need bundle self-service (A.6, A.8) | Resume button; owner keeps bundle self-service off and default cancel = end of period. |
+
+---
+
+## 6. Architecture and conflict-free parallelism
+
+```
+apps/api/src/subscriptions/     access (2a); Creem lifecycle, plan changes, refunds, reconciliation, sweeps (2b)
+apps/api/src/monitoring/
+  config.ts runtime-plan.ts clock.ts router.ts timers.ts access-port.ts spend-ledger.ts consent.ts   (2a)
+  ai-factory.ts costs/pricing.ts costs/request-bound.ts sites/ grants/                              (2a)
+  queue/ scheduler/ costs/budget.ts costs/owner-alert.ts                                            (3)
+  questions/ (4)   runs/ metrics/ sources/ dashboard/ (5)   health/ alerts/ telegram/ (6)
+  actions/ drafts/ (7)   monthly/ reports/ (8)   snapshot/ (9)
+apps/api/config/monitoring/     tiers.json ai-prices.json (2a), niche-templates.json (4), local-directories.json (5)
+apps/api/scripts/               QA harness (2a; extended by 3 and 5)
+apps/web/src/monitoring/        cabinet (2a skeleton; each package owns its screen files)
+```
+
+Shared files are created once by a package that runs alone, with stubs that later packages replace:
+
+- **2a** creates `monitoring/router.ts` mounting one router factory per area from `monitoring/<area>/routes.ts` (real `sites`; stubs for `questions`, `dashboard`, `alerts`, `telegram`, `actions`, `reports`, `snapshot`, plus the `subscriptions/routes.ts` stub for 2b). No global `requireAuth`: each area applies auth itself (Telegram webhook, unsubscribe and snapshot are public).
+- **2a** creates `monitoring/timers.ts`, wired once into `apps/api/src/index.ts`, composing `subscriptions/sweeps.ts` (stub → 2b; starts whenever the Creem subscription config is present, independent of the flag) and `monitoring/scheduler/timers.ts` (stub → 3; starts only when `MONITORING_ENABLED && MONITORING_SCHEDULER_ENABLED`).
+- **2a** creates every contract file with its export line in `packages/contracts/src/index.ts`: `subscription.ts`, `monitoring-sites.ts`, `monitoring-questions.ts`, `monitoring-results.ts`, `monitoring-alerts.ts`, `monitoring-actions.ts`, `monitoring-reports.ts` (stubs for later packages). Later packages edit only their own contract file.
+- **2a** creates `monitoring/access-port.ts` (`AccessRefresher`, no-op default → 2b) and `monitoring/spend-ledger.ts` (`SpendLedger`, fail-closed default → 3).
+- **2a** creates web `MonitoringRoutes.tsx`, all cabinet routes in `app-routes.ts`/`deploy/nginx.conf`/`workspace-paths.ts`, the nav entry (shown only when `/billing/prices` reports `monitoringEnabled`), and placeholder files mounted in their final place: `SubscriptionScreen.tsx`, `QuestionsScreen.tsx`, `SiteDashboard.tsx`, `QuestionDetailScreen.tsx`, `NotificationSettingsScreen.tsx`, `UnsubscribeScreen.tsx`, `AlertsPanel.tsx`, `ActionsPanel.tsx`, `ReportsScreen.tsx`, `AgencyExtraSites.tsx`, and API stubs `alerts-api.ts`, `actions-api.ts`, `reports-api.ts`.
+- **3** creates `monitoring/queue/handlers.ts` with one handler module per job kind (`runs/visibility-job.ts`, `health/health-job.ts`, `alerts/digest-job.ts`, `monthly/monthly-scan-job.ts`) as stubs exporting `scheduled = false`; the scheduler only creates kinds whose module exports `scheduled = true`.
+- Copy lives in per-feature `apps/web/src/monitoring/*-copy.ts` (`Record<Language, …>`, en/uk/ru); CSS in per-feature `apps/web/src/styles/monitoring-*.css`.
+
+---
+
+## 7. Data model (package 2a, one migration)
+
+`apps/api/prisma/migrations/20261224120000_monitoring_subscription/migration.sql`. Header: expand-only (new tables and indexes only, no change to existing columns); rollback = previous release ignores the tables; every FK to existing tables cascades. **Rollback leftovers (stated in the header):** the old release treats grant scans as free scans (readable and retryable — R1 reopens until redeploy) and purges Basic grant scans after 30 days; subscription webhooks received while rolled back are stored `ignored` and recovered by reconciliation after redeploy.
+
+Back-relation fields are added to `Account`, `SiteProfile`, `Scan` (no DB columns there). All new tables go into `apps/api/src/test-utils/truncated-tables.ts`. Ids `cuid()`, string status literals, `///` comments on indexes.
+
+| Model | Fields (beyond id/createdAt/updatedAt) | Keys / indexes | onDelete |
+|---|---|---|---|
+| `Subscription` | accountId, provider, providerSubscriptionId, providerCustomerId, customerEmailHash, tier, billingPeriod ('month'/'year'), status ('incomplete','active','past_due','scheduled_cancel','canceled','paused'), currentPeriodStart, currentPeriodEnd, cancelAtPeriodEnd, canceledAt?, pastDueSince?, pendingTier?, pendingKeepJson?, pendingChangeAt?, pendingChangeSentAt?, extraSiteUnits=0, pendingExtraSiteUnits?, addonProviderSubscriptionId?, addonStatus?, siteLimit, questionLimit, snapshotUpdatedAt? (Creem `updated_at` last applied), liveMode, firstPaidAt?, accountActiveKey? | `providerSubscriptionId @unique`; `addonProviderSubscriptionId @unique`; `accountActiveKey @unique` (= accountId while non-terminal → one live subscription per account); `@@index([status, currentPeriodEnd])`; `@@index([pendingChangeAt])`; `@@index([providerCustomerId])` | Account Cascade |
+| `SubscriptionCheckout` | reference, accountId, tier, billingPeriod, kind ('base','extra-sites'), units=1, productId, liveMode, status ('created','completed','rejected','expired'), statusReason?, clientKey?, requestHash?, checkoutUrl?, providerSessionId?, consentProvidersJson, consentNoticeVersion, renewalTermsVersion, expressStartConsentAt, subscriptionId?, expiresAt | `reference @unique`; `@@unique([accountId, clientKey])`; `@@index([accountId, status])` | Account Cascade; Subscription SetNull |
+| `SubscriptionPayment` | subscriptionId, provider, providerTransactionId, providerOrderId?, kind ('initial','renewal','proration','addon'), amountCents, currency, fxCurrency?, fxAmountPaid?, periodStart, periodEnd, paidAt, refundedCents=0 | `@@unique([provider, providerTransactionId])`; `@@index([subscriptionId, paidAt])`; `@@index([providerOrderId])` | Subscription Cascade |
+| `SubscriptionRefundRequest` | subscriptionId, kind ('full-14-day','annual-prorata'), paymentIdsJson, amountCents, status ('requested','sent','succeeded','failed','owner-action'), providerRefundIdsJson?, resolvedAt? | `@@unique([subscriptionId, kind])`; `@@index([status])` | Subscription Cascade |
+| `MonitoringConsent` | accountId, subscriptionId?, providersJson, noticeVersion, acceptedAt | `@@index([accountId, acceptedAt])` | Account Cascade; Subscription SetNull |
+| `MonitoringSettings` | accountId, timezone ('UTC'), notificationLanguage, digestEnabled, emailAlertsEnabled, telegramAlertsEnabled, unsubscribeToken | `accountId @unique`; `unsubscribeToken @unique` | Account Cascade |
+| `MonitoredSite` | accountId, subscriptionId?, siteProfileId, domain (frozen), status ('active','paused','removed'), pausedReason? ('user','downgrade','unpaid','ended','refunded'), marketLanguage, activatedAt, pausedAt?, removedAt? | `@@unique([accountId, siteProfileId])`; `@@index([accountId, status])`; `@@index([status])` | Account Cascade; SiteProfile Cascade; Subscription SetNull |
+| `SiteActivation` | accountId, subscriptionId, monitoredSiteId, billingPeriodStart, serviceMonth, activatedAt | `@@index([subscriptionId, billingPeriodStart, serviceMonth])` (swap limit) | Account Cascade; Site Cascade; Subscription Cascade |
+| `MonitoredQuestion` | monitoredSiteId, accountId, text, normalizedHash, language, source ('generated','template','custom'), templateKey?, status ('active','disabled','paused'), isPriority, priorityRank, disabledAt? | `@@unique([monitoredSiteId, normalizedHash])` (re-adding a disabled text re-enables that row); `@@index([accountId, status])`; `@@index([monitoredSiteId, status, priorityRank])` | Site Cascade; Account Cascade |
+| `MonitoringJob` | kind, dedupKey, accountId?, monitoredSiteId?, refId?, payloadJson, status ('pending','claimed','done','failed','skipped'), statusReason?, attempts, notBefore, claimedAt?, leaseUntil?, lastError?, finishedAt? | `dedupKey @unique`; `@@index([status, notBefore, createdAt])`; `@@index([status, leaseUntil])`; `@@index([status, finishedAt])` (retention) | Account Cascade; Site Cascade |
+| `VisibilityRun` | monitoredSiteId, accountId, subscriptionId?, cadence ('weekly','monthly'), periodKey (`2026-W52` / service-month key), billingPeriodStart, scheduledFor, status ('pending','running','completed','partial','budget-stopped','deferred','failed','skipped'), statusReason?, plannedAnswers, completedAnswers, extraRequestsUsed, extraRequestsCap, costMicroUsd, modelIdsJson, startedAt?, finishedAt? | `@@unique([monitoredSiteId, cadence, periodKey])`; `@@index([accountId, billingPeriodStart, cadence])`; `@@index([status, scheduledFor])` | Site Cascade; Account Cascade |
+| `VisibilityAnswer` | runId, questionId, accountId, engine, provider, modelId, attempt (1, 2 = re-ask), webSearch, status ('ok','failed','refused','budget-skipped'), rawText?, answerHash, citationsJson?, citationCount, brandMentioned?, position?, positionKind?, competitorsJson?, competitorCount, sourceDomainsJson?, inputTokens, outputTokens, reasoningTokens, searchUnits, costMicroUsd, askedAt | `@@unique([runId, questionId, engine, attempt])`; `@@index([questionId, engine, askedAt])`; `@@index([accountId, askedAt])`; `@@index([askedAt])` (purge) | Run Cascade; Question Cascade; Account Cascade |
+| `VisibilityResult` | runId, questionId, monitoredSiteId, engine, cadence, periodKey, mentioned?, position?, confirmation ('single','confirmed','reverted','unconfirmed','no-answer'), chosenAnswerId?, modelId | `@@unique([runId, questionId, engine])`; `@@index([monitoredSiteId, engine, periodKey])`; `@@index([questionId, engine, periodKey])` | Run Cascade; Question Cascade; Site Cascade |
+| `ExtractionCache` | accountId, answerHash, extractorVersion, resultJson?, modelId, costMicroUsd | `@@unique([accountId, answerHash])`; `@@index([createdAt])` | Account Cascade |
+| `MonitoringBudget` | accountId, subscriptionId, billingPeriodStart, kind ('weekly-runs','monthly-runs','grant-scans','generation'), capMicroUsd BigInt, committedMicroUsd BigInt, boundViolationAt? | `@@unique([subscriptionId, billingPeriodStart, kind])` | Account Cascade; Subscription Cascade |
+| `ServiceBudgetDay` | day, kind ('all','snapshot'), capMicroUsd BigInt, committedMicroUsd BigInt, ownerAlertedAt? | `@@id([day, kind])` | — |
+| `MonthlyScanGrant` | accountId, subscriptionId?, monitoredSiteId, periodKey (service month), billingPeriodStart, plan, status ('granted','scan-created','completed','void'), scanId?, budgetMicroUsd BigInt, committedMicroUsd BigInt, aiRequestLimit, whiteLabel, voidReason?, voidedAt? | `@@unique([monitoredSiteId, periodKey])`; `scanId @unique` | Account Cascade; Site Cascade; Subscription SetNull; Scan SetNull |
+| `HealthRun` | monitoredSiteId, periodKey, status, pagesChecked, summaryJson, startedAt?, finishedAt? | `@@unique([monitoredSiteId, periodKey])`; `@@index([createdAt])` | Site Cascade |
+| `HealthFinding` | healthRunId, monitoredSiteId, kind, ruleId?, url, severity, fingerprint, detailJson | `@@index([monitoredSiteId, fingerprint])`; `@@index([healthRunId])` | Run Cascade; Site Cascade |
+| `Alert` | accountId, monitoredSiteId?, kind, dedupKey, severity, payloadJson (metrics + app links only), resolvedAt? | `dedupKey @unique`; `@@index([accountId, createdAt])`; `@@index([monitoredSiteId, kind, resolvedAt])` | Account Cascade; Site Cascade |
+| `TelegramLink` | accountId, status ('pending','linked','unlinked'), linkCodeHash?, codeExpiresAt?, chatId?, telegramUsername?, linkedAt?, unlinkedAt?, unlinkedReason? | `accountId @unique`; `linkCodeHash @unique`; `@@index([chatId])` | Account Cascade |
+| `TelegramNotification` | accountId, telegramLinkId, eventKey, kind, payloadJson, status, attemptCount, nextAttemptAt, leaseUntil?, sentAt?, lastError? | `eventKey @unique`; `@@index([status, nextAttemptAt])` | Account Cascade; Link Cascade |
+| `ActionItem` | monitoredSiteId, accountId, kind, sourceRef, titleKey, paramsJson, status ('open','done','dismissed'), doneAt?, baselineJson? | `@@unique([monitoredSiteId, kind, sourceRef])`; `@@index([accountId, status])` | Site Cascade; Account Cascade |
+| `ActionDraft` | actionItemId, accountId, kind ('faq','schema','llms-txt'), contentText, modelId, costMicroUsd | `@@index([actionItemId, createdAt])` | Item Cascade; Account Cascade |
+| `VisibilitySnapshot` | accountId, domain, status, questionsJson?, resultsJson?, costMicroUsd, ipHash, expiresAt | `@@index([expiresAt])`; `@@index([domain])` | Account Cascade |
+| `VisibilitySnapshotAccountClaim` | accountId (PK), claimedAt | survives the 30-day purge | Account Cascade |
+| `VisibilitySnapshotClaim` | domain (PK), snapshotId?, claimedAt | global, no account FK (like `FreeCheckClaim`); serves the cached result while it exists | — |
+
+`WebhookEvent.accountId` (existing column) is written once a subscription event resolves its account.
+
+---
+
+## 8. Packages
+
+Order: **0 → 2a → {2b ‖ 3 ‖ 4} → schema checkpoint → 5 → {6 ‖ 7 ‖ 8} → 9 → QA + PR.**
+
+| Pkg | Size | Deps | Runs with |
+|---|---|---|---|
+| 0 Gemini without search (done, `1a9d7b40`) | S | – | – |
+| 2a Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | 0 | alone |
+| 2b Creem lifecycle | L | 2a | 3, 4 |
+| 3 Queue, scheduler, budgets | M | 2a | 2b, 4 |
+| 4 Question set | M | 2a | 2b, 3 |
+| Schema checkpoint | – | 2b, 3, 4 | alone |
+| 5 Runs, metrics, sources, dashboard | L | checkpoint | alone |
+| 6 Health, alerts, digest, Telegram | M | 5 | 7, 8 |
+| 7 What to fix, drafts | M | 5 | 6, 8 |
+| 8 Grant scans, PDF, Agency | M | 5 | 6, 7 |
+| 9 Pricing, snapshot, methodology, legal DRAFT | M | 6, 7, 8 | alone |
+| QA + PR | – | 9 | alone |
+
+**Design check (every UI package: 2a, 2b, 4, 5, 6, 7, 8, 9).** An independent reviewer checks rendered PNGs at 360 / 768 / 1440: no horizontal scroll or clipped text, touch targets ≥ 44 px, AA contrast, long brand names and long Ukrainian questions intact, clear empty states (first week without data). Verdict per section SYSTEM / INTERACTION / ACCESSIBILITY / SLOP / VISUAL = PASS or FAIL with evidence; PNGs in `docs/monitoring/evidence/<pkg>/`. Existing components and tokens only.
+
+### Package 0 — Gemini without search in one-time scans (S, done)
+
+Commit `1a9d7b40`: `apps/api/src/orchestrator/geo.ts`, `geo-provider.test.ts`, `geo-module-row.ts`, `geo-module-row.test.ts`. Owner queue item 1.
+
+### Package 2a — Foundation (M/L, alone)
+
+- **New (API):** `apps/api/prisma/migrations/20261224120000_monitoring_subscription/migration.sql`; `apps/api/config/monitoring/tiers.json`, `apps/api/config/monitoring/ai-prices.json`; `packages/contracts/src/subscription.ts`, `monitoring-sites.ts`, `monitoring-questions.ts`, `monitoring-results.ts`, `monitoring-alerts.ts`, `monitoring-actions.ts`, `monitoring-reports.ts`; `packages/ai/src/spend-guard-provider.ts`, `packages/ai/src/monitoring-consent.ts`; `apps/api/src/monitoring/config.ts`, `runtime-plan.ts`, `clock.ts`, `router.ts`, `timers.ts`, `access-port.ts`, `spend-ledger.ts`, `consent.ts`, `ai-factory.ts`; `apps/api/src/monitoring/costs/pricing.ts`, `costs/request-bound.ts`; `apps/api/src/monitoring/sites/service.ts`, `sites/limits.ts`, `sites/routes.ts`; `apps/api/src/monitoring/grants/grant-access.ts`; `apps/api/src/subscriptions/access.ts`; stubs `apps/api/src/subscriptions/routes.ts`, `apps/api/src/subscriptions/sweeps.ts`, `apps/api/src/monitoring/scheduler/timers.ts`, `apps/api/src/monitoring/{questions,dashboard,alerts,telegram,actions,reports,snapshot}/routes.ts`.
+- **New (QA harness):** `apps/api/scripts/monitoring-qa-seed.ts`, `apps/api/scripts/monitoring-qa-clock.ts` (base: `--now`), `apps/api/scripts/fake-creem-server.ts`, `apps/api/scripts/send-creem-event.ts`, `apps/api/scripts/monitoring-fixture-site.ts`, `apps/api/scripts/monitoring-capture-fixtures.ts`; `apps/api/src/test-utils/fake-creem-subscriptions.ts`.
+- **Modified (API):** `apps/api/prisma/schema.prisma`, `packages/contracts/src/index.ts`, `packages/ai/src/consent.ts`, `packages/ai/src/index.ts`, `apps/api/src/billing/report-access.ts`, `apps/api/src/orchestrator/worker.ts`, `apps/api/src/orchestrator/run-attempt.ts` (wrap `deps.createAiProvider` with SpendGuard for grant scans; monitoring AI factory for grant-scan GEO), `apps/api/src/billing-http/creem-routes.ts` (`subscriptions` block + `monitoringEnabled` nav signal), `apps/api/src/data-retention.ts`, `apps/api/src/profiles/profile-deletion.ts`, `apps/api/src/profiles/routes.ts`, `apps/api/src/index.ts`, `apps/api/src/integrations/diagnostics.ts`, `apps/api/src/test-utils/truncated-tables.ts`, `.env.example`.
+- **Tests (API):** `apps/api/src/monitoring/config.test.ts` (loader paths, zod limits incl. micro-USD maxima, `fake` refused in production, defaults), `runtime-plan.test.ts`, `monitoring-disabled.integration.test.ts`; `costs/pricing.test.ts` (pinned dates), `costs/request-bound.test.ts`; `sites/sites-ownership.db.test.ts`, `sites/limits.db.test.ts` (swap limit, pause surplus, paused sites' questions not counted); `grants/grant-access.test.ts`; `apps/api/src/subscriptions/access.test.ts` (clock table incl. grace edges); `packages/ai/src/spend-guard-provider.test.ts` (release only on pre-billing errors, settle at bound on timeout/abort/5xx, bound-violation blocks), `packages/ai/src/monitoring-consent.test.ts`, `packages/ai/src/consent.test.ts` (policy argument; lists cannot cross); `apps/api/src/billing/report-access-grant.db.test.ts`; `apps/api/src/billing/billing-009-monitoring-rollback.test.ts` (raw SQL: old-release deletion of account/profile/scan/purchase with new rows present); modified `apps/api/src/guest-retention.test.ts`, `apps/api/src/data-retention.test.ts`.
+- **New (web):** `apps/web/src/monitoring/MonitoringRoutes.tsx`, `MonitoredSitesScreen.tsx`, `monitoring-api.ts`, `sites-copy.ts`, placeholders `SubscriptionScreen.tsx`, `QuestionsScreen.tsx`, `SiteDashboard.tsx`, `QuestionDetailScreen.tsx`, `NotificationSettingsScreen.tsx`, `UnsubscribeScreen.tsx`, `AlertsPanel.tsx`, `ActionsPanel.tsx`, `ReportsScreen.tsx`, `AgencyExtraSites.tsx`, stubs `alerts-api.ts`, `actions-api.ts`, `reports-api.ts` (all in `apps/web/src/monitoring/`); `apps/web/src/styles/monitoring-base.css`.
+- **Modified (web):** `apps/web/src/app-routes.ts`, `apps/web/src/App.tsx`, `apps/web/src/workspace-paths.ts`, `apps/web/src/WorkspaceChrome.tsx`, `apps/web/src/nginx-spa-routes.test.ts`, `deploy/nginx.conf`.
+- **Tests (web):** `apps/web/src/monitoring/MonitoredSitesScreen.test.tsx`, `apps/web/src/monitoring/monitoring-nav.test.tsx` (nav hidden when `monitoringEnabled` is false), `apps/web/src/monitoring-prerender-golden.test.ts` (prerendered `/` and `/pricing` byte-identical to `main` with the flag off).
+- **Acceptance:** migration additive and rollback-tested; config loader pinned; `monitoringRuntimePlan(env)` with no new env = everything off; app boots, monitoring and subscription routes 404, `/billing/prices.subscriptions = null`, no timers; access, sites, consent policy, SpendGuard and grant-access rules unit-tested with an injected clock; seed script refuses a non-local `DATABASE_URL`; design check on the sites screen.
+
+### Package 2b — Creem subscription lifecycle (L, parallel with 3 and 4)
+
+- **New:** `apps/api/src/subscriptions/creem-subscription-config.ts`, `creem-subscription-client.ts` (required `FetchLike`), `subscription-events.ts`, `subscription-sync.ts` (fetch snapshot, apply ordered by `updated_at`), `subscription-webhook.ts`, `checkout.ts`, `plan-change.ts`, `downgrade-sweep.ts`, `renewal-sweep.ts`, `access-refresh.ts`, `cancel.ts`, `refunds.ts`, `addon.ts`, `reconciliation.ts`, `account-deletion-guard.ts`, `renewal-reminder.ts`, `portal.ts`, replace stubs `routes.ts`, `sweeps.ts` (all in `apps/api/src/subscriptions/`); `apps/api/src/email/subscription-renewal-reminder-email.ts`; web `apps/web/src/monitoring/SubscriptionScreen.tsx` (replace placeholder), `DowngradeKeepDialog.tsx`, `subscription-api.ts`, `subscription-copy.ts`, `apps/web/src/styles/monitoring-subscription.css`; `e2e/monitoring-subscription.spec.ts`.
+- **Modified:** `apps/api/src/billing/creem/events.ts`, `webhook-handler.ts`, `refund-events.ts`, `test-payloads.ts`; `apps/api/src/auth/routes.ts` (deletion guard before the deletion transaction); `apps/api/src/test-utils/fake-creem-subscriptions.ts`; only if a column is missing: one additive migration `apps/api/prisma/migrations/20261224130000_monitoring_subscription_billing/migration.sql` + `apps/api/prisma/schema.prisma`.
+- **Tests:** `apps/api/src/subscriptions/subscription-lifecycle.db.test.ts`, `subscription-ordering.db.test.ts` (resend an old `past_due` after `paid` → no change), `subscription-replay.db.test.ts`, `checkout.db.test.ts`, `plan-change.db.test.ts`, `refunds.db.test.ts`, `addon.db.test.ts`, `reconciliation.db.test.ts`, `renewal-sweep.db.test.ts`, `account-deletion-guard.db.test.ts` (incl. `WebhookEvent.accountId` rows removed with the account), `renewal-reminder.db.test.ts`, `portal.test.ts`, `creem-subscription-client.test.ts`, `creem-subscription-config.test.ts`; web `apps/web/src/monitoring/SubscriptionScreen.test.tsx`.
+- **Acceptance:** section 14 rules, each with a test; portal link (card, invoices) opens a fresh Creem billing link for the account's own customer id only (test); design check on the subscription screen and dialogs; e2e subscribe → change tier → cancel → resume on the API stub.
+
+### Package 3 — Queue, scheduler, budgets (M, parallel with 2b and 4)
+
+- **New:** `apps/api/src/monitoring/queue/job-store.ts`, `queue/worker-loop.ts`, `queue/handlers.ts`, `queue/provider-limiter.ts` (RPM from `tiers.json`); `apps/api/src/monitoring/scheduler/periods.ts`, `scheduler/billing-periods.ts`, `scheduler/scheduler.ts`, replace stub `scheduler/timers.ts`; `apps/api/src/monitoring/costs/budget.ts` (DB `SpendLedger`), `costs/owner-alert.ts`; handler stubs `apps/api/src/monitoring/runs/visibility-job.ts`, `apps/api/src/monitoring/health/health-job.ts`, `apps/api/src/monitoring/alerts/digest-job.ts`, `apps/api/src/monitoring/monthly/monthly-scan-job.ts`.
+- **Modified:** `apps/api/scripts/monitoring-qa-clock.ts` (`--weeks`: tick + drain with injected clock).
+- **Tests:** `apps/api/src/monitoring/queue/job-store.db.test.ts` (lease recovery; never releases spend as 0), `queue/provider-limiter.test.ts`; `scheduler/periods.test.ts` (2026-W53 → 2027-W01, 2027-01-01, February monthly slot, fixed site ids for offsets), `scheduler/billing-periods.test.ts` (service months of an annual period, leap year), `scheduler/scheduler.db.test.ts` (week idempotency, catch-up = last missed only, slot not yet reached, ≤ ceil(days/7) weekly runs per period incl. baseline, grace defers monthly runs and grants, paused/unpaid skipped); `costs/budget.db.test.ts` (`Promise.all` concurrent reservations against Postgres never exceed a cap, per-kind sub-budgets, service cap → defer to next day same period, snapshot sub-cap stops first, bound-violation blocks and alerts once).
+- **Acceptance:** sections 10–11; no `Date.now` in these modules; monitoring jobs never block scan jobs.
+
+### Package 4 — Question set (M, parallel with 2b and 3)
+
+- **New:** `apps/api/config/monitoring/niche-templates.json`; `apps/api/src/monitoring/questions/generate.ts`, `questions/language.ts`, `questions/templates.ts`, `questions/normalize.ts`, `questions/service.ts`, replace stub `questions/routes.ts`; web `apps/web/src/monitoring/QuestionsScreen.tsx` (replace placeholder), `QuestionEditor.tsx`, `questions-api.ts`, `questions-copy.ts`, `apps/web/src/styles/monitoring-questions.css`.
+- **Modified:** `packages/contracts/src/monitoring-questions.ts` (fill stub).
+- **Tests:** `apps/api/src/monitoring/questions/generate.test.ts`, `language.test.ts`, `templates.test.ts`, `normalize.test.ts`, `service.db.test.ts` (limits; priority caps; re-adding a disabled text re-enables the old row and its history), `questions-ownership.db.test.ts`; web `apps/web/src/monitoring/QuestionsScreen.test.tsx`.
+- **Acceptance:** generation in market language (uk/en default; ru only if chosen; pl only for `.pl` domains), ≤ 2 generations per site per service month + account/IP rate limit, spend through the `SpendLedger` interface (fail-closed until 3 lands); edit = new question; templates for 6 niches; zod on inputs; design check with long Ukrainian questions at 360 px.
+
+### Schema checkpoint (after 2b ‖ 3 ‖ 4)
+
+Integrated branch: `prisma migrate diff` from migrations to schema is empty; only 2a's (and possibly 2b's) migrations exist; truncate coverage, billing-007, billing-009 and deploy guards green. Any further schema need becomes a serialized additive migration before package 5.
+
+### Package 5 — Runs, metrics, sources, dashboard (L)
+
+- **New:** `packages/ai/src/perplexity-agent-provider.ts` (+ `.test.ts`); `apps/api/config/monitoring/local-directories.json`; `apps/api/src/monitoring/runs/engines.ts`, `runs/engine-requests.ts`, replace stub `runs/visibility-job.ts`, `runs/answer-parse.ts`, `runs/extraction.ts`, `runs/settle.ts` (pure), `runs/fake-engines.ts` (scripted and seeded modes), `runs/fixtures/` (section 16); `apps/api/src/monitoring/metrics/visibility-metrics.ts`, `metrics/share-of-voice.ts`, `metrics/trend.ts`, `metrics/model-changes.ts`; `apps/api/src/monitoring/sources/sources.ts`, `sources/local-directories.ts`; `apps/api/src/monitoring/dashboard/service.ts`, replace stub `dashboard/routes.ts`; web `apps/web/src/monitoring/SiteDashboard.tsx`, `QuestionDetailScreen.tsx` (replace placeholders), `VisibilityTrendChart.tsx`, `CompetitorsPanel.tsx`, `SourcesPanel.tsx`, `LocalDirectoriesPanel.tsx`, `UsagePanel.tsx`, `dashboard-api.ts`, `dashboard-copy.ts`, `apps/web/src/styles/monitoring-dashboard.css`; `e2e/monitoring-journey.spec.ts`.
+- **Modified:** `packages/ai/src/index.ts`, `packages/contracts/src/monitoring-results.ts`, `apps/api/src/monitoring/ai-factory.ts` (register engines), `apps/api/scripts/monitoring-qa-clock.ts` (backfill 6–8 ISO weeks of runs), `apps/api/scripts/monitoring-qa-seed.ts` (questions and run data).
+- **Tests:** `apps/api/src/monitoring/runs/engine-requests.test.ts` (Gemini never `webSearch`; per-engine caps), `answer-parse.test.ts`, `extraction.test.ts` (invalid JSON → deterministic fallback), `settle.test.ts` (table test), `visibility-job.db.test.ts`; `metrics/visibility-metrics.test.ts` (rolling window across W53, monthly single point, exclusions), `metrics/trend.test.ts`, `metrics/model-changes.test.ts`; `sources/sources.test.ts`, `sources/local-directories.test.ts`; `dashboard/dashboard-ownership.db.test.ts`; web `SiteDashboard.test.tsx`, `QuestionDetailScreen.test.tsx` (citations rendered as links).
+- **Acceptance:** sections 12–13 on fake engines; every number with engine and period; empty first-week state; model-change marks; Gemini label; usage/limits panel; e2e on the API stub (payloads typed against `packages/contracts`): subscribe → add site → questions → dashboard with data → change tier → cancel; design check.
+
+### Package 6 — Health, alerts, digest, Telegram (M, parallel with 7 and 8)
+
+Build order inside the package: health → email alerts → digest → Telegram (cut order).
+
+- **New:** replace stub `apps/api/src/monitoring/health/health-job.ts`; `health/checks.ts` (probes injected: TLS, HTTP timing, robots), `health/key-pages.ts`, `health/diff.ts`; `apps/api/src/monitoring/alerts/alerts.ts`, `alerts/delivery.ts` (incl. `EmailNotification` retry sweep: claim by status + `nextAttemptAt` with lease), replace stub `alerts/digest-job.ts`, `alerts/digest-content.ts`, replace stub `alerts/routes.ts` (alerts list, settings, RFC 8058 one-click unsubscribe as POST with a urlencoded parser on that route only); `apps/api/src/monitoring/telegram/telegram-config.ts`, `telegram/telegram-client.ts`, `telegram/link.ts`, `telegram/messages.ts`, replace stub `telegram/routes.ts`; `apps/api/src/email/monitoring-alert-email.ts`, `apps/api/src/email/monitoring-digest-email.ts`; web `apps/web/src/monitoring/NotificationSettingsScreen.tsx`, `UnsubscribeScreen.tsx`, `AlertsPanel.tsx` (replace placeholders), fill `alerts-api.ts`, `alerts-copy.ts`, `apps/web/src/styles/monitoring-alerts.css`.
+- **Modified:** `apps/api/src/email/mailer.ts` (custom headers on Resend and Mock mailers), `packages/contracts/src/monitoring-alerts.ts`.
+- **Tests:** `apps/api/src/monitoring/health/checks.test.ts`, `diff.test.ts`, `health-job.db.test.ts`; `alerts/alerts.db.test.ts` (one alert per episode, reopen = new episode), `alerts/delivery.db.test.ts` (retry sweep), `alerts/digest.db.test.ts` (once per ISO week per account, across DST in the account timezone, unsubscribe honoured), `alerts/unsubscribe.test.ts` (RFC 8058 POST), `alerts/alerts-ownership.db.test.ts`; `telegram/link.db.test.ts` (≥ 128-bit code, 15-min expiry, single use, `/start` rate limit per chat, 403 from Telegram → unlinked), `telegram/telegram-client.test.ts` (token never logged); `apps/api/src/email/mailer.test.ts` (modified), `apps/api/src/email/monitoring-digest-email.test.ts`; web `NotificationSettingsScreen.test.tsx`.
+- **Acceptance:** weekly health (home + ≤ 10 key pages; robots blocking AI crawlers, certificate < 14 days, unavailable, TTFB > 50% above the 4-week median, structured data gone, fixed finding back); alerts by email and Telegram in the account language carrying metrics + app links only; digest with changes, best/worst questions, 3 actions; Telegram "not measured" in QA unless a test bot is configured; design check.
+
+### Package 7 — What to fix and drafts (M, parallel with 6 and 8)
+
+- **New:** `apps/api/src/monitoring/actions/derive.ts`, `actions/service.ts`, `actions/impact.ts`, replace stub `actions/routes.ts`; `apps/api/src/monitoring/drafts/generate.ts`, `drafts/prompts.ts`, `drafts/validate.ts`; web `apps/web/src/monitoring/ActionsPanel.tsx` (replace placeholder), `DraftDialog.tsx`, fill `actions-api.ts`, `actions-copy.ts`, `apps/web/src/styles/monitoring-actions.css`.
+- **Modified:** `packages/contracts/src/monitoring-actions.ts`.
+- **Tests:** `apps/api/src/monitoring/actions/derive.test.ts`, `impact.test.ts`, `actions-ownership.db.test.ts`; `drafts/generate.test.ts`, `drafts/validate.test.ts`; web `ActionsPanel.test.tsx`.
+- **Acceptance:** actions from health findings, latest grant-scan issues, cited directories without the client, questions without a matching page; done/dismiss; before/after visibility after ≥ 2 runs, dated; drafts ≤ 10 per site per service month through `SpendLedger`, schema validated; design check.
+
+### Package 8 — Grant scans, PDF, Agency (M, parallel with 6 and 7)
+
+Build order: grant scans → plain monthly PDF → Agency branding → extra-sites UI.
+
+- **New:** replace stub `apps/api/src/monitoring/monthly/monthly-scan-job.ts`; `monthly/grant-scan.ts`, `monthly/grant-capabilities.ts`; `apps/api/src/monitoring/reports/monthly-report.ts`, `reports/monthly-pdf.ts`, replace stub `reports/routes.ts`; web `apps/web/src/monitoring/ReportsScreen.tsx`, `AgencyExtraSites.tsx` (replace placeholders), fill `reports-api.ts`, `reports-copy.ts`, `apps/web/src/styles/monitoring-reports.css`; `e2e/monitoring-agency.spec.ts`.
+- **Modified:** `apps/api/src/orchestrator/run-attempt.ts` (grant scans: 1 search per request, grant budget), `apps/api/src/export/pdf-routes.ts` (grant white-label gate), `apps/api/src/action-plan/routes.ts` (deny on grant scans), `packages/contracts/src/monitoring-reports.ts`.
+- **Tests:** `apps/api/src/monitoring/monthly/grant-scan.db.test.ts` (one per site per service month; Basic for Monitor, Complete for Pro/Agency; never the Free path; `freeCheckUsedAt`/`FreeCheckClaim` untouched), `monthly/grant-retry.db.test.ts` (retry after budget stop → 409, no spend; retry in a later service month → 409), `monthly/grant-capabilities.test.ts`, `reports/monthly-pdf.test.ts` (aggregates + cited URLs, no raw Perplexity text; branded only for Agency), `reports/reports-ownership.db.test.ts`; `apps/api/src/export/pdf-routes.grant.test.ts`; `apps/api/src/orchestrator/run-attempt.grant-budget.test.ts` (1 search per request; budget stop → Partial with reason).
+- **Acceptance:** D-C6; live QA scenario with 10 Agency sites and a branded PDF; design check.
+
+### Package 9 — Pricing, snapshot, methodology, legal DRAFT (M, last)
+
+- **New:** `apps/api/src/monitoring/snapshot/service.ts`, `snapshot/claim.ts`, replace stub `snapshot/routes.ts`; `apps/api/src/billing-http/fx-cache.ts` (NBU/NBP, in-memory 24 h, only when `MONITORING_ENABLED`); web `apps/web/src/MonitoringPricing.tsx`, `monitoring-pricing-copy.ts`, `VisibilitySnapshotPage.tsx`, `visibility-snapshot-copy.ts`, `MonitoringLanding.tsx`, `monitoring-landing-copy.ts`, `apps/web/src/styles/monitoring-public.css`; `docs/monitoring/legal/PRIVACY-DRAFT.md`, `TERMS-DRAFT.md`, `SUBPROCESSORS-DRAFT.md`.
+- **Modified:** `apps/api/src/billing-http/creem-routes.ts` (FX in the `subscriptions` block), `apps/web/src/PricingPage.tsx`, `Pricing.tsx`, `pricing-page-copy.ts`, `AuditMethodology.tsx`, `audit-methodology-copy.ts`, `app-routes.ts`, `App.tsx`, `deploy/nginx.conf`, `apps/web/src/nginx-spa-routes.test.ts`.
+- **Tests:** `apps/api/src/monitoring/snapshot/snapshot.db.test.ts` (verified email required; one per account incl. after purge; one per domain globally with the cached result served; IP limit; daily count and USD sub-cap; not saved into monitoring), `apps/api/src/billing-http/fx-cache.test.ts`; web `MonitoringPricing.test.tsx` (one-time only when `subscriptions` is null; currency wording), `VisibilitySnapshotPage.test.tsx`, modified `PricingPage.test.tsx`; the 2a golden test stays green.
+- **Acceptance:** monitoring pricing, landing and methodology additions render only after hydration when enabled; methodology states web search with 1 search per question, no personalisation, EU, trend and share rather than an exact copy, Gemini without search; legal changes only as DRAFT documents (privacy DRAFT names a concrete aggregate retention term); design check.
+
+### QA + PR (closing step)
+
+- Owned: `docs/monitoring/QA-REPORT.md`, `docs/monitoring/evidence/`, `docs/monitoring/PR-BODY.md`.
+- Live QA on the harness (section 16): the e2e scenario and the Agency scenario (10 sites, branded PDF) with screenshots. `QA-REPORT.md` marks every "Done" item of the brief pass / fail / not measured with evidence; real-answer parsing is "not measured" until fixtures are captured.
+- PR body: summary; migration(s) and their production effect incl. rollback leftovers; environment variables; owner steps; OWNER-QUEUE; runbook line (emergency stop = `MONITORING_SCHEDULER_ENABLED=false`); "Not finished" (scan credit, admin stats, batch, Perplexity for one-time scans, any cut item); "Not verified".
+
+---
+
+## 9. Flags and environment
+
+All optional. Absent → monitoring off, app as today. Read only in `apps/api/src/monitoring/config.ts`; `monitoringRuntimePlan(env)` decides routes, timers and providers.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MONITORING_ENABLED` | `false` | Routes (404 when off), scheduler, pricing block, nav |
+| `MONITORING_SCHEDULER_ENABLED` | = `MONITORING_ENABLED` | **Emergency stop** for all paid monitoring work (runbook line in the PR) |
+| `MONITORING_PROVIDERS` | `real` | `fake` only outside production; `fake` with `NODE_ENV=production` fails boot when enabled; missing key → `UnconfiguredProvider` |
+| `MONITORING_TICK_MS` | `900000` | Scheduler tick |
+| `MONITORING_WORKER_CONCURRENCY` | `2` | Parallel monitoring jobs |
+| `MONITORING_DAILY_USD_CAP` | `30` | Service-wide daily ceiling |
+| `MONITORING_SNAPSHOT_DAILY_USD_CAP` | `5` | Snapshot sub-cap (stops before the service cap) |
+| `MONITORING_SNAPSHOT_DAILY_LIMIT` | `20` | Snapshots per UTC day |
+| `MONITORING_SNAPSHOT_ENABLED` | `false` | Free snapshot |
+| `MONITORING_OWNER_ALERT_EMAIL` | unset | Owner alerts (also the existing support Telegram channel when configured) |
+| `MONITORING_GRACE_DAYS` | `7` | Non-payment grace |
+| `MONITORING_DOWNGRADE_LEAD_HOURS` | `24` | When a pending downgrade is sent to Creem |
+| `MONITORING_OPENAI_MODEL` / `_PERPLEXITY_MODEL` / `_GEMINI_MODEL` / `_ANTHROPIC_MODEL` | `gpt-6-luna` / `perplexity/sonar` / `gemini-3.8-flash` / `claude-sonnet-5` | Engines |
+| `MONITORING_EXTRACTION_MODEL` / `MONITORING_DRAFT_MODEL` | `gpt-6-luna` | Cheap models |
+| `MONITORING_SCAN_AI_REQUEST_LIMIT` | `100` | Grant-scan request ceiling (USD budget binds first) |
+| `MONITORING_CREEM_PRODUCT_{MONITOR,PRO,AGENCY}_{MONTHLY,YEARLY}`, `MONITORING_CREEM_PRODUCT_EXTRA_SITE_{MONTHLY,YEARLY}` | unset | Creem product ids; missing → that offer is hidden |
+| `MONITORING_TELEGRAM_BOT_TOKEN`, `_BOT_USERNAME`, `_WEBHOOK_SECRET` | unset | Alert bot (all three or none) |
+| `MONITORING_QA_ORIGIN_MAP` | unset | Dev only: maps monitored domains to the local fixture site via `deps.crawl.originOverride`; refused in production |
+
+RPM limits, tier limits, budgets and prices are in `apps/api/config/monitoring/*.json`, not env. Cut-line flags are added only if a cut actually happens. Master flag off while live subscriptions exist → boot warning in diagnostics + owner alert (2b sweep). In production every monitoring call, grant scans included, spends real money.
+
+---
+
+## 10. Cost controls
+
+Numbers from `COSTS.md`; config values marked there go into `tiers.json`.
+
+1. **Monitoring caps per answer.** Prompt ≤ 1,500 tokens. ChatGPT (`gpt-6-luna`): `max_tool_calls: 1`, `reasoning.effort: 'low'`, `max_output_tokens: 2000`. Perplexity (Agent API): Fast Search, `max_tokens` 4,000 per invocation, output ≤ 1,000; 2 invocations / 3 model steps reserved. Gemini: no tools, minimal thinking, `maxOutputTokens` 1,000 as the billed-output bound. Claude: `max_uses: 1`, thinking disabled, output ≤ 1,000. Grant scans: 1 search per request (test).
+2. **Per-run request cap.** Weekly run: planned = site's weekly questions × 3; extra pool = ceil(25% × planned) for re-asks and retries. Monthly run: planned = site's rotation questions × 3 + Claude questions; retry pool 10%.
+3. **Per-billing-period account budgets** (`MonitoringBudget`, keyed to `subscriptionId + currentPeriodStart`), sub-budgets per kind: weekly runs = ceil(days/7) × weekly-run bound; monthly runs = service months × monthly-run bound (incl. 10% retry); grant scans = service months × sites × scan budget; generation/drafts = service months × sites × $0.07. Upgrade mid-period: caps become the new tier's caps for the same period (committed spend kept). Weekly runs per period ≤ ceil(days/7) incl. the baseline.
+4. **Service daily cap** (`ServiceBudgetDay` kind `all`) and **snapshot sub-cap** (kind `snapshot`, stops first). Service cap hit → job deferred (`notBefore` = next UTC day, same period, status `deferred`).
+5. **Release/settle rules (D-C4).** Release only on errors proven pre-billing (4xx validation, 429, provider-errored search). Timeouts, aborts, 5xx settle at the reserved bound. Lease recovery never releases as 0. Actual > bound → settle, block the budget, `bound-violation` log + owner alert.
+6. **Per-provider limiter** (token bucket per process, RPM from `tiers.json`) + `429` backoff honouring `retry-after`.
+7. **Actual cost stored** on every answer, extraction, draft, snapshot and grant (`committedMicroUsd`).
+8. **On a ceiling:** run status `budget-stopped`, items `budget-skipped` (excluded from metrics, never "not mentioned"), customer notice with counts ("N of M questions were asked"), owner alert once per account per period (service: once per day).
+
+---
+
+## 11. Scheduler
+
+- Weekly periods = ISO weeks in UTC (`2026-W52`); service months = monthly slices of the billing period from `currentPeriodStart`. Display in `MonitoringSettings.timezone`. All functions take `now`.
+- Deterministic offset: `h = sha256(monitoredSiteId)`; weekly slot = week start + (h mod 7) days + (h >> 8 mod 24) hours; monthly slot = service-month start + (h mod min(28, slice length)) days.
+- Tick (single-flight, `.unref()`, cleared on close): per active site with access, per scheduled kind, compute the **latest period whose slot ≤ now**; insert run + `MonitoringJob` with `INSERT … ON CONFLICT DO NOTHING`. Older missed periods are never created (gap shown in the UI). A new site gets a baseline on the next tick (counted toward ceil(days/7)).
+- Grace (past due) defers monthly runs and grant scans; weekly runs continue until grace ends.
+- Worker: CAS claim of the oldest due `pending` job (pattern `orchestrator/claim.ts:23-53`), lease 5 min, heartbeat lease/3, recovery every 30 s, ≤ 3 attempts.
+- Before denying access near `currentPeriodEnd` the scheduler calls `AccessRefresher` (2b: on-demand Creem fetch).
+
+---
+
+## 12. Engines and answer processing
+
+- Request per (question, engine): monitoring instructions (search before answering, cite pages, ≤ 200 words, no personalisation), question language, caps from section 10, `AiConsent { scanId: 'mon:<runId>' }`.
+- Deterministic parse: brand mentioned (name variants + domain, Unicode-folded word boundary via `competitor-matcher.ts`), position via `geoAnswerPosition` (`geo-position.ts:139`), tracked competitors via `shareOfVoiceMentions` (`competitor-matcher.ts:167`), citations → registrable domains.
+- Extraction: cheap model, strict JSON schema, cache by answer hash; invalid JSON → deterministic fallback (tracked competitors only, flagged).
+- Local directories: `local-directories.json` + domains cited in ≥ 2 niche answers in 4 weeks that are not competitor sites. Presence = a cited URL on the directory naming the brand/domain, or the client's site linking to a profile there; otherwise "not found in answers or on your site" → "where to appear" checklist.
+
+---
+
+## 13. Metrics
+
+- **Settle** (pure function, table-tested): if this week's first answer's `mentioned` differs from last week's settled value → one re-ask from the pool; settled = majority of {last settled, first, re-ask} → `confirmed` / `reverted`; no previous value → `single`; pool exhausted → `unconfirmed` (first answer counted, flagged). Position from an answer agreeing with the settled value.
+- **Visibility share (rolling 4 ISO weeks)** per engine = settled mentions / settled results with an answer; headline = ChatGPT + Perplexity pooled; shown with n and the week range.
+- **Share of voice** = brand mentions / (brand + every tracked and extracted competitor mention) over the same answers; "recommended instead" = top competitors by answers naming them.
+- **Position** = median list rank where mentioned + top-3 share.
+- **Trend** = weekly series of the rolling share; "up/down" only when |Δ| vs 4 weeks earlier ≥ 10 pp and both windows have ≥ 20 answers; else "stable" / "not enough data yet".
+- **Monthly** (rotation, Claude): one observation per service month, no re-ask, labelled, not in the headline.
+- **Model changes**: marker when an engine's `modelId` changes; spanning windows labelled.
+- **Exclusions**: `failed`, `refused`, `budget-skipped` excluded from denominators and counted.
+
+---
+
+## 14. Billing lifecycle rules (2b)
+
+- **Trigger + snapshot (D-C3).** Webhook → verify signature → dedup by event id → fetch the subscription from Creem (≤ 8 s timeout; failure → 5xx so Creem retries) → apply only if `object.updated_at` > `snapshotUpdatedAt` → record payments from `subscription.paid` / the transactions list by transaction id → write `WebhookEvent.accountId`.
+- **Checkout.** Refused while the account has a live subscription or an open checkout. Shows renewal terms (period, price, auto-renewal, cancellation) and records `renewalTermsVersion` + `expressStartConsentAt` (EU consent to start the service immediately). A second completed base subscription for the same account → cancel immediately, full refund, owner alert.
+- **Activation** on `paid`; `active` only syncs. **Grace**: `past_due`/`unpaid` → `pastDueSince`; access 7 days, then sites paused `unpaid` (data kept); `paid` resumes.
+- **Lost renewal.** Before access is denied within ±24 h of `currentPeriodEnd`, fetch on demand; an hourly sweep refreshes subscriptions within ±24 h of period end.
+- **Cancel** (`mode: scheduled`) keeps access to period end; resume until then; cancel clears `pendingTier`.
+- **Upgrade** immediate (`proration-charge-immediately`), clears a pending downgrade. **Downgrade** stored with the keep-choice; the sweep sends `proration-none` 24 h before period end, skipping `scheduled_cancel`, `past_due`, `canceled`; plan changes locked between `pendingChangeSentAt` and period end; surplus paused at period end.
+- **Add-on (Agency extra sites).** Separate subscription, units = extra sites; its access never exceeds the base; base cancel/downgrade/refund cancels it; unit decreases at period end with `proration-none`; add-on paid before base → held until the base is active; reconciliation flags orphan add-ons.
+- **Refunds.** Monthly 14-day: every transaction of the current period incl. upgrade proration, first subscription only (by Creem customer id and email hash), immediate cancel. Annual pro-rata → owner task. Unmatched `refund.created` on a subscription payment → cancel + owner alert. A refund or immediate cancel may shorten `currentPeriodEnd`. Full refund or dispute voids the period's grants and denies grant-report reads.
+- **Account deletion (D-C1 Q7).** Cancel `mode: immediate` at Creem outside the DB transaction; on failure abort deletion with a retry message; the customer is told remaining paid time is forfeited.
+- **Renewal reminder** email 15–45 days before an annual renewal.
+- **Portal** link created on click for the account's own customer id.
+- **Reconciliation** daily from the Creem API alone (subscriptions search + transactions); repairs missed events; flags orphan add-ons.
+- **Master flag off with live subscriptions** → boot warning + owner alert.
+
+---
+
+## 15. Security, privacy, retention
+
+- Per-area auth (no global `requireAuth` in `router.ts`); account scoping; 404 for foreign ids; zod everywhere; rate limits (account + IP) on generation, snapshot, link codes, refund requests, Telegram `/start` per chat.
+- Telegram: secret header (timing-safe), private chats only, link code ≥ 128-bit random (hashed at rest), token redacted.
+- Notifications (email, Telegram, digest) carry metrics and links into the app only; PDFs show aggregates and cited URLs, no raw Perplexity text.
+- Retention (2a, `data-retention.ts`): `VisibilityAnswer.rawText`, `citationsJson`, `competitorsJson`, `sourceDomainsJson` and `ExtractionCache.resultJson` nulled after 12 months (counts kept); `VisibilityResult` and aggregates kept for the subscription's life + 12 months (concrete term in the privacy DRAFT); `MonitoringJob` done/failed 30 days; `HealthRun`/`HealthFinding` 12 months; sent `TelegramNotification` and monitoring `EmailNotification` 90 days; `ActionDraft` 12 months; snapshots 30 days (claims kept); grant scans 365 days; everything deleted with the account.
+- Privacy DRAFT: legitimate interest for names in answers, sub-processors OpenAI, Anthropic, Google, Perplexity, Telegram, retention terms.
+
+---
+
+## 16. QA harness and fixtures
+
+- `apps/api/scripts/monitoring-qa-seed.ts` — refuses a non-local `DATABASE_URL`; accounts: Monitor, Pro, Agency (10 sites + `ReportBranding`), empty-state; long brand names and long Ukrainian questions; subscriptions created through the signed-webhook path (`send-creem-event.ts` + `fake-creem-server.ts` via `CREEM_API_BASE_URL`).
+- `apps/api/scripts/monitoring-qa-clock.ts` — `--now`, `--weeks`: tick + drain with an injected clock to backfill 6–8 ISO weeks.
+- Fake engines for every monitoring call incl. grant-scan GEO (`MONITORING_PROVIDERS=fake`, refused in production); `MONITORING_QA_ORIGIN_MAP` + `monitoring-fixture-site.ts` for health and grant-scan crawls; mock email via `FLUXRADAR_ENABLE_MOCK_EMAIL`; Telegram via a fake or "not measured".
+- `apps/api/scripts/monitoring-capture-fixtures.ts` — the owner runs it once with keys; until then fixtures are labelled "synthetic, shape from docs".
+- Fixture content: uk and en answers per engine; Cyrillic case/apostrophe folding; brand as a false-positive substring of another word; numbered lists, bullet lists and tables; refusals and "I don't know"; Gemini answers without citations; extraction returning invalid JSON (→ deterministic fallback); duplicated citations; competitor named only by domain.
+
+---
+
+## 17. Test matrix
+
+| Required test | Pkg | File(s) |
+|---|---|---|
+| Lifecycle: create, renew, non-payment + grace, cancel at period end, upgrade, downgrade with pausing surplus, refund | 2b | `apps/api/src/subscriptions/subscription-lifecycle.db.test.ts`, `plan-change.db.test.ts`, `refunds.db.test.ts` |
+| Out-of-order events (old `past_due` after `paid`), replay (same id, new id) | 2b | `subscription-ordering.db.test.ts`, `subscription-replay.db.test.ts` |
+| One live subscription; duplicate auto-cancel + refund | 2b | `checkout.db.test.ts` |
+| Add-on coupling (paid before base; base canceled while add-on live) | 2b | `addon.db.test.ts` |
+| Reconciliation with Creem; lost renewal | 2b | `reconciliation.db.test.ts`, `renewal-sweep.db.test.ts` |
+| Account deletion with a live subscription | 2b | `account-deletion-guard.db.test.ts` |
+| Portal link | 2b | `portal.test.ts` |
+| Grant access (R1) and retry after budget stop → 409 | 2a, 8 | `apps/api/src/billing/report-access-grant.db.test.ts`, `apps/api/src/monitoring/monthly/grant-retry.db.test.ts` |
+| Scheduler: week idempotency, catch-up, day offset, W53, February, ceil(days/7) | 3 | `scheduler/periods.test.ts`, `scheduler/billing-periods.test.ts`, `scheduler/scheduler.db.test.ts` |
+| Cost ceilings incl. concurrency, release rules, bound violation, defer, snapshot sub-cap | 2a, 3 | `packages/ai/src/spend-guard-provider.test.ts`, `costs/budget.db.test.ts`, `costs/pricing.test.ts` |
+| Grant scan 1 search + USD budget | 8 | `apps/api/src/orchestrator/run-attempt.grant-budget.test.ts` |
+| Parsing of positions, competitors, sources on fixtures | 5 | `runs/answer-parse.test.ts`, `runs/extraction.test.ts`, `sources/*.test.ts` |
+| Gemini never searches in monitoring | 5 | `runs/engine-requests.test.ts` |
+| Metrics: rolling 4 weeks, re-ask on flip | 5 | `metrics/visibility-metrics.test.ts`, `runs/settle.test.ts`, `runs/visibility-job.db.test.ts` |
+| Alerts without duplicates; digest once per week | 6 | `alerts/alerts.db.test.ts`, `alerts/digest.db.test.ts` |
+| Access rights to other accounts' sites | 2a, 4, 5, 6, 7, 8 | `sites/sites-ownership.db.test.ts`, `questions/questions-ownership.db.test.ts`, `dashboard/dashboard-ownership.db.test.ts`, `alerts/alerts-ownership.db.test.ts`, `actions/actions-ownership.db.test.ts`, `reports/reports-ownership.db.test.ts` |
+| Telegram linking | 6 | `telegram/link.db.test.ts`, `telegram/telegram-client.test.ts` |
+| Question re-enable on re-add | 4 | `questions/service.db.test.ts` |
+| Screen e2e on API stub | 2b, 5, 8 | `e2e/monitoring-subscription.spec.ts`, `e2e/monitoring-journey.spec.ts`, `e2e/monitoring-agency.spec.ts` |
+| Flag off, no new env → boots, routes 404, no timers; nav hidden; prerender unchanged | 2a | `monitoring/runtime-plan.test.ts`, `monitoring/monitoring-disabled.integration.test.ts`, `apps/web/src/monitoring/monitoring-nav.test.tsx`, `apps/web/src/monitoring-prerender-golden.test.ts` |
+| `fake` refused in production | 2a | `monitoring/config.test.ts` |
+| Rollback safety of new rows | 2a | `apps/api/src/billing/billing-009-monitoring-rollback.test.ts` |
+| Snapshot anti-abuse | 9 | `snapshot/snapshot.db.test.ts` |
+| Repo guards | all | nginx parity, ru/i18n parity, truncate coverage, billing-007, deploy-019, `.env.example` readers |
+| End-to-end with backend and fake providers | QA | `docs/monitoring/QA-REPORT.md` |
+
+(Paths without a prefix are under `apps/api/src/monitoring/` or `apps/api/src/subscriptions/` as listed in section 8.)
+
+---
+
+## 18. Cut line and deferred
+
+Cut bottom-up; a flag is added only for what is actually cut, and the cut goes to the PR "Not finished": (1) drafts; (2) niche templates; (3) Telegram; (4) Agency-branded PDF. Core (2a, 2b, 3, 4, 5 and email alerts) is never cut.
+
+Not built in this delivery: one-time-scan credit (D-C11, owner queue), admin subscription stats, Batch APIs, Perplexity Agent API for one-time scans, monthly↔annual switching, sentiment, daily checks, Polish interface, Slack, public API, team workspaces, collecting answers from consumer interfaces (never).
+
+**Next step after launch: Google AI Overviews / AI Mode** — no official API; the product says plainly they are not measured.
+
+---
+
+## 19. Owner queue
+
+All owner items live in `docs/monitoring/OWNER-QUEUE.md` (item 1: the Gemini fix; items 2+ from this plan).
+
+## 20. Residual interpretations
+
+Nothing is open for the council. Two interpretations are recorded and can be changed in config: the site-swap limit for annual periods counts per service month (a per-year limit would block agencies); Gemini's `maxOutputTokens` is assumed to bound thinking tokens too — if real usage shows otherwise, the bound-violation alert fires and the caps in `tiers.json` are adjusted.

@@ -7,3 +7,67 @@ Items that need the owner; each has a recommendation; work continues with the de
 One-time scans that opted in to Gemini asked its discovery questions with Google Search grounding. The Gemini API Additional Terms forbid caching, analysing or learning from Grounded Results and showing them to anyone but the requester (FACTS.md, section B; Vertex AI has the same clause). Commit `1a9d7b40` on this branch turns search off for Gemini only and makes the report method text say so. It is self-contained: `git cherry-pick 1a9d7b40` onto `main` releases it before the subscription.
 
 Follow-up copy (DRAFT, package 9): the privacy policy (`apps/web/src/legal/PrivacyPolicy.tsx` ~755, ~833), the consent notice (`apps/web/src/i18n.ts` ~912), `faq-copy.ts` ~208 and `checks-copy.*.ts` ~158 say discovery questions run with each provider's web search. True for the default Claude + ChatGPT scan, not for the opt-in Gemini.
+
+## 2. Merging to `main` is a production deploy and migration (recommended: merge once CI is green and the PR is reviewed)
+
+The PR adds one additive migration (`20261224120000_monitoring_subscription`, new tables only; possibly one more additive billing migration). With no new environment variables the release behaves as today: monitoring routes 404, no timers, pricing unchanged. Rollback leftovers are listed in the migration header (the old release treats monthly grant scans as free scans and purges Basic ones after 30 days). Apply the migration checklist before merging.
+
+## 3. Creem products, webhook and store settings after the deploy (recommended: after merge, test mode first)
+
+Create 8 subscription products (Monitor/Pro/Agency and the Agency extra site, each monthly at $29/$79/$249/$15 and yearly at $290/$790/$2,490/$150), then put their ids into `MONITORING_CREEM_PRODUCT_*`. Create them only after the deploy so no subscription event reaches a release that cannot store it. Keep bundle self-service off in the customer portal and the default cancellation at end of period.
+
+## 4. Creem test-mode checks before going live (recommended: yes, 30 minutes)
+
+In test mode confirm: a scheduled cancel can be resumed; an upgrade with `proration-charge-immediately` charges and emits `subscription.paid`; a downgrade with `proration-none` creates no refund; a full refund of a subscription payment emits `refund.created`; `GET /v1/subscriptions` returns `updated_at` and `current_period_end_date`. Each result goes into `FACTS.md`. A different result blocks enabling `MONITORING_ENABLED` until the code is adjusted.
+
+## 5. Accept the monthly-scan USD budget instead of "costed at its AI-request limit" (recommended: accept)
+
+The brief costs each monthly full scan at its AI-request limit. Counted literally (100 requests at the costliest bound, $9.40) that alone is above Monitor's whole 30% allowance ($7.25). The plan enforces a USD budget per scan ($1.20 Basic, $1.30 Complete) with 1 search per request. A scan reaching the budget is marked Partial with the reason. See `COSTS.md` section 3.
+
+## 6. Scan credit for buyers of a one-time scan (recommended: build later, after the checks below)
+
+Not built in this delivery. Design: a one-time scan bought in the last 30 days gives a single-use Creem discount code (`once`) equal to its price, for the first month of a subscription. Before building, check in test mode: (a) whether a `once` discount applies to the first subscription invoice only; (b) whether a discount can be limited to one product and one redemption. Abuse rules: a refund of the one-time scan after redemption voids the credit and is deducted from any subscription refund; one credit per account and per Creem customer; the code expires after 30 days.
+
+## 7. Annual pro-rata refunds (recommended: handle manually)
+
+The Creem refund API is full-only. Monthly 14-day refunds are automated. A pro-rata refund of an annual plan creates an `owner-action` refund request and an owner alert; the owner refunds it by hand in Creem.
+
+## 8. Provider access and limits (recommended: yes, before enabling)
+
+Monitoring uses: Perplexity Agent API (`perplexity/sonar` + `web_search`, Fast Search); OpenAI `gpt-6-luna` as the ChatGPT engine and for extraction and drafts; Gemini `gemini-3.8-flash` (doubles in price on 2027-01-01, already counted); Claude `claude-sonnet-5` for the monthly Claude questions. Check that the existing keys can use these models and that rate limits cover Agency peaks; raise paid limits only if needed (new spend).
+
+## 9. Capture real answer fixtures once (recommended: yes, about $1)
+
+Run `apps/api/scripts/monitoring-capture-fixtures.ts` once with real keys. It asks about 10 questions per engine and stores the answers as test fixtures. Until then parser tests run on synthetic fixtures and the QA report marks real-answer parsing as "not measured".
+
+## 10. Enabling sequence (recommended: as listed)
+
+1) Deploy with nothing set. 2) Creem products and webhook (item 3), checks (item 4). 3) Set `MONITORING_ENABLED=true`, `MONITORING_DAILY_USD_CAP=10` for the first week, `MONITORING_OWNER_ALERT_EMAIL`. `MONITORING_PROVIDERS` defaults to `real`; `fake` cannot be set in production. 4) Buy one Monitor subscription yourself and watch the first weekly run and monthly scan. 5) Then raise the daily cap. Every monitoring call in production, monthly scans included, spends real money.
+
+## 11. Daily service cap (recommended: $10 the first week, then Σ live accounts' monthly worst case / 28 × 1.5)
+
+`MONITORING_DAILY_USD_CAP` stops all monitoring spend for the UTC day; jobs move to the next day. Review it weekly in the first month. The free snapshot has its own `MONITORING_SNAPSHOT_DAILY_USD_CAP` ($5).
+
+## 12. Emergency stop (recommended: keep this line in the runbook)
+
+`MONITORING_SCHEDULER_ENABLED=false` and a restart stops all paid monitoring work while subscriptions, webhooks and the cabinet keep working. Turning `MONITORING_ENABLED` off with live subscriptions is not a stop: it hides paid features and raises a warning and an owner alert.
+
+## 13. Telegram alert bot (recommended: register when email alerts are live)
+
+Register a separate bot with BotFather (not the support bot), set `MONITORING_TELEGRAM_BOT_TOKEN`, `MONITORING_TELEGRAM_BOT_USERNAME`, `MONITORING_TELEGRAM_WEBHOOK_SECRET` and the webhook URL. Without them Telegram is hidden and alerts go by email.
+
+## 14. Legal DRAFTs (recommended: review before enabling)
+
+`docs/monitoring/legal/PRIVACY-DRAFT.md`, `TERMS-DRAFT.md`, `SUBPROCESSORS-DRAFT.md`: legitimate interest for names appearing in AI answers, sub-processors (OpenAI, Anthropic, Google, Perplexity, Telegram), retention (raw answers 12 months, aggregates for the subscription's life + 12 months), subscription renewal and cancellation terms, EU consent to start the service immediately. Publishing them is the owner's step.
+
+## 15. Checkout wording: renewal terms, EU consent, currency, renewal reminder (recommended: approve the texts in the PR)
+
+Checkout shows the period, price, automatic renewal and how to cancel, and records the customer's consent to start the service at once (EU withdrawal right). Pricing says prices are in USD and the bank or payment page may show local currency, with an indicative ₴/zł amount at the NBU/NBP rate. Annual subscribers get a reminder email 15–45 days before renewal.
+
+## 16. Perplexity for one-time scans (recommended: separate follow-up)
+
+The current Perplexity adapter for one-time scans targets the retired Sonar Chat Completions surface; its billing is unpublished. Monitoring uses the new Agent API adapter. Moving one-time scans onto it is a separate change after this delivery.
+
+## 17. Google AI Overviews / AI Mode (recommended: later, not in this delivery)
+
+There is no official API. The product says plainly that they are not measured. Revisit after launch.
