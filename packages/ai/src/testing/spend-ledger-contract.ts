@@ -82,6 +82,18 @@ export function runSpendLedgerContract(name: string, harness: SpendLedgerHarness
 
     it.each([
       ['a negative amount', -1],
+      ['a fraction', 0.5],
+      ['NaN', Number.NaN],
+      ['an infinite amount', Number.POSITIVE_INFINITY],
+      ['an unsafe integer', Number.MAX_SAFE_INTEGER + 1],
+    ])('refuses to reserve %s and commits nothing', async (_label, amount) => {
+      const ledger = await harness.create(10_000);
+      await expect(ledger.reserve(request(amount))).rejects.toBeDefined();
+      expect(await harness.committed(ledger)).toBe(0);
+    });
+
+    it.each([
+      ['a negative amount', -1],
       ['a fraction', 1.5],
       ['NaN', Number.NaN],
       ['an infinite amount', Number.POSITIVE_INFINITY],

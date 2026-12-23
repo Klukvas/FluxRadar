@@ -87,12 +87,14 @@ afterEach(() => {
 describe('the monitored sites screen', () => {
   it('lists the monitored sites with the plan limits', async () => {
     stubApi(() => envelope(response()));
-    render(<MonitoredSitesScreen language="en" profiles={[shop, blog]} />);
+    render(
+      <MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[shop, blog]} />,
+    );
     expect(await screen.findByText('shop.example')).toBeTruthy();
     expect(screen.getByText(/Pro plan: 1 of 3 sites in use/)).toBeTruthy();
     expect(screen.getByText('Monitored')).toBeTruthy();
     // Only the site that is not yet monitored is offered for adding.
-    const select = screen.getByRole('combobox', { name: 'Site' });
+    const select = screen.getByRole('combobox', { name: /^Site/ });
     expect(within(select).queryByText(/Shop/)).toBeNull();
     expect(within(select).getByText(/Blog/)).toBeTruthy();
   });
@@ -107,7 +109,7 @@ describe('the monitored sites screen', () => {
         }),
       ),
     );
-    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[shop]} />);
     expect(await screen.findByText(sitesCopy.en.noAccess['no-subscription'])).toBeTruthy();
     expect(screen.queryByRole('button', { name: sitesCopy.en.activate })).toBeNull();
   });
@@ -120,7 +122,7 @@ describe('the monitored sites screen', () => {
         }),
       ),
     );
-    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[shop]} />);
     expect(await screen.findByText(/did not go through/)).toBeTruthy();
   });
 
@@ -135,7 +137,7 @@ describe('the monitored sites screen', () => {
       }
       return envelope(listed);
     });
-    render(<MonitoredSitesScreen language="en" profiles={[blog]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[blog]} />);
     fireEvent.change(await screen.findByRole('combobox', { name: /Language of the questions/ }), {
       target: { value: 'uk' },
     });
@@ -148,10 +150,14 @@ describe('the monitored sites screen', () => {
 
   it('offers Polish only for a .pl address', async () => {
     stubApi(() => envelope(response({ sites: [] })));
-    const { rerender } = render(<MonitoredSitesScreen language="en" profiles={[blog]} />);
+    const { rerender } = render(
+      <MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[blog]} />,
+    );
     const language = await screen.findByRole('combobox', { name: /Language of the questions/ });
     expect(within(language).queryByText('Polish')).toBeNull();
-    rerender(<MonitoredSitesScreen language="en" profiles={[polish]} />);
+    rerender(
+      <MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[polish]} />,
+    );
     await waitFor(() =>
       expect(
         within(screen.getByRole('combobox', { name: /Language of the questions/ })).getByText(
@@ -167,7 +173,7 @@ describe('the monitored sites screen', () => {
         ? refusal(409, 'SITE_SWAP_LIMIT_REACHED')
         : envelope(response({ sites: [] })),
     );
-    render(<MonitoredSitesScreen language="en" profiles={[blog]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[blog]} />);
     fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.activate }));
     expect(await screen.findByText(sitesCopy.en.errors.SITE_SWAP_LIMIT_REACHED!)).toBeTruthy();
     expect(screen.queryByText('server text')).toBeNull();
@@ -175,7 +181,7 @@ describe('the monitored sites screen', () => {
 
   it('pauses a site, and asks before stopping one', async () => {
     const calls = stubApi(() => envelope(response()));
-    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[shop]} />);
     fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.pause }));
     await waitFor(() =>
       expect(calls.some((call) => call.path === '/monitoring/sites/ms-1/pause')).toBe(true),
@@ -197,7 +203,7 @@ describe('the monitored sites screen', () => {
     const calls = stubApi(() =>
       envelope(response({ sites: [monitored({ status: 'paused', pausedReason: 'user' })] })),
     );
-    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[shop]} />);
     fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.resume }));
     await waitFor(() =>
       expect(
@@ -211,7 +217,7 @@ describe('the monitored sites screen', () => {
 
   it('does not offer Resume on a site that is already monitored', async () => {
     stubApi(() => envelope(response()));
-    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[shop]} />);
     await screen.findByRole('button', { name: sitesCopy.en.pause });
     expect(screen.queryByRole('button', { name: sitesCopy.en.resume })).toBeNull();
   });
@@ -225,7 +231,9 @@ describe('the monitored sites screen', () => {
         }),
       ),
     );
-    render(<MonitoredSitesScreen language="en" profiles={[shop, blog]} />);
+    render(
+      <MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[shop, blog]} />,
+    );
     const resume = await screen.findByRole('button', { name: sitesCopy.en.resume });
     expect((resume as HTMLButtonElement).disabled).toBe(true);
     expect(
@@ -237,17 +245,18 @@ describe('the monitored sites screen', () => {
   it.each([
     ['uk', 'uk'],
     ['en', 'en'],
-    ['ru', 'ru'],
+    ['ru', 'en'],
     [null, 'en'],
     ['de', 'en'],
   ] as const)(
-    'starts the question language from the site language (%s -> %s)',
+    'starts the question language from the site language (%s -> %s); Russian is never a default',
     async (profileLanguage, expected) => {
       const calls = stubApi((call) =>
         call.method === 'POST' ? envelope(monitored()) : envelope(response({ sites: [] })),
       );
       render(
         <MonitoredSitesScreen
+          onOpenSubscription={() => {}}
           language="en"
           profiles={[{ ...blog, language: profileLanguage } as SiteProfile]}
         />,
@@ -265,7 +274,9 @@ describe('the monitored sites screen', () => {
     const calls = stubApi((call) =>
       call.method === 'POST' ? envelope(monitored()) : envelope(response({ sites: [] })),
     );
-    render(<MonitoredSitesScreen language="en" profiles={[polish]} />);
+    render(
+      <MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[polish]} />,
+    );
     fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.activate }));
     await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
     expect(
@@ -274,11 +285,100 @@ describe('the monitored sites screen', () => {
     ).toBe('en');
   });
 
+  it('lets the customer choose Russian explicitly', async () => {
+    const calls = stubApi((call) =>
+      call.method === 'POST' ? envelope(monitored()) : envelope(response({ sites: [] })),
+    );
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[blog]} />);
+    fireEvent.change(await screen.findByRole('combobox', { name: /Language of the questions/ }), {
+      target: { value: 'ru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: sitesCopy.en.activate }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      siteProfileId: blog.id,
+      marketLanguage: 'ru',
+    });
+  });
+
+  it('offers a way forward when there is no subscription', async () => {
+    stubApi(() =>
+      envelope(
+        response({
+          access: { state: 'none', reason: 'no-subscription', accessEndsAt: null },
+          limits: null,
+          sites: [],
+        }),
+      ),
+    );
+    const onOpenSubscription = vi.fn();
+    render(
+      <MonitoredSitesScreen
+        onOpenSubscription={onOpenSubscription}
+        language="uk"
+        profiles={[shop]}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.uk.openSubscription }));
+    expect(onOpenSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['en', 'uk', 'ru'] as const)(
+    'says "too many changes" in %s on a 429',
+    async (language) => {
+      stubApi((call) =>
+        call.method === 'POST'
+          ? refusal(429, 'RATE_LIMITED')
+          : envelope(response({ sites: [monitored()] })),
+      );
+      render(
+        <MonitoredSitesScreen
+          onOpenSubscription={() => {}}
+          language={language}
+          profiles={[shop]}
+        />,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: sitesCopy[language].pause }));
+      expect(await screen.findByText(sitesCopy[language].tooManyChanges)).toBeTruthy();
+      expect(screen.queryByText(sitesCopy[language].genericError)).toBeNull();
+    },
+  );
+
+  it('keeps the option short and shows the whole domain under the Site field', async () => {
+    const long = {
+      id: 'p-long',
+      name: 'Long brand',
+      domain: 'https://a-very-long-subdomain.of-a-long-company-name.example.com',
+    } as SiteProfile;
+    stubApi(() => envelope(response({ sites: [] })));
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[long]} />);
+    const select = await screen.findByRole('combobox', { name: /^Site/ });
+    expect(within(select).getByRole('option').textContent).toBe('Long brand');
+    expect(
+      screen.getByText('a-very-long-subdomain.of-a-long-company-name.example.com'),
+    ).toBeTruthy();
+  });
+
+  it('tells apart two sites that share a name by their domain', async () => {
+    const one = { id: 'p-1', name: 'Shop', domain: 'https://one.example' } as SiteProfile;
+    const two = { id: 'p-2', name: 'Shop', domain: 'https://two.example' } as SiteProfile;
+    stubApi(() => envelope(response({ sites: [] })));
+    render(
+      <MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[one, two]} />,
+    );
+    const select = await screen.findByRole('combobox', { name: /^Site/ });
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Shop (one.example)', 'Shop (two.example)']);
+  });
+
   it('shows why a paused site is paused, in Ukrainian', async () => {
     stubApi(() =>
       envelope(response({ sites: [monitored({ status: 'paused', pausedReason: 'downgrade' })] })),
     );
-    render(<MonitoredSitesScreen language="uk" profiles={[shop]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="uk" profiles={[shop]} />);
     expect(await screen.findByText(/Призупинено після зміни тарифу/)).toBeTruthy();
   });
 
@@ -288,7 +388,7 @@ describe('the monitored sites screen', () => {
       attempts += 1;
       return attempts === 1 ? refusal(500, 'INTERNAL') : envelope(response());
     });
-    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    render(<MonitoredSitesScreen onOpenSubscription={() => {}} language="en" profiles={[shop]} />);
     fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.retry }));
     expect(await screen.findByText('shop.example')).toBeTruthy();
   });

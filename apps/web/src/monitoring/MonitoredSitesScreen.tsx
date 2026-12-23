@@ -39,18 +39,20 @@ type LoadState =
   | { readonly kind: 'ready'; readonly data: MonitoringSitesResponse };
 
 function errorMessage(copy: SitesCopy, caught: unknown): string {
+  // The write limiter answers 429 whatever the code says: one sentence, not a guess.
+  if (caught instanceof ApiRequestError && caught.status === 429) return copy.tooManyChanges;
   const code = caught instanceof ApiRequestError ? caught.code : null;
   return (code !== null ? copy.errors[code] : undefined) ?? copy.genericError;
 }
 
 /**
- * The language the questions are asked in by default: the profile's own language
- * when it is one the assistants are asked in. Russian only when the profile says
- * so, Polish only on request for a .pl address (see languageOptions).
+ * The language the questions are asked in by default: Ukrainian or English, from
+ * the profile's own language. Russian and Polish are never a default: they are
+ * options the customer picks (Polish only for a .pl address, see languageOptions).
  */
 export function defaultMarketLanguage(profile: SiteProfile | undefined): MonitoringMarketLanguage {
   const own = profile?.language ?? null;
-  return own === 'uk' || own === 'en' || own === 'ru' ? own : 'en';
+  return own === 'uk' || own === 'en' ? own : 'en';
 }
 
 /** A site's language choices: Polish only for a .pl address, as the server enforces. */
@@ -66,6 +68,10 @@ function safeHostname(domain: string): string {
   } catch {
     return domain;
   }
+}
+
+function isNameShared(candidates: readonly SiteProfile[], candidate: SiteProfile): boolean {
+  return candidates.some((other) => other.id !== candidate.id && other.name === candidate.name);
 }
 
 function SiteRow(props: {
@@ -161,9 +167,14 @@ function AddSiteForm(props: {
           label={copy.siteLabel}
           value={chosen.id}
           onChange={setProfileId}
+          hint={safeHostname(chosen.domain)}
           options={candidates.map((candidate) => ({
             value: candidate.id,
-            label: `${candidate.name} (${safeHostname(candidate.domain)})`,
+            // The domain is shown whole under the field; inside the option it would
+            // be cut off on a phone. Equal names still need it to tell them apart.
+            label: isNameShared(candidates, candidate)
+              ? `${candidate.name} (${safeHostname(candidate.domain)})`
+              : candidate.name,
           }))}
         />
         <SelectField
@@ -184,6 +195,8 @@ function AddSiteForm(props: {
 export function MonitoredSitesScreen(props: {
   readonly language: Language;
   readonly profiles: readonly SiteProfile[];
+  /** Where the customer goes to subscribe; the subscription screen fills it in later. */
+  readonly onOpenSubscription: () => void;
 }) {
   const { language, profiles } = props;
   const copy = sitesCopy[language];
@@ -242,6 +255,7 @@ export function MonitoredSitesScreen(props: {
           profiles={profiles}
           busy={busy}
           act={act}
+          onOpenSubscription={props.onOpenSubscription}
         />
       ) : null}
     </Window>
@@ -255,6 +269,7 @@ function SitesBody(props: {
   readonly profiles: readonly SiteProfile[];
   readonly busy: boolean;
   readonly act: (action: () => Promise<unknown>) => Promise<void>;
+  readonly onOpenSubscription: () => void;
 }) {
   const { data, copy, language, profiles, busy, act } = props;
   const { access, limits, sites } = data;
@@ -264,6 +279,11 @@ function SitesBody(props: {
       <>
         <Panel>
           <p role="status">{copy.noAccess[reason]}</p>
+          <div className="button-row">
+            <Button variant="primary" onClick={props.onOpenSubscription}>
+              {copy.openSubscription}
+            </Button>
+          </div>
         </Panel>
         {sites.length > 0 ? <SiteList {...props} /> : null}
       </>

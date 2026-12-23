@@ -5,6 +5,9 @@
 import { useEffect, useState } from 'react';
 
 import type { AppModel } from '../app-model';
+import { LoadingState } from '../components';
+import { useMonitoringAvailability } from './monitoring-api';
+import { pathForScreen } from '../app-routes';
 import { MonitoredSitesScreen } from './MonitoredSitesScreen';
 import { QuestionsScreen } from './QuestionsScreen';
 import { SiteDashboard } from './SiteDashboard';
@@ -34,6 +37,21 @@ export function monitoringViewFor(pathname: string): MonitoringView {
 }
 
 export function MonitoringRoutes({ app }: { readonly app: AppModel }) {
+  const availability = useMonitoringAvailability();
+  const { navigate } = app;
+  useEffect(() => {
+    if (availability !== 'off') return;
+    // A deployment without monitoring has no such address. The entry is replaced,
+    // not pushed, so Back does not land on /monitoring and bounce again.
+    window.history.replaceState(null, '', pathForScreen('desktop', null));
+    navigate('desktop');
+  }, [availability, navigate]);
+  if (availability === 'checking') return <LoadingState />;
+  if (availability === 'off') return null;
+  return <EnabledMonitoringRoutes app={app} />;
+}
+
+function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
   const [view, setView] = useState<MonitoringView>(() =>
     monitoringViewFor(window.location.pathname),
   );
@@ -42,6 +60,11 @@ export function MonitoringRoutes({ app }: { readonly app: AppModel }) {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+  const openSubscription = () => {
+    window.history.pushState(null, '', `${MONITORING_BASE_PATH}/subscription`);
+    setView({ kind: 'subscription' });
+    window.scrollTo({ top: 0, left: 0 });
+  };
 
   switch (view.kind) {
     case 'subscription':
@@ -51,6 +74,12 @@ export function MonitoringRoutes({ app }: { readonly app: AppModel }) {
     case 'questions':
       return <QuestionsScreen language={app.language} siteId={view.siteId} />;
     default:
-      return <MonitoredSitesScreen language={app.language} profiles={app.profiles} />;
+      return (
+        <MonitoredSitesScreen
+          language={app.language}
+          profiles={app.profiles}
+          onOpenSubscription={openSubscription}
+        />
+      );
   }
 }

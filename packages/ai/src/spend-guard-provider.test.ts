@@ -240,6 +240,31 @@ describe('SpendGuardProvider', () => {
       expect(events.map((event) => event.type)).toContain('actual-unreadable');
     });
 
+    it.each([
+      ['zero', 0],
+      ['negative', -5],
+      ['fractional', 12.5],
+      ['NaN', Number.NaN],
+      ['infinite', Number.POSITIVE_INFINITY],
+      ['past the safe integers', Number.MAX_SAFE_INTEGER + 1],
+    ])(
+      'refuses a %s reservation bound before reserving or sending anything',
+      async (_label, bound) => {
+        const ledger = new RecordingLedger();
+        const inner = innerProvider(async () => makeResponse());
+        await expect(
+          withSpendGuard({
+            inner,
+            ledger,
+            estimator: estimator(bound, 0),
+            scope: SCOPE,
+          }).send(makeRequest(), 'p'),
+        ).rejects.toBeInstanceOf(UnpricedRequestError);
+        expect(ledger.calls).toEqual([]);
+        expect(inner.sent).toBe(0);
+      },
+    );
+
     it('refuses an unpriced request before reserving anything', async () => {
       const ledger = new RecordingLedger();
       const inner = innerProvider(async () => makeResponse());

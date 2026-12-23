@@ -6,6 +6,20 @@
 .monitoring-window .monitoring-sites + .panel {
   margin-top: var(--sp-3);
 }
+/* Every control on a monitoring screen is a thumb-sized target: the shared
+   buttons and fields are 24px on a desktop and 40px on a touch device, and the
+   monitoring screens are used from a phone as much as from a desktop. The
+   selector outranks both shared rules (including the coarse-pointer one). */
+.monitoring-window .button,
+.monitoring-window .control {
+  min-height: 44px;
+}
+.monitoring-window .button {
+  min-width: 44px;
+}
+.monitoring-window .field__hint {
+  overflow-wrap: anywhere;
+}
 .monitoring-limits {
   margin: var(--sp-3) 0;
   font-size: 12px;

@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -88,4 +92,17 @@ describe('the monitoring addresses', () => {
       expect(readInitialRoute().screen).toBe('monitoring');
     },
   );
+});
+
+describe('touch targets on the monitoring screens', () => {
+  it('sets a 44px minimum for buttons and fields, above the shared 24px and 40px rules', () => {
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../styles/monitoring-base.css'),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /\.monitoring-window \.button,\s*\.monitoring-window \.control\s*\{\s*min-height: 44px;/,
+    );
+    expect(css).toMatch(/\.monitoring-window \.button\s*\{\s*min-width: 44px;/);
+  });
 });

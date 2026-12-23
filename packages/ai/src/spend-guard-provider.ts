@@ -201,6 +201,12 @@ export class SpendGuardProvider implements AiProvider {
     throwIfCancelled(signal);
     const modelId = modelIdFor(inner, request);
     const bound = estimator.boundMicroUsd(request, modelId);
+    // The ledger trusts the amount it is given: a bound that is not a safe positive
+    // integer would reserve nothing (or corrupt the counter), so it is refused
+    // before anything is reserved or sent.
+    if (!Number.isSafeInteger(bound) || bound <= 0) {
+      throw new UnpricedRequestError('the reservation bound is not a positive whole number');
+    }
     const reservation = await ledger.reserve({
       amountMicroUsd: bound,
       scope,
