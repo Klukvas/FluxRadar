@@ -29,6 +29,7 @@ import './styles/account.css';
 import { planName } from './plan-modules';
 import { ReportBrandingPanel } from './ReportBrandingPanel';
 import { INTL_LOCALES } from './i18n';
+import { useMonitoringEnabled } from './monitoring/monitoring-api';
 
 function formatAmount(amount: number, currency: string, language: Language): string {
   try {
@@ -50,6 +51,23 @@ export async function resendVerification(email: string): Promise<void> {
   });
 }
 
+/** Whether the signed-in account holds a live subscription; false while unknown or if the read fails. */
+function useAccountHasSubscription(): boolean {
+  const [hasSubscription, setHasSubscription] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<{ hasSubscription: boolean }>('/account/deletion-guard')
+      .then((guard) => {
+        if (!cancelled) setHasSubscription(guard.hasSubscription);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return hasSubscription;
+}
+
 export function AccountScreen(props: {
   account: Account;
   language: Language;
@@ -59,6 +77,10 @@ export function AccountScreen(props: {
   onError: (value: string) => void;
 }) {
   const t = accountCopy[props.language];
+  const monitoringEnabled = useMonitoringEnabled();
+  // The notice follows the account's own subscription, not the monitoring flag: with the
+  // flag off a customer can still hold one, and deleting the account ends it.
+  const hasSubscription = useAccountHasSubscription();
   return (
     <Window title={t.windowTitle}>
       <div className="account">
@@ -82,7 +104,7 @@ export function AccountScreen(props: {
             ))}
           </ul>
         </Panel>
-        <DeletionPanel {...props} />
+        <DeletionPanel {...props} showSubscriptionNotice={monitoringEnabled || hasSubscription} />
       </div>
     </Window>
   );
@@ -336,6 +358,8 @@ export function DeletionPanel(props: {
   language: Language;
   onDeleted: () => void;
   onError: (value: string) => void;
+  /** Monitoring is offered here, so a subscription may exist and deleting ends it. */
+  showSubscriptionNotice?: boolean;
 }) {
   const t = accountCopy[props.language].deletion;
   const [typed, setTyped] = useState('');
@@ -349,15 +373,17 @@ export function DeletionPanel(props: {
       await apiRequest<{ deleted: boolean }>('/account', { method: 'DELETE' });
       props.onDeleted();
     } catch (caught) {
-      // A live subscription must be cancelled first; say so in the page language.
-      const blockedBySubscription =
-        caught instanceof ApiRequestError && caught.code === 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION';
+      // A live subscription must be cancelled first, and an unfinished checkout finished or
+      // expired; say so in the page language.
+      const code = caught instanceof ApiRequestError ? caught.code : null;
       props.onError(
-        blockedBySubscription
+        code === 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION'
           ? t.hasSubscription
-          : caught instanceof Error
-            ? caught.message
-            : t.submit,
+          : code === 'ACCOUNT_HAS_OPEN_CHECKOUT'
+            ? t.hasOpenCheckout
+            : caught instanceof Error
+              ? caught.message
+              : t.submit,
       );
       setDeleting(false);
     }
@@ -367,6 +393,7 @@ export function DeletionPanel(props: {
       <form className="stack" onSubmit={(event) => void remove(event)}>
         <p>{t.body}</p>
         <p className="muted">{t.provider}</p>
+        {props.showSubscriptionNotice === true ? <p>{t.subscriptionNotice}</p> : null}
         <Field
           label={t.confirmLabel(props.account.email)}
           value={typed}

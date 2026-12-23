@@ -416,18 +416,33 @@ describe('CREEM-003 webhook', () => {
 
   it('ignores an event type it does not act on, and still stores it', async () => {
     const { rawBody, signature } = signedCreemDelivery({
+      id: 'evt_other',
+      eventType: 'customer.updated',
+      object: { id: 'cust_1', mode: 'test' },
+    });
+    const result = await deliver(rawBody, signature);
+    expect(result.results[0]?.outcome).toBe(WEBHOOK_OUTCOMES.ignored);
+    expect(result.results[0]?.reason).toBe('unsupported event type customer.updated');
+    const stored = await db.prisma.webhookEvent.findFirstOrThrow({
+      where: { providerEventId: 'evt_other' },
+    });
+    expect(stored.outcome).toBe(WEBHOOK_OUTCOMES.ignored);
+    expect(stored.eventType).toBe('customer.updated');
+  });
+
+  // Subscription events are triggers for the monitoring lifecycle; a deployment
+  // that has not configured it stores them and does nothing else.
+  it('stores a subscription event without acting when subscriptions are not configured', async () => {
+    const { rawBody, signature } = signedCreemDelivery({
       id: 'evt_sub',
       eventType: 'subscription.active',
       object: { id: 'sub_1', mode: 'test' },
     });
     const result = await deliver(rawBody, signature);
     expect(result.results[0]?.outcome).toBe(WEBHOOK_OUTCOMES.ignored);
-    expect(result.results[0]?.reason).toBe('unsupported event type subscription.active');
-    const stored = await db.prisma.webhookEvent.findFirstOrThrow({
-      where: { providerEventId: 'evt_sub' },
-    });
-    expect(stored.outcome).toBe(WEBHOOK_OUTCOMES.ignored);
-    expect(stored.eventType).toBe('subscription.active');
+    expect(result.results[0]?.reason).toBe('subscriptions are not configured');
+    expect(result.createdScanIds).toEqual([]);
+    expect(await db.prisma.purchase.count()).toBe(0);
   });
 
   // A reference is only a reference together with its provider: a Creem order

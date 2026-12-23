@@ -1,0 +1,96 @@
+/* The subscription screen. Same Platinum language as monitoring-base.css, built from
+   the existing tokens; every control is at least 44px tall on a touch screen. */
+
+.monitoring-window .panel + .panel {
+  margin-top: var(--sp-3);
+}
+.subscription-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.subscription-period {
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+  font: inherit;
+  cursor: pointer;
+}
+.subscription-period[data-active='true'] {
+  background: var(--plat-200);
+  font-weight: 600;
+}
+.subscription-plans {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 720px) {
+  .subscription-plans {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.subscription-plan {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+}
+.subscription-plan[data-chosen='true'] {
+  background: var(--plat-100);
+  border-color: var(--plat-600);
+}
+.subscription-terms {
+  margin-top: var(--sp-3);
+}
+.subscription-terms p {
+  margin: 0;
+}
+.subscription-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.subscription-change {
+  display: grid;
+  gap: var(--sp-3);
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 720px) {
+  .subscription-change {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.subscription-keep .subscription-keep__group {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* Touch targets: at least 44px on a phone or any touch screen. */
+@media (max-width: 699px), (any-pointer: coarse) {
+  .subscription-screen .button,
+  .subscription-screen .subscription-period,
+  .subscription-screen .control {
+    min-height: 44px;
+  }
+  .subscription-screen .checkbox {
+    min-height: 44px;
+    align-items: center;
+  }
+}

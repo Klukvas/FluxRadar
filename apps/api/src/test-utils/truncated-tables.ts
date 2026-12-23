@@ -50,6 +50,8 @@ export const TRUNCATED_TABLES = [
   'SubscriptionCheckout',
   'SubscriptionPayment',
   'SubscriptionRefundRequest',
+  'SubscriptionCancelRequest',
+  'DeletedCheckoutReference',
   'MonitoringConsent',
   'MonitoringSettings',
   'MonitoredSite',
