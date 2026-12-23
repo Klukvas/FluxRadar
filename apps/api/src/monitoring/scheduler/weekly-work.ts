@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { MonitoredSite, PrismaClient, Subscription } from '@prisma/client';
 
-import { budgetRemaining } from '../costs/budget.ts';
+import { budgetRemaining } from '../costs/period-budget-rows.ts';
 import { enqueueJob, type MonitoringJobKind } from '../queue/job-store.ts';
 import { weeklyRunsPerPeriod, type BillingPeriod } from './billing-periods.ts';
 import { DAY_MS, isoWeekKey, isoWeekOf, isoWeekStart, latestWeeklySlot } from './periods.ts';

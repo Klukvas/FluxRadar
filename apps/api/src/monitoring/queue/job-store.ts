@@ -169,28 +169,23 @@ export interface LeaseRecovery {
 export async function recoverExpiredJobs(prisma: PrismaClient, now: Date): Promise<LeaseRecovery> {
   const expired = { status: 'claimed', leaseUntil: { lte: now } } as const;
   return prisma.$transaction(async (tx) => {
-    const exhausted = { ...expired, attempts: { gte: MONITORING_JOB_MAX_ATTEMPTS } };
-    const doomed = await tx.monitoringJob.findMany({
-      where: exhausted,
-      select: { id: true, kind: true, refId: true },
-    });
-    const failed = await tx.monitoringJob.updateMany({
-      where: { ...exhausted, id: { in: doomed.map((job) => job.id) } },
-      data: {
-        status: 'failed',
-        statusReason: 'lease-expired',
-        lastError: 'the worker stopped before finishing and no attempts are left',
-        finishedAt: now,
-        claimedAt: null,
-        leaseUntil: null,
-      },
-    });
-    await failRunsOf(tx, doomed, now);
+    // The runs to fail are the rows this statement itself changed: a worker that
+    // finished or refreshed its job a moment ago holds the row lock, and its job
+    // no longer matches by the time this update gets to it, so its run is left alone.
+    const failed = await tx.$queryRaw<Array<{ kind: string; refId: string | null }>>`
+      UPDATE "MonitoringJob"
+      SET "status" = 'failed', "statusReason" = 'lease-expired',
+          "lastError" = 'the worker stopped before finishing and no attempts are left',
+          "finishedAt" = ${now}, "claimedAt" = NULL, "leaseUntil" = NULL, "updatedAt" = ${now}
+      WHERE "status" = 'claimed' AND "leaseUntil" <= ${now}
+        AND "attempts" >= ${MONITORING_JOB_MAX_ATTEMPTS}
+      RETURNING "kind", "refId"`;
+    await failRunsOf(tx, failed, now);
     const requeued = await tx.monitoringJob.updateMany({
       where: expired,
       data: { status: 'pending', claimedAt: null, leaseUntil: null },
     });
-    return { requeued: requeued.count, failed: failed.count };
+    return { requeued: requeued.count, failed: failed.length };
   });
 }
 

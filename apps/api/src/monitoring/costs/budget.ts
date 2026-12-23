@@ -24,7 +24,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient, Subscription } from '@prisma/client';
 import {
   SpendLimitReachedError,
   type SpendLedger,
@@ -37,18 +37,34 @@ import {
 } from '@fluxradar/ai';
 import type { SubscriptionTier } from '@fluxradar/contracts';
 
-import { hasMonitoringAccess, monitoringAccess } from '../../subscriptions/access.ts';
+import {
+  hasMonitoringAccess,
+  monitoringAccess,
+  type MonitoringAccess,
+} from '../../subscriptions/access.ts';
 import { monitoringTiers, type MonitoringTiersConfig } from '../config.ts';
 import { nextUtcDayStart, utcDayKey } from '../scheduler/periods.ts';
+import { openGenerationMoney } from './generation-money.ts';
 import type { OwnerAlerter } from './owner-alert.ts';
+import type { AccountBudgetKind } from './period-budget-rows.ts';
 
-export type AccountBudgetKind = Exclude<SpendScopeKind, 'snapshot'>;
-export const ACCOUNT_BUDGET_KINDS: readonly AccountBudgetKind[] = [
-  'weekly-runs',
-  'monthly-runs',
-  'grant-scans',
-  'generation',
-];
+export {
+  ACCOUNT_BUDGET_KINDS,
+  addToBudgetCap,
+  budgetRemaining,
+  ensureBudget,
+  type AccountBudgetKind,
+  type PeriodBudgetKey,
+} from './period-budget-rows.ts';
+
+/**
+ * A scope as this ledger reads it: the shared one plus the site a generation is
+ * for, which lets the ledger give a site above the month's frozen site limit its
+ * one-time allowance (generation-money.ts). Other kinds ignore it.
+ */
+export interface MonitoringSpendScope extends SpendScope {
+  readonly monitoredSiteId?: string;
+}
 
 export interface DbSpendLedgerOptions {
   readonly prisma: PrismaClient;
@@ -113,7 +129,9 @@ export class DbSpendLedger implements SpendLedger {
     this.options = options;
   }
 
-  async reserve(request: SpendReservationRequest): Promise<SpendReservation> {
+  async reserve(
+    request: SpendReservationRequest & { readonly scope: MonitoringSpendScope },
+  ): Promise<SpendReservation> {
     assertWholeAmount(request.amountMicroUsd, 'a reservation', 1);
     const target = await this.resolve(request.scope);
     const now = this.options.now();
@@ -173,10 +191,15 @@ export class DbSpendLedger implements SpendLedger {
    * kind the caller put on the scope: a run draws on the pool of its own cadence,
    * a grant on the grant-scan pool.
    */
-  private async resolve(scope: SpendScope): Promise<ResolvedTarget> {
+  private async resolve(scope: MonitoringSpendScope): Promise<ResolvedTarget> {
     if (scope.kind === 'snapshot') return { scope: { kind: 'snapshot' }, runCapMicroUsd: null };
     if (scope.grantId !== undefined && scope.runId !== undefined) {
       refuse('blocked', 'a scope names a grant or a run, not both');
+    }
+    // Only generation and the free snapshot are not tied to a row of their own. Any
+    // other kind without a run or a grant could draw on a pool it has no claim to.
+    if (scope.grantId === undefined && scope.runId === undefined && scope.kind !== 'generation') {
+      refuse('blocked', `a ${scope.kind} scope must name its run or its grant`);
     }
     const { prisma } = this.options;
     let { kind, accountId, subscriptionId, billingPeriodStart } = scope;
@@ -225,7 +248,10 @@ export class DbSpendLedger implements SpendLedger {
     if (subscriptionId === undefined || billingPeriodStart === undefined) {
       refuse('budget', 'the scope names no subscription period to draw on');
     }
-    await this.requireAccess(subscriptionId);
+    const { subscription, access } = await this.requireAccess(subscriptionId);
+    if (kind === 'generation' && scope.grantId === undefined && scope.runId === undefined) {
+      await this.openGenerationMoney(subscription, access, billingPeriodStart, scope);
+    }
     return {
       scope: {
         kind,
@@ -244,15 +270,42 @@ export class DbSpendLedger implements SpendLedger {
    * month, a cancellation that has run out): money is only ever drawn while the
    * subscription still has access. Grace counts, as D-C20 says.
    */
-  private async requireAccess(subscriptionId: string): Promise<void> {
+  private async requireAccess(
+    subscriptionId: string,
+  ): Promise<{ subscription: Subscription; access: MonitoringAccess }> {
     const subscription = await this.options.prisma.subscription.findUnique({
       where: { id: subscriptionId },
     });
     const access = monitoringAccess(subscription, this.options.now(), {
       graceDays: this.options.graceDays,
     });
-    if (!hasMonitoringAccess(access))
+    if (subscription === null || !hasMonitoringAccess(access)) {
       refuse('blocked', 'the subscription has no monitoring access');
+    }
+    return { subscription, access };
+  }
+
+  /**
+   * A generation may be asked for before the scheduler's first tick has opened the
+   * period's budgets (a subscription activated a moment ago). Only an active
+   * subscription, and only the period the scope names: grace never opens money.
+   */
+  private async openGenerationMoney(
+    subscription: Subscription,
+    access: MonitoringAccess,
+    billingPeriodStart: string,
+    scope: MonitoringSpendScope,
+  ): Promise<void> {
+    if (access.state !== 'active') return;
+    if (subscription.currentPeriodStart.getTime() !== new Date(billingPeriodStart).getTime())
+      return;
+    await openGenerationMoney(
+      this.options.prisma,
+      subscription,
+      scope.monitoredSiteId,
+      this.options.tiers ?? monitoringTiers(),
+      this.options.now(),
+    );
   }
 
   private runBound(tier: string | null, cadence: string): number {
@@ -294,7 +347,7 @@ export class DbSpendLedger implements SpendLedger {
       const taken = await tx.$executeRaw`
         UPDATE "ServiceBudgetDay"
         SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${now}
-        WHERE "day" = ${day} AND "kind" = 'snapshot' AND "ownerAlertedAt" IS NULL
+        WHERE "day" = ${day} AND "kind" = 'snapshot'
           AND "committedMicroUsd" + ${wanted} <= "capMicroUsd"`;
       if (taken === 0) refuse('budget', 'the snapshot daily cap is reached');
     }
@@ -414,12 +467,13 @@ export class DbSpendLedger implements SpendLedger {
     now: Date,
   ): Promise<boolean> {
     if (scope.kind === 'snapshot') {
-      // The day row has no block flag of its own: `ownerAlertedAt` is it. Setting
-      // it blocks the day for good, whatever a later release frees, and its first
-      // setting is the one that tells the owner.
+      // The day row has no block flag of its own: a cap of zero is it. No positive
+      // reservation fits under it, whatever a later release frees, and the row that
+      // was still open is the one that tells the owner. `ownerAlertedAt` stays free
+      // for an alert-once of its own.
       const closed = await tx.$executeRaw`
-        UPDATE "ServiceBudgetDay" SET "ownerAlertedAt" = ${now}, "updatedAt" = ${now}
-        WHERE "day" = ${day} AND "kind" = 'snapshot' AND "ownerAlertedAt" IS NULL`;
+        UPDATE "ServiceBudgetDay" SET "capMicroUsd" = 0, "updatedAt" = ${now}
+        WHERE "day" = ${day} AND "kind" = 'snapshot' AND "capMicroUsd" > 0`;
       return closed === 1;
     }
     const blocked = await tx.$executeRaw`
@@ -468,65 +522,4 @@ export class DbSpendLedger implements SpendLedger {
       },
     });
   }
-}
-
-// -- period budgets -----------------------------------------------------------
-
-export interface PeriodBudgetKey {
-  readonly accountId: string;
-  readonly subscriptionId: string;
-  readonly billingPeriodStart: Date;
-}
-
-/** Opens a budget row with `capMicroUsd`; an existing row is left exactly as it is. */
-export async function ensureBudget(
-  db: Pick<PrismaClient, 'monitoringBudget'>,
-  key: PeriodBudgetKey,
-  kind: AccountBudgetKind,
-  capMicroUsd: bigint,
-): Promise<void> {
-  await db.monitoringBudget.upsert({
-    where: {
-      subscriptionId_billingPeriodStart_kind: {
-        subscriptionId: key.subscriptionId,
-        billingPeriodStart: key.billingPeriodStart,
-        kind,
-      },
-    },
-    create: { ...key, kind, capMicroUsd },
-    update: {},
-  });
-}
-
-/** Adds to a cap: the allowance of one service month, applied when its first row is created. */
-export async function addToBudgetCap(
-  db: Pick<PrismaClient, 'monitoringBudget'>,
-  key: PeriodBudgetKey,
-  kind: AccountBudgetKind,
-  addMicroUsd: bigint,
-): Promise<void> {
-  await db.monitoringBudget.updateMany({
-    where: {
-      subscriptionId: key.subscriptionId,
-      billingPeriodStart: key.billingPeriodStart,
-      kind,
-    },
-    data: { capMicroUsd: { increment: addMicroUsd } },
-  });
-}
-
-export async function budgetRemaining(
-  db: Pick<PrismaClient, 'monitoringBudget'>,
-  subscriptionId: string,
-  billingPeriodStart: Date,
-  kind: AccountBudgetKind,
-): Promise<bigint | null> {
-  const row = await db.monitoringBudget.findUnique({
-    where: { subscriptionId_billingPeriodStart_kind: { subscriptionId, billingPeriodStart, kind } },
-    select: { capMicroUsd: true, committedMicroUsd: true, boundViolationAt: true },
-  });
-  if (row === null) return null;
-  if (row.boundViolationAt !== null) return 0n;
-  const left = row.capMicroUsd - row.committedMicroUsd;
-  return left > 0n ? left : 0n;
 }

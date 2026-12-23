@@ -17,7 +17,11 @@ interface JobSubject {
 }
 
 async function subjectOfJob(prisma: PrismaClient, job: ClaimedJob): Promise<JobSubject> {
-  // A job that names no row has nothing here to judge; the handler owns that case.
+  // A run or a scan job must name the row it spends on: without one nothing can be
+  // judged, and nothing is spent. The other kinds work on no row of their own.
+  if ((job.kind === 'visibility-run' || job.kind === 'monthly-scan') && job.refId === null) {
+    return { problem: 'ref-missing', subscriptionId: null };
+  }
   if (job.kind === 'visibility-run' && job.refId !== null) {
     const run = await prisma.visibilityRun.findUnique({
       where: { id: job.refId },

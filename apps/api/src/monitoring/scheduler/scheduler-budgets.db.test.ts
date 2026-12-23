@@ -9,14 +9,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { silentLogger } from '../../http/logger.ts';
 import { seedMonitoredSite, seedSubscription } from '../../test-utils/monitoring-seed.ts';
 import { createTestDb, seedAccountWithProfile, type TestDb } from '../../test-utils/test-db.ts';
+import { createPrismaClient } from '../../db.ts';
 import { fixedClock } from '../clock.ts';
 import { monitoringTiers } from '../config.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { MONITORING_JOB_KINDS } from '../queue/job-store.ts';
-import { monthlySlotFor } from './periods.ts';
+import { weeklySlotFor, isoWeekOf, monthlySlotFor } from './periods.ts';
 import { createScheduler } from './scheduler.ts';
-import { weeksLeftInPeriod } from './weekly-cap.ts';
+import { billingPeriodOf, budgetKeyOf } from './period-budgets.ts';
+import { provisionWeeklyCap, weeksLeftInPeriod } from './weekly-cap.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const START = new Date('2027-01-10T12:00:00Z');
@@ -370,13 +372,17 @@ describe('grant slots by membership', () => {
 });
 
 describe('weekly runs in grace (D-C20)', () => {
-  it('still runs in a grace week when the paid period already holds all its runs', async () => {
+  /** A past-due Pro subscription whose paid period already holds runs for 2027-W01..W05. */
+  async function graceWorld(siteId?: string) {
     const w = await world('Pro', 'past_due');
     await db.prisma.subscription.update({
       where: { id: w.subscription.id },
       data: { pastDueSince: END },
     });
-    const site = await addSite(w, { activatedAt: START });
+    const site = await addSite(w, {
+      activatedAt: START,
+      ...(siteId === undefined ? {} : { id: siteId }),
+    });
     for (let week = 0; week < 5; week += 1) {
       await db.prisma.visibilityRun.create({
         data: {
@@ -401,9 +407,179 @@ describe('weekly runs in grace (D-C20)', () => {
         committedMicroUsd: 4_000_000n,
       },
     });
-    clock.set(new Date(END.getTime() + 3 * DAY_MS));
+    return site;
+  }
+
+  // The week's run is made at the site's own slot, and a site's slot comes from its id
+  // alone. A tick in the middle of a week therefore creates the run for some sites and
+  // not for others (the slot is still ahead), which is right; a test that picks a random
+  // id and a mid-week tick fails one time in five. This one ticks once every slot of the
+  // week before has passed, so the id cannot matter.
+  it('still runs in a grace week when the paid period already holds all its runs', async () => {
+    await graceWorld();
+    clock.set(new Date('2027-02-15T00:00:00Z'));
     const result = await scheduler().tick();
     expect(result?.weeklyRunsCreated).toBe(1);
     expect(await db.prisma.visibilityRun.count({ where: { status: 'pending' } })).toBe(1);
+  });
+
+  it('waits for the site slot of the week in grace, and creates the run when it comes', async () => {
+    const tickAt = new Date('2027-02-13T12:00:00Z');
+    const week = isoWeekOf(tickAt);
+    const siteId = Array.from({ length: 200 }, (_unused, index) => `grace-late-${index}`).find(
+      (candidate) => weeklySlotFor(candidate, week).slot.getTime() > tickAt.getTime(),
+    )!;
+    await graceWorld(siteId);
+    clock.set(tickAt);
+    expect((await scheduler().tick())?.weeklyRunsCreated).toBe(0);
+    clock.set(new Date('2027-02-15T00:00:00Z'));
+    expect((await scheduler().tick())?.weeklyRunsCreated).toBe(1);
+  });
+});
+
+describe('opening the money from several schedulers at once (N1)', () => {
+  it('lets three overlapping schedulers open one Agency account without an error and to exact caps', async () => {
+    const tiers = monitoringTiers();
+    for (let round = 0; round < 3; round += 1) {
+      const w = await world('Agency');
+      for (let index = 0; index < 10; index += 1) {
+        await addSite(w, { activatedAt: new Date(START.getTime() + index * 1000) });
+      }
+      clock.set(new Date(START.getTime() + 29 * DAY_MS));
+      // Each scheduler has its own connections, as separate processes would.
+      const clients = [1, 2, 3].map(() => createPrismaClient(db.databaseUrl));
+      const make = (client: ReturnType<typeof createPrismaClient>) =>
+        createScheduler({
+          prisma: client,
+          now: clock.now,
+          graceDays: 7,
+          kinds: new Set(MONITORING_JOB_KINDS),
+          logger: silentLogger,
+          tiers,
+        });
+      const results = await Promise.all(clients.map((client) => make(client).tick()));
+      await Promise.all(clients.map((client) => client.$disconnect()));
+      expect(results.map((result) => result?.errors)).toEqual([0, 0, 0]);
+      expect(await capOf(w, 'weekly-runs')).toBe(
+        5n * BigInt(tiers.tiers.Agency.weeklyRunBoundMicroUsd),
+      );
+      expect(await capOf(w, 'generation')).toBe(
+        10n * BigInt(tiers.tiers.Agency.generationBudgetMicroUsd),
+      );
+      expect(await capOf(w, 'grant-scans')).toBe(
+        10n * BigInt(tiers.tiers.Agency.grantScanBudgetMicroUsd),
+      );
+      clock.set(START);
+    }
+  });
+});
+
+describe('the weekly cap when two schedulers see two tiers (R)', () => {
+  it('ends at the higher tier whichever scheduler gets there first', async () => {
+    const tiers = monitoringTiers();
+    for (let round = 0; round < 8; round += 1) {
+      const w = await world('Pro');
+      const pro = w.subscription;
+      const agency = { ...pro, tier: 'Agency' };
+      const run = (subscription: Subscription) =>
+        provisionWeeklyCap(
+          db.prisma,
+          subscription,
+          billingPeriodOf(subscription),
+          budgetKeyOf(subscription),
+          tiers,
+          START,
+        );
+      await Promise.all(round % 2 === 0 ? [run(pro), run(agency)] : [run(agency), run(pro)]);
+      expect(await capOf(w, 'weekly-runs')).toBe(
+        5n * BigInt(tiers.tiers.Agency.weeklyRunBoundMicroUsd),
+      );
+    }
+  });
+});
+
+describe('generation money on demand (D-C22)', () => {
+  function ledgerAt(prismaClient = db.prisma) {
+    return new DbSpendLedger({
+      prisma: prismaClient,
+      now: clock.now,
+      dailyCapMicroUsd: 30_000_000,
+      snapshotDailyCapMicroUsd: 5_000_000,
+      alerter: new RecordingOwnerAlerter(),
+      graceDays: 7,
+      tiers: monitoringTiers(),
+    });
+  }
+  const generationScope = (w: World, monitoredSiteId?: string) =>
+    ({
+      kind: 'generation',
+      accountId: w.accountId,
+      subscriptionId: w.subscription.id,
+      billingPeriodStart: START.toISOString(),
+      ...(monitoredSiteId === undefined ? {} : { monitoredSiteId }),
+    }) as const;
+
+  it('opens the period and the month for a brand-new subscription, before any tick', async () => {
+    const w = await world('Monitor');
+    const site = await addSite(w);
+    const scope = generationScope(w, site.id);
+    await ledgerAt().reserve({ amountMicroUsd: 35_000, scope, label: 'generate:1' });
+    await ledgerAt().reserve({ amountMicroUsd: 35_000, scope, label: 'generate:2' });
+    await expect(
+      ledgerAt().reserve({ amountMicroUsd: 1, scope, label: 'generate:3' }),
+    ).rejects.toMatchObject({ limit: 'budget' });
+    expect(await capOf(w, 'generation')).toBe(70_000n);
+    // The tick that follows finds everything open and adds nothing.
+    await scheduler().tick();
+    expect(await capOf(w, 'generation')).toBe(70_000n);
+    expect(await capOf(w, 'weekly-runs')).toBe(5_400_000n);
+    expect(await db.prisma.monitoringJob.count({ where: { kind: 'month-open' } })).toBe(1);
+  });
+
+  it('opens nothing in a grace period', async () => {
+    const w = await world('Monitor', 'past_due');
+    await db.prisma.subscription.update({
+      where: { id: w.subscription.id },
+      data: { pastDueSince: new Date(START.getTime() + DAY_MS) },
+    });
+    clock.set(new Date(START.getTime() + 2 * DAY_MS));
+    await expect(
+      ledgerAt().reserve({ amountMicroUsd: 1_000, scope: generationScope(w), label: 'gen' }),
+    ).rejects.toMatchObject({ limit: 'budget' });
+    expect(await db.prisma.monitoringBudget.count()).toBe(0);
+  });
+
+  it('gives a site above the month frozen site limit its allowance once, and no more than the plan holds', async () => {
+    const w = await world('Monitor');
+    const first = await addSite(w);
+    await scheduler().tick();
+    expect(await capOf(w, 'generation')).toBe(70_000n);
+    // A mid-month upgrade: the month stays frozen at one site slot.
+    await db.prisma.subscription.update({
+      where: { id: w.subscription.id },
+      data: { tier: 'Pro', siteLimit: 3 },
+    });
+    const second = await addSite(w);
+    const third = await addSite(w);
+    const ledger = ledgerAt();
+    const draw = (siteId: string, label: string) =>
+      ledger.reserve({ amountMicroUsd: 35_000, scope: generationScope(w, siteId), label });
+    await draw(first.id, 'first');
+    await draw(second.id, 'second');
+    await draw(third.id, 'third');
+    await draw(second.id, 'second again');
+    // Two sites above the frozen limit, one top-up each, however often they draw.
+    expect(await capOf(w, 'generation')).toBe(3n * 70_000n);
+    expect(await db.prisma.monitoringJob.count({ where: { kind: 'gen-site' } })).toBe(2);
+
+    // Swapping a site does not buy another slot: the plan holds three.
+    await swapSite(w, third);
+    const fourth = await db.prisma.monitoredSite.findFirstOrThrow({
+      where: { accountId: w.accountId, status: 'active' },
+      orderBy: { createdAt: 'desc' },
+    });
+    await draw(fourth.id, 'fourth');
+    expect(await capOf(w, 'generation')).toBe(3n * 70_000n);
+    expect(await db.prisma.monitoringJob.count({ where: { kind: 'gen-site' } })).toBe(2);
   });
 });

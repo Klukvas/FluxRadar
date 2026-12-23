@@ -24,7 +24,7 @@ import {
   ensureBudget,
   type AccountBudgetKind,
   type PeriodBudgetKey,
-} from '../costs/budget.ts';
+} from '../costs/period-budget-rows.ts';
 import type { MonitoringTiersConfig } from '../config.ts';
 import { type BillingPeriod, type ServiceMonthSlice } from './billing-periods.ts';
 import { provisionWeeklyCap } from './weekly-cap.ts';
@@ -133,6 +133,18 @@ async function memberSitesOf(
   return sites.map((site) => site.id);
 }
 
+/** The frozen terms of a service month that has been opened, or null when nobody has looked at it yet. */
+export async function openedServiceMonth(
+  prisma: PrismaClient,
+  subscription: Subscription,
+  slice: ServiceMonthSlice,
+): Promise<OpenServiceMonth | null> {
+  const marker = await prisma.monitoringJob.findUnique({
+    where: { dedupKey: markerKey(subscription.id, slice) },
+  });
+  return marker === null ? null : parseMarker(marker.payloadJson);
+}
+
 /**
  * The frozen terms of a service month, opened now if this is the first look at it.
  * The first opening also adds the whole month's allowance to the budgets: monthly
@@ -145,9 +157,9 @@ export async function openServiceMonth(
   tiers: MonitoringTiersConfig,
   now: Date,
 ): Promise<OpenServiceMonth> {
+  const opened = await openedServiceMonth(prisma, subscription, slice);
+  if (opened !== null) return opened;
   const dedupKey = markerKey(subscription.id, slice);
-  const opened = await prisma.monitoringJob.findUnique({ where: { dedupKey } });
-  if (opened !== null) return parseMarker(opened.payloadJson);
 
   const terms: OpenServiceMonth = {
     tier: subscription.tier as SubscriptionTier,

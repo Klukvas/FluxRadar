@@ -6,7 +6,11 @@ import { SpendLimitReachedError } from '@fluxradar/ai';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { claimNextJob as claimNextScanJob } from '../../orchestrator/claim.ts';
-import { seedMonitoredSite, seedSubscription } from '../../test-utils/monitoring-seed.ts';
+import {
+  seedGrant,
+  seedMonitoredSite,
+  seedSubscription,
+} from '../../test-utils/monitoring-seed.ts';
 import {
   createTestDb,
   seedAccountWithProfile,
@@ -164,7 +168,7 @@ describe('leases', () => {
         subscriptionId: subscription.id,
         billingPeriodStart: periodStart,
       },
-      'weekly-runs',
+      'generation',
       1_000_000n,
     );
     const ledger = new DbSpendLedger({
@@ -187,7 +191,7 @@ describe('leases', () => {
     await ledger.reserve({
       amountMicroUsd: 13_100,
       scope: {
-        kind: 'weekly-runs',
+        kind: 'generation',
         subscriptionId: subscription.id,
         billingPeriodStart: periodStart.toISOString(),
       },
@@ -249,10 +253,39 @@ describe('the worker loop', () => {
   }
 
   it('records done, skipped and deferred outcomes and retries a throwing handler', async () => {
-    await enqueueJob(db.prisma, { kind: 'visibility-run', dedupKey: 'a' });
+    const account = await seedAccountWithProfile(db.prisma);
+    const subscription = await seedSubscription(db.prisma, { accountId: account.accountId });
+    const site = await seedMonitoredSite(db.prisma, {
+      accountId: account.accountId,
+      siteProfileId: account.siteProfileId,
+      subscriptionId: subscription.id,
+    });
+    const run = await db.prisma.visibilityRun.create({
+      data: {
+        monitoredSiteId: site.id,
+        accountId: account.accountId,
+        subscriptionId: subscription.id,
+        cadence: 'weekly',
+        periodKey: '2027-W02',
+        billingPeriodStart: subscription.currentPeriodStart,
+        scheduledFor: clock.now(),
+      },
+    });
+    const { scan } = await seedScan(db.prisma, {
+      account,
+      status: 'Completed',
+      withPurchase: false,
+    });
+    const grant = await seedGrant(db.prisma, {
+      accountId: account.accountId,
+      monitoredSiteId: site.id,
+      subscriptionId: subscription.id,
+      scanId: scan.id,
+    });
+    await enqueueJob(db.prisma, { kind: 'visibility-run', dedupKey: 'a', refId: run.id });
     await enqueueJob(db.prisma, { kind: 'health-check', dedupKey: 'b' });
     await enqueueJob(db.prisma, { kind: 'weekly-digest', dedupKey: 'c' });
-    await enqueueJob(db.prisma, { kind: 'monthly-scan', dedupKey: 'd' });
+    await enqueueJob(db.prisma, { kind: 'monthly-scan', dedupKey: 'd', refId: grant.id });
     const tomorrow = new Date('2027-01-13T00:00:00Z');
     const handlers: Record<string, MonitoringJobHandler> = {
       'visibility-run': async () => ({ outcome: 'done' }),
@@ -272,6 +305,25 @@ describe('the worker loop', () => {
     expect(byKey.c).toMatchObject({ status: 'pending', attempts: 0 });
     expect(byKey.d).toMatchObject({ status: 'pending', attempts: 1, lastError: 'Error: boom' });
   });
+
+  it.each(['visibility-run', 'monthly-scan'] as const)(
+    'skips a %s job that names no row, without calling its handler',
+    async (kind) => {
+      await enqueueJob(db.prisma, { kind, dedupKey: `no-ref:${kind}` });
+      let called = false;
+      await worker({
+        [kind]: async () => {
+          called = true;
+          return { outcome: 'done' };
+        },
+      }).drain();
+      expect(called).toBe(false);
+      expect(await db.prisma.monitoringJob.findFirstOrThrow()).toMatchObject({
+        status: 'skipped',
+        statusReason: 'ref-missing',
+      });
+    },
+  );
 
   it('defers a job whose handler ran into the service cap to the next UTC day, run included', async () => {
     const account = await seedAccountWithProfile(db.prisma);
@@ -514,6 +566,27 @@ describe('a job that failed for good', () => {
     clock.advanceMs(MONITORING_JOB_LEASE_MS + 1);
     expect(await recoverExpiredJobs(db.prisma, clock.now())).toEqual({ requeued: 0, failed: 1 });
     expect(await runStatus(run.id)).toBe('failed');
+  });
+
+  it('leaves the run of a job that finished while its lease was being recovered', async () => {
+    const run = await queuedRunJob();
+    await db.prisma.monitoringJob.updateMany({
+      data: { attempts: MONITORING_JOB_MAX_ATTEMPTS - 1 },
+    });
+    await claimNextJob(db.prisma, clock.now());
+    clock.advanceMs(MONITORING_JOB_LEASE_MS + 1);
+    // The worker's own finish holds the row while recovery starts; recovery must wait
+    // for it and then find a job that is no longer claimed.
+    let recovery: ReturnType<typeof recoverExpiredJobs> | undefined;
+    await db.prisma.$transaction(async (tx) => {
+      await tx.monitoringJob.updateMany({
+        data: { status: 'done', finishedAt: clock.now(), claimedAt: null, leaseUntil: null },
+      });
+      recovery = recoverExpiredJobs(db.prisma, clock.now());
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(await recovery).toEqual({ requeued: 0, failed: 0 });
+    expect(await runStatus(run.id)).toBe('running');
   });
 
   it('leaves a finished run as it is', async () => {

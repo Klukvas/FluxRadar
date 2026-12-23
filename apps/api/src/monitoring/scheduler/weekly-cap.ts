@@ -15,7 +15,7 @@
 import type { PrismaClient, Subscription } from '@prisma/client';
 import type { SubscriptionTier } from '@fluxradar/contracts';
 
-import { addToBudgetCap, ensureBudget, type PeriodBudgetKey } from '../costs/budget.ts';
+import { addToBudgetCap, ensureBudget, type PeriodBudgetKey } from '../costs/period-budget-rows.ts';
 import type { MonitoringTiersConfig } from '../config.ts';
 import { DAY_MS } from './periods.ts';
 import { weeklyRunsPerPeriod, type BillingPeriod } from './billing-periods.ts';
@@ -57,6 +57,17 @@ export async function provisionWeeklyCap(
   if ((await prisma.monitoringJob.findUnique({ where: { dedupKey } })) !== null) return;
 
   await prisma.$transaction(async (tx) => {
+    const bound = BigInt(tiers.tiers[tier].weeklyRunBoundMicroUsd);
+    // The budget row comes first and is locked for the rest of the transaction: two
+    // schedulers that see two different tiers on the first tick take turns, so the
+    // second one reads the first one's marker below and raises the cap to the higher
+    // bound, instead of both believing they are first.
+    await ensureBudget(tx, key, 'weekly-runs', BigInt(weeklyRunsPerPeriod(period)) * bound);
+    await tx.$queryRaw`
+      SELECT "id" FROM "MonitoringBudget"
+      WHERE "subscriptionId" = ${key.subscriptionId}
+        AND "billingPeriodStart" = ${key.billingPeriodStart} AND "kind" = 'weekly-runs'
+      FOR UPDATE`;
     const { count } = await tx.monitoringJob.createMany({
       data: [
         {
@@ -74,15 +85,11 @@ export async function provisionWeeklyCap(
       skipDuplicates: true,
     });
     if (count === 0) return;
-    const bound = BigInt(tiers.tiers[tier].weeklyRunBoundMicroUsd);
     const earlier = await tx.monitoringJob.findMany({
       where: { kind: WEEKLY_CAP_JOB_KIND, dedupKey: { startsWith: prefix }, NOT: { dedupKey } },
       select: { payloadJson: true },
     });
-    if (earlier.length === 0) {
-      await ensureBudget(tx, key, 'weekly-runs', BigInt(weeklyRunsPerPeriod(period)) * bound);
-      return;
-    }
+    if (earlier.length === 0) return;
     const highestBound = earlier.reduce((highest, marker) => {
       const earlierTier = (JSON.parse(marker.payloadJson) as TierMarker).tier;
       return Math.max(highest, tiers.tiers[earlierTier].weeklyRunBoundMicroUsd);

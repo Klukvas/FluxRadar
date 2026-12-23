@@ -90,7 +90,10 @@ interface Fixture {
 }
 
 async function fixture(
-  budgets: Partial<Record<AccountBudgetKind, bigint>> = { 'weekly-runs': 10_000_000n },
+  budgets: Partial<Record<AccountBudgetKind, bigint>> = {
+    'weekly-runs': 10_000_000n,
+    generation: 10_000_000n,
+  },
   tier: 'Monitor' | 'Pro' | 'Agency' = 'Pro',
 ): Promise<Fixture> {
   const account = await seedAccountWithProfile(db.prisma);
@@ -120,7 +123,7 @@ async function fixture(
     accountId: account.accountId,
     siteId: site.id,
     subscriptionId: subscription.id,
-    scope: (kind = 'weekly-runs') => ({
+    scope: (kind = 'generation') => ({
       kind,
       accountId: account.accountId,
       subscriptionId: subscription.id,
@@ -129,7 +132,7 @@ async function fixture(
   };
 }
 
-async function committed(f: Fixture, kind: AccountBudgetKind = 'weekly-runs'): Promise<number> {
+async function committed(f: Fixture, kind: AccountBudgetKind = 'generation'): Promise<number> {
   const row = await db.prisma.monitoringBudget.findUniqueOrThrow({
     where: {
       subscriptionId_billingPeriodStart_kind: {
@@ -140,6 +143,20 @@ async function committed(f: Fixture, kind: AccountBudgetKind = 'weekly-runs'): P
     },
   });
   return Number(row.committedMicroUsd);
+}
+
+async function runOf(f: Fixture, cadence: 'weekly' | 'monthly') {
+  return db.prisma.visibilityRun.create({
+    data: {
+      monitoredSiteId: f.siteId,
+      accountId: f.accountId,
+      subscriptionId: f.subscriptionId,
+      cadence,
+      periodKey: cadence === 'weekly' ? '2027-W02' : 'sm-2027-01-10',
+      billingPeriodStart: PERIOD_START,
+      scheduledFor: new Date(NOW),
+    },
+  });
 }
 
 async function dayCommitted(day: string, kind: 'all' | 'snapshot' = 'all'): Promise<number> {
@@ -171,7 +188,7 @@ runSpendLedgerContract('DbSpendLedger on PostgreSQL', {
   },
   async create(capMicroUsd: number): Promise<SpendLedger> {
     await db.prisma.serviceBudgetDay.deleteMany();
-    contractFixture = await fixture({ 'weekly-runs': BigInt(capMicroUsd) });
+    contractFixture = await fixture({ generation: BigInt(capMicroUsd) });
     return ledgerOf();
   },
   committed: () => committed(contractFixture),
@@ -192,8 +209,8 @@ describe('DbSpendLedger', () => {
   });
 
   it('never exceeds a cap under concurrent reservations from two accounts sharing the day', async () => {
-    const a = await fixture({ 'weekly-runs': 10_000n });
-    const b = await fixture({ 'weekly-runs': 10_000n });
+    const a = await fixture({ generation: 10_000n });
+    const b = await fixture({ generation: 10_000n });
     const ledger = ledgerOf({ daily: 15_000 });
     const outcomes = await Promise.allSettled(
       Array.from({ length: 40 }, (_unused, index) =>
@@ -214,24 +231,52 @@ describe('DbSpendLedger', () => {
   });
 
   it('keeps every kind of budget apart', async () => {
-    const f = await fixture({ 'weekly-runs': 5_000n, generation: 70_000n, 'monthly-runs': 3_000n });
+    const f = await fixture({ generation: 70_000n, 'monthly-runs': 3_000n });
     const ledger = ledgerOf();
-    await ledger.reserve({ amountMicroUsd: 5_000, scope: f.scope(), label: 'weekly' });
+    await ledger.reserve({ amountMicroUsd: 70_000, scope: f.scope(), label: 'gen' });
     await expect(
-      ledger.reserve({ amountMicroUsd: 1, scope: f.scope(), label: 'weekly' }),
+      ledger.reserve({ amountMicroUsd: 1, scope: f.scope(), label: 'gen' }),
     ).rejects.toMatchObject({ limit: 'budget' });
-    await ledger.reserve({ amountMicroUsd: 70_000, scope: f.scope('generation'), label: 'gen' });
+    const run = await runOf(f, 'monthly');
     await expect(
-      ledger.reserve({ amountMicroUsd: 3_001, scope: f.scope('monthly-runs'), label: 'monthly' }),
+      ledger.reserve({
+        amountMicroUsd: 3_001,
+        scope: { kind: 'monthly-runs', runId: run.id },
+        label: 'monthly',
+      }),
     ).rejects.toMatchObject({ limit: 'budget' });
-    // A kind with no row at all is a closed budget, not an open one.
-    await expect(
-      ledger.reserve({ amountMicroUsd: 1, scope: f.scope('grant-scans'), label: 'grant' }),
-    ).rejects.toBeInstanceOf(SpendLimitReachedError);
   });
 
+  it('treats a pool with no row as closed, not open', async () => {
+    const f = await fixture({ generation: 1_000n });
+    const run = await runOf(f, 'monthly');
+    await expect(
+      ledgerOf().reserve({
+        amountMicroUsd: 1,
+        scope: { kind: 'monthly-runs', runId: run.id },
+        label: 'monthly',
+      }),
+    ).rejects.toMatchObject({ limit: 'budget' });
+  });
+
+  it.each(['weekly-runs', 'monthly-runs', 'grant-scans'] as const)(
+    'refuses a %s scope that names no run and no grant, whatever the pool holds',
+    async (kind) => {
+      const f = await fixture({
+        'weekly-runs': 5_000n,
+        'monthly-runs': 5_000n,
+        'grant-scans': 5_000n,
+        generation: 5_000n,
+      });
+      await expect(
+        ledgerOf().reserve({ amountMicroUsd: 100, scope: f.scope(kind), label: 'row-less' }),
+      ).rejects.toMatchObject({ limit: 'blocked' });
+      expect(await committed(f, kind)).toBe(0);
+    },
+  );
+
   it('rolls back every scope when one of them refuses', async () => {
-    const f = await fixture({ 'weekly-runs': 500n });
+    const f = await fixture({ generation: 500n });
     const ledger = ledgerOf();
     await expect(
       ledger.reserve({ amountMicroUsd: 600, scope: f.scope(), label: 'too much' }),
@@ -314,6 +359,31 @@ describe('DbSpendLedger', () => {
       expect(alerter.alerts.map((alert) => alert.key)).toEqual(['bound-violation']);
     });
 
+    it('closes the day by its cap and leaves ownerAlertedAt free for an alert of its own', async () => {
+      const ledger = ledgerOf({ daily: 100_000, snapshot: 50_000 });
+      const reservation = await ledger.reserve({
+        amountMicroUsd: 1_000,
+        scope: snapshotScope,
+        label: 'snapshot',
+      });
+      await ledger.settle(reservation, 1_500);
+      const row = await db.prisma.serviceBudgetDay.findUniqueOrThrow({
+        where: { day_kind: { day: '2027-01-12', kind: 'snapshot' } },
+      });
+      expect(row.capMicroUsd).toBe(0n);
+      expect(row.ownerAlertedAt).toBeNull();
+    });
+
+    it('is not closed by an alert-once stamp on the snapshot day', async () => {
+      const ledger = ledgerOf({ daily: 100_000, snapshot: 50_000 });
+      await ledger.reserve({ amountMicroUsd: 1_000, scope: snapshotScope, label: 'snapshot' });
+      await db.prisma.serviceBudgetDay.update({
+        where: { day_kind: { day: '2027-01-12', kind: 'snapshot' } },
+        data: { ownerAlertedAt: new Date(NOW) },
+      });
+      await ledger.reserve({ amountMicroUsd: 1_000, scope: snapshotScope, label: 'snapshot' });
+    });
+
     it('keeps the day closed when a later release frees the room again', async () => {
       const ledger = ledgerOf({ daily: 100_000, snapshot: 50_000 });
       const violator = await ledger.reserve({
@@ -338,7 +408,7 @@ describe('DbSpendLedger', () => {
 
   describe('a bound violation', () => {
     it('books the actual cost, blocks the budget and alerts the owner exactly once', async () => {
-      const f = await fixture({ 'weekly-runs': 1_000_000n });
+      const f = await fixture({ generation: 1_000_000n });
       const ledger = ledgerOf();
       const first = await ledger.reserve({ amountMicroUsd: 4_000, scope: f.scope(), label: 'a' });
       const second = await ledger.reserve({ amountMicroUsd: 4_000, scope: f.scope(), label: 'b' });
@@ -350,7 +420,7 @@ describe('DbSpendLedger', () => {
       ).rejects.toMatchObject({ limit: 'blocked' });
       expect(alerter.alerts).toHaveLength(1);
       expect(alerter.alerts[0]?.key).toBe('bound-violation');
-      expect(await budgetRemaining(db.prisma, f.subscriptionId, PERIOD_START, 'weekly-runs')).toBe(
+      expect(await budgetRemaining(db.prisma, f.subscriptionId, PERIOD_START, 'generation')).toBe(
         0n,
       );
     });
@@ -358,20 +428,21 @@ describe('DbSpendLedger', () => {
     it('blocks only the kind that overshot', async () => {
       const f = await fixture({ 'weekly-runs': 1_000_000n, generation: 70_000n });
       const ledger = ledgerOf();
+      const run = await runOf(f, 'weekly');
       const reservation = await ledger.reserve({
         amountMicroUsd: 1_000,
-        scope: f.scope(),
+        scope: { kind: 'weekly-runs', runId: run.id },
         label: 'weekly',
       });
       await ledger.settle(reservation, 2_000);
-      await ledger.reserve({ amountMicroUsd: 1_000, scope: f.scope('generation'), label: 'gen' });
+      await ledger.reserve({ amountMicroUsd: 1_000, scope: f.scope(), label: 'gen' });
     });
   });
 
   it('stops a run on dollars before its request pool is used', async () => {
     // Five retries are allowed on paper, but real costs sit at their bounds and
     // the weekly budget runs out after three requests.
-    const f = await fixture({ 'weekly-runs': 100_000n });
+    const f = await fixture({ generation: 100_000n });
     const ledger = ledgerOf();
     let asked = 0;
     for (; asked < 8; asked += 1) {
@@ -489,17 +560,7 @@ describe('DbSpendLedger', () => {
   describe('a visibility run', () => {
     async function runFixture(tier: 'Monitor' | 'Pro', cadence: 'weekly' | 'monthly') {
       const f = await fixture({ 'weekly-runs': 100_000_000n, 'monthly-runs': 100_000_000n }, tier);
-      const run = await db.prisma.visibilityRun.create({
-        data: {
-          monitoredSiteId: f.siteId,
-          accountId: f.accountId,
-          subscriptionId: f.subscriptionId,
-          cadence,
-          periodKey: cadence === 'weekly' ? '2027-W02' : 'sm-2027-01-10',
-          billingPeriodStart: PERIOD_START,
-          scheduledFor: new Date(NOW),
-        },
-      });
+      const run = await runOf(f, cadence);
       return { f, run };
     }
 
@@ -551,7 +612,7 @@ describe('DbSpendLedger', () => {
           label: 'answers',
         }),
       ).rejects.toMatchObject({ limit: 'blocked' });
-      expect(await committed(f)).toBe(0);
+      expect(await committed(f, 'weekly-runs')).toBe(0);
     });
 
     it('still lets a weekly run draw during the grace', async () => {
@@ -565,7 +626,7 @@ describe('DbSpendLedger', () => {
         scope: { kind: 'weekly-runs', runId: run.id },
         label: 'answers',
       });
-      expect(await committed(f)).toBe(1_000);
+      expect(await committed(f, 'weekly-runs')).toBe(1_000);
     });
 
     it("draws on the pool of the run's own cadence, not the one the caller names", async () => {
@@ -592,7 +653,7 @@ describe('DbSpendLedger', () => {
             label: 'answers',
           }),
         ).rejects.toMatchObject({ limit: 'blocked' });
-        expect(await committed(f)).toBe(0);
+        expect(await committed(f, 'weekly-runs')).toBe(0);
       },
     );
 
