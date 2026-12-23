@@ -2,15 +2,18 @@
 //
 // The checkout row is gone for one of three reasons, and only the first may ever cost a
 // refund:
-//  1. the account was deleted: a payment that arrives with one of its checkout
-//     references AFTER the deletion was made for an account that no longer exists, so it
-//     is cancelled, refunded in full and reported to the owner, durably (the request
-//     outlives the account);
+//  1. the account was deleted: a subscription that carries one of its checkout references
+//     (still remembered) and was never cancelled by us at deletion was never linked to us,
+//     whenever it was paid (the event can be delayed past the checkout's expiry and the
+//     deletion), so it is cancelled, refunded in full and reported to the owner, durably
+//     (the request outlives the account);
 //  2. the subscription is the cancellation WE asked for at deletion, or an old one of the
 //     account (its id was left as a cancel request): nothing is done, it is not a payment;
 //  3. anything else (another deployment sharing the store, a restored backup, a reference
 //     this deployment never issued): the owner is told and nothing is cancelled or
 //     refunded, because our own records being incomplete must never cost a customer money.
+//     The owner is told once per subscription: an `ignored` cancel request remembers it
+//     (it does no money action and is purged with the reference tombstones).
 
 import type { Prisma } from '@prisma/client';
 
@@ -26,6 +29,8 @@ import { isPaidLike } from './subscription-payments.ts';
 import type { SyncOutcome } from './sync-types.ts';
 
 export const ORPHAN_CHECKOUT_REASON = 'orphan-checkout';
+export const UNKNOWN_REFERENCE_REASON = 'unknown-reference';
+export const IGNORED_STATUS = 'ignored';
 
 function outcome(
   resolution: SyncOutcome['resolution'],
@@ -48,10 +53,8 @@ export async function resolveUnknownCheckout(
     return outcome('rejected', 'subscription of a deleted account; its cancellation was requested');
   }
   const deletedAt = await deletionTimeOfReference(tx, reference, now);
-  const paidAt = snapshot.lastTransaction?.createdAt ?? null;
-  const paidAfterDeletion = deletedAt !== null && paidAt !== null && paidAt > deletedAt;
-  if (!paidAfterDeletion) return alertOnly(snapshot, known !== null);
-  return cancelAndRefund(tx, snapshot, known?.reason === ORPHAN_CHECKOUT_REASON);
+  if (deletedAt === null) return alertOnce(tx, snapshot, known !== null, now);
+  return cancelAndRefund(tx, snapshot, deletedAt, known?.reason === ORPHAN_CHECKOUT_REASON);
 }
 
 async function deletionTimeOfReference(
@@ -67,10 +70,23 @@ async function deletionTimeOfReference(
   return tombstone.createdAt;
 }
 
-/** Unknown to us: the owner decides; a cancel we already queued for it needs no second alert. */
-function alertOnly(snapshot: CreemSubscriptionSnapshot, alreadyHandled: boolean): SyncOutcome {
+/** Unknown to us: the owner decides; one already told about it (or a cancel queued for it) is not told again. */
+async function alertOnce(
+  tx: Prisma.TransactionClient,
+  snapshot: CreemSubscriptionSnapshot,
+  alreadyHandled: boolean,
+  now: Date,
+): Promise<SyncOutcome> {
   const reason = 'checkout reference is unknown here; nothing was cancelled or refunded';
   if (alreadyHandled) return outcome('unlinked', reason);
+  await tx.subscriptionCancelRequest.create({
+    data: {
+      providerSubscriptionId: snapshot.id,
+      reason: UNKNOWN_REFERENCE_REASON,
+      status: IGNORED_STATUS,
+      createdAt: now,
+    },
+  });
   return outcome('unlinked', reason, [
     {
       kind: 'owner-alert',
@@ -83,6 +99,7 @@ function alertOnly(snapshot: CreemSubscriptionSnapshot, alreadyHandled: boolean)
 async function cancelAndRefund(
   tx: Prisma.TransactionClient,
   snapshot: CreemSubscriptionSnapshot,
+  deletedAt: Date,
   alreadyAlerted: boolean,
 ): Promise<SyncOutcome> {
   const paid = snapshot.lastTransaction;
@@ -98,7 +115,7 @@ async function cancelAndRefund(
     effects.push({
       kind: 'owner-alert',
       subject: 'Payment for a deleted account',
-      detail: `Creem subscription ${snapshot.id} was paid after the account that opened its checkout was deleted. Cancellation and a full refund of its payment have been requested.`,
+      detail: `Creem subscription ${snapshot.id} carries a checkout reference of an account that was deleted at ${deletedAt.toISOString()}, and it was never linked to us. Cancellation and a full refund of its payment have been requested.`,
     });
   }
   return outcome(

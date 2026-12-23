@@ -39,6 +39,21 @@ export interface RecordedPayment {
   readonly countsAsPaid: boolean;
 }
 
+const PERIOD_TOLERANCE_MS = 60 * 60 * 1000;
+
+/**
+ * A snapshot's period belongs to a transaction only when the transaction was paid for it:
+ * if Creem has rolled the period forward while its latest transaction is still the old
+ * payment, that payment does not cover the new period (D-C28).
+ */
+export function snapshotPeriodAppliesTo(
+  transaction: CreemTransactionSnapshot,
+  snapshotPeriodStart: Date | null,
+): boolean {
+  if (transaction.createdAt === null || snapshotPeriodStart === null) return true;
+  return transaction.createdAt.getTime() >= snapshotPeriodStart.getTime() - PERIOD_TOLERANCE_MS;
+}
+
 export function isPaidLike(transaction: CreemTransactionSnapshot): boolean {
   return PAID_LIKE_STATUSES.includes(transaction.status);
 }
@@ -80,20 +95,25 @@ export async function recordSubscriptionPayment(
   });
   // A refund is never folded in silently here: it changes what the customer may use, so
   // only the refund handlers (the webhook and the reconciliation) record and act on it.
+  const contextPeriod = snapshotPeriodAppliesTo(transaction, context.periodStart)
+    ? { start: context.periodStart, end: context.periodEnd }
+    : { start: null, end: null };
   if (existing !== null) {
     return describeTransaction(
-      await fillKnownPeriod(tx, existing, transaction, context),
+      await fillKnownPeriod(tx, existing, transaction, contextPeriod),
       transaction,
       false,
     );
   }
   // A transaction that states no period is recorded at the moment it was paid, and its dates
   // are filled in as soon as a snapshot of the owning subscription knows them.
-  const periodStart =
-    transaction.periodStart ?? context.periodStart ?? transaction.createdAt ?? context.now;
+  const statedStart = transaction.periodStart ?? contextPeriod.start;
+  const periodStart = statedStart ?? transaction.createdAt ?? context.now;
   const kind =
     context.kindOverride ??
-    (context.isAddon ? 'addon' : await paymentKind(tx, context.subscriptionId, periodStart));
+    (context.isAddon
+      ? 'addon'
+      : await paymentKind(tx, context.subscriptionId, periodStart, statedStart === null));
   const payment = await tx.subscriptionPayment.create({
     data: {
       subscriptionId: context.subscriptionId,
@@ -104,7 +124,7 @@ export async function recordSubscriptionPayment(
       amountCents: transaction.amountPaidCents ?? transaction.amountCents,
       currency: transaction.currency,
       periodStart,
-      periodEnd: transaction.periodEnd ?? context.periodEnd ?? periodStart,
+      periodEnd: transaction.periodEnd ?? contextPeriod.end ?? periodStart,
       paidAt: transaction.createdAt ?? context.now,
     },
   });
@@ -116,10 +136,10 @@ async function fillKnownPeriod(
   tx: Prisma.TransactionClient,
   payment: SubscriptionPayment,
   transaction: CreemTransactionSnapshot,
-  context: PaymentContext,
+  snapshotPeriod: { readonly start: Date | null; readonly end: Date | null },
 ): Promise<SubscriptionPayment> {
-  const start = transaction.periodStart ?? context.periodStart;
-  const end = transaction.periodEnd ?? context.periodEnd;
+  const start = transaction.periodStart ?? snapshotPeriod.start;
+  const end = transaction.periodEnd ?? snapshotPeriod.end;
   const isPlaceholder = payment.periodEnd.getTime() <= payment.periodStart.getTime();
   if (!isPlaceholder || start === null || end === null || end.getTime() <= start.getTime()) {
     return payment;
@@ -151,11 +171,16 @@ export async function applyRecordedRefund(
   return applied.effects;
 }
 
-/** First payment is the initial one; a later period is a renewal; the same period is a proration. */
+/**
+ * First payment is the initial one; a later period is a renewal; the same period is a
+ * proration. A charge that states no period is a renewal only when it was paid at the end
+ * of the current period (1 h early at most), otherwise it is a mid-period proration.
+ */
 async function paymentKind(
   tx: Prisma.TransactionClient,
   subscriptionId: string,
   periodStart: Date,
+  isDateless: boolean,
 ): Promise<SubscriptionPaymentKind> {
   const latest = await tx.subscriptionPayment.findFirst({
     where: { subscriptionId, kind: { not: 'addon' } },
@@ -163,5 +188,17 @@ async function paymentKind(
     select: { periodStart: true },
   });
   if (latest === null) return 'initial';
+  if (isDateless) {
+    const row = await tx.subscription.findUnique({
+      where: { id: subscriptionId },
+      select: { currentPeriodEnd: true },
+    });
+    if (
+      row !== null &&
+      periodStart.getTime() < row.currentPeriodEnd.getTime() - PERIOD_TOLERANCE_MS
+    ) {
+      return 'proration';
+    }
+  }
   return periodStart.getTime() > latest.periodStart.getTime() ? 'renewal' : 'proration';
 }

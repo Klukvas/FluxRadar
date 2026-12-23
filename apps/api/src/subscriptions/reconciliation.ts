@@ -23,7 +23,11 @@ import { runCancelRequests } from './cancel-requests.ts';
 import { runRefundRequests } from './refunds.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
-import { isPaidLike, recordSubscriptionPayment } from './subscription-payments.ts';
+import {
+  isPaidLike,
+  recordSubscriptionPayment,
+  snapshotPeriodAppliesTo,
+} from './subscription-payments.ts';
 import { DAY_MS } from './subscription-state.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
 
@@ -155,7 +159,13 @@ async function owningPeriod(
     );
   }
   const snapshot = snapshots.get(subscriptionId) ?? null;
-  if (snapshot === null || snapshot.lastTransaction?.id !== transaction.id) return own;
+  if (
+    snapshot === null ||
+    snapshot.lastTransaction?.id !== transaction.id ||
+    !snapshotPeriodAppliesTo(transaction, snapshot.periodStart)
+  ) {
+    return own;
+  }
   return { start: own.start ?? snapshot.periodStart, end: own.end ?? snapshot.periodEnd };
 }
 

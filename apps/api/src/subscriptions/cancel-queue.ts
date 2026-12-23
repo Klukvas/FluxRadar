@@ -44,6 +44,18 @@ export async function queueImmediateCancel(
         refundTransactionIdsJson: JSON.stringify(transactionIds),
       },
     });
+  } else if (existing.status === 'ignored') {
+    // Only an alert was recorded for it so far: now there is a reason to act.
+    await tx.subscriptionCancelRequest.update({
+      where: { id: existing.id },
+      data: {
+        reason: params.reason,
+        refundTransactionIdsJson: JSON.stringify(transactionIds),
+        status: 'pending',
+        resolvedAt: null,
+        alertedAt: null,
+      },
+    });
   } else {
     const known = parseTransactionIds(existing.refundTransactionIdsJson);
     const added = transactionIds.filter((id) => !known.includes(id));

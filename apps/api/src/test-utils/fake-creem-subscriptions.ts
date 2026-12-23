@@ -194,6 +194,11 @@ export class FakeCreemApi {
     this.require(subscriptionId).lastTransactionId = null;
   }
 
+  /** Makes an earlier transaction the subscription's latest again (Creem rolled the period on without a new charge). */
+  pointLastTransactionAt(subscriptionId: string, transactionId: string): void {
+    this.require(subscriptionId).lastTransactionId = transactionId;
+  }
+
   /** A renewal: a new period and a new paid transaction, as Creem records it. */
   renew(subscriptionId: string, transactionId: string, periodStart: Date, periodEnd: Date): void {
     const sub = this.require(subscriptionId);

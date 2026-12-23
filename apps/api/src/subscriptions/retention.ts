@@ -4,7 +4,9 @@
 //    naming them: by then Creem has refused it for good or forgotten it, and a request that
 //    can never end must not sit in the table for ever. (Settled ones are cleared 90 days
 //    after settling, see cancel-requests.ts.)
-//  * A deleted account's checkout-reference tombstones are kept 30 days (deletion-tombstones.ts).
+//  * A deleted account's checkout-reference tombstones are kept 30 days (deletion-tombstones.ts),
+//    and so are the `ignored` cancel requests that remember an unknown subscription was
+//    already reported to the owner (orphan-subscription.ts).
 
 import { referenceTombstoneExpiry } from './deletion-tombstones.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
@@ -25,6 +27,9 @@ export async function runSubscriptionRetention(
   const purgedRequests = await purgeUnsettledRequests(runtime, now);
   const tombstones = await runtime.prisma.deletedCheckoutReference.deleteMany({
     where: { createdAt: { lt: referenceTombstoneExpiry(now) } },
+  });
+  await runtime.prisma.subscriptionCancelRequest.deleteMany({
+    where: { status: 'ignored', createdAt: { lt: referenceTombstoneExpiry(now) } },
   });
   return { purgedRequests, purgedTombstones: tombstones.count };
 }

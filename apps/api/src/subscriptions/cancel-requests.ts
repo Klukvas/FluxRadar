@@ -32,6 +32,8 @@ export function isFinalRefusal(error: unknown): error is CreemApiError {
     error instanceof CreemApiError &&
     error.status >= 400 &&
     error.status < 500 &&
+    error.status !== 401 &&
+    error.status !== 403 &&
     error.status !== 429
   );
 }
@@ -47,6 +49,7 @@ export async function settleCancelRequest(
     where: { providerSubscriptionId },
   });
   if (request === null || request.status === 'done') return true;
+  if (request.status !== 'pending') return false;
   settling.add(providerSubscriptionId);
   try {
     await confirmCancelled(runtime, providerSubscriptionId, runEffects);

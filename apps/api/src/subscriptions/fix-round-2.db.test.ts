@@ -141,7 +141,7 @@ describe('subscription fix round 2: deletion and orphans', () => {
       expect(kit.alerts.messages).toHaveLength(1);
     });
 
-    it('a payment made before the deletion, arriving after it, is reported but not refunded', async () => {
+    it('a payment made before the deletion, arriving after it, was never linked to us: cancelled and refunded', async () => {
       const early = createSubscriptionTestKit(db.prisma, {
         start: new Date('2026-01-05T10:00:00Z'),
       });
@@ -152,17 +152,17 @@ describe('subscription fix round 2: deletion and orphans', () => {
         subscriptionId: 'sub_before',
         transactionId: 'txn_before',
       });
-      // The payment is dated 2026-01-07, long before the deletion happened.
+      // The payment is dated 2026-01-05, before the deletion happened (D-C30, round 3).
       await deliverCheckoutCompleted(early, db.prisma, {
         reference: checkout.reference,
         subscriptionId: 'sub_before',
         transactionId: 'txn_before',
       });
 
-      expect(early.api.statusOf('sub_before')).toBe('active');
-      expect(early.api.transactions[0]?.refundedCents ?? 0).toBe(0);
+      expect(early.api.statusOf('sub_before')).toBe('canceled');
+      expect(early.api.transactions[0]?.refundedCents ?? 0).toBe(7900);
       expect(early.alerts.messages.map((message) => message.subject)).toEqual([
-        'Subscription with an unknown checkout reference',
+        'Payment for a deleted account',
       ]);
     });
 
@@ -191,7 +191,10 @@ describe('subscription fix round 2: deletion and orphans', () => {
       expect(kit.api.statusOf('sub_stranger')).toBe('active');
       expect(kit.api.callsTo('/cancel')).toHaveLength(0);
       expect(refundedOf('txn_stranger')).toBe(0);
-      expect(await db.prisma.subscriptionCancelRequest.count()).toBe(0);
+      // Only the memory that the owner was told (no money action, never worked off).
+      expect(await db.prisma.subscriptionCancelRequest.findMany()).toMatchObject([
+        { providerSubscriptionId: 'sub_stranger', status: 'ignored' },
+      ]);
       expect(kit.alerts.messages.map((message) => message.subject)).toEqual([
         'Subscription with an unknown checkout reference',
       ]);
