@@ -79,3 +79,15 @@ Grant-scan budgets are $1.20 (Basic) and $1.30 (Complete) per site per month. Wi
 ## 19. Workspace header link contrast (recommended: darken the page background token slightly, separate small change)
 
 The design review measured the workspace header links (the existing account link, footer links and the new Monitoring entry, which reuses the same class) on the slate page background `rgb(102,121,155)`: white 13 px text is 4.4:1 (AA needs 4.5:1), the active green `#33ff66` 3.28:1, the dotted focus ring 2.3:1. This is the existing design token, not something the subscription introduced, so it is not changed here. A slightly darker page background fixes all three; it touches every page, so it belongs in its own reviewed change.
+
+## 20. Creem test-mode checks before enabling (recommended: yes, in test mode, about 30 minutes)
+
+The billing code follows Creem's documentation, but a few behaviours are only visible in a real store. In Creem test mode, buy Pro monthly, upgrade to Agency, schedule a downgrade, add extra sites, cancel and resume, and refund once. Check that: transactions carry `period_start` / `period_end`; a failed proration charge on upgrade leaves the subscription on the old plan; test and live mode map to the right product ids; changing add-on units updates the quantity; `checkout.completed` carries the subscription id. Anything that differs goes back as a small fix before `MONITORING_ENABLED=true`.
+
+## 21. Pausing subscriptions by hand in Creem (recommended: do not pause; cancel instead)
+
+A customer whose subscription is `paused` can resume it from the subscription screen (Creem allows resume for paused subscriptions; without this a paused customer had no way back). If you ever pause a subscription or an extra-sites add-on by hand in the Creem dashboard to stop someone, they can undo it. To stop a customer, cancel the subscription instead. If you need a "paused by the owner" state, it is a small follow-up (record the reason and refuse resume for it).
+
+## 22. Malformed JSON answers 500 (recommended: separate small fix)
+
+Found by QA, not introduced here: a request with a malformed JSON body gets a generic 500 instead of 400 on every route, including `/auth/login` (`apps/api/src/http/error-handler.ts:93`). No internals leak. A one-line mapping of the body-parser error to 400 belongs in its own change.
