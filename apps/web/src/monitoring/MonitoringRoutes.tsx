@@ -11,6 +11,7 @@ import { monitoringRoutesCopy } from './monitoring-routes-copy';
 import { SubscriptionButton } from './SubscriptionButton';
 import { pathForScreen } from '../app-routes';
 import { MonitoredSitesScreen } from './MonitoredSitesScreen';
+import { QuestionDetailScreen } from './QuestionDetailScreen';
 import { QuestionsScreen } from './QuestionsScreen';
 import { SiteDashboard } from './SiteDashboard';
 import { SubscriptionScreen } from './SubscriptionScreen';
@@ -21,9 +22,22 @@ export type MonitoringView =
   | { readonly kind: 'sites' }
   | { readonly kind: 'subscription' }
   | { readonly kind: 'site'; readonly siteId: string }
-  | { readonly kind: 'questions'; readonly siteId: string };
+  | { readonly kind: 'questions'; readonly siteId: string }
+  | { readonly kind: 'question'; readonly siteId: string; readonly questionId: string };
 
-/** The screen an address inside /monitoring names; anything unknown is the sites list. */
+/** An address part as typed; a malformed percent sequence is kept as it is, never thrown on. */
+function decodePart(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
+/**
+ * The screen an address inside /monitoring names; anything unknown is the sites list.
+ * Below a question nothing more is a screen of its own, so a longer address shows the question.
+ */
 export function monitoringViewFor(pathname: string): MonitoringView {
   const parts = pathname
     .replace(/\/+$/, '')
@@ -32,8 +46,11 @@ export function monitoringViewFor(pathname: string): MonitoringView {
     .slice(1);
   if (parts[0] === 'subscription') return { kind: 'subscription' };
   if (parts[0] === 'sites' && parts[1] !== undefined) {
-    const siteId = decodeURIComponent(parts[1]);
-    return parts[2] === 'questions' ? { kind: 'questions', siteId } : { kind: 'site', siteId };
+    const siteId = decodePart(parts[1]);
+    if (parts[2] !== 'questions') return { kind: 'site', siteId };
+    return parts[3] === undefined
+      ? { kind: 'questions', siteId }
+      : { kind: 'question', siteId, questionId: decodePart(parts[3]) };
   }
   return { kind: 'sites' };
 }
@@ -89,6 +106,14 @@ function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
       return <SiteDashboard language={app.language} siteId={view.siteId} />;
     case 'questions':
       return <QuestionsScreen language={app.language} siteId={view.siteId} />;
+    case 'question':
+      return (
+        <QuestionDetailScreen
+          language={app.language}
+          siteId={view.siteId}
+          questionId={view.questionId}
+        />
+      );
     default:
       return <MonitoredSitesScreen language={app.language} profiles={app.profiles} />;
   }
