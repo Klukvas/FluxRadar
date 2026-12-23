@@ -1,0 +1,43 @@
+== (f1) deletion refused while a checkout is open
+ guard {"hasSubscription":false,"hasOpenCheckout":true}
+PASS delete refused 409 ACCOUNT_HAS_OPEN_CHECKOUT, account intact  -- 409{"code":"ACCOUNT_HAS_OPEN_CHECKOUT","message":"this account has an unfinished checkout; finish it, or wait until it expires, before deleting the account"}
+== (f2) active subscription: cancel first, tombstones written
+ delete -> 200 {"success":true,"data":{"deleted":true},"error":null}  cancel calls [{"method":"POST","path":"/v1/subscriptions/sub_del-sub1_my0cf9vh/cancel","body":{"mode":"immediate"}}]
+PASS delete 200 and Creem cancel mode=immediate sent first
+PASS account, subscription and sites erased
+PASS session no longer valid
+PASS tombstone = SHA-256 of the checkout reference (no raw reference stored)
+ cancel tombstone: sub_del-sub1_my0cf9vh|account-deleted|done
+PASS cancel request tombstone reason account-deleted
+== (f3) later subscription.canceled for it is silent
+ -> 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_4xd6e8rpq5w","eventType":"subscription.canceled","outcome":"rejected","reason":"subscription of a deleted account; its cancellation was   alerts: []
+PASS canceled-after-deletion: 200, no alert, no refund, no resurrected rows
+== (f4) checkout paid after deletion — abandoned checkout, checkout.completed after deletion
+PASS (abandoned checkout, checkout.completed after deletion) deletion allowed once the checkout is not open  -- 200null
+PASS (abandoned checkout, checkout.completed after deletion) tombstone written
+ delivery -> 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_late_1798043078734","eventType":"checkout.completed","outcome":"rejected","reason":"subscription paid for a checkout whose account no longer exists","scanId
+ creem calls for it: ["GET /v1/subscriptions?subscription_id=sub_late_my0cfarv null","GET /v1/subscriptions?subscription_id=sub_late_my0cfarv null","POST /v1/subscriptions/sub_late_my0cfarv/cancel {\"mode\":\"immediate\"}","GET /v1/subscriptions?subscription_id=sub_late_my0cfarv null"]
+PASS (abandoned checkout, checkout.completed after deletion) cancelled immediately at Creem
+PASS (abandoned checkout, checkout.completed after deletion) full refund of the payment sent
+ alerts: ["Payment for a deleted account | Creem subscription sub_late_my0cfarv carries a checkout reference of an account that was deleted at 2026-12-23T16:24:38.649Z, and it was never linked to us. Cancellation and a full refund of its payment have been requested."]
+PASS (abandoned checkout, checkout.completed after deletion) exactly one owner alert  -- 1
+PASS (abandoned checkout, checkout.completed after deletion) no Subscription/entitlement row created
+PASS (abandoned checkout, checkout.completed after deletion) replay: still one refund call, no second alert  -- refunds=1 alerts=0
+== (f4) checkout paid after deletion — expired checkout, subscription.paid after deletion
+PASS (expired checkout, subscription.paid after deletion) deletion allowed once the checkout is not open  -- 200null
+PASS (expired checkout, subscription.paid after deletion) tombstone written
+ delivery -> 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_late_1798043081760","eventType":"subscription.paid","outcome":"rejected","reason":"subscription paid for a checkout whose account no longer exists","scanId"
+ creem calls for it: ["GET /v1/subscriptions?subscription_id=sub_late_my0cfd3x null","GET /v1/subscriptions?subscription_id=sub_late_my0cfd3x null","POST /v1/subscriptions/sub_late_my0cfd3x/cancel {\"mode\":\"immediate\"}","GET /v1/subscriptions?subscription_id=sub_late_my0cfd3x null"]
+PASS (expired checkout, subscription.paid after deletion) cancelled immediately at Creem
+PASS (expired checkout, subscription.paid after deletion) full refund of the payment sent
+ alerts: ["Payment for a deleted account | Creem subscription sub_late_my0cfd3x carries a checkout reference of an account that was deleted at 2026-12-23T16:24:41.668Z, and it was never linked to us. Cancellation and a full refund of its payment have been requested."]
+PASS (expired checkout, subscription.paid after deletion) exactly one owner alert  -- 1
+PASS (expired checkout, subscription.paid after deletion) no Subscription/entitlement row created
+PASS (expired checkout, subscription.paid after deletion) replay: still one refund call, no second alert  -- refunds=1 alerts=0
+== (f5) unknown reference (no tombstone): alert only, once
+ -> [202,202,202]  alerts: ["Subscription with an unknown checkout reference | Creem subscription sub_unknown_my0cff4a carries a FluxRadar checkout reference and one of our products, but this deployment has no such checkout and never erased one (another deployment sharing the Creem store, or a restored backup). Nothing was cancelled or refunded; check it in the Creem dashboard."]  creem calls: 0
+PASS unknown reference: 2xx (202 accepted-not-processed), exactly one alert across 3 deliveries  -- 1
+PASS unknown reference: never cancelled or refunded automatically
+PASS unknown reference: no Subscription row
+
+SUMMARY 24/24 pass

@@ -9,7 +9,8 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 1 | Step 0 facts, plan, decision review | - | done (FACTS, PLAN v2, COSTS v2, OWNER-QUEUE 1–17) | feat/monitoring-subscription | baec43b2 | — |
 | 0 | Gemini without search in one-time scans | S | done (verify PASS, review approve-with-changes → fixed, re-verify PASS) | feat/monitoring-subscription | 1a9d7b40 | green (4a10d975) |
 | 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | merged; design FAIL after 3 rounds, open items moved to package 5 (D-C26) | feat/monitoring-2a | 1f53bd46 (working branch 71aac677) | green (71aac677) |
-| 2b | Creem subscription lifecycle | L | built 0deafacc; verify FAIL (flag-off warning missing); reviews: money request-changes (6 proven defects), security approve-with-changes → fix round 1 running (decisions D-C27…D-C30) | feat/monitoring-2b | 0deafacc | — |
+| 2b | Creem subscription lifecycle | L | merged (D-C31): verify PASS, money review approve-with-changes after 3 fix rounds, security approve-with-changes, live QA PASS (~230 checks); design FAIL moved to package 2c | feat/monitoring-2b | d9065daf | pending |
+| 2c | Subscription UI fixes | M | not started | — | — | — |
 | 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | green (151ff653) |
 | 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | green (86fa6bb1) |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | pending | — | — | — |
@@ -29,4 +30,4 @@ Status notes (2026-12-23):
 
 - Working branch: after the 2a merge a frontend test from main failed because the header flag read made a second prices request; fixed by sharing one page-load prices read (verified), CI green on 71aac677.
 
-Next step: CI after the package 4 merge; 2b fix round 3 (last) → re-verify, re-review, design of subscription screens, live QA → merge 2b; schema checkpoint; integration step.
+Next step: CI after the 2b merge; then in parallel the integration step (API only) and package 2c (web only), each verified and reviewed; then package 5.

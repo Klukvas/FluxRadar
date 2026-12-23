@@ -1,0 +1,6 @@
+== (e) after sweep, add-on past grace: Agency|active|10|0|past_due  active sites: 10  paused: paused:downgrade,paused:downgrade,paused:downgrade
+PASS past-due add-on units dropped after grace: siteLimit back to 10, extraSiteUnits 0, base still active  -- Agency|active|10|0|past_due
+PASS sites beyond the 10-site base paused (3 paused), 10 active  -- active:,active:,active:,active:,active:,active:,active:,active:,active:,active:,paused:downgrade,paused:downgrade,paused:downgrade
+ view {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-23T16:22:09.688Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":10,"questionLimit":300,"extraSiteUnits":0,"pendingExtraSiteUnits":4,"addonStatus":"past_due","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+
+SUMMARY 2/2 pass

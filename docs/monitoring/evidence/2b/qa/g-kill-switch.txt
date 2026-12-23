@@ -1,0 +1,18 @@
+== (g) kill switch: MONITORING_ENABLED=false (API restarted with the flag off)
+ boot: {"time":"2026-12-23T16:25:00.142Z","level":"info","message":"monitoring configuration","enabled":false,"scheduler":false,"snapshot":false,"providers":"fake"}
+ boot: {"time":"2026-12-23T16:25:00.161Z","level":"warn","message":"monitoring is switched off while customers hold paying subscriptions","payingSubscriptions":24,"variable":"MONITORING_ENABLED"}
+ boot: {"time":"2026-12-23T16:26:00.203Z","level":"warn","message":"subscription owner alert","subject":"Monitoring is switched off while customers are subscribed","detail":"24 paying monitoring subscription(s) exist, but MONITORING_ENABLED is not on: those customers get no monitoring and cannot open the subscription screen. Billing keeps running (renewals, cancellations and refunds are still handled). Switch monitoring on,
+PASS boot line says monitoring disabled
+PASS boot warns about live subscriptions while monitoring is off
+ alerts: ["Monitoring is switched off while customers are subscribed"]
+PASS owner alert about monitoring switched off sent once (first hourly pass)
+PASS GET /monitoring/subscription hidden (404) while off  -- 404
+PASS POST /monitoring/subscription/checkout hidden (404) while off  -- 404
+PASS GET /monitoring/sites hidden (404) while off  -- 404
+ /billing/prices keys {"plans":[{"plan":"Basic","priceUsd":39,"currency":"USD","available":true},{"plan":"Complete","priceUsd":87,"currency":"USD","available":true}],"monitoringEnabled":false,"subscriptions":null}
+PASS prices endpoint shows no subscription block  -- null
+PASS account deletion guard still answers (cabinet warns)  -- 200
+ renewal while off -> 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_agsj5trha98","eventType":"subscription.paid","outcome":"processed","reason":null,"scanId":null}] 2027-01-23 16:26:23.102
+PASS payment webhook for an existing subscriber is still applied while off  -- 2027-01-23 16:26:23.102
+
+SUMMARY 9/9 pass

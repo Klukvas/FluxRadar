@@ -1,0 +1,59 @@
+== (h) ownership, zod, rate limits, portal
+ A state active|Pro|f||0
+PASS unauthenticated GET /monitoring/subscription -> 401  -- 401
+PASS unauthenticated GET /monitoring/subscription/keep-candidates -> 401  -- 401
+PASS unauthenticated POST /monitoring/subscription/checkout -> 401  -- 401
+PASS unauthenticated POST /monitoring/subscription/plan -> 401  -- 401
+PASS unauthenticated POST /monitoring/subscription/cancel -> 401  -- 401
+PASS unauthenticated POST /monitoring/subscription/resume -> 401  -- 401
+PASS unauthenticated POST /monitoring/subscription/extra-sites -> 401  -- 401
+PASS unauthenticated POST /monitoring/subscription/refund -> 401  -- 401
+PASS unauthenticated POST /monitoring/subscription/portal -> 401  -- 401
+PASS unauthenticated POST /monitoring/subscription/checkout/abandon -> 401  -- 401
+PASS B /monitoring/subscription/cancel (with A's ids in body) -> 4xx, no effect  -- 404 NOT_FOUND
+PASS B /monitoring/subscription/resume (with A's ids in body) -> 4xx, no effect  -- 404 NOT_FOUND
+PASS B /monitoring/subscription/plan (with A's ids in body) -> 4xx, no effect  -- 404 NOT_FOUND
+PASS B /monitoring/subscription/extra-sites (with A's ids in body) -> 4xx, no effect  -- 404 NOT_FOUND
+PASS B /monitoring/subscription/refund (with A's ids in body) -> 4xx, no effect  -- 404 NOT_FOUND
+PASS B /monitoring/subscription/portal (with A's ids in body) -> 4xx, no effect  -- 404 NOT_FOUND
+PASS B never obtained A's portal link / Creem was never asked for A's customer by B
+PASS B view shows no subscription
+PASS A's subscription untouched by B's attempts  -- active|Pro|f||0
+PASS B keep-candidates empty (no leak of A's sites)
+PASS downgrade keep choice naming A's site refused  -- 400{"code":"VALIDATION","message":"the choice names a site or question that is not yours"}
+ owner portal -> 200 {"url":"https://billing.creem.io/portal/cust_sub_ownA1_my0ci9t1","expiresAt":"2026-12-23T17:26:58.824Z"} [{"method":"POST","path":"/v1/customers/billing","body":{"customer_id":"cust_sub_ownA1_my0ci9t1"}}]
+PASS owner gets a portal link built from own Creem customer id
+PASS customer id in the request body ignored  -- {"customer_id":"cust_sub_ownA1_my0ci9t1"}
+PASS zod refuses checkout: unknown tier  -- 400 VALIDATION
+PASS zod refuses checkout: billingPeriod week  -- 400 VALIDATION
+PASS zod refuses checkout: expressStartConsent false  -- 400 VALIDATION
+PASS zod refuses checkout: missing noticeVersion  -- 400 VALIDATION
+PASS zod refuses checkout: units 51  -- 400 VALIDATION
+PASS zod refuses checkout: units 0  -- 400 VALIDATION
+PASS zod refuses checkout: units string  -- 400 VALIDATION
+PASS zod refuses checkout: kind bogus  -- 400 VALIDATION
+PASS zod refuses checkout: clientKey too short  -- 400 VALIDATION
+PASS zod refuses checkout: empty body  -- 400 VALIDATION
+PASS zod refuses checkout: array body  -- 400 VALIDATION
+FAIL malformed JSON -> 400  -- 500
+PASS outdated terms version -> 409 TERMS_OUTDATED, no checkout row  -- 409{"code":"TERMS_OUTDATED","message":"the terms shown are out of date; reload the page and review them"}
+PASS zod refuses plan body {"tier":"Nope"}  -- 400
+PASS zod refuses plan body {}  -- 400
+PASS zod refuses plan body {"tier":"Pro","keep":{"siteIds":"x","questionIds":  -- 400
+PASS zod refuses plan body {"tier":"Pro","keep":{"siteIds":["a","a","a","a","  -- 400
+PASS zod refuses extra-sites body {}  -- 400
+PASS zod refuses extra-sites body {"units":1.5}  -- 400
+PASS zod refuses extra-sites body {"units":99}  -- 400
+PASS zod refuses extra-sites body {"units":"x"}  -- 400
+ double submit 201 201 409 true
+PASS same clientKey returns the same checkout (idempotent); a different open checkout refused  -- 201/201/409
+PASS checkout refused while a live subscription exists
+PASS deletion aborted (5xx) when Creem cancel fails; account and subscription intact  -- 502{"code":"CREEM_API","message":"Creem is temporarily unavailable"}
+PASS retry succeeds once Creem answers  -- 200
+-- rate limit (limit 20 per account / 60 per IP per 10 min)
+ statuses 404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,429,429,429,429
+PASS account write limit: first 20 handled (404 no sub), then 429  -- 404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,429,429,429,429
+PASS another account on the same IP not limited by the first account  -- 404
+PASS reads are not rate-limited by the write limiter
+
+SUMMARY 50/51 pass

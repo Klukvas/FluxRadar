@@ -1,0 +1,11 @@
+== (c3, clean rerun) refund durable through Creem 503
+ POST refund -> 200  request status: requested  sub: canceled|refunded
+ refund calls right after POST: ["txn_sub_rg1_my0c77ja_1"]
+ fake txns: ["txn_sub_rg1_my0c77ja_1:paid","txn_proration_30:paid"]
+PASS after 503: request still requested, access already ended
+ all refund calls: ["txn_sub_rg1_my0c77ja_1","txn_sub_rg1_my0c77ja_1","txn_proration_30"]  txns: ["txn_sub_rg1_my0c77ja_1:refunded","txn_proration_30:refunded"]  request: sent
+PASS sweep settled the request (sent)
+PASS every transaction refunded exactly once (no double refund)  -- ["txn_sub_rg1_my0c77ja_1","txn_sub_rg1_my0c77ja_1","txn_proration_30"]
+PASS no refund-refused alert
+
+SUMMARY 4/4 pass

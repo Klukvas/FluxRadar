@@ -1,0 +1,40 @@
+== (c1) cancel at period end, resume, pending downgrade cleared
+PASS downgrade stored for Pro->Monitor (1 site fits)  -- 200
+PASS cancel 200  -- 200
+PASS Creem cancel mode=scheduled once  -- [{"method":"POST","path":"/v1/subscriptions/sub_cx1_my0c494m/cancel","body":{"mode":"scheduled","onExecute":"cancel"}}]
+ view after cancel {"tier":"Pro","billingPeriod":"month","status":"scheduled_cancel","accessState":"active","currentPeriodEnd":"2027-01-23T16:16:03.382Z","graceEndsAt":null,"cancelAtPeriodEnd":true,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":true,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS cancelAtPeriodEnd true, access still active, canResume, pendingTier cleared  -- {"tier":"Pro","billingPeriod":"month","status":"scheduled_cancel","accessState":"active","currentPeriodEnd":"2027-01-23T16:16:03.382Z","graceEndsAt":null,"cancelAtPeriodEnd":true,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":true,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS sites still active after cancel scheduling
+PASS resume 200 -> cancelAtPeriodEnd false, status active  -- {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-23T16:16:03.382Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS Creem resume called once
+PASS resume when not cancelled refused (409/4xx)  -- 409{"code":"SUBSCRIPTION_NOT_RESUMABLE","message":"this subscription cannot be resumed"}
+== (c2) access ends locally at the period end after scheduled cancel
+PASS before end: scheduled_cancel but access active  -- {"tier":"Monitor","billingPeriod":"month","status":"scheduled_cancel","accessState":"active","currentPeriodEnd":"2026-12-23T16:16:28.775Z","graceEndsAt":null,"cancelAtPeriodEnd":true,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":true,"refund":null}
+ after end (no webhook delivered, no sweep yet): {"tier":"Monitor","billingPeriod":"month","status":"scheduled_cancel","accessState":"none","currentPeriodEnd":"2026-12-23T16:16:28.775Z","graceEndsAt":null,"cancelAtPeriodEnd":true,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+PASS after period end access is none locally without any webhook  -- {"tier":"Monitor","billingPeriod":"month","status":"scheduled_cancel","accessState":"none","currentPeriodEnd":"2026-12-23T16:16:28.775Z","graceEndsAt":null,"cancelAtPeriodEnd":true,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+ site state: active|
+== (c3) monthly full refund inside 14 days incl. upgrade proration, durable through a Creem 503
+ payments before refund: txn_sub_rf3_my0c4vkt_1|initial|2900|0
+txn_proration_21|proration|1000|0
+PASS refund offered: full-14-day automatic  -- {"kind":"full-14-day","automatic":true,"requested":false}
+ refund response 200 {"success":true,"data":{"terms":{"renewalTermsVersion":"monitoring-renewal-terms-v1","noticeVersion":"monitoring-processing-notice-v1"},"openCheckout":null,"subscription":{"tier":"Pro","billingPeriod":"month","status":"canceled","accessState":"none","currentPeriodEnd":"2026-12-23T16:16:32.706Z","gra
+PASS refund request accepted although Creem 503 on first attempt  -- 200
+PASS access ended locally at once  -- {"tier":"Pro","billingPeriod":"month","status":"canceled","accessState":"none","currentPeriodEnd":"2026-12-23T16:16:32.706Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+ refund request row: full-14-day|requested|3900
+ sub row: canceled|refunded|t
+ refund calls so far: 1
+PASS request durable: status requested after the 503
+PASS second refund click refused  -- 404{"code":"NOT_FOUND","message":"no subscription to refund"}
+== (c4) annual pro-rata -> owner task, no automatic Creem refund
+PASS annual refund: kind annual-prorata, automatic false  -- {"kind":"annual-prorata","automatic":false,"requested":false}
+PASS annual refund request 200  -- 200
+ row annual-prorata|owner-action|63199  (79000*292/365 = 63200)
+PASS pro-rata estimate ~ unused share of year  -- annual-prorata|owner-action|63199
+PASS no automatic Creem refund/cancel for annual
+PASS annual access untouched (owner decides)
+ owner alerts: 1
+== (c5) ineligible refunds
+PASS monthly refund after 14 days refused  -- 409{"code":"REFUND_NOT_AVAILABLE","message":"this subscription is not eligible for a refund"}
+PASS second subscription of the same Creem customer: refund refused (first-subscription rule)  -- 409{"code":"REFUND_NOT_AVAILABLE","message":"this subscription is not eligible for a refund"}
+
+SUMMARY 22/22 pass
