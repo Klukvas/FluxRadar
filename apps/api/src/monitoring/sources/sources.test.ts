@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  rollingWeekKeys,
-  type SettledResult,
-  type StoredCitation,
-} from '../metrics/visibility-metrics.ts';
+import { rollingWeekKeys, type SettledResult } from '../metrics/visibility-metrics.ts';
+import type { StoredCitation } from '../runs/answer-json.ts';
 import { buildSources, competitorHostsOf } from './sources.ts';
 
 const WEEKS = rollingWeekKeys('2027-W02');

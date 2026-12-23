@@ -8,10 +8,6 @@ import {
   foldName,
   headlineEligibility,
   hostOf,
-  readCitations,
-  readCompetitors,
-  readModelIds,
-  readSourceDomains,
   rollingWeekKeys,
   shiftWeek,
   type SettledResult,
@@ -289,25 +285,6 @@ describe('positions', () => {
       results: [result({ mentioned: true, position: 1, answerStatus: 'refused' })],
     });
     expect(view.mentionedAnswers).toBe(0);
-  });
-});
-
-describe('stored answer JSON readers', () => {
-  it('reads what the answer processing wrote', () => {
-    expect(
-      readCitations('[{"url":"https://a.example/x","title":null,"domain":"a.example"}]'),
-    ).toEqual([{ url: 'https://a.example/x', title: null, domain: 'a.example' }]);
-    expect(readCompetitors('[{"name":"Acme","source":"tracked","domain":null}]')).toHaveLength(1);
-    expect(readSourceDomains('["a.example"]')).toEqual(['a.example']);
-    expect(readModelIds('{"chatgpt":"gpt-6-luna","gemini":""}')).toEqual({ chatgpt: 'gpt-6-luna' });
-  });
-
-  it('reads a missing or unreadable column as nothing instead of failing the dashboard', () => {
-    expect(readCitations(null)).toEqual([]);
-    expect(readCompetitors('not json')).toEqual([]);
-    expect(readCompetitors('["Acme"]')).toEqual([]);
-    expect(readSourceDomains('{}')).toEqual([]);
-    expect(readModelIds('[]')).toEqual({});
   });
 });
 

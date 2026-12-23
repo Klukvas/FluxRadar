@@ -11,12 +11,8 @@ import type {
   VisibilityRunStatus,
 } from '@fluxradar/contracts';
 
-import {
-  readModelIds,
-  ROLLING_WEEKS,
-  rollingWeekKeys,
-  shiftWeek,
-} from '../metrics/visibility-metrics.ts';
+import { readModelIds } from '../runs/answer-json.ts';
+import { ROLLING_WEEKS, rollingWeekKeys, shiftWeek } from '../metrics/visibility-metrics.ts';
 import { trendSpan } from '../metrics/trend.ts';
 import { latestWeeklySlot } from '../scheduler/periods.ts';
 

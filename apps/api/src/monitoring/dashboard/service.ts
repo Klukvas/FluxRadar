@@ -43,15 +43,18 @@ import {
   headlineEligibility,
   hostOf,
   isAnswered,
-  readCitations,
-  readCompetitors,
-  readModelIds,
-  readSourceDomains,
   rollingWeekKeys,
   weeklyResultsIn,
   type EngineEligibility,
   type SettledResult,
 } from '../metrics/visibility-metrics.ts';
+import {
+  readCitations,
+  readCompetitors,
+  readModelIds,
+  readSourceDomains,
+} from '../runs/answer-json.ts';
+import { ENGINE_PROVIDER } from '../runs/engine-requests.ts';
 import {
   findOwnQuestion,
   findOwnSite,
@@ -92,14 +95,6 @@ const QUESTION_DETAIL_WEEKS = 8;
 const QUESTION_DETAIL_MONTHS = 3;
 const QUESTION_ROWS_LIMIT = 300;
 const ENGINE_ORDER: readonly MonitoringEngine[] = ['chatgpt', 'perplexity', 'gemini', 'claude'];
-
-/** The provider each engine is asked through, as the consent names it. */
-const ENGINE_PROVIDER: Readonly<Record<MonitoringEngine, string>> = {
-  chatgpt: 'openai',
-  perplexity: 'perplexity',
-  gemini: 'google',
-  claude: 'anthropic',
-};
 
 interface EvidenceRow {
   readonly runId: string;
