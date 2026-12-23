@@ -72,13 +72,15 @@ describe('a refusal is shown where the customer acted', () => {
     const field = await screen.findByLabelText(copy.extraSitesLabel);
     fireEvent.change(field, { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: copy.extraSitesApply }));
+    fireEvent.click(await screen.findByRole('button', { name: copy.confirmExtraSitesAdd }));
     expect((await screen.findByRole('alert')).textContent).toContain(copy.errors.ADDON_UNREADABLE!);
     expect(focusedId()).toBe(controlId('extra-apply'));
 
     refuse = false;
     fireEvent.click(screen.getByRole('button', { name: copy.extraSitesApply }));
+    fireEvent.click(await screen.findByRole('button', { name: copy.confirmExtraSitesAdd }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(await screen.findByText(copy.extraSitesUpdated(3))).toBeTruthy();
+    expect(await screen.findByText(copy.extraSitesCharged(3))).toBeTruthy();
   });
 });
 

@@ -1,6 +1,10 @@
 // Extra sites of an Agency plan. With no add-on yet the first purchase goes through a
 // checkout of its own (kind `extra-sites`); once the add-on exists its number is
 // changed in place. Nothing here is shown while the plan is not an active Agency plan.
+//
+// The add-on is a subscription of its own with its own renewal date: more sites are
+// charged at once for the rest of the add-on's period (so they ask first), fewer take
+// effect when that period ends, and an add-on that is ending cannot be changed.
 
 import { useState } from 'react';
 
@@ -13,6 +17,7 @@ import type {
   SubscriptionOffers,
 } from './subscription-api';
 import type { SubscriptionCopy } from './subscription-copy';
+import { useFocusAfterRender } from './subscription-focus';
 import { controlId, regionId } from './subscription-ids';
 import { formatUsd } from './subscription-money';
 import { SubscriptionAlert } from './SubscriptionAlert';
@@ -40,36 +45,68 @@ function unitPriceCents(
   return extraSite.availableAnnual ? extraSite.priceAnnualCents : null;
 }
 
+/** An add-on that is already cancelled at the provider, or whose number is being taken to zero. */
+function isAddonEnding(details: SubscriptionDetails): boolean {
+  return details.addonStatus === 'scheduled_cancel' || details.pendingExtraSiteUnits === 0;
+}
+
 function clampUnits(raw: string, minimum: number): number {
   const parsed = Number.parseInt(raw, 10);
   return Number.isNaN(parsed) ? minimum : Math.min(MAX_EXTRA_SITES, Math.max(minimum, parsed));
 }
 
-function ChangeUnits(props: {
+function EndingExtraSites(props: {
   readonly copy: SubscriptionCopy;
   readonly details: SubscriptionDetails;
+  readonly result: string | null;
+}) {
+  const { copy, details } = props;
+  return (
+    <>
+      <p>{copy.extraSitesCurrent(details.extraSiteUnits)}</p>
+      {props.result === null ? <p role="status">{copy.extraSitesEnding}</p> : null}
+    </>
+  );
+}
+
+function ChangeUnits(props: {
+  readonly copy: SubscriptionCopy;
+  readonly language: Language;
+  readonly details: SubscriptionDetails;
+  readonly unitCents: number | null;
   readonly busy: boolean;
   readonly result: string | null;
   readonly actions: CurrentActions;
 }) {
-  const { copy, details } = props;
+  const { copy, language, details, unitCents } = props;
   const current = details.pendingExtraSiteUnits ?? details.extraSiteUnits;
   const [units, setUnits] = useState(current);
+  const [isConfirming, setConfirming] = useState(false);
+  const focusAfterRender = useFocusAfterRender();
+  const added = units - details.extraSiteUnits;
+  const isIncrease = added > 0;
+  const isPriceMissing = isIncrease && unitCents === null;
+
+  function submit(): void {
+    if (!isIncrease) {
+      props.actions.setExtraSites(units);
+      return;
+    }
+    setConfirming(true);
+    focusAfterRender([regionId('extra-confirm-group')]);
+  }
+
   return (
     <>
       <p>{copy.extraSitesCurrent(details.extraSiteUnits)}</p>
       {props.result === null && details.pendingExtraSiteUnits !== null ? (
-        <p role="status">
-          {details.pendingExtraSiteUnits === 0
-            ? copy.extraSitesEnding
-            : copy.extraSitesPending(details.pendingExtraSiteUnits)}
-        </p>
+        <p role="status">{copy.extraSitesPending(details.pendingExtraSiteUnits)}</p>
       ) : null}
       <form
         className="subscription-change"
         onSubmit={(event) => {
           event.preventDefault();
-          props.actions.setExtraSites(units);
+          submit();
         }}
       >
         <Field
@@ -78,16 +115,62 @@ function ChangeUnits(props: {
           inputMode="numeric"
           technical
           value={String(units)}
-          onChange={(value) => setUnits(clampUnits(value, 0))}
+          onChange={(value) => {
+            setUnits(clampUnits(value, 0));
+            setConfirming(false);
+          }}
         />
         <SubscriptionButton
           id={controlId('extra-apply')}
           type="submit"
-          disabled={props.busy || units === current}
+          disabled={props.busy || units === current || isPriceMissing}
         >
           {copy.extraSitesApply}
         </SubscriptionButton>
       </form>
+      {units < details.extraSiteUnits ? (
+        <p className="muted">{copy.extraSitesDecreaseNote}</p>
+      ) : null}
+      {unitCents === null ? <p className="muted">{copy.extraSitesPriceUnavailable}</p> : null}
+      {isConfirming && unitCents !== null ? (
+        <div
+          id={regionId('extra-confirm-group')}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby={`${regionId('extra-confirm-group')}-text`}
+          className="subscription-confirm"
+        >
+          <p id={`${regionId('extra-confirm-group')}-text`}>
+            {copy.extraSitesIncreaseConfirm(
+              added,
+              formatUsd(unitCents, language),
+              formatUsd(unitCents * added, language),
+              details.billingPeriod,
+            )}
+          </p>
+          <div className="button-row">
+            <SubscriptionButton
+              id={controlId('extra-confirm')}
+              variant="primary"
+              disabled={props.busy}
+              onClick={() => {
+                setConfirming(false);
+                props.actions.setExtraSites(units);
+              }}
+            >
+              {copy.confirmExtraSitesAdd}
+            </SubscriptionButton>
+            <SubscriptionButton
+              onClick={() => {
+                setConfirming(false);
+                focusAfterRender([controlId('extra-apply')]);
+              }}
+            >
+              {copy.back}
+            </SubscriptionButton>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -162,9 +245,10 @@ export function ExtraSites(props: {
   if (!hasAddon && unitCents === null) return null;
   const problem = problemFor(feedback, 'extra-sites');
   const result = outcomeFor(feedback, 'extra-sites');
+  const isEnding = hasAddon && isAddonEnding(details);
   return (
     <SubscriptionPanel title={copy.extraSitesTitle}>
-      {unitCents === null ? null : (
+      {unitCents === null || isEnding ? null : (
         <p>{copy.extraSitesHint(formatUsd(unitCents, language), details.billingPeriod)}</p>
       )}
       {result === null ? null : (
@@ -177,11 +261,15 @@ export function ExtraSites(props: {
           {result}
         </p>
       )}
-      {hasAddon ? (
+      {isEnding ? (
+        <EndingExtraSites copy={copy} details={details} result={result} />
+      ) : hasAddon ? (
         <ChangeUnits
           key={`${details.extraSiteUnits}:${details.pendingExtraSiteUnits ?? ''}`}
           copy={copy}
+          language={language}
           details={details}
+          unitCents={unitCents}
           busy={props.busy}
           result={result}
           actions={props.actions}

@@ -16,6 +16,7 @@ import { SubscriptionAlert } from './SubscriptionAlert';
 import { SubscriptionButton } from './SubscriptionButton';
 import { SubscriptionPanel } from './SubscriptionPanel';
 import { RefundPanel } from './SubscriptionRefund';
+import { PaymentWaiting } from './SubscriptionStart';
 import { StateNotice } from './SubscriptionStateNotice';
 import { outcomeFor, problemFor, type Feedback } from './subscription-problems';
 
@@ -23,11 +24,24 @@ function ExtraSitesPayment(props: {
   readonly copy: SubscriptionCopy;
   readonly checkout: OpenCheckout;
   readonly busy: boolean;
+  readonly waiting: boolean;
   readonly feedback: Feedback;
   readonly actions: CurrentActions;
 }) {
   const { copy, checkout, feedback, actions } = props;
   const problem = problemFor(feedback, 'open-checkout');
+  // Back from the payment page: no way to cancel a payment that is being confirmed.
+  if (props.waiting) {
+    return (
+      <PaymentWaiting
+        copy={copy}
+        busy={props.busy}
+        problem={problem}
+        feedback={feedback}
+        onRecheck={actions.recheck}
+      />
+    );
+  }
   return (
     <SubscriptionPanel title={copy.openCheckoutTitle}>
       <p>{copy.openExtraSitesCheckoutBody}</p>
@@ -69,6 +83,7 @@ export function CurrentSubscription(props: {
   readonly offersFailed: boolean;
   readonly onRetryOffers: () => void;
   readonly busy: boolean;
+  readonly waiting: boolean;
   readonly feedback: Feedback;
   readonly actions: CurrentActions;
 }) {
@@ -111,7 +126,7 @@ export function CurrentSubscription(props: {
         feedback={feedback}
         actions={actions}
       />
-      {details.status === 'active' || details.status === 'past_due' ? (
+      {details.status === 'active' ? (
         <ChangePlan
           copy={copy}
           language={language}
@@ -129,6 +144,7 @@ export function CurrentSubscription(props: {
           copy={copy}
           checkout={extraSitesPayment}
           busy={props.busy}
+          waiting={props.waiting}
           feedback={feedback}
           actions={actions}
         />

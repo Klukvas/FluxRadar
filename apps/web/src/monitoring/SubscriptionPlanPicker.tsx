@@ -158,7 +158,7 @@ export function PlanPicker(props: {
           <h4 className="section-heading">{copy.termsTitle}</h4>
           <p>{copy.terms(formatUsd(offerPrice(chosen, period), language), period)}</p>
           <p>{copy.cancelTerms}</p>
-          <p>{copy.refundTerms}</p>
+          <p>{props.resubscribe ? copy.refundTermsAgain : copy.refundTerms}</p>
           <p className="muted">{copy.currencyNote}</p>
           <Checkbox label={copy.expressConsent} checked={consented} onChange={setConsented} />
           {problem === null ? null : (

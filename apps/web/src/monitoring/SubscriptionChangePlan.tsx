@@ -1,6 +1,7 @@
 // Changing the plan of a live subscription. A bigger plan is charged at once, so it
 // asks first, with the price and what is paid now; a smaller plan starts at the end of
-// the period (and may ask what to keep, in the dialog).
+// the period (and may ask what to keep, in the dialog). Moving down from Agency while
+// extra sites exist asks first too: they end with the period.
 
 import { useState } from 'react';
 
@@ -29,6 +30,9 @@ function isUpgrade(from: SubscriptionTier, to: SubscriptionTier): boolean {
   return SUBSCRIPTION_TIER_ORDER.indexOf(to) > SUBSCRIPTION_TIER_ORDER.indexOf(from);
 }
 
+/** What the confirmation is about: a charge now, or extra sites that stop with the period. */
+type ConfirmKind = 'upgrade' | 'downgrade-extra-sites';
+
 function offerFor(
   offers: SubscriptionOffers | null,
   tier: SubscriptionTier,
@@ -49,7 +53,7 @@ export function ChangePlan(props: {
 }) {
   const { copy, language, details, offers, feedback } = props;
   const [chosen, setChosen] = useState<SubscriptionTier | null>(null);
-  const [isConfirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<ConfirmKind | null>(null);
   const focusAfterRender = useFocusAfterRender();
 
   const others = SUBSCRIPTION_TIER_ORDER.filter((tier) => {
@@ -73,6 +77,9 @@ export function ChangePlan(props: {
     );
 
   function confirmText(offer: SubscriptionTierOffer, tier: SubscriptionTier): string {
+    if (confirming === 'downgrade-extra-sites') {
+      return copy.downgradeExtraSitesConfirm(tier, periodEnd, details.extraSiteUnits);
+    }
     const cents = offerPrice(offer, details.billingPeriod);
     const approximate = approximateLocalAmount(cents, language);
     const price = priceText(offer);
@@ -84,16 +91,22 @@ export function ChangePlan(props: {
 
   function change(): void {
     if (target === null) return;
-    if (isUpgrade(details.tier, target)) {
-      setConfirming(true);
+    const kind = confirmKindFor(target);
+    if (kind !== null) {
+      setConfirming(kind);
       focusAfterRender([regionId('plan-confirm-group')]);
       return;
     }
     props.actions.changePlan(target);
   }
 
+  function confirmKindFor(tier: SubscriptionTier): ConfirmKind | null {
+    if (isUpgrade(details.tier, tier)) return 'upgrade';
+    return details.tier === 'Agency' && details.extraSiteUnits > 0 ? 'downgrade-extra-sites' : null;
+  }
+
   function leaveConfirm(): void {
-    setConfirming(false);
+    setConfirming(null);
     focusAfterRender([controlId('plan-change')]);
   }
 
@@ -125,7 +138,7 @@ export function ChangePlan(props: {
             value={target}
             onChange={(value) => {
               setChosen(value as SubscriptionTier);
-              setConfirming(false);
+              setConfirming(null);
             }}
             options={others.map((tier) => {
               const offer = offerFor(offers, tier);
@@ -144,7 +157,7 @@ export function ChangePlan(props: {
           </SubscriptionButton>
         </div>
       )}
-      {isConfirming && target !== null && targetOffer !== undefined ? (
+      {confirming !== null && target !== null && targetOffer !== undefined ? (
         <div
           id={regionId('plan-confirm-group')}
           tabIndex={-1}
@@ -159,11 +172,13 @@ export function ChangePlan(props: {
               variant="primary"
               disabled={props.busy}
               onClick={() => {
-                setConfirming(false);
+                setConfirming(null);
                 props.actions.changePlan(target);
               }}
             >
-              {copy.confirmUpgrade(target)}
+              {confirming === 'upgrade'
+                ? copy.confirmUpgrade(target)
+                : copy.confirmDowngrade(target)}
             </SubscriptionButton>
             <SubscriptionButton onClick={leaveConfirm}>{copy.back}</SubscriptionButton>
           </div>

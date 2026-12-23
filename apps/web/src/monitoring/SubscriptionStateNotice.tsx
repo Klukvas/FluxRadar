@@ -86,14 +86,20 @@ export function StateNotice(props: {
 }) {
   const { copy, language, details, feedback, actions } = props;
   if (details.status === 'scheduled_cancel') {
+    // canResume is false once the paid period is over: no date to promise, nothing to resume.
+    if (!details.canResume) {
+      return (
+        <SubscriptionPanel title={copy.scheduledCancelEndedTitle} headingId={NOTICE_ID}>
+          <p role="status">{copy.scheduledCancelEndedBody}</p>
+        </SubscriptionPanel>
+      );
+    }
     return (
       <SubscriptionPanel title={copy.scheduledCancelTitle} headingId={NOTICE_ID}>
         <p role="status">
           {copy.scheduledCancelBody(formatDate(details.currentPeriodEnd, language))}
         </p>
-        {details.canResume ? (
-          <ResumeButton copy={copy} busy={props.busy} feedback={feedback} actions={actions} />
-        ) : null}
+        <ResumeButton copy={copy} busy={props.busy} feedback={feedback} actions={actions} />
       </SubscriptionPanel>
     );
   }

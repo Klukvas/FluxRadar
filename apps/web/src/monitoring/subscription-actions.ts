@@ -8,6 +8,8 @@ export interface CurrentActions {
   readonly setExtraSites: (units: number) => void;
   readonly buyExtraSites: (units: number) => void;
   readonly continuePayment: (url: string) => void;
+  /** Reads the subscription again while a payment is being confirmed. */
+  readonly recheck: () => void;
   readonly abandonCheckout: () => void;
   readonly cancel: () => void;
   readonly resume: () => void;

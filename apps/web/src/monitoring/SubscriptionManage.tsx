@@ -46,7 +46,9 @@ export function ManageSubscription(props: {
             className="subscription-confirm"
           >
             <p id={`${groupId}-text`}>
-              {copy.cancelConfirm(formatDate(details.currentPeriodEnd, props.language))}
+              {details.status === 'past_due'
+                ? copy.cancelConfirmPastDue
+                : copy.cancelConfirm(formatDate(details.currentPeriodEnd, props.language))}
             </p>
             <div className="button-row">
               <SubscriptionButton

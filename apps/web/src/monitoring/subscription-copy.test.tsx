@@ -24,6 +24,7 @@ describe('a date at the end of a sentence', () => {
     return [
       copy.pendingChange('Pro', date),
       copy.downgradeScheduled('Pro', date),
+      copy.downgradeExtraSitesConfirm('Pro', date, 2),
       copy.cancelConfirm(date),
       copy.scheduledCancelBody(date),
       copy.pastDueBody(date),
@@ -100,6 +101,16 @@ describe('dollar prices', () => {
     }
     expect(formatUsd(7900, 'en')).toBe('$79');
     expect(formatUsd(1550, 'en')).toBe('$15.50');
+  });
+});
+
+describe('what a failed money change never claims', () => {
+  it.each(LANGUAGES)('says it is unconfirmed, not "nothing was charged", in %s', (language) => {
+    const { changeUnconfirmed, genericError, unsafeLink } = subscriptionCopy[language];
+    expect(changeUnconfirmed).not.toBe(genericError);
+    for (const text of [changeUnconfirmed, unsafeLink]) {
+      expect(text).not.toMatch(/nothing was charged|нічого не списано|ничего не списано/i);
+    }
   });
 });
 

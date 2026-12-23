@@ -24,8 +24,10 @@ export const EN: SubscriptionCopy = {
   retry: 'Try again',
   dismiss: 'Close',
   genericError: 'Something went wrong. Nothing was charged for this step; try again in a moment.',
+  changeUnconfirmed:
+    'We could not confirm the change. Reload to see your plan — you are never charged twice.',
   unsafeLink:
-    'The payment page link did not look right, so it was not opened. Nothing was charged; try again in a moment.',
+    'The payment page link did not look right, so it was not opened. Try again in a moment.',
   errors: {
     SUBSCRIPTION_NOT_AVAILABLE: 'Subscriptions are not available right now. Try again later.',
     SUBSCRIPTION_EXISTS:
@@ -34,6 +36,8 @@ export const EN: SubscriptionCopy = {
     PLAN_CHANGE_LOCKED:
       'The plan change is already on its way and cannot be changed before the period ends.',
     PLAN_CHANGE_UNAVAILABLE: 'The plan cannot be changed right now.',
+    PLAN_CHANGE_IN_PROGRESS:
+      'A plan change is already being processed. Wait a moment and reload to see your plan — you are never charged twice.',
     SAME_PLAN: 'That is already your plan.',
     RESUME_FIRST: 'Resume the subscription first, then change the plan.',
     TERMS_OUTDATED: 'The terms were updated. Reload the page and review them.',
@@ -67,7 +71,9 @@ export const EN: SubscriptionCopy = {
   cancelTerms:
     'Cancel any time on this page. You keep access until the end of the period you paid for.',
   refundTerms:
-    'Monthly plans: a full refund within 14 days of the first payment. Yearly plans: a refund for the unused time on request.',
+    'Monthly plans: a full refund within 14 days of the first payment, on your first subscription only. Yearly plans: a refund for the unused time on request.',
+  refundTermsAgain:
+    "Yearly plans: a refund for the unused time on request. A full refund on a monthly plan is for a customer's first subscription only.",
   currencyNote: 'Prices are in US dollars. Your bank may show the amount in your local currency.',
   expressConsent:
     'I want monitoring to start right away. I understand that once it has started, a right to withdraw from the purchase that my local law may give me no longer applies.',
@@ -80,6 +86,7 @@ export const EN: SubscriptionCopy = {
   abandonCheckout: 'Cancel this payment',
   returnedNotice:
     'Thank you. We are waiting for the payment to be confirmed, which usually takes under a minute.',
+  checkAgain: 'Check again',
   currentTitle: 'Your subscription',
   planLine: (tier, period) => `${tier}, ${period.toLowerCase()}`,
   statusNames: {
@@ -97,6 +104,9 @@ export const EN: SubscriptionCopy = {
   scheduledCancelTitle: 'Cancelled, still active',
   scheduledCancelBody: (date) =>
     `The subscription will not renew. Monitoring keeps working until ${date}, and then stops. You can resume it before then.`,
+  scheduledCancelEndedTitle: 'Cancelled',
+  scheduledCancelEndedBody:
+    'The subscription was cancelled and the period you paid for is over, so monitoring has stopped.',
   resume: 'Resume subscription',
   resumeDone: 'The subscription is resumed and will renew as before.',
   pastDueTitle: 'The last payment did not go through',
@@ -124,13 +134,18 @@ export const EN: SubscriptionCopy = {
   upgradeConfirm: (tier, price) =>
     `Switch to ${tier} now? It costs ${price}. You pay the difference for the rest of this period right now, and ${tier} starts at once.`,
   confirmUpgrade: (tier) => `Switch to ${tier} and pay`,
+  downgradeExtraSitesConfirm: (tier, date, units) =>
+    endSentence(
+      `Switch to ${tier} at the end of the period? Your ${counted('en', units, EXTRA_SITES)} end then too, because extra sites are only part of the Agency plan. Until ${date} nothing changes`,
+    ),
+  confirmDowngrade: (tier) => `Schedule the switch to ${tier}`,
   planChanged: (tier) => `You are on ${tier} now. The difference for this period was charged.`,
   downgradeScheduled: (tier, date) =>
     endSentence(`Done. The plan switches to ${tier} on ${date}, and until then nothing changes`),
   pendingChangeCleared: 'The scheduled change is cancelled. You stay on your current plan.',
   extraSitesTitle: 'Extra sites',
   extraSitesHint: (price, period) =>
-    `Add sites to the Agency plan: ${price} per site per ${period === 'month' ? 'month' : 'year'}, billed with your plan.`,
+    `Add sites to the Agency plan: ${price} per site per ${period === 'month' ? 'month' : 'year'}. Extra sites are a separate charge with their own renewal date, not part of your plan's payment.`,
   extraSitesNone: 'You have no extra sites yet.',
   extraSitesCurrent: (units) => `You have ${counted('en', units, EXTRA_SITES)}.`,
   extraSitesLabel: 'Extra sites in total',
@@ -138,17 +153,28 @@ export const EN: SubscriptionCopy = {
   extraSitesApply: 'Update extra sites',
   extraSitesBuy: 'Continue to payment',
   extraSitesTerms: (total, period) =>
-    `You pay ${total} every ${period === 'month' ? 'month' : 'year'} for the extra sites. They renew automatically with your plan until you remove them.`,
+    `You pay ${total} now, in full. The extra sites then renew on their own date, every ${period === 'month' ? 'month' : 'year'}, until you remove them. This is a separate charge from your plan.`,
+  extraSitesIncreaseConfirm: (added, unitPrice, extraAmount, period) =>
+    `Add ${counted('en', added, EXTRA_SITES)}? That is ${added} × ${unitPrice} = ${extraAmount} more per ${period === 'month' ? 'month' : 'year'}. The part of it for the rest of the current extra-sites period is charged now, and the new sites start at once. The extra sites keep renewing on their own date.`,
+  confirmExtraSitesAdd: 'Add the sites and pay',
+  extraSitesCharged: (units) =>
+    `Done. You have ${counted('en', units, EXTRA_SITES)}. The part for the rest of this extra-sites period was charged now.`,
+  extraSitesDecreaseNote:
+    'Fewer extra sites start at the end of the extra-sites billing period. You keep all of them until then.',
+  extraSitesPriceUnavailable:
+    'The price of an extra site is not available right now, so more sites cannot be added. You can still reduce the number.',
   extraSitesPending: (units) =>
-    `Changes to ${counted('en', units, EXTRA_SITES)} at the end of the period.`,
+    `Changes to ${counted('en', units, EXTRA_SITES)} at the end of the extra-sites billing period. You keep the current number until then.`,
   extraSitesUpdated: (units) => `Done. You have ${counted('en', units, EXTRA_SITES)}.`,
-  extraSitesEnding: 'The extra sites end at the end of the period.',
+  extraSitesEnding: 'The extra sites end at the end of the extra-sites billing period.',
   extraSitesHeld: 'Your extra sites are paid and start as soon as the plan is active.',
   cancelAction: 'Cancel subscription',
   cancelConfirm: (date) =>
     endSentence(
       `Cancel the subscription? It will not renew, and monitoring keeps working until ${date}`,
     ),
+  cancelConfirmPastDue:
+    'Cancel the subscription? Monitoring stops now and no further payment is attempted.',
   confirmCancel: 'Yes, cancel',
   keepSubscription: 'Keep it',
   back: 'Back',
@@ -159,12 +185,12 @@ export const EN: SubscriptionCopy = {
     'You are inside the 14 days after your first payment. You can get it back in full; the subscription then ends at once.',
   refundRequestBody: 'You can ask for a full refund of this period.',
   refundAnnualBody:
-    'For a yearly plan we refund the unused time. Send the request and we will handle it by hand.',
+    'For a yearly plan we refund the unused time. Send the request and we will handle it by hand. When the refund is issued, the subscription ends at once and monitoring stops; until then it keeps working.',
   refundAction: 'Request a refund',
   refundConfirm: (automatic) =>
     automatic
       ? 'Refund the payment in full? The subscription ends at once and monitoring stops.'
-      : 'Send the refund request? We will review it and refund the unused time by hand.',
+      : 'Send the refund request? We will review it and refund the unused time by hand. When the refund is issued, the subscription ends at once and monitoring stops; until then it keeps working.',
   confirmRefund: 'Yes, refund',
   refundRequested: 'Your refund request is received.',
   keepDialog: {

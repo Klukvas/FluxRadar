@@ -26,6 +26,8 @@ export interface SubscriptionCopy {
   readonly retry: string;
   readonly dismiss: string;
   readonly genericError: string;
+  /** A plan or extra-sites change whose result is not known: never "nothing was charged". */
+  readonly changeUnconfirmed: string;
   /** The server sent a link that is not a Creem page: nothing is opened. */
   readonly unsafeLink: string;
   readonly errors: Readonly<Record<string, string>>;
@@ -46,6 +48,8 @@ export interface SubscriptionCopy {
   readonly terms: (amount: string, period: SubscriptionBillingPeriod) => string;
   readonly cancelTerms: string;
   readonly refundTerms: string;
+  /** The same terms for someone subscribing again: the 14-day refund is for a first subscription only. */
+  readonly refundTermsAgain: string;
   readonly currencyNote: string;
   readonly expressConsent: string;
   readonly subscribe: string;
@@ -55,6 +59,7 @@ export interface SubscriptionCopy {
   readonly continuePayment: string;
   readonly abandonCheckout: string;
   readonly returnedNotice: string;
+  readonly checkAgain: string;
   readonly currentTitle: string;
   readonly planLine: (tier: SubscriptionTier, period: string) => string;
   readonly statusNames: Readonly<Record<SubscriptionStatus, string>>;
@@ -62,6 +67,9 @@ export interface SubscriptionCopy {
   readonly limitsLine: (limits: { sites: number; questions: number }) => string;
   readonly scheduledCancelTitle: string;
   readonly scheduledCancelBody: (date: string) => string;
+  /** The paid period is over, so there is no date to name and nothing to resume. */
+  readonly scheduledCancelEndedTitle: string;
+  readonly scheduledCancelEndedBody: string;
   readonly resume: string;
   readonly resumeDone: string;
   readonly pastDueTitle: string;
@@ -83,6 +91,9 @@ export interface SubscriptionCopy {
   readonly cancelPendingChange: string;
   readonly upgradeConfirm: (tier: string, price: string) => string;
   readonly confirmUpgrade: (tier: string) => string;
+  /** Moving down from Agency while extra sites exist: they end with the period. */
+  readonly downgradeExtraSitesConfirm: (tier: string, date: string, units: number) => string;
+  readonly confirmDowngrade: (tier: string) => string;
   readonly planChanged: (tier: string) => string;
   readonly downgradeScheduled: (tier: string, date: string) => string;
   readonly pendingChangeCleared: string;
@@ -95,12 +106,24 @@ export interface SubscriptionCopy {
   readonly extraSitesApply: string;
   readonly extraSitesBuy: string;
   readonly extraSitesTerms: (total: string, period: SubscriptionBillingPeriod) => string;
+  readonly extraSitesIncreaseConfirm: (
+    added: number,
+    unitPrice: string,
+    extraAmount: string,
+    period: SubscriptionBillingPeriod,
+  ) => string;
+  readonly confirmExtraSitesAdd: string;
+  readonly extraSitesCharged: (units: number) => string;
+  readonly extraSitesDecreaseNote: string;
+  readonly extraSitesPriceUnavailable: string;
   readonly extraSitesPending: (units: number) => string;
   readonly extraSitesUpdated: (units: number) => string;
   readonly extraSitesEnding: string;
   readonly extraSitesHeld: string;
   readonly cancelAction: string;
   readonly cancelConfirm: (date: string) => string;
+  /** Cancelling while a payment is failing ends monitoring now; there is no date to keep. */
+  readonly cancelConfirmPastDue: string;
   readonly confirmCancel: string;
   readonly keepSubscription: string;
   readonly back: string;

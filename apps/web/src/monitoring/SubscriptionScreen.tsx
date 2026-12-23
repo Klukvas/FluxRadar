@@ -92,13 +92,22 @@ const RETURN_POLL_ATTEMPTS = 20;
 /** The server named a page the screen will not open. */
 class UnsafeLinkError extends Error {}
 
-function errorMessage(copy: SubscriptionCopy, caught: unknown): string {
+/**
+ * Changes that may already have moved money when the answer is lost or unclear: an
+ * unknown failure there is "not confirmed", never "nothing was charged".
+ */
+const MONEY_CHANGE_SCOPES: readonly ProblemScope[] = ['plan', 'extra-sites'];
+/** After these fail the view is read again, so the screen shows what the server holds. */
+const RELOAD_AFTER_FAILURE_SCOPES: readonly ProblemScope[] = [...MONEY_CHANGE_SCOPES, 'checkout'];
+
+function errorMessage(copy: SubscriptionCopy, caught: unknown, scope: ProblemScope): string {
   if (caught instanceof UnsafeLinkError) return copy.unsafeLink;
   // The write limiter answers 429 whatever the code says: one sentence, not a guess.
   if (caught instanceof ApiRequestError && caught.status === 429)
     return copy.errors.RATE_LIMITED ?? copy.genericError;
   const code = caught instanceof ApiRequestError ? caught.code : null;
-  return (code !== null ? copy.errors[code] : undefined) ?? copy.genericError;
+  const fallback = MONEY_CHANGE_SCOPES.includes(scope) ? copy.changeUnconfirmed : copy.genericError;
+  return (code !== null ? copy.errors[code] : undefined) ?? fallback;
 }
 
 function loadFailureOf(caught: unknown): LoadFailure {
@@ -266,13 +275,24 @@ export function SubscriptionScreen(props: {
       lastFocus.current = options.focusOnFailure;
       setProblem({
         scope: options.problemScope ?? options.scope,
-        message: errorMessage(copy, caught),
+        message: errorMessage(copy, caught, options.scope),
       });
       setPendingFocus(options.focusOnFailure);
+      // Still busy while it reads, so a second click cannot start another change on stale numbers.
+      if (RELOAD_AFTER_FAILURE_SCOPES.includes(options.scope)) await refreshQuietly();
       return false;
     } finally {
       isRunning.current = false;
       setBusy(false);
+    }
+  }
+
+  /** Reads the subscription again without the loading screen; a failed read leaves what is shown. */
+  async function refreshQuietly(): Promise<void> {
+    try {
+      setState({ kind: 'ready', view: await loadSubscription() });
+    } catch {
+      // The change's own failure is already on screen; the view simply stays as it was.
     }
   }
 
@@ -319,7 +339,7 @@ export function SubscriptionScreen(props: {
     try {
       openUrl(url);
     } catch (caught) {
-      setProblem({ scope: 'open-checkout', message: errorMessage(copy, caught) });
+      setProblem({ scope: 'open-checkout', message: errorMessage(copy, caught, 'open-checkout') });
       setPendingFocus([controlId('continue')]);
     }
   }
@@ -331,12 +351,14 @@ export function SubscriptionScreen(props: {
       scope: 'plan',
       focusOnSuccess: [regionId('plan-result'), CURRENT_HEADING_ID, TITLE_ID],
       focusOnFailure: [focusOnFailure, controlId('plan-change')],
-      outcome: () =>
-        target === from.tier
-          ? copy.pendingChangeCleared
-          : isDowngrade(from.tier, target)
-            ? copy.downgradeScheduled(target, periodEnd)
-            : copy.planChanged(target),
+      outcome: (after) => {
+        if (target === from.tier) return copy.pendingChangeCleared;
+        if (isDowngrade(from.tier, target)) return copy.downgradeScheduled(target, periodEnd);
+        // The payment went out; the new plan is only claimed once the server's own view shows it.
+        return after.subscription?.tier === target
+          ? copy.planChanged(target)
+          : copy.changeUnconfirmed;
+      },
     });
     const failureTarget = target === from.tier ? controlId('plan-keep') : controlId('plan-change');
     if (!isDowngrade(from.tier, target) || offer === undefined) {
@@ -382,15 +404,23 @@ export function SubscriptionScreen(props: {
     );
   }
 
-  const extraSitesOutcome = (after: SubscriptionView): string | null => {
-    const details = after.subscription;
-    if (details === null) return null;
-    if (details.pendingExtraSiteUnits === 0) return copy.extraSitesEnding;
-    if (details.pendingExtraSiteUnits !== null) {
-      return copy.extraSitesPending(details.pendingExtraSiteUnits);
-    }
-    return copy.extraSitesUpdated(details.extraSiteUnits);
-  };
+  const extraSitesOutcome =
+    (requested: number, previous: number) =>
+    (after: SubscriptionView): string | null => {
+      const details = after.subscription;
+      if (details === null) return null;
+      if (details.pendingExtraSiteUnits === 0) return copy.extraSitesEnding;
+      if (details.pendingExtraSiteUnits !== null) {
+        return copy.extraSitesPending(details.pendingExtraSiteUnits);
+      }
+      if (requested > previous) {
+        // An increase is charged at once; the number is claimed only when the view shows it.
+        return details.extraSiteUnits === requested
+          ? copy.extraSitesCharged(requested)
+          : copy.changeUnconfirmed;
+      }
+      return copy.extraSitesUpdated(details.extraSiteUnits);
+    };
 
   const actions: CurrentActions = {
     changePlan: (tier) => {
@@ -401,12 +431,18 @@ export function SubscriptionScreen(props: {
         scope: 'extra-sites',
         focusOnSuccess: [regionId('extra-result'), controlId('extra-apply')],
         focusOnFailure: [controlId('extra-apply')],
-        outcome: extraSitesOutcome,
+        outcome: extraSitesOutcome(units, current?.extraSiteUnits ?? 0),
       }),
     buyExtraSites: (units) => {
       if (current !== null) void startCheckout('Agency', current.billingPeriod, units);
     },
     continuePayment,
+    recheck: () =>
+      void act(loadSubscription, {
+        scope: 'open-checkout',
+        focusOnSuccess: [controlId('recheck'), TITLE_ID],
+        focusOnFailure: [controlId('recheck')],
+      }),
     abandonCheckout: () =>
       void act(abandonSubscriptionCheckout, {
         scope: 'open-checkout',
@@ -484,6 +520,7 @@ export function SubscriptionScreen(props: {
             offersFailed={offersFailed}
             onRetryOffers={() => void loadOffers()}
             busy={busy}
+            waiting={waitingForPayment}
             feedback={feedback}
             actions={actions}
           />
@@ -503,6 +540,7 @@ export function SubscriptionScreen(props: {
             onSubscribe={(tier, period) => void startCheckout(tier, period)}
             onContinue={continuePayment}
             onAbandon={actions.abandonCheckout}
+            onRecheck={actions.recheck}
           />
         ) : null}
       </main>

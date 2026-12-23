@@ -207,7 +207,9 @@ describe('extra sites on an Agency plan', () => {
     expect(screen.queryByLabelText(copy.extraSitesLabel)).toBeNull();
 
     fireEvent.change(screen.getByLabelText(copy.extraSitesAddLabel), { target: { value: '2' } });
-    expect(screen.getByText(/You pay \$30 every month for the extra sites/)).toBeTruthy();
+    // The whole first amount is charged now, and the add-on then renews on its own date.
+    expect(screen.getByText(/You pay \$30 now, in full/)).toBeTruthy();
+    expect(screen.getByText(/renew on their own date/)).toBeTruthy();
     const buy = screen.getByRole('button', { name: copy.extraSitesBuy });
     expect((buy as HTMLButtonElement).disabled).toBe(true);
     const section = buy.closest('section') as HTMLElement;
@@ -258,11 +260,15 @@ describe('extra sites on an Agency plan', () => {
     expect(screen.queryByText(copy.extraSitesNone)).toBeNull();
     fireEvent.change(screen.getByLabelText(copy.extraSitesLabel), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: copy.extraSitesApply }));
+    // More sites are charged at once, so nothing is sent before the confirmation.
+    const group = await screen.findByRole('group');
+    expect(calls.some((call) => call.path.endsWith('/extra-sites'))).toBe(false);
+    fireEvent.click(within(group).getByRole('button', { name: copy.confirmExtraSitesAdd }));
     await waitFor(() =>
       expect(calls.find((call) => call.path.endsWith('/extra-sites'))?.body).toEqual({ units: 4 }),
     );
     await waitFor(() =>
-      expect(document.activeElement?.textContent).toBe(copy.extraSitesUpdated(4)),
+      expect(document.activeElement?.textContent).toBe(copy.extraSitesCharged(4)),
     );
   });
 
@@ -276,6 +282,7 @@ describe('extra sites on an Agency plan', () => {
       target: { value: '3' },
     });
     fireEvent.click(screen.getByRole('button', { name: copy.extraSitesApply }));
+    fireEvent.click(await screen.findByRole('button', { name: copy.confirmExtraSitesAdd }));
     expect((await screen.findByRole('alert')).textContent).toContain(copy.errors.ADDON_MISSING!);
     expect(copy.errors.ADDON_MISSING).not.toBe(copy.genericError);
   });
