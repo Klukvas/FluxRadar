@@ -139,11 +139,14 @@ export async function writeExtractionCache(
   if (extractorVersionRank(existing.extractorVersion) > extractorVersionRank(EXTRACTOR_VERSION)) {
     return;
   }
-  // The row's own age starts again with the new version.
-  await prisma.extractionCache.updateMany({
+  // Replace rather than update: the insert stamps createdAt from the database
+  // default, so the row's age starts again without this module reading a clock.
+  // The delete names the version it read, so a writer that lost the race changes nothing.
+  const removed = await prisma.extractionCache.deleteMany({
     where: { ...where, extractorVersion: existing.extractorVersion },
-    data: { ...data, createdAt: new Date() },
   });
+  if (removed.count === 0) return;
+  await prisma.extractionCache.createMany({ data: [{ ...where, ...data }], skipDuplicates: true });
 }
 
 /**

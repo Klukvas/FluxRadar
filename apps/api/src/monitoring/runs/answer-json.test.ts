@@ -107,3 +107,13 @@ describe('answerHash', () => {
     expect(answerHash('a')).not.toBe(answerHash('b'));
   });
 });
+
+describe('readers of non-list or empty JSON', () => {
+  it('reads a competitor entry that is not an object as nothing', () => {
+    expect(readCompetitors('["Acme"]')).toEqual([]);
+  });
+
+  it('reads an empty object as no source domains', () => {
+    expect(readSourceDomains('{}')).toEqual([]);
+  });
+});
