@@ -400,7 +400,7 @@ describe('the title bar does not repeat the page heading (package-4 LOW)', () =>
 });
 
 describe('disabled buttons stay readable (package-4 LOW)', () => {
-  it('darkens the disabled label on the question screen and on the site rows only', () => {
+  it('darkens the disabled label on every button in the monitoring window (add-site form included)', () => {
     const questionsCss = readFileSync(
       resolve(process.cwd(), 'src/styles/monitoring-questions.css'),
       'utf8',
@@ -410,7 +410,7 @@ describe('disabled buttons stay readable (package-4 LOW)', () => {
       /\.questions-screen \.button:disabled\s*\{[^}]*color: var\(--plat-600\)/,
     );
     expect(baseCss).toMatch(
-      /\.monitoring-site \.button:disabled\s*\{[^}]*color: var\(--plat-600\)/,
+      /\.monitoring-window \.button:disabled\s*\{[^}]*color: var\(--plat-600\)/,
     );
   });
 });

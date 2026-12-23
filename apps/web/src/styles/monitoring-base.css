@@ -57,7 +57,7 @@
 }
 /* Disabled buttons keep a readable label (the shared grey on the button face is
    about 2.5:1); they still read as off by their flat, unpressed look. */
-.monitoring-site .button:disabled {
+.monitoring-window .button:disabled {
   color: var(--plat-600);
 }
 .monitoring-site:focus,
