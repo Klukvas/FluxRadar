@@ -12,7 +12,7 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 2b | Creem subscription lifecycle | L | merged (D-C31): verify PASS, money review approve-with-changes after 3 fix rounds, security approve-with-changes, live QA PASS (~230 checks); design FAIL moved to package 2c | feat/monitoring-2b | d9065daf | green (ebd182fc) |
 | 2c | Subscription UI fixes | M | merged: design recheck PASS (all 8 HIGH/MEDIUM fixed), verify PASS after 3 fix rounds (web 5551/5552, the one failure an unrelated load flake), money review approve-with-changes (1 LOW → server follow-up) | feat/monitoring-2c | 6ac972e8 | green (76c2bf13) |
 | int | Integration of 2b, 3, 4 (API) | M | merged: verify PASS after 3 fix rounds (scoped DB 696 ×3, whole api DB 1264/1269 with only the 5 known src/deploy failures), review approve (2 LOW → package 5) | feat/monitoring-integration | 79b768c3 | green (76c2bf13) |
-| 2d | Subscription server follow-up (D-C33: past-due cancel, add-on edge cases, 72 h add-on send, add-on dates) | M | merged: money review approve after 3 fix rounds (2 BLOCKING found and fixed: stale-row cancel, paid add-on sites dropped early), verify PASS (API DB 697 ×3, web 5601/5601); residuals accepted in PLAN | feat/monitoring-2d | a6ad6e05 | pending |
+| 2d | Subscription server follow-up (D-C33: past-due cancel, add-on edge cases, 72 h add-on send, add-on dates) | M | merged: money review approve after 3 fix rounds (2 BLOCKING found and fixed: stale-row cancel, paid add-on sites dropped early), verify PASS (API DB 697 ×3, web 5601/5601); residuals accepted in PLAN | feat/monitoring-2d | a6ad6e05 | green (be85cf84) |
 | 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | green (151ff653) |
 | 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | green (86fa6bb1) |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | pending | — | — | — |
@@ -36,4 +36,6 @@ Status notes (2026-12-23):
 
 - CI green on 76c2bf13 and 5db81378 (13/13). Package 2d merged at 17fb3393.
 
-Next step: CI on the 2d merge; then package 5 (runs, metrics, sources, dashboard) with its carried notes in PLAN.
+- Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
+
+Next step: build and check 5a, 5c, 5f, then 5d, 5b, 5e; package-5 integration verify, review, live QA and design recheck.
