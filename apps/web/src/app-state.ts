@@ -54,6 +54,9 @@ function useRouteState(initialRoute?: InitialRoute) {
   };
 }
 
+/** The newest site read that has answered, and what it found (null: it failed). */
+type ProfilesAnswer = { readonly request: number; readonly profiles: SiteProfile[] | null };
+
 /** Who is signed in, the sites they saved, and what the workspace shows them first. */
 function useSessionState() {
   const [account, setAccount] = useState<Account | null>(null);
@@ -65,25 +68,57 @@ function useSessionState() {
   // racing the boot, or a read still running at sign-out) would otherwise put
   // back a list or a failure that is no longer true.
   const profilesRequest = useRef(0);
+  const profilesSession = useRef(0);
+  const newestRead = useRef<Promise<SiteProfile[] | null>>(Promise.resolve(null));
+  const newestAnswer = useRef<ProfilesAnswer>({ request: 0, profiles: null });
+  /**
+   * What a read that was overtaken tells its caller. It writes nothing, but it
+   * must not say "failed" either: the boot stops on null, and two boot effects
+   * overtake each other's read. A read overtaken by a sign-out says nothing.
+   */
+  const supersededAnswer = useCallback(
+    (request: number, session: number, loaded: SiteProfile[] | null) => {
+      if (session !== profilesSession.current) return Promise.resolve(null);
+      const newest = newestAnswer.current;
+      if (newest.request > request) return Promise.resolve(newest.profiles);
+      if (loaded === null) return newestRead.current;
+      // Its own list, not a wait for the newer read: that read may be held
+      // until this caller moves on, as the second boot effect's read is.
+      newestAnswer.current = { request, profiles: loaded };
+      return Promise.resolve(loaded);
+    },
+    [],
+  );
   /** Reads the sites again. Never throws: a failure keeps the list, raises the flag and returns null. */
-  const reloadProfiles = useCallback(async (): Promise<SiteProfile[] | null> => {
+  const reloadProfiles = useCallback((): Promise<SiteProfile[] | null> => {
     const request = ++profilesRequest.current;
-    try {
-      const loaded = await apiRequest<SiteProfile[]>('/profiles');
-      if (request !== profilesRequest.current) return null;
+    const session = profilesSession.current;
+    const read = (async (): Promise<SiteProfile[] | null> => {
+      let loaded: SiteProfile[] | null;
+      try {
+        loaded = await apiRequest<SiteProfile[]>('/profiles');
+      } catch (caught: unknown) {
+        if (request === profilesRequest.current)
+          console.error('FluxRadar sites could not be loaded', caught);
+        loaded = null;
+      }
+      if (request !== profilesRequest.current) return supersededAnswer(request, session, loaded);
+      newestAnswer.current = { request, profiles: loaded };
+      if (loaded === null) {
+        setProfilesFailed(true);
+        return null;
+      }
       setProfiles(loaded);
       setProfilesFailed(false);
       return loaded;
-    } catch (caught: unknown) {
-      if (request !== profilesRequest.current) return null;
-      console.error('FluxRadar sites could not be loaded', caught);
-      setProfilesFailed(true);
-      return null;
-    }
-  }, []);
+    })();
+    newestRead.current = read;
+    return read;
+  }, [supersededAnswer]);
   /** Forgets the sites, and any read still running, when the session ends. */
   const resetProfiles = useCallback(() => {
     profilesRequest.current += 1;
+    profilesSession.current += 1;
     setProfiles([]);
     setProfilesFailed(false);
   }, []);

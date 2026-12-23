@@ -265,9 +265,37 @@ describe('the shared site loader', () => {
       olderResult = await older;
     });
 
-    expect(olderResult).toBeNull();
+    // Overtaken is not failed: the older caller hears the newer list.
+    expect(olderResult?.map((profile) => profile.id)).toEqual([kept.id]);
     expect(result.current.profiles.map((profile) => profile.id)).toEqual([kept.id]);
     expect(result.current.profilesFailed).toBe(false);
+  });
+
+  // Two boot effects each read the sites; the first must move on with what it
+  // read rather than wait for the second's read, which may still be running.
+  it('answers an older read that replies first with its own list, and lets the newer one write', async () => {
+    const held = heldRequests();
+    const { result } = renderHook(() => useAppState());
+    let older!: Promise<SiteProfile[] | null>;
+    let newer!: Promise<SiteProfile[] | null>;
+    act(() => {
+      older = result.current.reloadProfiles();
+      newer = result.current.reloadProfiles();
+    });
+
+    let olderResult = null as SiteProfile[] | null;
+    await act(async () => {
+      held[0]!(envelope([gone]));
+      olderResult = await older;
+    });
+    expect(olderResult?.map((profile) => profile.id)).toEqual([gone.id]);
+    expect(result.current.profiles).toEqual([]);
+
+    await act(async () => {
+      held[1]!(envelope([kept]));
+      await newer;
+    });
+    expect(result.current.profiles.map((profile) => profile.id)).toEqual([kept.id]);
   });
 
   it('does not raise the flag for an older read that fails after a newer one worked', async () => {
@@ -284,11 +312,13 @@ describe('the shared site loader', () => {
       held[1]!(envelope([kept]));
       await newer;
     });
+    let olderResult = null as SiteProfile[] | null;
     await act(async () => {
       held[0]!(failure(500, 'Profiles are temporarily unavailable.'));
-      await older;
+      olderResult = await older;
     });
 
+    expect(olderResult?.map((profile) => profile.id)).toEqual([kept.id]);
     expect(result.current.profilesFailed).toBe(false);
     expect(result.current.profiles.map((profile) => profile.id)).toEqual([kept.id]);
   });
