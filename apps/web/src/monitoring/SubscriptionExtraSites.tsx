@@ -85,10 +85,12 @@ function ChangeUnits(props: {
   const focusAfterRender = useFocusAfterRender();
   const added = units - details.extraSiteUnits;
   const isIncrease = added > 0;
+  // Taking the number to zero ends the add-on, which cannot be undone from this screen.
+  const isRemoval = units === 0;
   const isPriceMissing = isIncrease && unitCents === null;
 
   function submit(): void {
-    if (!isIncrease) {
+    if (!isIncrease && !isRemoval) {
       props.actions.setExtraSites(units);
       return;
     }
@@ -132,7 +134,7 @@ function ChangeUnits(props: {
         <p className="muted">{copy.extraSitesDecreaseNote}</p>
       ) : null}
       {unitCents === null ? <p className="muted">{copy.extraSitesPriceUnavailable}</p> : null}
-      {isConfirming && unitCents !== null ? (
+      {isConfirming && (isRemoval || unitCents !== null) ? (
         <div
           id={regionId('extra-confirm-group')}
           tabIndex={-1}
@@ -141,12 +143,14 @@ function ChangeUnits(props: {
           className="subscription-confirm"
         >
           <p id={`${regionId('extra-confirm-group')}-text`}>
-            {copy.extraSitesIncreaseConfirm(
-              added,
-              formatUsd(unitCents, language),
-              formatUsd(unitCents * added, language),
-              details.billingPeriod,
-            )}
+            {isRemoval || unitCents === null
+              ? copy.extraSitesRemoveConfirm
+              : copy.extraSitesIncreaseConfirm(
+                  added,
+                  formatUsd(unitCents, language),
+                  formatUsd(unitCents * added, language),
+                  details.billingPeriod,
+                )}
           </p>
           <div className="button-row">
             <SubscriptionButton
@@ -158,7 +162,7 @@ function ChangeUnits(props: {
                 props.actions.setExtraSites(units);
               }}
             >
-              {copy.confirmExtraSitesAdd}
+              {isRemoval ? copy.confirmExtraSitesRemove : copy.confirmExtraSitesAdd}
             </SubscriptionButton>
             <SubscriptionButton
               onClick={() => {

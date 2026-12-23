@@ -213,6 +213,7 @@ describe('an add-on that is already ending', () => {
       target: { value: '0' },
     });
     fireEvent.click(screen.getByRole('button', { name: copy.extraSitesApply }));
+    fireEvent.click(await screen.findByRole('button', { name: copy.confirmExtraSitesRemove }));
     expect(await screen.findAllByText(copy.extraSitesEnding)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: copy.extraSitesApply })).toBeNull();
   });

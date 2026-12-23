@@ -70,6 +70,7 @@ function ExtraSitesPayment(props: {
           {copy.abandonCheckout}
         </SubscriptionButton>
       </div>
+      <p className="muted">{copy.abandonCheckoutNote}</p>
     </SubscriptionPanel>
   );
 }

@@ -83,6 +83,8 @@ interface ActOptions {
   readonly focusOnFailure: readonly string[];
   /** What the customer is told once the change went through. */
   readonly outcome?: (view: SubscriptionView) => string | null;
+  /** Used for a failure the screen has no sentence for; replaces the generic one. */
+  readonly unknownFailure?: string;
 }
 
 /** After paying, the confirmation arrives by webhook: look again for a short while. */
@@ -100,13 +102,20 @@ const MONEY_CHANGE_SCOPES: readonly ProblemScope[] = ['plan', 'extra-sites'];
 /** After these fail the view is read again, so the screen shows what the server holds. */
 const RELOAD_AFTER_FAILURE_SCOPES: readonly ProblemScope[] = [...MONEY_CHANGE_SCOPES, 'checkout'];
 
-function errorMessage(copy: SubscriptionCopy, caught: unknown, scope: ProblemScope): string {
+function errorMessage(
+  copy: SubscriptionCopy,
+  caught: unknown,
+  scope: ProblemScope,
+  unknownFailure?: string,
+): string {
   if (caught instanceof UnsafeLinkError) return copy.unsafeLink;
   // The write limiter answers 429 whatever the code says: one sentence, not a guess.
   if (caught instanceof ApiRequestError && caught.status === 429)
     return copy.errors.RATE_LIMITED ?? copy.genericError;
   const code = caught instanceof ApiRequestError ? caught.code : null;
-  const fallback = MONEY_CHANGE_SCOPES.includes(scope) ? copy.changeUnconfirmed : copy.genericError;
+  const fallback =
+    unknownFailure ??
+    (MONEY_CHANGE_SCOPES.includes(scope) ? copy.changeUnconfirmed : copy.genericError);
   return (code !== null ? copy.errors[code] : undefined) ?? fallback;
 }
 
@@ -275,7 +284,7 @@ export function SubscriptionScreen(props: {
       lastFocus.current = options.focusOnFailure;
       setProblem({
         scope: options.problemScope ?? options.scope,
-        message: errorMessage(copy, caught, options.scope),
+        message: errorMessage(copy, caught, options.scope, options.unknownFailure),
       });
       setPendingFocus(options.focusOnFailure);
       // Still busy while it reads, so a second click cannot start another change on stale numbers.
@@ -442,6 +451,8 @@ export function SubscriptionScreen(props: {
         scope: 'open-checkout',
         focusOnSuccess: [controlId('recheck'), TITLE_ID],
         focusOnFailure: [controlId('recheck')],
+        // The look itself failed: it says nothing about whether the payment went through.
+        unknownFailure: copy.recheckFailed,
       }),
     abandonCheckout: () =>
       void act(abandonSubscriptionCheckout, {

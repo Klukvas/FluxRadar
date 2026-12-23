@@ -24,7 +24,8 @@ export const UK: SubscriptionCopy = {
   loadRateLimited: 'Забагато запитів. Зачекайте хвилину й спробуйте знову.',
   retry: 'Спробувати ще раз',
   dismiss: 'Закрити',
-  genericError: 'Щось пішло не так. За цей крок нічого не списано, спробуйте за мить.',
+  genericError: 'Щось пішло не так. Спробуйте за мить.',
+  recheckFailed: 'Не вдалося перевірити оплату просто зараз. Спробуйте за мить.',
   changeUnconfirmed:
     'Не вдалося підтвердити зміну. Перезавантажте сторінку, щоб побачити свій тариф — двічі з вас ніколи не спишуть.',
   unsafeLink:
@@ -85,6 +86,7 @@ export const UK: SubscriptionCopy = {
   openExtraSitesCheckoutBody: 'Ви почали додавати додаткові сайти, але не завершили оплату.',
   continuePayment: 'Перейти до оплати',
   abandonCheckout: 'Скасувати цю оплату',
+  abandonCheckoutNote: 'Якщо ви вже сплатили, не скасовуйте: оплата може з’явитися тут за хвилину.',
   returnedNotice: 'Дякуємо. Чекаємо на підтвердження оплати, зазвичай це займає менше хвилини.',
   checkAgain: 'Перевірити ще раз',
   currentTitle: 'Ваша підписка',
@@ -155,6 +157,9 @@ export const UK: SubscriptionCopy = {
   extraSitesIncreaseConfirm: (added, unitPrice, extraAmount, period) =>
     `Додати ${counted('uk', added, EXTRA_SITES)}? Це ${added} × ${unitPrice} = ${extraAmount} додатково ${period === 'month' ? 'на місяць' : 'на рік'}. Частину цієї суми за решту поточного періоду додаткових сайтів спишемо одразу, нові сайти почнуть працювати негайно. Додаткові сайти й далі поновлюються у власну дату.`,
   confirmExtraSitesAdd: 'Додати сайти й сплатити',
+  extraSitesRemoveConfirm:
+    'Прибрати всі додаткові сайти? Вони закінчаться наприкінці періоду оплати додаткових сайтів, до цього часу ви їх зберігаєте. На цьому екрані це не можна скасувати. Купити додаткові сайти знову можна буде після завершення цього періоду.',
+  confirmExtraSitesRemove: 'Так, прибрати',
   extraSitesCharged: (units) =>
     `Готово. Додаткових сайтів: ${units}. Частину за решту цього періоду додаткових сайтів списано одразу.`,
   extraSitesDecreaseNote:
@@ -169,8 +174,7 @@ export const UK: SubscriptionCopy = {
   cancelAction: 'Скасувати підписку',
   cancelConfirm: (date) =>
     endSentence(`Скасувати підписку? Вона не поновиться, а моніторинг працюватиме до ${date}`),
-  cancelConfirmPastDue:
-    'Скасувати підписку? Моніторинг зупиниться зараз, нових спроб списання не буде.',
+  cancelConfirmPastDue: 'Скасувати підписку? Моніторинг зупиниться зараз, підписка не поновиться.',
   confirmCancel: 'Так, скасувати',
   keepSubscription: 'Залишити',
   back: 'Назад',

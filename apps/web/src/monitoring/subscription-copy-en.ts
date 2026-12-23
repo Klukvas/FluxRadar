@@ -23,7 +23,8 @@ export const EN: SubscriptionCopy = {
   loadRateLimited: 'Too many requests just now. Wait a minute and try again.',
   retry: 'Try again',
   dismiss: 'Close',
-  genericError: 'Something went wrong. Nothing was charged for this step; try again in a moment.',
+  genericError: 'Something went wrong. Try again in a moment.',
+  recheckFailed: 'Could not check the payment just now. Try again in a moment.',
   changeUnconfirmed:
     'We could not confirm the change. Reload to see your plan — you are never charged twice.',
   unsafeLink:
@@ -84,6 +85,7 @@ export const EN: SubscriptionCopy = {
   openExtraSitesCheckoutBody: 'You started adding extra sites and have not finished paying.',
   continuePayment: 'Continue to payment',
   abandonCheckout: 'Cancel this payment',
+  abandonCheckoutNote: 'If you already paid, do not cancel — it can take a minute to show here.',
   returnedNotice:
     'Thank you. We are waiting for the payment to be confirmed, which usually takes under a minute.',
   checkAgain: 'Check again',
@@ -157,6 +159,9 @@ export const EN: SubscriptionCopy = {
   extraSitesIncreaseConfirm: (added, unitPrice, extraAmount, period) =>
     `Add ${counted('en', added, EXTRA_SITES)}? That is ${added} × ${unitPrice} = ${extraAmount} more per ${period === 'month' ? 'month' : 'year'}. The part of it for the rest of the current extra-sites period is charged now, and the new sites start at once. The extra sites keep renewing on their own date.`,
   confirmExtraSitesAdd: 'Add the sites and pay',
+  extraSitesRemoveConfirm:
+    'Remove all extra sites? They end at the end of the extra-sites billing period, and you keep them until then. This cannot be undone on this screen. You can buy extra sites again after that period ends.',
+  confirmExtraSitesRemove: 'Yes, remove them',
   extraSitesCharged: (units) =>
     `Done. You have ${counted('en', units, EXTRA_SITES)}. The part for the rest of this extra-sites period was charged now.`,
   extraSitesDecreaseNote:
@@ -174,7 +179,7 @@ export const EN: SubscriptionCopy = {
       `Cancel the subscription? It will not renew, and monitoring keeps working until ${date}`,
     ),
   cancelConfirmPastDue:
-    'Cancel the subscription? Monitoring stops now and no further payment is attempted.',
+    'Cancel the subscription? Monitoring stops now and the subscription will not renew.',
   confirmCancel: 'Yes, cancel',
   keepSubscription: 'Keep it',
   back: 'Back',

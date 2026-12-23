@@ -26,6 +26,8 @@ export interface SubscriptionCopy {
   readonly retry: string;
   readonly dismiss: string;
   readonly genericError: string;
+  /** The look at a payment just made failed: it says nothing about a charge either way. */
+  readonly recheckFailed: string;
   /** A plan or extra-sites change whose result is not known: never "nothing was charged". */
   readonly changeUnconfirmed: string;
   /** The server sent a link that is not a Creem page: nothing is opened. */
@@ -58,6 +60,8 @@ export interface SubscriptionCopy {
   readonly openExtraSitesCheckoutBody: string;
   readonly continuePayment: string;
   readonly abandonCheckout: string;
+  /** Next to cancelling an open payment: the customer may have paid already. */
+  readonly abandonCheckoutNote: string;
   readonly returnedNotice: string;
   readonly checkAgain: string;
   readonly currentTitle: string;
@@ -113,6 +117,8 @@ export interface SubscriptionCopy {
     period: SubscriptionBillingPeriod,
   ) => string;
   readonly confirmExtraSitesAdd: string;
+  readonly extraSitesRemoveConfirm: string;
+  readonly confirmExtraSitesRemove: string;
   readonly extraSitesCharged: (units: number) => string;
   readonly extraSitesDecreaseNote: string;
   readonly extraSitesPriceUnavailable: string;

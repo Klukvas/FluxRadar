@@ -33,7 +33,7 @@ async function chooseAndConfirmUpgrade(): Promise<void> {
 }
 
 describe('cancelling', () => {
-  it('says monitoring stops now and no payment is attempted when a payment is failing, with no date', async () => {
+  it('says monitoring stops now and the subscription will not renew when a payment is failing, with no date', async () => {
     stubApi(() =>
       view(
         details({
@@ -48,7 +48,9 @@ describe('cancelling', () => {
     const group = await screen.findByRole('group');
     expect(group.textContent).toContain(copy.cancelConfirmPastDue);
     expect(group.textContent).toContain('stops now');
-    expect(group.textContent).toContain('no further payment');
+    expect(group.textContent).toContain('will not renew');
+    // The provider may still collect the overdue invoice: no promise about payment attempts.
+    expect(group.textContent).not.toMatch(/payment|charged|attempt/i);
     expect(group.textContent).not.toMatch(/\d{4}/);
   });
 
