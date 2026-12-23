@@ -72,6 +72,7 @@ describe('monitored site limits', () => {
     const user = await signInWithProfile(app, 'swap@example.com');
     await seedSubscription(db.prisma, { accountId: user.accountId, tier: 'Monitor' });
     const other = await addProfile(app, user, 'https://other.example.com');
+    const further = await addProfile(app, user, 'https://further.example.com');
 
     const first = await activate(app, user.cookie, user.profileId);
     await request(app)
@@ -83,7 +84,8 @@ describe('monitored site limits', () => {
       .post(`/monitoring/sites/${second.body.data.id}/pause`)
       .set('Cookie', user.cookie);
 
-    const third = await activate(app, user.cookie, user.profileId);
+    // A third site that was not active this period is a third swap.
+    const third = await activate(app, user.cookie, further);
     expect(third.status).toBe(409);
     expect(third.body.error.code).toBe('SITE_SWAP_LIMIT_REACHED');
 
@@ -107,6 +109,7 @@ describe('monitored site limits', () => {
       currentPeriodStart: new Date('2027-01-10T12:00:00Z'),
     });
     const other = await addProfile(app, user, 'https://annual-other.example.com');
+    const further = await addProfile(app, user, 'https://annual-further.example.com');
 
     const first = await activate(app, user.cookie, user.profileId);
     await request(app)
@@ -116,7 +119,7 @@ describe('monitored site limits', () => {
     await request(app)
       .post(`/monitoring/sites/${second.body.data.id}/pause`)
       .set('Cookie', user.cookie);
-    expect((await activate(app, user.cookie, user.profileId)).status).toBe(409);
+    expect((await activate(app, user.cookie, further)).status).toBe(409);
 
     // Sessions are clock-bound too: a month later the customer signs in again.
     now = new Date('2027-02-15T10:00:00Z');
@@ -124,7 +127,7 @@ describe('monitored site limits', () => {
       .post('/auth/login')
       .send({ email: 'annual@example.com', password: 'correct-horse-1' });
     const laterCookie = login.headers['set-cookie']?.[0]?.split(';', 1)[0] ?? '';
-    expect((await activate(app, laterCookie, user.profileId)).status).toBe(201);
+    expect((await activate(app, laterCookie, further)).status).toBe(201);
   });
 
   it("keeps a paused site's questions out of the question count", async () => {
@@ -199,6 +202,14 @@ describe('monitored site limits', () => {
       await request(app)
         .delete(`/monitoring/sites/${activated.body.data.id}`)
         .set('Cookie', user.cookie);
+      // Removing it releases the slot but not the freeze: the row keeps the
+      // history, and a changed domain would re-attach that history to another site.
+      const afterRemoval = await request(app)
+        .patch(`/profiles/${user.profileId}`)
+        .set('Cookie', user.cookie)
+        .send({ domain: 'https://changed.example.com' });
+      expect(afterRemoval.status).toBe(409);
+      expect(afterRemoval.body.error.code).toBe('PROFILE_IS_MONITORED');
       const allowed = await request(app)
         .delete(`/profiles/${user.profileId}`)
         .set('Cookie', user.cookie);

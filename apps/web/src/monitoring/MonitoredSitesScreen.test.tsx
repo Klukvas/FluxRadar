@@ -193,6 +193,87 @@ describe('the monitored sites screen', () => {
     );
   });
 
+  it('resumes a paused site with one click, with no language to choose again', async () => {
+    const calls = stubApi(() =>
+      envelope(response({ sites: [monitored({ status: 'paused', pausedReason: 'user' })] })),
+    );
+    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.resume }));
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) => call.method === 'POST' && call.path === '/monitoring/sites/ms-1/resume',
+        ),
+      ).toBe(true),
+    );
+    expect(calls.find((call) => call.path.endsWith('/resume'))?.body).toBeNull();
+  });
+
+  it('does not offer Resume on a site that is already monitored', async () => {
+    stubApi(() => envelope(response()));
+    render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
+    await screen.findByRole('button', { name: sitesCopy.en.pause });
+    expect(screen.queryByRole('button', { name: sitesCopy.en.resume })).toBeNull();
+  });
+
+  it('holds back activation and Resume during the grace period, and says why', async () => {
+    stubApi(() =>
+      envelope(
+        response({
+          access: { state: 'grace', reason: null, accessEndsAt: '2027-02-01T00:00:00.000Z' },
+          sites: [monitored({ status: 'paused', pausedReason: 'user' })],
+        }),
+      ),
+    );
+    render(<MonitoredSitesScreen language="en" profiles={[shop, blog]} />);
+    const resume = await screen.findByRole('button', { name: sitesCopy.en.resume });
+    expect((resume as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: sitesCopy.en.activate }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.getByText(sitesCopy.en.graceSwitchingHint)).toBeTruthy();
+  });
+
+  it.each([
+    ['uk', 'uk'],
+    ['en', 'en'],
+    ['ru', 'ru'],
+    [null, 'en'],
+    ['de', 'en'],
+  ] as const)(
+    'starts the question language from the site language (%s -> %s)',
+    async (profileLanguage, expected) => {
+      const calls = stubApi((call) =>
+        call.method === 'POST' ? envelope(monitored()) : envelope(response({ sites: [] })),
+      );
+      render(
+        <MonitoredSitesScreen
+          language="en"
+          profiles={[{ ...blog, language: profileLanguage } as SiteProfile]}
+        />,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.activate }));
+      await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+      expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+        siteProfileId: blog.id,
+        marketLanguage: expected,
+      });
+    },
+  );
+
+  it('never defaults a site to Polish, even on a .pl address', async () => {
+    const calls = stubApi((call) =>
+      call.method === 'POST' ? envelope(monitored()) : envelope(response({ sites: [] })),
+    );
+    render(<MonitoredSitesScreen language="en" profiles={[polish]} />);
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.activate }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+    expect(
+      (calls.find((call) => call.method === 'POST')?.body as { marketLanguage: string })
+        .marketLanguage,
+    ).toBe('en');
+  });
+
   it('shows why a paused site is paused, in Ukrainian', async () => {
     stubApi(() =>
       envelope(response({ sites: [monitored({ status: 'paused', pausedReason: 'downgrade' })] })),

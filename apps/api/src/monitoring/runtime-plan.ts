@@ -5,7 +5,12 @@
 // that already exist are NOT governed by this plan - payment state is money truth
 // and is processed whether or not the feature is switched on.
 
-import { readMonitoringEnv, type MonitoringEnv, type MonitoringProviderMode } from './config.ts';
+import {
+  monitoringConfigFileProblems,
+  readMonitoringEnv,
+  type MonitoringEnv,
+  type MonitoringProviderMode,
+} from './config.ts';
 
 export interface MonitoringRuntimePlan {
   /** Customer routes, the pricing block and the navigation entry. */
@@ -36,6 +41,13 @@ export function monitoringRuntimePlan(
   const result = readMonitoringEnv(env);
   if (result.state === 'invalid') return { ...OFF, problems: result.problems };
   const parsed = result.env;
+  // An enabled feature with unreadable tier or price files would fail on first
+  // use, in the middle of a customer's request. Say so at boot instead and stay
+  // off; production boot refuses outright (integrations/config.ts).
+  if (parsed.enabled) {
+    const fileProblems = monitoringConfigFileProblems();
+    if (fileProblems.length > 0) return { ...OFF, problems: fileProblems };
+  }
   return {
     enabled: parsed.enabled,
     scheduler: parsed.enabled && parsed.schedulerEnabled,

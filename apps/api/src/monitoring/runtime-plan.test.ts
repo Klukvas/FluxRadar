@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { monitoringRuntimePlan } from './runtime-plan.ts';
 import { subscriptionOffers } from './offers.ts';
@@ -56,6 +56,26 @@ describe('monitoringRuntimePlan', () => {
     });
     expect(plan.enabled).toBe(false);
     expect(plan.problems).not.toHaveLength(0);
+  });
+
+  it('refuses fake providers in production without MONITORING_ENABLED too', () => {
+    const plan = monitoringRuntimePlan({ NODE_ENV: 'production', MONITORING_PROVIDERS: 'fake' });
+    expect(plan.problems).toEqual([expect.stringContaining('fake')]);
+  });
+
+  it('stays off, naming the file, when the enabled feature cannot read its config', async () => {
+    vi.resetModules();
+    vi.doMock('./config.ts', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('./config.ts')>()),
+      monitoringConfigFileProblems: () => ['config/monitoring/tiers.json is unusable: SyntaxError'],
+    }));
+    const { monitoringRuntimePlan: planWithBrokenFiles } = await import('./runtime-plan.ts');
+    const plan = planWithBrokenFiles({ MONITORING_ENABLED: 'true' });
+    expect(plan.enabled).toBe(false);
+    expect(plan.scheduler).toBe(false);
+    expect(plan.problems).toEqual(['config/monitoring/tiers.json is unusable: SyntaxError']);
+    vi.doUnmock('./config.ts');
+    vi.resetModules();
   });
 });
 

@@ -512,15 +512,17 @@ async function assertDomainChangeAllowed(
       'profile has a checkout in progress; its domain cannot be changed until the checkout completes or expires',
     );
   }
-  // The monitored domain is frozen at activation: questions, history and the
-  // grant scans all belong to it, and a changed domain would make them a lie.
+  // The monitored domain is frozen from the first activation on: questions,
+  // history and the grant scans all belong to it, and a changed domain would make
+  // them a lie. A removed site keeps its row (and its history), so removing it and
+  // changing the domain would let the old history be re-attached to a new site.
   const monitoredSiteCount = await prisma.monitoredSite.count({
-    where: { siteProfileId, status: { in: ['active', 'paused'] } },
+    where: { siteProfileId },
   });
   if (monitoredSiteCount > 0) {
     throw conflict(
       'PROFILE_IS_MONITORED',
-      'this site is monitored; remove it from monitoring before changing its domain',
+      'this site has been monitored, so its domain can no longer be changed; add the new domain as a separate site',
     );
   }
 }

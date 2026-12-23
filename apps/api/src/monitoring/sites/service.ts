@@ -3,7 +3,9 @@
 // Every query is scoped to the account (a foreign id answers 404, never 403:
 // the existence of someone else's site is not revealed). Activation is checked
 // against the site limit and the swap limit inside one transaction that first
-// locks the subscription row, so two concurrent activations cannot both pass.
+// locks the account row (FOR UPDATE), so two concurrent activations of one
+// account cannot both pass. Resuming a site that was already active in this
+// service month is not a swap: the swap limit counts sites newly switched on.
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type {
@@ -15,12 +17,13 @@ import type {
 
 import { conflict, forbidden, notFound, validationError } from '../../http/errors.ts';
 import {
+  allowsMonthlyWork,
   monitoringAccess,
   type MonitoringAccess,
   type AccessSubscription,
 } from '../../subscriptions/access.ts';
 import { monitoringTiers } from '../config.ts';
-import { serviceMonthIndex } from '../service-month.ts';
+import { serviceMonthIndex, serviceMonthStart } from '../service-month.ts';
 import {
   activationRefusal,
   activationsAllowed,
@@ -158,19 +161,25 @@ export function createSitesService(deps: SitesServiceDeps) {
     };
   }
 
-  async function activate(
-    accountId: string,
-    input: { siteProfileId: string; marketLanguage?: MonitoringMarketLanguage },
-  ): Promise<MonitoredSiteView> {
+  type ActivationTarget =
+    | {
+        readonly kind: 'profile';
+        readonly siteProfileId: string;
+        readonly marketLanguage?: MonitoringMarketLanguage;
+      }
+    | { readonly kind: 'site'; readonly siteId: string };
+
+  /**
+   * Switches a site on: a new one, or a paused or removed one coming back. One
+   * transaction, with the account locked, decides everything.
+   */
+  async function switchOn(accountId: string, target: ActivationTarget): Promise<MonitoredSiteView> {
     const now = deps.now();
     return prisma.$transaction(async (tx) => {
-      const profile = await tx.siteProfile.findFirst({
-        where: { id: input.siteProfileId, accountId },
-      });
-      if (profile === null) throw notFound('site profile not found');
       // Serialises concurrent activations of one account: the limits below are
       // counts, and a count is only a limit while nothing else can add to it.
       await tx.$queryRaw`SELECT id FROM "Account" WHERE id = ${accountId} FOR UPDATE`;
+      const { profile, existing } = await resolveTarget(tx, accountId, target);
       const subscription = await liveSubscription(tx, accountId);
       const access = accessOf(subscription, now);
       if (subscription === null || access.state === 'none') {
@@ -179,13 +188,20 @@ export function createSitesService(deps: SitesServiceDeps) {
           'an active monitoring subscription is required',
         );
       }
-      const existing = await tx.monitoredSite.findUnique({
-        where: { accountId_siteProfileId: { accountId, siteProfileId: profile.id } },
-      });
+      if (!allowsMonthlyWork(access)) {
+        // A site switched on during grace would get its monthly scan and
+        // rotation the moment payment lands; it waits for the payment instead.
+        throw conflict(
+          'MONITORING_IN_GRACE',
+          'the last payment did not go through; sites can be switched on again once it is paid',
+        );
+      }
       if (existing !== null && existing.status === 'active') {
+        if (target.kind === 'site') return toView(existing);
         throw conflict('SITE_ALREADY_MONITORED', 'this site is already monitored');
       }
       const window = activationWindow(subscription, now);
+      const isRepeat = existing !== null && (await wasActiveInWindow(tx, existing, window));
       const refusal = activationRefusal({
         siteLimit: access.siteLimit,
         activeSites: await countActiveSites(tx, accountId),
@@ -194,6 +210,8 @@ export function createSitesService(deps: SitesServiceDeps) {
           access.siteLimit,
           monitoringTiers().siteActivationAllowance,
         ),
+        // The same site coming back within its own service month is not a swap.
+        countsAsSwap: !isRepeat,
       });
       if (refusal === 'site-limit') {
         throw conflict('SITE_LIMIT_REACHED', 'the site limit of this plan is reached');
@@ -201,10 +219,11 @@ export function createSitesService(deps: SitesServiceDeps) {
       if (refusal === 'swap-limit') {
         throw conflict('SITE_SWAP_LIMIT_REACHED', 'too many sites were switched this period');
       }
+      const requested = target.kind === 'profile' ? target.marketLanguage : undefined;
       const marketLanguage =
-        existing !== null && input.marketLanguage === undefined
+        existing !== null && requested === undefined
           ? (existing.marketLanguage as MonitoringMarketLanguage)
-          : resolveMarketLanguage(profile.domain, input.marketLanguage, profile.language);
+          : resolveMarketLanguage(profile.domain, requested, profile.language);
       const site = await tx.monitoredSite.upsert({
         where: { accountId_siteProfileId: { accountId, siteProfileId: profile.id } },
         create: {
@@ -224,16 +243,73 @@ export function createSitesService(deps: SitesServiceDeps) {
           pausedAt: null,
           removedAt: null,
           marketLanguage,
-          activatedAt: now,
+          // A returning site keeps its place in the "oldest activation stays" order.
+          ...(isRepeat ? {} : { activatedAt: now }),
         },
         include: { siteProfile: true },
       });
-      await tx.siteActivation.create({
-        data: { accountId, monitoredSiteId: site.id, activatedAt: now, ...window },
-      });
+      if (!isRepeat) {
+        await tx.siteActivation.create({
+          data: { accountId, monitoredSiteId: site.id, activatedAt: now, ...window },
+        });
+      }
       return toView(site);
     });
   }
+
+  async function resolveTarget(
+    tx: Prisma.TransactionClient,
+    accountId: string,
+    target: ActivationTarget,
+  ): Promise<{
+    profile: { id: string; domain: string; language: string | null };
+    existing: SiteRow | null;
+  }> {
+    if (target.kind === 'site') {
+      const row = await tx.monitoredSite.findFirst({
+        where: { id: target.siteId, accountId },
+        include: { siteProfile: true },
+      });
+      if (row === null || row.status === 'removed') throw notFound('monitored site not found');
+      return { profile: row.siteProfile, existing: row };
+    }
+    const profile = await tx.siteProfile.findFirst({
+      where: { id: target.siteProfileId, accountId },
+    });
+    if (profile === null) throw notFound('site profile not found');
+    const existing = await tx.monitoredSite.findUnique({
+      where: { accountId_siteProfileId: { accountId, siteProfileId: profile.id } },
+      include: { siteProfile: true },
+    });
+    return { profile, existing };
+  }
+
+  /**
+   * Whether the site was active at some point in the service month `window` names:
+   * it was activated in it, or it was switched off in it (so it was on before).
+   */
+  async function wasActiveInWindow(
+    tx: Prisma.TransactionClient,
+    site: SiteRow,
+    window: ReturnType<typeof activationWindow>,
+  ): Promise<boolean> {
+    const windowStart = serviceMonthStart(window.billingPeriodStart, window.serviceMonth);
+    if (site.pausedAt !== null && site.pausedAt.getTime() >= windowStart.getTime()) return true;
+    return (await tx.siteActivation.count({ where: { monitoredSiteId: site.id, ...window } })) > 0;
+  }
+
+  const activate = (
+    accountId: string,
+    input: { siteProfileId: string; marketLanguage?: MonitoringMarketLanguage },
+  ): Promise<MonitoredSiteView> =>
+    switchOn(accountId, {
+      kind: 'profile',
+      siteProfileId: input.siteProfileId,
+      ...(input.marketLanguage === undefined ? {} : { marketLanguage: input.marketLanguage }),
+    });
+
+  const resume = (accountId: string, siteId: string): Promise<MonitoredSiteView> =>
+    switchOn(accountId, { kind: 'site', siteId });
 
   async function findOwnSite(accountId: string, siteId: string): Promise<SiteRow> {
     const row = await prisma.monitoredSite.findFirst({
@@ -286,7 +362,7 @@ export function createSitesService(deps: SitesServiceDeps) {
     return toPause;
   }
 
-  return { list, activate, pause, remove, pauseSurplus };
+  return { list, activate, resume, pause, remove, pauseSurplus };
 }
 
 export type SitesService = ReturnType<typeof createSitesService>;

@@ -88,6 +88,8 @@ export type AccountCopy = {
     readonly submit: string;
     readonly deleting: string;
     readonly deleted: string;
+    /** Shown when a live monitoring subscription blocks the deletion. */
+    readonly hasSubscription: string;
   };
 };
 
@@ -181,6 +183,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
       submit: 'Delete my account',
       deleting: 'Deleting…',
       deleted: 'Your account and its data were deleted.',
+      hasSubscription:
+        'This account has a monitoring subscription. Cancel the subscription first, then delete the account; otherwise the card would keep being charged.',
     },
   },
   uk: {
@@ -267,6 +271,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
       submit: 'Видалити мій акаунт',
       deleting: 'Видаляємо…',
       deleted: 'Ваш акаунт і його дані видалено.',
+      hasSubscription:
+        'До акаунта підключено підписку на моніторинг. Спершу скасуйте підписку, а потім видаліть акаунт, інакше з картки й далі списуватимуться кошти.',
     },
   },
   ru: {
@@ -353,6 +359,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
       submit: 'Удалить мой аккаунт',
       deleting: 'Удаляем…',
       deleted: 'Ваш аккаунт и его данные удалены.',
+      hasSubscription:
+        'К аккаунту подключена подписка на мониторинг. Сначала отмените подписку, затем удалите аккаунт, иначе с карты продолжат списываться деньги.',
     },
   },
 };

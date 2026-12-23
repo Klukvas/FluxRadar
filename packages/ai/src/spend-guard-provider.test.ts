@@ -15,6 +15,7 @@ import {
   type SpendScope,
 } from './spend-guard-provider.js';
 import { makeRequest, makeResponse } from './testing/harness.js';
+import { InMemorySpendLedger } from './testing/in-memory-spend-ledger.js';
 import type { AiProvider, NormalizedAiResponse } from './types.js';
 
 const SCOPE: SpendScope = { kind: 'weekly-runs', accountId: 'acc-1' };
@@ -167,7 +168,7 @@ describe('SpendGuardProvider', () => {
   });
 
   describe('bound violation', () => {
-    it('settles the actual cost, reports the violation and lets the ledger block', async () => {
+    it('settles the actual cost and reports the violation', async () => {
       const ledger = new RecordingLedger();
       const events: SpendGuardEvent[] = [];
       const inner = innerProvider(async () => makeResponse());
@@ -178,6 +179,15 @@ describe('SpendGuardProvider', () => {
         boundViolation: true,
       });
       expect(ledger.committed).toBe(12_500);
+    });
+
+    it('stops the next call when a real ledger blocks after a violation', async () => {
+      const ledger = new InMemorySpendLedger(1_000_000);
+      const inner = innerProvider(async () => makeResponse());
+      const guard = guarded(inner, ledger, 10_000, 12_500);
+      await guard.send(makeRequest(), 'p');
+      await expect(guard.send(makeRequest(), 'p')).rejects.toMatchObject({ limit: 'blocked' });
+      expect(inner.sent).toBe(1);
     });
   });
 
@@ -212,6 +222,21 @@ describe('SpendGuardProvider', () => {
         onEvent: (event) => events.push(event),
       }).send(makeRequest(), 'p');
       expect(ledger.calls).toEqual(['reserve:10000', 'settle:10000']);
+      expect(events.map((event) => event.type)).toContain('actual-unreadable');
+    });
+
+    it.each([
+      ['a negative cost', -5],
+      ['a fractional cost', 1.5],
+      ['NaN', Number.NaN],
+      ['an unsafe integer', Number.MAX_SAFE_INTEGER + 2],
+    ])('settles at the bound when the estimator returns %s', async (_label, nonsense) => {
+      const ledger = new RecordingLedger();
+      const events: SpendGuardEvent[] = [];
+      const inner = innerProvider(async () => makeResponse());
+      await guarded(inner, ledger, 10_000, nonsense, events).send(makeRequest(), 'p');
+      expect(ledger.calls).toEqual(['reserve:10000', 'settle:10000']);
+      expect(ledger.committed).toBe(10_000);
       expect(events.map((event) => event.type)).toContain('actual-unreadable');
     });
 

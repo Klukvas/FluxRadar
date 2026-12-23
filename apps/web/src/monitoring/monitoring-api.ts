@@ -104,6 +104,13 @@ export function pauseMonitoredSite(siteId: string): Promise<MonitoredSiteView> {
   });
 }
 
+/** Brings back a paused site; the server does not count it as a swap within its service month. */
+export function resumeMonitoredSite(siteId: string): Promise<MonitoredSiteView> {
+  return apiRequest<MonitoredSiteView>(`/monitoring/sites/${encodeURIComponent(siteId)}/resume`, {
+    method: 'POST',
+  });
+}
+
 export function removeMonitoredSite(siteId: string): Promise<{ readonly removed: true }> {
   return apiRequest<{ readonly removed: true }>(`/monitoring/sites/${encodeURIComponent(siteId)}`, {
     method: 'DELETE',

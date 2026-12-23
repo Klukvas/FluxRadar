@@ -248,13 +248,18 @@ export class SpendGuardProvider implements AiProvider {
     request: AiRequest,
     response: NormalizedAiResponse,
   ): Promise<void> {
-    // An estimator that cannot read the response settles at the bound: the call
+    // An estimator that cannot read the response (or reads nonsense) settles at the bound: the call
     // happened and was paid for, so the answer is returned and the money stays
     // reserved rather than the answer being thrown away.
     let actual: number;
     let atBound = false;
     try {
       actual = this.options.estimator.actualMicroUsd(request, response);
+      // A cost that is not a non-negative whole number would corrupt the ledger
+      // (a negative one is a credit): it is as unreadable as a thrown error.
+      if (!Number.isSafeInteger(actual) || actual < 0) {
+        throw new RangeError(`the estimator returned an unusable cost: ${String(actual)}`);
+      }
     } catch (error) {
       this.options.onEvent?.({ type: 'actual-unreadable', reservation, error });
       actual = reservation.amountMicroUsd;

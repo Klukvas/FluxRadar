@@ -49,6 +49,15 @@ describe('price table', () => {
     expect(table.priceFor('a@v2')?.provider).toBe('google');
   });
 
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'])(
+    'never resolves the inherited property %s as a model',
+    (id) => {
+      const table = createPriceTable();
+      expect(table.priceFor(id)).toBeNull();
+      expect(table.priceFor(`${id}-2026-01-01`)).toBeNull();
+    },
+  );
+
   it('does not match a model that merely starts with an alias', () => {
     const table = createPriceTable({ gpt: model() });
     expect(table.priceFor('gptx')).toBeNull();

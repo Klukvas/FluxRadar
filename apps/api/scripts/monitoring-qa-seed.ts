@@ -1,8 +1,13 @@
-// Seeds a local database with one monitoring subscriber: an account that can sign
-// in, a site profile, an active subscription and the processing consent.
+// Seeds a local database with monitoring subscribers: accounts that can sign in,
+// site profiles, an active subscription and the processing consent.
 //
+// One account:
 //   node --env-file-if-exists=../../.env scripts/monitoring-qa-seed.ts \
-//     --email qa@example.test --domain https://fixture.example.test --tier Pro [--now 2027-01-20T10:00:00Z]
+//     --email qa@example.test --domain https://fixture.example.test --tier Pro [--sites 3] [--now 2027-01-20T10:00:00Z]
+//
+// The whole QA set (plan section 16): Monitor, Pro, Agency with its ten sites and
+// white-label branding, and an account that has never subscribed.
+//   ... scripts/monitoring-qa-seed.ts --set all [--email-domain example.test] [--now ...]
 //
 // It refuses any DATABASE_URL that is not on this machine, and the password is a
 // fixed development value (override with MONITORING_QA_PASSWORD).
@@ -16,68 +21,236 @@ import { readFlag, requireLocalDatabaseUrl } from './qa-local-database.ts';
 
 const DEFAULT_PASSWORD = 'monitoring-qa-1';
 const TIERS = ['Monitor', 'Pro', 'Agency'] as const;
+type Tier = (typeof TIERS)[number];
+
+/** Long on purpose: a brand name is the first thing a narrow layout breaks on. */
+const LONG_BRAND_NAME =
+  'Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу';
+
+interface SubscriberPlan {
+  readonly email: string;
+  readonly domainBase: string;
+  /** null: an account that never subscribed. */
+  readonly tier: Tier | null;
+  readonly billingPeriod: 'month' | 'year';
+  readonly siteCount: number;
+  readonly withBranding: boolean;
+}
+
+interface SeededSubscriber {
+  readonly accountId: string;
+  readonly email: string;
+  readonly tier: Tier | null;
+  readonly siteProfileIds: readonly string[];
+  readonly subscriptionId: string | null;
+}
+
+function readTier(value: string): Tier {
+  if (!(TIERS as readonly string[]).includes(value)) {
+    throw new Error(`--tier must be one of ${TIERS.join(', ')}`);
+  }
+  return value as Tier;
+}
+
+function readNow(args: readonly string[]): Date {
+  const now = new Date(readFlag(args, 'now') ?? Date.now());
+  if (Number.isNaN(now.getTime())) throw new Error('--now must be an ISO date');
+  return now;
+}
+
+function readPlans(args: readonly string[]): SubscriberPlan[] {
+  const billingPeriod = readFlag(args, 'period') ?? 'month';
+  if (billingPeriod !== 'month' && billingPeriod !== 'year') {
+    throw new Error('--period must be month or year');
+  }
+  if (readFlag(args, 'set') === 'all') {
+    const emailDomain = readFlag(args, 'email-domain') ?? 'example.test';
+    const plan = (name: string, tier: Tier | null, extra: Partial<SubscriberPlan> = {}) => ({
+      email: `qa-${name}@${emailDomain}`,
+      domainBase: `https://qa-${name}`,
+      tier,
+      billingPeriod,
+      siteCount: 1,
+      withBranding: false,
+      ...extra,
+    });
+    return [
+      plan('monitor', 'Monitor'),
+      plan('pro', 'Pro', { siteCount: 3 }),
+      plan('agency', 'Agency', {
+        siteCount: monitoringTiers().tiers.Agency.siteLimit,
+        withBranding: true,
+      }),
+      plan('empty', null),
+    ];
+  }
+  const tier = readTier(readFlag(args, 'tier') ?? 'Pro');
+  const sites = Number(readFlag(args, 'sites') ?? 1);
+  if (!Number.isInteger(sites) || sites < 1) throw new Error('--sites must be a positive integer');
+  return [
+    {
+      email: readFlag(args, 'email') ?? 'qa-monitoring@example.test',
+      domainBase: readFlag(args, 'domain') ?? 'https://fixture.example.test',
+      tier,
+      billingPeriod,
+      siteCount: sites,
+      withBranding: tier === 'Agency',
+    },
+  ];
+}
+
+/** One site keeps the base domain as given; several get numbered hosts. */
+function domainFor(base: string, index: number, total: number): string {
+  const full = base.includes('.') ? base : `${base}.example.test`;
+  return total === 1 ? full : full.replace('://', `://site-${index + 1}.`);
+}
+
+async function seedSubscriber(
+  prisma: PrismaClient,
+  plan: SubscriberPlan,
+  passwordHash: string,
+  now: Date,
+): Promise<SeededSubscriber> {
+  const account = await prisma.account.upsert({
+    where: { email: plan.email },
+    create: { email: plan.email, passwordHash, emailVerifiedAt: now },
+    update: { passwordHash, emailVerifiedAt: now },
+  });
+  const siteProfileIds: string[] = [];
+  const profileCount = plan.tier === null ? 1 : plan.siteCount;
+  for (let index = 0; index < profileCount; index += 1) {
+    const domain = domainFor(plan.domainBase, index, profileCount);
+    const existing = await prisma.siteProfile.findFirst({
+      where: { accountId: account.id, domain },
+    });
+    const profile =
+      existing ??
+      (await prisma.siteProfile.create({
+        data: {
+          accountId: account.id,
+          name: index === 0 ? LONG_BRAND_NAME : `QA site ${index + 1}`,
+          domain,
+        },
+      }));
+    siteProfileIds.push(profile.id);
+  }
+  if (plan.withBranding) await seedBranding(prisma, account.id);
+  if (plan.tier === null) {
+    return {
+      accountId: account.id,
+      email: plan.email,
+      tier: null,
+      siteProfileIds,
+      subscriptionId: null,
+    };
+  }
+  const subscriptionId = await seedSubscription(prisma, account.id, plan.tier, plan, now);
+  await seedActiveSites(prisma, account.id, subscriptionId, siteProfileIds, now);
+  return {
+    accountId: account.id,
+    email: plan.email,
+    tier: plan.tier,
+    siteProfileIds,
+    subscriptionId,
+  };
+}
+
+async function seedBranding(prisma: PrismaClient, accountId: string): Promise<void> {
+  const data = {
+    enabled: true,
+    displayName: LONG_BRAND_NAME,
+    accentColor: '#1d4ed8',
+    contactLine: 'qa-agency@example.test · +380 44 000 00 00',
+  };
+  await prisma.reportBranding.upsert({
+    where: { accountId },
+    create: { accountId, ...data },
+    update: data,
+  });
+}
+
+async function seedSubscription(
+  prisma: PrismaClient,
+  accountId: string,
+  tier: Tier,
+  plan: SubscriberPlan,
+  now: Date,
+): Promise<string> {
+  const limits = monitoringTiers().tiers[tier];
+  await prisma.subscription.deleteMany({ where: { accountId, provider: 'qa-seed' } });
+  const subscription = await prisma.subscription.create({
+    data: {
+      accountId,
+      provider: 'qa-seed',
+      providerSubscriptionId: `sub_qa_${accountId}`,
+      providerCustomerId: `cust_qa_${accountId}`,
+      customerEmailHash: 'qa',
+      tier,
+      billingPeriod: plan.billingPeriod,
+      status: 'active',
+      currentPeriodStart: now,
+      currentPeriodEnd: addUtcMonths(now, plan.billingPeriod === 'year' ? 12 : 1),
+      siteLimit: limits.siteLimit,
+      questionLimit: limits.questionLimit,
+      accountActiveKey: accountId,
+    },
+  });
+  await prisma.monitoringConsent.create({
+    data: {
+      accountId,
+      subscriptionId: subscription.id,
+      providersJson: JSON.stringify(['openai', 'perplexity', 'google', 'anthropic']),
+      noticeVersion: 'monitoring-processing-notice-v1',
+      acceptedAt: now,
+    },
+  });
+  return subscription.id;
+}
+
+/** Only for a multi-site account: the single-account mode leaves activation to the screen under test. */
+async function seedActiveSites(
+  prisma: PrismaClient,
+  accountId: string,
+  subscriptionId: string,
+  siteProfileIds: readonly string[],
+  now: Date,
+): Promise<void> {
+  if (siteProfileIds.length < 2) return;
+  for (const siteProfileId of siteProfileIds) {
+    const profile = await prisma.siteProfile.findUniqueOrThrow({ where: { id: siteProfileId } });
+    await prisma.monitoredSite.upsert({
+      where: { accountId_siteProfileId: { accountId, siteProfileId } },
+      create: {
+        accountId,
+        subscriptionId,
+        siteProfileId,
+        domain: profile.domain,
+        status: 'active',
+        marketLanguage: 'en',
+        activatedAt: now,
+      },
+      update: { subscriptionId, status: 'active', pausedAt: null, pausedReason: null },
+    });
+  }
+}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const databaseUrl = requireLocalDatabaseUrl();
-  const email = readFlag(args, 'email') ?? 'qa-monitoring@example.test';
-  const domain = readFlag(args, 'domain') ?? 'https://fixture.example.test';
-  const tier = readFlag(args, 'tier') ?? 'Pro';
-  const billingPeriod = readFlag(args, 'period') ?? 'month';
-  if (!(TIERS as readonly string[]).includes(tier))
-    throw new Error(`--tier must be one of ${TIERS.join(', ')}`);
-  if (billingPeriod !== 'month' && billingPeriod !== 'year')
-    throw new Error('--period must be month or year');
-  const now = new Date(readFlag(args, 'now') ?? Date.now());
-  if (Number.isNaN(now.getTime())) throw new Error('--now must be an ISO date');
-
-  const limits = monitoringTiers().tiers[tier as (typeof TIERS)[number]];
+  const plans = readPlans(args);
+  const now = readNow(args);
   const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
   try {
     const passwordHash = await hashPassword(process.env.MONITORING_QA_PASSWORD ?? DEFAULT_PASSWORD);
-    const account = await prisma.account.upsert({
-      where: { email },
-      create: { email, passwordHash, emailVerifiedAt: now },
-      update: { passwordHash, emailVerifiedAt: now },
-    });
-    const existingProfile = await prisma.siteProfile.findFirst({
-      where: { accountId: account.id, domain },
-    });
-    const profile =
-      existingProfile ??
-      (await prisma.siteProfile.create({
-        data: { accountId: account.id, name: 'QA site', domain },
-      }));
-    await prisma.subscription.deleteMany({ where: { accountId: account.id, provider: 'qa-seed' } });
-    const subscription = await prisma.subscription.create({
-      data: {
-        accountId: account.id,
-        provider: 'qa-seed',
-        providerSubscriptionId: `sub_qa_${account.id}`,
-        providerCustomerId: `cust_qa_${account.id}`,
-        customerEmailHash: 'qa',
-        tier,
-        billingPeriod,
-        status: 'active',
-        currentPeriodStart: now,
-        currentPeriodEnd: addUtcMonths(now, billingPeriod === 'year' ? 12 : 1),
-        siteLimit: limits.siteLimit,
-        questionLimit: limits.questionLimit,
-        accountActiveKey: account.id,
-      },
-    });
-    await prisma.monitoringConsent.create({
-      data: {
-        accountId: account.id,
-        subscriptionId: subscription.id,
-        providersJson: JSON.stringify(['openai', 'perplexity', 'google', 'anthropic']),
-        noticeVersion: 'monitoring-processing-notice-v1',
-        acceptedAt: now,
-      },
-    });
-    process.stdout.write(
-      `${JSON.stringify({ accountId: account.id, siteProfileId: profile.id, subscriptionId: subscription.id, email, tier })}\n`,
-    );
+    const seeded: SeededSubscriber[] = [];
+    for (const plan of plans) seeded.push(await seedSubscriber(prisma, plan, passwordHash, now));
+    // A single account keeps the shape earlier QA notes rely on.
+    const first = seeded[0];
+    const report =
+      plans.length === 1 && first !== undefined
+        ? { ...first, siteProfileId: first.siteProfileIds[0] }
+        : seeded;
+    process.stdout.write(`${JSON.stringify(report)}\n`);
   } finally {
     await prisma.$disconnect();
   }

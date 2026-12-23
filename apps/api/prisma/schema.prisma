@@ -389,6 +389,11 @@ model Scan {
   actionPlanRunStartedAt DateTime?
   actionPlanRunAttemptId String?
   actionPlanRunLanguage  String?
+  /// Set only on a scan made by the monitoring subscription (a monthly grant scan),
+  /// in the same transaction that creates its MonthlyScanGrant. A scan carrying it
+  /// is never a free scan: if its grant row is missing, work, spend and reads are
+  /// refused rather than falling back to "no purchase means free".
+  monitoringGrantKey     String?
   startedAt              DateTime?
   completedAt            DateTime?
   createdAt              DateTime  @default(now())

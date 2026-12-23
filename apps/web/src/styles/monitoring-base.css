@@ -55,9 +55,12 @@
 @media (min-width: 720px) {
   .monitoring-add {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
+    /* Labels share one baseline row; a hint under the language field must not
+       push its label below the "Site" label next to it. */
+    align-items: start;
   }
   .monitoring-add > .button {
+    grid-column: 1 / -1;
     justify-self: start;
   }
 }

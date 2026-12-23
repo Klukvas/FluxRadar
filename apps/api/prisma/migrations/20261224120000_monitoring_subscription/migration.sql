@@ -1,10 +1,15 @@
 -- AI visibility monitoring subscription (package 2a): expand-only.
 --
--- New tables and indexes only; no existing column is changed, renamed or
--- dropped. Every foreign key to an existing table (Account, SiteProfile, Scan)
--- cascades, or sets NULL where the row must outlive its parent, so the previous
--- release - which has never heard of these tables - can still delete an
--- account, a profile or a scan with new rows present.
+-- New tables and indexes, plus one nullable column on "Scan"
+-- (monitoringGrantKey, the marker of a monitoring grant scan). No existing
+-- column is changed, renamed or dropped. Every foreign key to an existing table
+-- (Account, SiteProfile, Scan) cascades, or sets NULL where the row must outlive
+-- its parent, so the previous release - which has never heard of these tables -
+-- can still delete an account, a profile or a scan with new rows present.
+--
+-- The CHECK constraints at the end are not in schema.prisma (Prisma cannot
+-- express them): money columns of the spend ledgers may never go negative, so a
+-- settlement bug cannot turn a budget into a credit.
 --
 -- Rollback leftovers (what a rolled-back release does not know):
 --   * Grant scans (a Scan with no Purchase, linked from MonthlyScanGrant) look
@@ -12,9 +17,16 @@
 --     retryable, so the paid-access gate for them reopens until the next deploy.
 --   * The previous release's retention purges Basic scans after 30 days,
 --     including Basic grant scans (this release keeps them 365 days).
+--   * The previous release's guest purge can delete a guest account that holds a
+--     Subscription row (this release keeps accounts with a subscription), and
+--     its profile deletion cascades to MonitoredSite rows (this release refuses
+--     to delete a monitored profile).
 --   * Subscription webhooks received while rolled back are stored as `ignored`;
 --     reconciliation recovers them after the next deploy.
 --   * Monitoring rows stay in place and are ignored until the next deploy.
+
+-- AlterTable
+ALTER TABLE "Scan" ADD COLUMN "monitoringGrantKey" TEXT;
 
 -- CreateTable
 CREATE TABLE "Subscription" (
@@ -883,3 +895,9 @@ ALTER TABLE "VisibilitySnapshot" ADD CONSTRAINT "VisibilitySnapshot_accountId_fk
 -- AddForeignKey
 ALTER TABLE "VisibilitySnapshotAccountClaim" ADD CONSTRAINT "VisibilitySnapshotAccountClaim_accountId_fkey" FOREIGN KEY ("accountId") REFERENCES "Account"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Spend ledgers never go negative.
+ALTER TABLE "MonitoringBudget" ADD CONSTRAINT "MonitoringBudget_amounts_nonnegative" CHECK ("capMicroUsd" >= 0 AND "committedMicroUsd" >= 0);
+
+ALTER TABLE "ServiceBudgetDay" ADD CONSTRAINT "ServiceBudgetDay_amounts_nonnegative" CHECK ("capMicroUsd" >= 0 AND "committedMicroUsd" >= 0);
+
+ALTER TABLE "MonthlyScanGrant" ADD CONSTRAINT "MonthlyScanGrant_amounts_nonnegative" CHECK ("budgetMicroUsd" >= 0 AND "committedMicroUsd" >= 0);

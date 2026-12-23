@@ -14,30 +14,49 @@ import {
 } from '@fluxradar/ai';
 import { z } from 'zod';
 
+import { stdoutLogger, type ApiLogger } from '../http/logger.ts';
+
 const providersSchema = z.array(z.string());
+
+function readProviders(json: string): string[] | null {
+  try {
+    const parsed = providersSchema.safeParse(JSON.parse(json));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function latestMonitoringConsent(
   prisma: PrismaClient,
   accountId: string,
+  logger: ApiLogger = stdoutLogger,
 ): Promise<StoredMonitoringConsent | null> {
   const row = await prisma.monitoringConsent.findFirst({
     where: { accountId },
     orderBy: [{ acceptedAt: 'desc' }, { id: 'desc' }],
-    select: { providersJson: true, noticeVersion: true },
+    select: { id: true, providersJson: true, noticeVersion: true },
   });
   if (row === null) return null;
-  const providers = providersSchema.safeParse(JSON.parse(row.providersJson));
+  const providers = readProviders(row.providersJson);
   // A row nobody can read is no consent: work waits until the customer accepts again.
-  if (!providers.success) return null;
-  return { providers: providers.data, noticeVersion: row.noticeVersion };
+  if (providers === null) {
+    logger.warn('monitoring consent row is unreadable and counts as no consent', {
+      consentId: row.id,
+      accountId,
+    });
+    return null;
+  }
+  return { providers, noticeVersion: row.noticeVersion };
 }
 
 export async function consentForRun(
   prisma: PrismaClient,
   accountId: string,
   runId: string,
+  logger?: ApiLogger,
 ): Promise<AiConsent | null> {
-  const stored = await latestMonitoringConsent(prisma, accountId);
+  const stored = await latestMonitoringConsent(prisma, accountId, logger);
   return stored === null ? null : monitoringAiConsent(runId, stored);
 }
 
@@ -45,7 +64,8 @@ export async function consentForGrantScan(
   prisma: PrismaClient,
   accountId: string,
   scanId: string,
+  logger?: ApiLogger,
 ): Promise<AiConsent | null> {
-  const stored = await latestMonitoringConsent(prisma, accountId);
+  const stored = await latestMonitoringConsent(prisma, accountId, logger);
   return stored === null ? null : grantScanAiConsent(scanId, stored);
 }

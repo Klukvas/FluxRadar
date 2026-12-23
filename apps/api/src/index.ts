@@ -408,6 +408,7 @@ export function createApp(options: CreateAppOptions): Express {
       optInAiProviders,
       egress,
       monitoring,
+      logger,
       keepOpenAiOppref: openAiAds.state === 'configured',
       ...(options.creemFetch !== undefined ? { fetchImpl: options.creemFetch } : {}),
     }),

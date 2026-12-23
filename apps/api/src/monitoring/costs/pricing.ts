@@ -30,15 +30,18 @@ export interface PriceTable {
 export function createPriceTable(
   models: Readonly<Record<string, MonitoringModelPrice>> = monitoringPrices().models,
 ): PriceTable {
-  const ids = Object.keys(models).sort((a, b) => b.length - a.length);
+  // A Map, not the record: a model id such as `constructor` or `__proto__` must
+  // never resolve to something inherited from Object.prototype.
+  const rows = new Map(Object.entries(models));
+  const ids = [...rows.keys()].sort((a, b) => b.length - a.length);
   return {
     priceFor(modelId: string): MonitoringModelPrice | null {
-      const exact = models[modelId];
+      const exact = rows.get(modelId);
       if (exact !== undefined) return exact;
       const prefix = ids.find(
         (id) => modelId.startsWith(id) && /^[-@]/.test(modelId.slice(id.length)),
       );
-      return prefix === undefined ? null : (models[prefix] ?? null);
+      return prefix === undefined ? null : (rows.get(prefix) ?? null);
     },
   };
 }

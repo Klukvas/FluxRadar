@@ -56,6 +56,14 @@ export function monitoringSitesRouter(deps: SitesRouterDeps): Router {
     sendOk(res, await sites.pause(accountId, requiredParam(req.params.siteId, 'siteId')));
   });
 
+  router.post('/monitoring/sites/:siteId/resume', auth, async (req, res) => {
+    const accountId = accountIdFrom(res);
+    limiter.assertAllowedAll(
+      accountAndIpRules('monitoring-site-write', accountId, req.ip ?? 'unknown', WRITE_LIMITS),
+    );
+    sendOk(res, await sites.resume(accountId, requiredParam(req.params.siteId, 'siteId')));
+  });
+
   router.delete('/monitoring/sites/:siteId', auth, async (req, res) => {
     const accountId = accountIdFrom(res);
     limiter.assertAllowedAll(

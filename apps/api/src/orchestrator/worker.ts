@@ -163,7 +163,7 @@ async function processClaimedJob(
         throw new Error(`worker: scan ${scanId} not found`);
       }
       if (await isBillingBlocked(prisma, scan.id, deps.now?.() ?? new Date())) {
-        // A refund/dispute overlay must not consume the paid job. The scan is
+        // A refund/dispute/void overlay must not consume the paid job. The scan is
         // left in its current state for the billing/admin reconciliation flow.
         await finishJob(prisma, activeJobId);
         return resultFromExisting(scanId, scan.status as ScanRuntimeStatus);
@@ -592,7 +592,12 @@ async function isBillingBlocked(prisma: PrismaClient, scanId: string, now: Date)
   if (scan === null) {
     return false;
   }
-  return paidAccessDenial(scan, { now }) !== null;
+  const denial = paidAccessDenial(scan, { now });
+  // A grant scan that is merely out of month, budget or subscription is NOT
+  // blocked here: leaving it queued would strand it non-terminal forever. It runs
+  // its attempt, the spend guard refuses every paid call, and the normal outcome
+  // path ends it Partial. Refunds, suspension and a voided grant still stop it.
+  return denial !== null && denial !== 'grant-inactive';
 }
 
 async function persistUnavailableModules(prisma: PrismaClient, scanId: string): Promise<void> {

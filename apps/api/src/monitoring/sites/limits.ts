@@ -21,6 +21,8 @@ export interface ActivationLimits {
   readonly activationsUsed: number;
   /** `siteLimit` plus the configured allowance. */
   readonly activationsAllowed: number;
+  /** False for a site coming back within the service month it was already active in. */
+  readonly countsAsSwap?: boolean;
 }
 
 export function activationsAllowed(siteLimit: number, siteActivationAllowance: number): number {
@@ -30,7 +32,9 @@ export function activationsAllowed(siteLimit: number, siteActivationAllowance: n
 /** The decision for one more activation; the site limit is checked first. */
 export function activationRefusal(limits: ActivationLimits): ActivationRefusal | null {
   if (limits.activeSites >= limits.siteLimit) return 'site-limit';
-  if (limits.activationsUsed >= limits.activationsAllowed) return 'swap-limit';
+  if (limits.countsAsSwap !== false && limits.activationsUsed >= limits.activationsAllowed) {
+    return 'swap-limit';
+  }
   return null;
 }
 

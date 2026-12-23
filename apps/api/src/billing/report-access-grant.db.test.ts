@@ -13,6 +13,7 @@ import {
   PAID_ACCESS_INCLUDE,
   assertPaidReportAccess,
   assertPaidWorkAllowed,
+  isGrantScan,
   paidAccessDenial,
 } from './report-access.ts';
 
@@ -145,5 +146,47 @@ describe('paid access of a monthly grant scan', () => {
     } catch (error) {
       expect(error).toMatchObject({ status: 403 });
     }
+  });
+
+  describe('a scan that carries the grant marker but has no grant row', () => {
+    async function markedWithoutGrant() {
+      const account = await seedAccountWithProfile(db.prisma);
+      const { scan } = await seedScan(db.prisma, {
+        account,
+        status: 'Completed',
+        plan: 'Complete',
+        withPurchase: false,
+      });
+      await db.prisma.scan.update({
+        where: { id: scan.id },
+        data: { monitoringGrantKey: 'grant-that-is-gone' },
+      });
+      return load(db.prisma, scan.id);
+    }
+
+    it('is not free: reading, retrying and the worker are all refused', async () => {
+      const scan = await markedWithoutGrant();
+      expect(isGrantScan(scan)).toBe(true);
+      expect(paidAccessDenial(scan)).toBe('grant-void');
+      expect(paidAccessDenial(scan, { now: DURING })).toBe('grant-void');
+      expect(() => assertPaidReportAccess(scan)).toThrow(ApiError);
+      expect(() => assertPaidWorkAllowed(scan, DURING)).toThrow(ApiError);
+    });
+
+    it('is refused after the grant row disappears, too', async () => {
+      const scan = await grantScan();
+      expect(paidAccessDenial(scan)).toBeNull();
+      await db.prisma.monthlyScanGrant.deleteMany({ where: { scanId: scan.id } });
+      expect(paidAccessDenial(await load(db.prisma, scan.id))).toBe('grant-void');
+    });
+
+    it('does not make an ordinary free scan a grant scan', async () => {
+      expect(isGrantScan(await freeScan())).toBe(false);
+    });
+  });
+
+  it('explains that an inactive grant is final for its own month', async () => {
+    const scan = await grantScan({ periodKey: 'sm-2026-12-10' });
+    expect(() => assertPaidWorkAllowed(scan, DURING)).toThrow(/cannot be run again/);
   });
 });

@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   MAX_BUDGET_MICRO_USD,
   MAX_ROW_MICRO_USD,
   MONITORING_CONFIG_DIRECTORY,
+  monitoringConfigFileProblems,
   monitoringPrices,
   monitoringTiers,
   parsePricesConfig,
@@ -182,6 +187,48 @@ describe('tiers.json and ai-prices.json', () => {
   });
 });
 
+describe('monitoringConfigFileProblems', () => {
+  function copyOfConfig(): { directory: URL; cleanup: () => void } {
+    const path = mkdtempSync(join(tmpdir(), 'monitoring-config-'));
+    cpSync(new URL('.', MONITORING_CONFIG_DIRECTORY), path, { recursive: true });
+    return {
+      directory: pathToFileURL(`${path}/`),
+      cleanup: () => rmSync(path, { recursive: true, force: true }),
+    };
+  }
+
+  it('finds nothing wrong with the shipped files', () => {
+    expect(monitoringConfigFileProblems()).toEqual([]);
+  });
+
+  it('names the broken file, and never a value from it', () => {
+    const copy = copyOfConfig();
+    try {
+      writeFileSync(new URL('tiers.json', copy.directory), '{ "secret-ish": ');
+      writeFileSync(new URL('ai-prices.json', copy.directory), '{"models": "wrong shape"}');
+      const problems = monitoringConfigFileProblems(copy.directory);
+      expect(problems).toHaveLength(2);
+      expect(problems[0]).toContain('tiers.json');
+      expect(problems[1]).toContain('ai-prices.json');
+      expect(problems.join(' ')).not.toContain('secret-ish');
+    } finally {
+      copy.cleanup();
+    }
+  });
+
+  it('reports a missing file the same way', () => {
+    const copy = copyOfConfig();
+    try {
+      rmSync(new URL('ai-prices.json', copy.directory));
+      expect(monitoringConfigFileProblems(copy.directory)).toEqual([
+        expect.stringContaining('ai-prices.json'),
+      ]);
+    } finally {
+      copy.cleanup();
+    }
+  });
+});
+
 describe('MONITORING_* environment', () => {
   it('defaults to everything off with no variable set', () => {
     const env = okEnv({});
@@ -231,6 +278,19 @@ describe('MONITORING_* environment', () => {
       okEnv({ NODE_ENV: 'development', MONITORING_ENABLED: 'true', MONITORING_PROVIDERS: 'fake' })
         .providers,
     ).toBe('fake');
+  });
+
+  it('refuses fake providers in production even while monitoring is switched off', () => {
+    expect(problems({ NODE_ENV: 'production', MONITORING_PROVIDERS: 'fake' })).toEqual([
+      expect.stringContaining('MONITORING_PROVIDERS=fake is refused in production'),
+    ]);
+    expect(
+      problems({
+        NODE_ENV: 'production',
+        MONITORING_ENABLED: 'false',
+        MONITORING_PROVIDERS: 'fake',
+      }),
+    ).toHaveLength(1);
   });
 
   it('refuses the QA origin map in production and ignores it nowhere else', () => {

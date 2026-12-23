@@ -20,7 +20,7 @@ import { seedGrant, seedMonitoredSite, seedSubscription } from '../test-utils/mo
 const MIGRATION = '20261224120000_monitoring_subscription';
 
 describe('BILLING-009 monitoring migration', () => {
-  it('only creates tables, indexes and foreign keys', () => {
+  it('only creates tables, indexes and constraints, plus one nullable marker column', () => {
     const sql = readFileSync(
       join(API_PACKAGE_ROOT, 'prisma', 'migrations', MIGRATION, 'migration.sql'),
       'utf8',
@@ -30,11 +30,14 @@ describe('BILLING-009 monitoring migration', () => {
       .map((line) => line.trim())
       .filter((line) => line !== '' && !line.startsWith('--'));
     const alters = statementLines.filter((line) => /^ALTER TABLE/i.test(line));
-    // Every ALTER of an existing table would have to be ADD COLUMN; the new
-    // tables' own foreign keys are the only ALTERs in this migration.
+    // The only ALTERs: constraints on the new tables, and the one nullable,
+    // default-less marker column on Scan (a rollback-safe expand step).
+    const markerColumn = 'ALTER TABLE "Scan" ADD COLUMN "monitoringGrantKey" TEXT;';
     for (const line of alters) {
+      if (line === markerColumn) continue;
       expect(line).toMatch(/ADD CONSTRAINT/i);
     }
+    expect(alters.filter((line) => line === markerColumn)).toHaveLength(1);
     expect(statementLines.join('\n')).not.toMatch(/\b(DROP|RENAME|TRUNCATE|DELETE\s+FROM)\b/i);
     expect(sql.match(/CREATE TABLE/gi)?.length).toBe(27);
   });

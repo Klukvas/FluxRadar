@@ -141,6 +141,26 @@ export function tierConfig(tier: SubscriptionTier): MonitoringTierConfig {
 
 export const MONITORING_CONFIG_DIRECTORY = CONFIG_DIRECTORY;
 
+/**
+ * Whether tiers.json and ai-prices.json can be read and pass their schemas.
+ * Names the file and the failure, never a value: the answer is for a boot log.
+ */
+export function monitoringConfigFileProblems(directory: URL = CONFIG_DIRECTORY): string[] {
+  const problems: string[] = [];
+  const check = (name: string, load: () => unknown): void => {
+    try {
+      load();
+    } catch (error) {
+      problems.push(
+        `${name} is unusable: ${error instanceof Error ? error.name : 'unknown failure'}`,
+      );
+    }
+  };
+  check('config/monitoring/tiers.json', () => monitoringTiers(directory));
+  check('config/monitoring/ai-prices.json', () => monitoringPrices(directory));
+  return problems;
+}
+
 // ---------------------------------------------------------------------------
 // Environment
 // ---------------------------------------------------------------------------
@@ -251,17 +271,15 @@ function usdAsMicro(reader: Reader, name: string, fallbackUsd: number): number {
   return Math.round(parsed * MICRO_USD_PER_USD);
 }
 
-function providerMode(
-  reader: Reader,
-  isProduction: boolean,
-  enabled: boolean,
-): MonitoringProviderMode {
+function providerMode(reader: Reader, isProduction: boolean): MonitoringProviderMode {
   const value = text(reader, 'MONITORING_PROVIDERS') ?? 'real';
   if (value !== 'real' && value !== 'fake') {
     reader.problems.push('MONITORING_PROVIDERS must be real or fake');
     return 'real';
   }
-  if (value === 'fake' && isProduction && enabled) {
+  // Whatever MONITORING_ENABLED says: a production process must never be one
+  // flag away from storing invented answers.
+  if (value === 'fake' && isProduction) {
     reader.problems.push(
       'MONITORING_PROVIDERS=fake is refused in production: monitoring would store invented answers',
     );
@@ -331,7 +349,7 @@ export function readMonitoringEnv(env: EnvSource = process.env): MonitoringEnvRe
   const result: MonitoringEnv = {
     enabled,
     schedulerEnabled: flag(reader, 'MONITORING_SCHEDULER_ENABLED', enabled),
-    providers: providerMode(reader, isProduction, enabled),
+    providers: providerMode(reader, isProduction),
     tickMs: integer(reader, 'MONITORING_TICK_MS', 900_000, { min: 1_000, max: 86_400_000 }),
     workerConcurrency: integer(reader, 'MONITORING_WORKER_CONCURRENCY', 2, { min: 1, max: 16 }),
     dailyCapMicroUsd: usdAsMicro(reader, 'MONITORING_DAILY_USD_CAP', 30),

@@ -313,6 +313,27 @@ describe('monitoring retention', () => {
   });
 
   describe('account deletion', () => {
+    it.each(['active', 'scheduled_cancel', 'past_due', 'paused', 'incomplete'])(
+      'is refused while the subscription is %s, and nothing is erased',
+      async (status) => {
+        const { account, subscription } = await subscriber();
+        await db.prisma.subscription.update({ where: { id: subscription.id }, data: { status } });
+
+        await expect(deleteAccountData(db.prisma, account.accountId, null)).rejects.toMatchObject({
+          status: 409,
+          code: 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION',
+        });
+
+        expect(await db.prisma.account.count({ where: { id: account.accountId } })).toBe(1);
+        expect(await db.prisma.subscription.count({ where: { id: subscription.id } })).toBe(1);
+      },
+    );
+
+    it('is not blocked by an account that never subscribed', async () => {
+      const account = await seedAccountWithProfile(db.prisma);
+      expect((await deleteAccountData(db.prisma, account.accountId, null)).deleted).toBe(true);
+    });
+
     it('removes every monitoring row of the account and nothing of another account', async () => {
       const mine = await subscriber();
       const other = await subscriber();
@@ -328,6 +349,11 @@ describe('monitoring retention', () => {
         });
       }
 
+      // A cancelled subscription no longer bills anyone: deleting may erase it.
+      await db.prisma.subscription.update({
+        where: { id: mine.subscription.id },
+        data: { status: 'canceled' },
+      });
       const result = await deleteAccountData(db.prisma, mine.account.accountId, null);
 
       expect(result.deleted).toBe(true);

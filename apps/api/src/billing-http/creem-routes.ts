@@ -68,6 +68,7 @@ import type { EgressLocationMonitor } from '../integrations/crawl-egress-monitor
 import { availableOptInAiProviders } from '../integrations/opt-in-ai-config.ts';
 import { findOwnProfile } from '../profiles/routes.ts';
 import { chosenOrSuggestedEgress, resolveLaunchEgressLocation } from '../scans/launch-egress.ts';
+import { describeError, stdoutLogger, type ApiLogger } from '../http/logger.ts';
 import { subscriptionOffers } from '../monitoring/offers.ts';
 import type { MonitoringRuntimePlan } from '../monitoring/runtime-plan.ts';
 
@@ -108,6 +109,8 @@ export interface CreemRouterDeps {
   readonly prisma: PrismaClient;
   readonly creem: CreemConfigResult;
   readonly now: () => Date;
+  /** Where a monitoring configuration failure is reported; defaults to stdout. */
+  readonly logger?: ApiLogger;
   /** Checks the chosen egress location before a buyer is sent to pay (D-228). */
   readonly egress: EgressLocationMonitor;
   readonly requestRateLimiter?: RequestRateLimiter;
@@ -159,6 +162,26 @@ function requireConfig(result: CreemConfigResult): CreemConfig {
   );
 }
 
+/**
+ * The monitoring block may never take the one-time prices down with it: a bad
+ * tier or price file costs the subscription offer, not Basic checkout.
+ */
+function safeSubscriptionOffers(
+  monitoring: MonitoringRuntimePlan,
+  deps: Pick<CreemRouterDeps, 'logger'>,
+): ReturnType<typeof subscriptionOffers> {
+  try {
+    return subscriptionOffers(monitoring);
+  } catch (error) {
+    (deps.logger ?? stdoutLogger).error(
+      'monitoring offers could not be built; /billing/prices omits them',
+      { error: describeError(error) },
+      error,
+    );
+    return null;
+  }
+}
+
 export function creemRouter(deps: CreemRouterDeps): Router {
   const router = Router();
   const auth = requireAuth(deps.prisma, deps.now);
@@ -206,7 +229,7 @@ export function creemRouter(deps: CreemRouterDeps): Router {
     sendOk(res, {
       plans: planOffers(deps.creem),
       monitoringEnabled: monitoring?.enabled === true,
-      subscriptions: monitoring === undefined ? null : subscriptionOffers(monitoring),
+      subscriptions: monitoring === undefined ? null : safeSubscriptionOffers(monitoring, deps),
     });
   });
 

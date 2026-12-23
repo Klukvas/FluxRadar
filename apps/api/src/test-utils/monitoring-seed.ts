@@ -98,9 +98,11 @@ export async function seedGrant(
     readonly budgetMicroUsd?: bigint;
     readonly committedMicroUsd?: bigint;
     readonly billingPeriodStart?: Date;
+    /** False leaves the scan unmarked: a scan from before the marker existed. */
+    readonly mark?: boolean;
   },
 ): Promise<MonthlyScanGrant> {
-  return prisma.monthlyScanGrant.create({
+  const grant = await prisma.monthlyScanGrant.create({
     data: {
       accountId: params.accountId,
       monitoredSiteId: params.monitoredSiteId,
@@ -115,4 +117,13 @@ export async function seedGrant(
       aiRequestLimit: 100,
     },
   });
+  // The marker is written with the grant, as the real creation will: it is what
+  // keeps the scan from ever reading as a free one.
+  if (params.scanId !== null && params.mark !== false) {
+    await prisma.scan.update({
+      where: { id: params.scanId },
+      data: { monitoringGrantKey: grant.id },
+    });
+  }
+  return grant;
 }

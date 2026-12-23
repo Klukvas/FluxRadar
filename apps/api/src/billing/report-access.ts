@@ -78,6 +78,18 @@ export interface PaidAccessScan {
   readonly purchase: PaidAccessPurchase | null;
   /** Present on scans loaded with the include; null for every scan that has no grant. */
   readonly monthlyScanGrant?: GrantAccessInput | null;
+  /**
+   * The marker of a monitoring grant scan (Scan.monitoringGrantKey). Required, so
+   * a query that forgets to select it fails to compile instead of failing open.
+   */
+  readonly monitoringGrantKey: string | null;
+}
+
+/** Whether the monitoring subscription, not a purchase, is what pays for this scan. */
+export function isGrantScan(
+  scan: Pick<PaidAccessScan, 'monitoringGrantKey' | 'monthlyScanGrant'>,
+): boolean {
+  return scan.monitoringGrantKey !== null || (scan.monthlyScanGrant ?? null) !== null;
 }
 
 /** Why paid access is gone, or null when it is intact. */
@@ -109,7 +121,9 @@ export function paidAccessDenial(
   scan: PaidAccessScan,
   options: { readonly now?: Date } = {},
 ): PaidAccessDenial | null {
-  if (scan.purchaseId === null) return grantDenial(scan.monthlyScanGrant ?? null, options.now);
+  if (scan.purchaseId === null) {
+    return grantDenial(scan.monthlyScanGrant ?? null, scan.monitoringGrantKey, options.now);
+  }
   const purchase = scan.purchase;
   if (purchase === null || purchase === undefined) return 'missing';
   if (purchase.status !== PURCHASE_STATUSES.paid) return 'refunded';
@@ -124,13 +138,16 @@ export function paidAccessDenial(
 
 /**
  * A scan with no purchase is free unless a monitoring grant owns it, in which
- * case the grant decides (see monitoring/grants/grant-access.ts).
+ * case the grant decides (see monitoring/grants/grant-access.ts). A scan that
+ * carries the grant marker but has no grant row is not free: it is treated as a
+ * voided grant, because "the row is missing" must never read as "nothing to pay".
  */
 function grantDenial(
   grant: GrantAccessInput | null,
+  markerKey: string | null,
   now: Date | undefined,
 ): PaidAccessDenial | null {
-  if (grant === null) return null;
+  if (grant === null) return markerKey === null ? null : 'grant-void';
   if (now === undefined) return grantReadDenial(grant) === null ? null : 'grant-void';
   const denial = grantWorkDenial(grant, now);
   if (denial === null) return null;
@@ -167,11 +184,12 @@ export function assertPaidWorkAllowed(scan: PaidAccessScan, now: Date): void {
   const denial = paidAccessDenial(scan, { now });
   if (denial === null) return;
   // A grant scan that may not do more work is a conflict with the state of the
-  // subscription, not a missing right: the same request is fine next service month.
+  // subscription, not a missing right. It is final for THIS grant (a past month or
+  // a spent budget is never reopened); the next service month brings a new scan.
   if (denial === 'grant-inactive') {
     throw conflict(
       'MONITORING_GRANT_UNAVAILABLE',
-      'this monthly scan can no longer be run: its month, its budget or the subscription has ended',
+      'this monthly scan cannot be run again: its service month is over, its budget is spent or the subscription is not active',
     );
   }
   throw forbidden(

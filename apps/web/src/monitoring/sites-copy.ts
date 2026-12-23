@@ -22,6 +22,8 @@ export interface SitesCopy {
   readonly pausedBy: Readonly<Record<string, string>>;
   readonly activeSince: (date: string) => string;
   readonly pause: string;
+  readonly resume: string;
+  readonly graceSwitchingHint: string;
   readonly remove: string;
   readonly removeConfirm: (domain: string) => string;
   readonly keepIt: string;
@@ -63,6 +65,8 @@ const EN: SitesCopy = {
   },
   activeSince: (date) => `Monitored since ${date}`,
   pause: 'Pause',
+  resume: 'Resume',
+  graceSwitchingHint: 'Sites cannot be switched on or resumed until the payment goes through.',
   remove: 'Stop monitoring',
   removeConfirm: (domain) =>
     `Stop monitoring ${domain}? Its history is kept for a while, but its place on your plan is freed.`,
@@ -95,6 +99,8 @@ const EN: SitesCopy = {
       'You have switched sites too often this period. Try again next period, or pick a site you already monitor.',
     SITE_ALREADY_MONITORED: 'This site is already monitored.',
     MONITORING_NOT_AVAILABLE: 'Monitoring needs an active subscription.',
+    MONITORING_IN_GRACE:
+      'The last payment did not go through. Sites can be switched on again once it is paid.',
   },
   genericError: 'That did not work. Try again in a moment.',
 };
@@ -120,6 +126,8 @@ const UK: SitesCopy = {
   },
   activeSince: (date) => `Під моніторингом з ${date}`,
   pause: 'Призупинити',
+  resume: 'Відновити',
+  graceSwitchingHint: 'Поки платіж не пройде, сайти не можна вмикати чи відновлювати.',
   remove: 'Зупинити моніторинг',
   removeConfirm: (domain) =>
     `Зупинити моніторинг ${domain}? Історія ще якийсь час зберігається, але місце у тарифі звільниться.`,
@@ -152,6 +160,8 @@ const UK: SitesCopy = {
       'Ви надто часто міняли сайти за цей період. Спробуйте в наступному періоді або оберіть сайт, який уже під моніторингом.',
     SITE_ALREADY_MONITORED: 'Цей сайт уже під моніторингом.',
     MONITORING_NOT_AVAILABLE: 'Для моніторингу потрібна активна підписка.',
+    MONITORING_IN_GRACE:
+      'Останній платіж не пройшов. Сайти можна буде вмикати знову, щойно його буде сплачено.',
   },
   genericError: 'Не вийшло. Спробуйте за хвилину.',
 };
@@ -177,6 +187,8 @@ const RU: SitesCopy = {
   },
   activeSince: (date) => `На мониторинге с ${date}`,
   pause: 'Приостановить',
+  resume: 'Возобновить',
+  graceSwitchingHint: 'Пока платёж не пройдёт, сайты нельзя включать или возобновлять.',
   remove: 'Остановить мониторинг',
   removeConfirm: (domain) =>
     `Остановить мониторинг ${domain}? История ещё некоторое время хранится, но место в тарифе освободится.`,
@@ -210,6 +222,8 @@ const RU: SitesCopy = {
       'Вы слишком часто меняли сайты в этом периоде. Попробуйте в следующем или выберите сайт, который уже на мониторинге.',
     SITE_ALREADY_MONITORED: 'Этот сайт уже на мониторинге.',
     MONITORING_NOT_AVAILABLE: 'Для мониторинга нужна активная подписка.',
+    MONITORING_IN_GRACE:
+      'Последний платёж не прошёл. Сайты можно будет включать снова, как только он будет оплачен.',
   },
   genericError: 'Не получилось. Попробуйте через минуту.',
 };

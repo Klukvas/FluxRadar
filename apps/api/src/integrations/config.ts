@@ -1,5 +1,5 @@
 import { readCreemConfig } from '../billing/creem/config.ts';
-import { readMonitoringEnv } from '../monitoring/config.ts';
+import { monitoringConfigFileProblems, readMonitoringEnv } from '../monitoring/config.ts';
 import { REFUND_DISPATCH_ENV, readRefundDispatchConfig } from '../billing/refunds/config.ts';
 import { MOCK_EMAIL_ENV, isMockEmailOptIn } from '../email/mock-email.ts';
 import { readSentryConfig } from '../observability/sentry-config.ts';
@@ -171,6 +171,14 @@ export function validateRuntimeConfig(env: NodeJS.ProcessEnv = process.env): voi
   const monitoring = readMonitoringEnv(env);
   if (monitoring.state === 'invalid') {
     throw new Error(`Invalid production configuration: ${monitoring.problems.join('; ')}`);
+  }
+  if (monitoring.env.enabled) {
+    // The pricing block and every plan limit come from these two files; a bad
+    // one would otherwise surface as a failing page, not as a failed deploy.
+    const fileProblems = monitoringConfigFileProblems();
+    if (fileProblems.length > 0) {
+      throw new Error(`Invalid production configuration: ${fileProblems.join('; ')}`);
+    }
   }
   // The outbound refund path. A value outside the documented set is not treated
   // as "off": a deployment that meant to enable refunds and misspelt the mode

@@ -25,6 +25,7 @@ import {
   loadMonitoredSites,
   pauseMonitoredSite,
   removeMonitoredSite,
+  resumeMonitoredSite,
   type MonitoredSiteView,
   type MonitoringMarketLanguage,
   type MonitoringSitesResponse,
@@ -40,6 +41,16 @@ type LoadState =
 function errorMessage(copy: SitesCopy, caught: unknown): string {
   const code = caught instanceof ApiRequestError ? caught.code : null;
   return (code !== null ? copy.errors[code] : undefined) ?? copy.genericError;
+}
+
+/**
+ * The language the questions are asked in by default: the profile's own language
+ * when it is one the assistants are asked in. Russian only when the profile says
+ * so, Polish only on request for a .pl address (see languageOptions).
+ */
+export function defaultMarketLanguage(profile: SiteProfile | undefined): MonitoringMarketLanguage {
+  const own = profile?.language ?? null;
+  return own === 'uk' || own === 'en' || own === 'ru' ? own : 'en';
 }
 
 /** A site's language choices: Polish only for a .pl address, as the server enforces. */
@@ -62,7 +73,9 @@ function SiteRow(props: {
   readonly copy: SitesCopy;
   readonly language: Language;
   readonly busy: boolean;
+  readonly canSwitchOn: boolean;
   readonly onPause: () => void;
+  readonly onResume: () => void;
   readonly onRemove: () => void;
 }) {
   const { site, copy, language, busy } = props;
@@ -103,7 +116,11 @@ function SiteRow(props: {
             <Button disabled={busy} onClick={props.onPause}>
               {copy.pause}
             </Button>
-          ) : null}
+          ) : (
+            <Button disabled={busy || !props.canSwitchOn} onClick={props.onResume}>
+              {copy.resume}
+            </Button>
+          )}
           <Button disabled={busy} onClick={() => setConfirming(true)}>
             {copy.remove}
           </Button>
@@ -117,13 +134,16 @@ function AddSiteForm(props: {
   readonly copy: SitesCopy;
   readonly candidates: readonly SiteProfile[];
   readonly busy: boolean;
+  readonly canSwitchOn: boolean;
   readonly onActivate: (profileId: string, marketLanguage: MonitoringMarketLanguage) => void;
 }) {
   const { copy, candidates } = props;
   const [profileId, setProfileId] = useState(candidates[0]?.id ?? '');
-  const [marketLanguage, setMarketLanguage] = useState<MonitoringMarketLanguage>('en');
+  const [chosenLanguage, setChosenLanguage] = useState<MonitoringMarketLanguage | null>(null);
   const chosen = candidates.find((candidate) => candidate.id === profileId) ?? candidates[0];
   if (chosen === undefined) return null;
+  // The customer's own pick wins; until then the site's language is the default.
+  const marketLanguage = chosenLanguage ?? defaultMarketLanguage(chosen);
   const options = languageOptions(copy, chosen.domain);
   const language = options.some((option) => option.value === marketLanguage)
     ? marketLanguage
@@ -150,10 +170,10 @@ function AddSiteForm(props: {
           label={copy.languageLabel}
           hint={copy.languageHint}
           value={language}
-          onChange={(value) => setMarketLanguage(value as MonitoringMarketLanguage)}
+          onChange={(value) => setChosenLanguage(value as MonitoringMarketLanguage)}
           options={options}
         />
-        <Button type="submit" variant="primary" disabled={props.busy}>
+        <Button type="submit" variant="primary" disabled={props.busy || !props.canSwitchOn}>
           {copy.activate}
         </Button>
       </form>
@@ -249,6 +269,8 @@ function SitesBody(props: {
       </>
     );
   }
+  // Weekly checks go on during grace, but nothing new is switched on until paid.
+  const canSwitchOn = access.state === 'active';
   const monitoredProfileIds = new Set(sites.map((site) => site.siteProfileId));
   const candidates = profiles.filter((profile) => !monitoredProfileIds.has(profile.id));
   return (
@@ -267,10 +289,11 @@ function SitesBody(props: {
           allowed: limits.activationsAllowed,
         })}
       </p>
+      {access.state === 'grace' ? <p>{copy.graceSwitchingHint}</p> : null}
       {sites.length === 0 ? (
         <EmptyState title={copy.emptyTitle} description={copy.emptyBody} />
       ) : (
-        <SiteList {...props} />
+        <SiteList {...props} canSwitchOn={canSwitchOn} />
       )}
       {profiles.length === 0 ? <p>{copy.noProfiles}</p> : null}
       {profiles.length > 0 && candidates.length === 0 ? <p>{copy.allMonitored}</p> : null}
@@ -280,6 +303,7 @@ function SitesBody(props: {
           copy={copy}
           candidates={candidates}
           busy={busy}
+          canSwitchOn={canSwitchOn}
           onActivate={(siteProfileId, marketLanguage) =>
             void act(() => activateMonitoredSite({ siteProfileId, marketLanguage }))
           }
@@ -294,6 +318,7 @@ function SiteList(props: {
   readonly copy: SitesCopy;
   readonly language: Language;
   readonly busy: boolean;
+  readonly canSwitchOn?: boolean;
   readonly act: (action: () => Promise<unknown>) => Promise<void>;
 }) {
   const { data, copy, language, busy, act } = props;
@@ -306,7 +331,9 @@ function SiteList(props: {
           copy={copy}
           language={language}
           busy={busy}
+          canSwitchOn={props.canSwitchOn ?? false}
           onPause={() => void act(() => pauseMonitoredSite(site.id))}
+          onResume={() => void act(() => resumeMonitoredSite(site.id))}
           onRemove={() => void act(() => removeMonitoredSite(site.id))}
         />
       ))}

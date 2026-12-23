@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { ACTION_PLAN_LIMITS, readStoredPlan, storedPlanRetentionDays } from '@fluxradar/contracts';
+import {
+  ACTION_PLAN_LIMITS,
+  TERMINAL_SUBSCRIPTION_STATUSES,
+  readStoredPlan,
+  storedPlanRetentionDays,
+} from '@fluxradar/contracts';
 
 import {
   CHECKOUT_STATUS_REASONS,
@@ -9,6 +14,7 @@ import {
 } from './billing/checkout-lifecycle.ts';
 import { CHECKOUT_SESSION_STATUSES } from './billing/constants.ts';
 import { WEBHOOK_OUTCOMES } from './billing/webhook-outcomes.ts';
+import { conflict } from './http/errors.ts';
 import type { ApiLogger } from './http/logger.ts';
 import { sweepExpiredCheckpoints } from './orchestrator/checkpoint.ts';
 import { sweepExpiredCrawlEvidence } from './orchestrator/crawl-store.ts';
@@ -674,6 +680,18 @@ export async function deleteAccountData(
         return false;
       }
 
+      // Erasing the account would erase its Subscription row while Creem keeps
+      // charging the card. Until the cancel-then-delete flow exists, a customer
+      // with a live subscription must cancel it first.
+      const liveSubscriptions = await tx.subscription.count({
+        where: { accountId, status: { notIn: [...TERMINAL_SUBSCRIPTION_STATUSES] } },
+      });
+      if (liveSubscriptions > 0) {
+        throw conflict(
+          'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION',
+          'this account has a monitoring subscription that is not cancelled; cancel it before deleting the account',
+        );
+      }
       await tx.accountDeletionAudit.upsert({
         where: { accountIdHash: accountDeletionHash(accountId) },
         update: {
