@@ -75,3 +75,7 @@ There is no official API. The product says plainly that they are not measured. R
 ## 18. Monthly scan budgets after the first month (recommended: review first-month actuals, raise only within the 30% rule)
 
 Grant-scan budgets are $1.20 (Basic) and $1.30 (Complete) per site per month. With the honest bounds some scans may end Partial ("monthly cost limit reached"). After the first month, look at the share of Partial grant scans and their settled cost. Headroom to 30% in the worst billing month: Monitor $0.58, Pro $1.17 (≈ $0.39 per site), Agency $12.35 (`COSTS.md` section 6). Raising beyond that needs a further invisible lever first (a verified single Perplexity invocation frees ≈ 2.5 pp).
+
+## 19. Workspace header link contrast (recommended: darken the page background token slightly, separate small change)
+
+The design review measured the workspace header links (the existing account link, footer links and the new Monitoring entry, which reuses the same class) on the slate page background `rgb(102,121,155)`: white 13 px text is 4.4:1 (AA needs 4.5:1), the active green `#33ff66` 3.28:1, the dotted focus ring 2.3:1. This is the existing design token, not something the subscription introduced, so it is not changed here. A slightly darker page background fixes all three; it touches every page, so it belongs in its own reviewed change.

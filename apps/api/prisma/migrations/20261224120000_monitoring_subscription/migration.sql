@@ -21,6 +21,13 @@
 --     Subscription row (this release keeps accounts with a subscription), and
 --     its profile deletion cascades to MonitoredSite rows (this release refuses
 --     to delete a monitored profile).
+--   * The previous release's account deletion erases the Subscription row
+--     (cascade) without cancelling it at the payment provider, so the card keeps
+--     being charged; this release refuses to delete an account that holds a live
+--     subscription.
+--   * The previous release's Action Plan treats grant scans as free scans (no
+--     purchase to check), so it can be generated for them; it is bounded only by
+--     that release's own per-plan caps, not by the grant budget.
 --   * Subscription webhooks received while rolled back are stored as `ignored`;
 --     reconciliation recovers them after the next deploy.
 --   * Monitoring rows stay in place and are ignored until the next deploy.

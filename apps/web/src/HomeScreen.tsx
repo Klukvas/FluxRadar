@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { OperatorFooter } from './OperatorFooter';
+import { useEffect, useRef } from 'react';
 
 import { BuyerPageLinks } from './BuyerPageLinks';
 import { Button, CreatedByFluxLab, MenuBar } from './components';
@@ -8,13 +9,25 @@ import { AuthScreen } from './AuthScreen';
 import { publicPagePath } from './public-page-routing';
 import { ExampleReport } from './ExampleReport';
 import { ExpressBasicDialog } from './ExpressBasicDialog';
-import { trackFreeCheckRequested } from './funnel-analytics';
 import { HomeHero } from './HomeHero';
 import { copy, type Language } from './i18n';
-import { PricingCards, PricingExplainer, type ChosenPlan } from './Pricing';
+import { usePublicNavigation } from './plan-actions';
+import { PricingCards, PricingNotes, type ChosenPlan } from './Pricing';
 import './styles/home-plain-language.css';
 import { siteChromeCopy } from './site-chrome-copy';
 import { useFormDialog } from './use-form-dialog';
+
+interface AuthDialogProps {
+  signedIn: boolean;
+  language: Language;
+  pendingSite?: string | null;
+  authAction: { readonly kind: 'verify' | 'reset'; readonly token: string } | null;
+  authMode: 'login' | 'register' | 'free-check';
+  authError: string | null;
+  onAuthError: (value: string | null) => void;
+  onAuthed: (account: Account) => Promise<void>;
+  onCloseAuth: () => void;
+}
 
 /**
  * The public landing page: the hero, the example report, the pricing block
@@ -23,17 +36,11 @@ import { useFormDialog } from './use-form-dialog';
  * It renders from its props alone and owns no application state, which is why
  * it is a file of its own rather than another 350 lines inside `App.tsx`.
  */
-export function HomeScreen(props: {
-  signedIn: boolean;
+export function HomeScreen(props: AuthDialogProps & {
   accountEmail?: string;
-  onStart: () => void;
   /** The hero form: the site the visitor typed, or null for an empty field. */
-  onStartSite: (site: string | null) => void;
+  onStartSite: (site: string | null) => void | Promise<boolean>;
   onChoosePlan: (plan: ChosenPlan) => void;
-  /** The site the visitor typed, named in the registration dialog. */
-  pendingSite?: string | null;
-  onLogin: () => void;
-  onRegister: (site?: string | null) => void;
   onOpenWorkspace: () => void;
   /**
    * Opens the workspace screen a header tab names. The header enables all four
@@ -42,15 +49,8 @@ export function HomeScreen(props: {
   onOpenScreen?: (screen: string) => void;
   /** Section to reveal on entry when an old link pointed at a folded-in page. */
   scrollTo?: 'pricing' | null;
-  language: Language;
   onLanguageChange: (language: Language) => void;
   authOpen: boolean;
-  authAction: { readonly kind: 'verify' | 'reset'; readonly token: string } | null;
-  authMode: 'login' | 'register' | 'free-check';
-  authError: string | null;
-  onAuthError: (value: string | null) => void;
-  onAuthed: (account: Account) => Promise<void>;
-  onCloseAuth: () => void;
   /**
    * A visitor's Basic card opens the Basic dialog instead of registration
    * (ExpressBasicDialog). Both are given only for a visitor: the account it
@@ -59,18 +59,18 @@ export function HomeScreen(props: {
   onGuestAccount?: (account: Account) => void;
   onSignInForPlan?: (site: string | null, plan: ChosenPlan) => void;
 }) {
-  const authDialogRef = useRef<HTMLDivElement>(null);
   // Whether the Basic dialog is open. Local to the page: it has no address and
   // does not outlive a reload, and once it has made an account it stays open
   // while the page turns into the signed-in one under it.
-  const [expressBasicOpen, setExpressBasicOpen] = useState(false);
+  const { pendingPlan, guard, onChoosePlan, dialogOpen, openBasic, closeBasic } =
+    usePublicNavigation(props.signedIn, props, props.authOpen);
   const { onGuestAccount, onSignInForPlan } = props;
   const choosePlan = (plan: ChosenPlan): void => {
     if (plan === 'Basic' && !props.signedIn && onGuestAccount !== undefined) {
-      setExpressBasicOpen(true);
+      openBasic();
       return;
     }
-    props.onChoosePlan(plan);
+    onChoosePlan(plan);
   };
   const t = copy[props.language];
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
@@ -83,7 +83,6 @@ export function HomeScreen(props: {
       window.history.replaceState(null, '', publicPagePath('home', props.language));
     document.getElementById(entrySection)?.scrollIntoView({ block: 'start' });
   }, [entrySection]);
-  useFormDialog(authDialogRef, props.authOpen, props.onCloseAuth);
   return (
     <div className="app-shell home-shell">
       <MenuBar
@@ -94,28 +93,23 @@ export function HomeScreen(props: {
         onLanguageChange={props.onLanguageChange}
       />
       <main className="home" id="top">
-        <div className="home__account-bar">
-          {props.signedIn ? (
+        {props.signedIn && (
+          <div className="home__account-bar">
             <div className="home__account-actions">
               <span className="home__account-email technical">{props.accountEmail}</span>
-              <Button variant="primary" onClick={props.onOpenWorkspace}>
+              <Button variant="primary" disabled={guard.disabled} onClick={props.onOpenWorkspace}>
                 {t.home.openWorkspace}
               </Button>
             </div>
-          ) : (
-            <div className="home__account-actions">
-              <Button onClick={props.onLogin}>{t.home.signIn}</Button>
-              <Button variant="primary" onClick={() => props.onRegister()}>
-                {t.home.createAccount}
-              </Button>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
         <HomeHero
           language={props.language}
+          signedIn={props.signedIn}
+          navigation={guard}
           onStartSite={(site) => {
-            if (site !== null) trackFreeCheckRequested(props.signedIn);
-            props.onStartSite(site);
+            const request = props.onStartSite(site);
+            if (request) void request.finally(guard.release);
           }}
           onSeePricing={() => scrollTo('pricing')}
         />
@@ -171,7 +165,9 @@ export function HomeScreen(props: {
             <div className="home__eyebrow">{t.home.workflow.eyebrow}</div>
             <h2 id="workflow-title">{t.home.workflow.title}</h2>
             <p>{t.home.workflow.lead}</p>
-            <Button onClick={props.onStart}>{t.home.startPublicSite}</Button>
+            <Button disabled={guard.disabled} onClick={() => props.onStartSite(null)}>
+              {t.home.startPublicSite}
+            </Button>
           </div>
           <div className="home__steps">
             <div className="home__step">
@@ -207,15 +203,11 @@ export function HomeScreen(props: {
               {t.pricing.publicOnly}
             </span>
           </div>
-          {/* The comparison comes before the cards: "which one is right for
-              you?" is the question a visitor arrives at the pricing block with,
-              and three cards cannot answer it — they can only be chosen from
-              once it is answered. */}
-          <PricingExplainer
+          <PricingCards language={props.language} pendingPlan={pendingPlan} onChoose={choosePlan} />
+          <PricingNotes
             language={props.language}
             onFreeCheck={props.signedIn ? undefined : () => props.onStartSite(null)}
           />
-          <PricingCards language={props.language} onChoose={choosePlan} />
         </section>
 
         <section className="home__last-call" aria-labelledby="last-call-title">
@@ -227,7 +219,7 @@ export function HomeScreen(props: {
               <em>{t.home.lastCall.titleEm}</em>
             </h2>
           </div>
-          <Button variant="primary" onClick={props.onStart}>
+          <Button variant="primary" disabled={guard.disabled} onClick={() => props.onStartSite(null)}>
             {t.home.lastCall.cta} <span aria-hidden="true">→</span>
           </Button>
         </section>
@@ -254,67 +246,83 @@ export function HomeScreen(props: {
             <a href="/knowledge-base">{siteChromeCopy[props.language].knowledgeBase}</a>
             <a href="/blog">{t.home.footer.fieldNotes}</a>
           </span>
+          <OperatorFooter language={props.language} />
           <CreatedByFluxLab language={props.language} />
         </footer>
       </main>
       {props.authOpen ? (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) props.onCloseAuth();
-          }}
-        >
-          <div
-            ref={authDialogRef}
-            className="auth-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="auth-title"
-          >
-            {props.authMode === 'free-check' ? (
-              <FreeCheckLinkForm
-                site={props.pendingSite ?? null}
-                language={props.language}
-                error={props.authError}
-                onBasic={() => {
-                  props.onCloseAuth();
-                  choosePlan('Basic');
-                }}
-                onRegister={props.signedIn ? undefined : props.onRegister}
-                onClose={props.onCloseAuth}
-              />
-            ) : (
-              <AuthScreen
-                language={props.language}
-                onAuthed={props.onAuthed}
-                error={props.authError}
-                onError={props.onAuthError}
-                onBack={props.onCloseAuth}
-                initialMode={props.authMode}
-                emailAction={props.authAction}
-                pendingSite={props.pendingSite ? new URL(props.pendingSite).hostname : null}
-              />
-            )}
-          </div>
-        </div>
-      ) : null}
-      {/* Not tied to `onGuestAccount`: the account the dialog makes turns this
-          into the signed-in page, which has none, and the dialog must stay. */}
-      {expressBasicOpen ? (
-        <ExpressBasicDialog
-          language={props.language}
-          onClose={() => setExpressBasicOpen(false)}
-          onAccount={(account) => onGuestAccount?.(account)}
-          onSignIn={(site) => {
-            setExpressBasicOpen(false);
-            onSignInForPlan?.(site, 'Basic');
-          }}
-          onCreateAccount={() => {
-            setExpressBasicOpen(false);
-            props.onChoosePlan('Basic');
+        <AuthDialog
+          {...props}
+          onBasic={() => {
+            guard.release();
+            props.onCloseAuth();
+            choosePlan('Basic');
           }}
         />
       ) : null}
+      {/* Not tied to `onGuestAccount`: the account the dialog makes turns this
+          into the signed-in page, which has none, and the dialog must stay. */}
+      {dialogOpen ? (
+        <ExpressBasicDialog
+          language={props.language}
+          onClose={closeBasic}
+          onAccount={(account) => onGuestAccount?.(account)}
+          onSignIn={(site) => {
+            closeBasic();
+            onSignInForPlan?.(site, 'Basic');
+          }}
+          onCreateAccount={() => {
+            closeBasic();
+            onChoosePlan('Basic');
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function AuthDialog(props: AuthDialogProps & { onBasic: () => void }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFormDialog(dialogRef, true, props.onCloseAuth);
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          event.preventDefault();
+          props.onCloseAuth();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="auth-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-title"
+      >
+        {props.authMode === 'free-check' ? (
+          <FreeCheckLinkForm
+            site={props.pendingSite ?? null}
+            signedIn={props.signedIn}
+            language={props.language}
+            error={props.authError}
+            onBasic={props.onBasic}
+            onClose={props.onCloseAuth}
+          />
+        ) : (
+          <AuthScreen
+            language={props.language}
+            onAuthed={props.onAuthed}
+            error={props.authError}
+            onError={props.onAuthError}
+            onBack={props.onCloseAuth}
+            initialMode={props.authMode}
+            emailAction={props.authAction}
+            pendingSite={props.pendingSite ? new URL(props.pendingSite).hostname : null}
+          />
+        )}
+      </div>
     </div>
   );
 }

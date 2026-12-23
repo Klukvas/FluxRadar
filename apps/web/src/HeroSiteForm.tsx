@@ -1,16 +1,11 @@
-// The home page's first question: which site?
-//
-// The hero's call to action used to open a registration form and
-// nothing else, so a visitor typed their address for the first time three
-// screens later, after a tour and an eight-field profile form. The address is
-// now asked for where the promise is made, carried through sign-up, and checked
-// the moment the account exists.
+// Home and GEO share one address validation and analytics path.
 
 import { useId, useState, type FormEvent } from 'react';
 
 import { Button } from './components';
+import { submitFreeCheckSite } from './free-check-link';
 import type { Language } from './i18n';
-import { normalizeSiteAddress } from './site-address-input';
+import type { PublicNavigationGuard } from './plan-actions';
 import './styles/hero-site-form.css';
 
 // The label, placeholder and note belong to the hero's copy; only the
@@ -23,6 +18,8 @@ const INVALID_ADDRESS: Record<Language, string> = {
 
 export function HeroSiteForm(props: {
   language: Language;
+  signedIn?: boolean;
+  navigation?: PublicNavigationGuard;
   label: string;
   placeholder: string;
   submitLabel: string;
@@ -38,12 +35,14 @@ export function HeroSiteForm(props: {
   const errorId = useId();
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    if (props.navigation && !props.navigation.beginSite()) return;
     if (address.trim() === '') {
       props.onStart(null);
       return;
     }
-    const normalized = normalizeSiteAddress(address);
+    const normalized = submitFreeCheckSite(address, props.signedIn ?? false);
     if (!normalized.ok) {
+      props.navigation?.release();
       setInvalid(true);
       return;
     }
@@ -65,6 +64,7 @@ export function HeroSiteForm(props: {
           spellCheck={false}
           placeholder={props.placeholder}
           value={address}
+          disabled={props.navigation?.disabled}
           onChange={(event) => {
             setAddress(event.target.value);
             if (invalid) setInvalid(false);
@@ -72,7 +72,7 @@ export function HeroSiteForm(props: {
           aria-invalid={invalid ? true : undefined}
           aria-describedby={invalid ? `${hintId} ${errorId}` : hintId}
         />
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" disabled={props.navigation?.disabled}>
           {props.submitLabel}
         </Button>
       </div>

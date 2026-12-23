@@ -11,6 +11,7 @@ import { AI_PROCESSING_OPT_IN_PROVIDERS, AI_PROCESSING_PROVIDERS } from './ai-pr
 import { COMPLETE_RULE_CATALOG } from './complete-check-catalog';
 import {
   EXAMPLE_AI_ANSWERS,
+  EXAMPLE_COMPETITORS,
   EXAMPLE_DEVELOPER_TASK,
   EXAMPLE_PLAN_STEPS,
   EXAMPLE_SECURITY_ROWS,
@@ -300,4 +301,15 @@ describe('the slider before JavaScript runs', () => {
     act(() => root.unmount());
     container.remove();
   });
+});
+
+it.each(LANGUAGES)('uses the same fictional salon and sources in both answers (%s)', (language) => {
+  expect(EXAMPLE_AI_ANSWERS.map(({ provider, citedPage }) => [provider, citedPage])).toEqual([
+    ['anthropic', EXAMPLE_DOMAIN + '/prices'],
+    ['openai', EXAMPLE_DOMAIN + '/contact'],
+  ]);
+  const excerpts = EXAMPLE_AI_ANSWERS.map((answer) => answer.excerpt[language]);
+  for (const text of excerpts) expect(text).toContain('Bloom Nails');
+  for (const competitor of EXAMPLE_COMPETITORS) expect(excerpts.join(' ')).toContain(competitor);
+  expect(EXAMPLE_SUMMARY.groups).toHaveLength(6);
 });

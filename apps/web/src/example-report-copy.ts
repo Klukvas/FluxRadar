@@ -132,6 +132,13 @@ export type ExampleReportCopy = {
   readonly nextHeading: string;
   readonly nextSteps: readonly string[];
   readonly ctaHeading: string;
+  readonly aiHeading: string;
+  readonly aiIntro: string;
+  readonly aiQuestion: string;
+  readonly aiCited: string;
+  readonly aiCompetitors: string;
+  readonly aiFix: string;
+  readonly ctaBasic: string;
   readonly ctaBody: string;
   readonly ctaFree: string;
   readonly ctaCoverage: string;
@@ -250,9 +257,15 @@ const EN: ExampleReportCopy = {
     'Do the rest in the order they are listed, or ignore the bottom of the list — "can wait" means it can wait.',
   ],
   ctaHeading: 'Check your own site',
-  ctaBody:
-    'Create a free account and the free check reads your home page and reports what it finds there — one home page per account, per site. No payment and no card, for the account or for the check.',
-  ctaFree: 'Create a free account and check my site',
+  aiHeading: 'What AI assistants recommend',
+  aiIntro: 'Illustrative answers for a fictional salon. AI visibility is included in Basic.',
+  aiQuestion: 'Question',
+  aiCited: 'Cited page',
+  aiCompetitors: 'Fictional competitors in these answers',
+  aiFix: 'Repair the broken booking links so customers who find you can book an appointment.',
+  ctaBasic: 'Get my Basic report',
+  ctaBody: 'Enter your website. We’ll email you a link to start the free homepage check. No card or password needed. Once per account and per site.',
+  ctaFree: 'Check my site for free',
   ctaCoverage: 'See every check we run',
   ctaFaq: 'Read the plain-language questions and answers',
   showBelow: 'Show below ↓',
@@ -368,9 +381,15 @@ const UK: ExampleReportCopy = {
     'Решту робіть у тому порядку, у якому вони перелічені, або не робіть зовсім: «може почекати» означає, що справді може.',
   ],
   ctaHeading: 'Перевірте свій сайт',
-  ctaBody:
-    'Створіть безкоштовний акаунт — і безкоштовна перевірка прочитає вашу головну сторінку й покаже, що на ній знайшла: одна головна сторінка на акаунт і на сайт. Ні оплати, ні картки — ні для акаунта, ні для перевірки.',
-  ctaFree: 'Створити безкоштовний акаунт і перевірити мій сайт',
+  aiHeading: 'Кого радять ШІ-асистенти',
+  aiIntro: 'Приклади відповідей про вигаданий салон. Перевірка видимості у відповідях ШІ входить у Basic.',
+  aiQuestion: 'Запитання',
+  aiCited: 'Сторінка, на яку посилається асистент',
+  aiCompetitors: 'Вигадані конкуренти в цих відповідях',
+  aiFix: 'Полагодьте посилання на запис, щоб люди, які вас знайшли, могли записатися.',
+  ctaBasic: 'Отримати звіт Basic',
+  ctaBody: 'Введіть адресу сайту. Ми надішлемо на пошту посилання для початку перевірки головної сторінки. Картка й пароль не потрібні. Один раз на акаунт і на сайт.',
+  ctaFree: 'Перевірити сайт безкоштовно',
   ctaCoverage: 'Подивитися всі наші перевірки',
   ctaFaq: 'Прочитати питання й відповіді простою мовою',
   showBelow: 'Показати нижче ↓',
@@ -486,9 +505,15 @@ const RU: ExampleReportCopy = {
     'Остальные делайте в том порядке, в котором они перечислены, или не делайте вовсе: «может подождать» значит, что действительно может.',
   ],
   ctaHeading: 'Проверьте свой сайт',
-  ctaBody:
-    'Создайте аккаунт, и проверка прочитает вашу главную страницу и покажет, что на ней нашла: одна главная страница на аккаунт и на сайт.',
-  ctaFree: 'Создать аккаунт и проверить мой сайт',
+  aiHeading: 'Кого рекомендуют ИИ-ассистенты',
+  aiIntro: 'Примеры ответов о вымышленном салоне. Проверка видимости в ответах ИИ входит в Basic.',
+  aiQuestion: 'Вопрос',
+  aiCited: 'Страница, на которую ссылается ассистент',
+  aiCompetitors: 'Вымышленные конкуренты в этих ответах',
+  aiFix: 'Исправьте ссылки на запись, чтобы люди, которые вас нашли, могли записаться.',
+  ctaBasic: 'Получить отчёт Basic',
+  ctaBody: 'Введите адрес сайта. Мы отправим на почту ссылку для начала проверки главной страницы. Карта и пароль не нужны. Один раз на аккаунт и на сайт.',
+  ctaFree: 'Проверить сайт бесплатно',
   ctaCoverage: 'Посмотреть все наши проверки',
   ctaFaq: 'Прочитать вопросы и ответы простыми словами',
   showBelow: 'Показать ниже ↓',

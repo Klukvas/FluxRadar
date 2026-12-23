@@ -710,7 +710,7 @@ describe('safe-area insets', () => {
   it('parks the offline banner below the notice slot and behind the notices', () => {
     const account = stylesheet('account.css');
     expect(account).toMatch(
-      /\.offline-banner \{[^}]*z-index: 59;[^}]*top: max\(128px, calc\(var\(--safe-top\) \+ 88px\)\);/,
+      /\.offline-banner \{[^}]*z-index: 58;[^}]*top: max\(128px, calc\(var\(--safe-top\) \+ 88px\)\);/,
     );
   });
 

@@ -120,7 +120,7 @@ describe('static page heads', () => {
     );
   });
 
-  it.each(['pricing', 'geo-audit'])(
+  it.each(['pricing', 'geo-audit', 'about'] as const)(
     'publishes reciprocal sitemap and head alternates for %s',
     (slug) => {
       const xml = readFileSync(resolve(WEB_ROOT, 'public/sitemap.xml'), 'utf8');
@@ -147,7 +147,7 @@ describe('static page heads', () => {
         ).toEqual(expected);
         const head = renderStaticPageHead(
           TEMPLATE,
-          slug === 'pricing' ? 'pricing' : 'geoAudit',
+          slug === 'geo-audit' ? 'geoAudit' : slug,
           language,
         );
         expect(alternatesOf(parse(head))).toEqual(expected);

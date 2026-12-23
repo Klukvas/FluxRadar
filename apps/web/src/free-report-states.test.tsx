@@ -125,7 +125,12 @@ describe.each(['en', 'uk', 'ru'] as const)('Free report truthfulness in %s', (la
     );
     expect(screen.getByText(t.basic)).toHaveTextContent('$39');
     expect(screen.getByText(t.difference)).toHaveTextContent('$48');
-    expect(screen.getByText(t.difference)).toHaveTextContent('SEO');
+    expect(screen.getByText(t.basic)).toHaveTextContent(/5[ ,]000/);
+    expect(screen.getByText(t.basic)).toHaveTextContent(/ChatGPT.*Claude/);
+    expect(screen.getByText(t.difference)).toHaveTextContent(/security|безпек|безопасност/);
+    expect(screen.getByText(t.difference)).toHaveTextContent(/speed|швидк|скорост/);
+    expect(screen.getByText(t.difference)).toHaveTextContent(/history|історі|истори/);
+    expect(screen.getByText(t.difference)).toHaveTextContent(/export|експорт|экспорт/);
     const basic = screen.getByRole('button', { name: t.basicAction });
     expect(basic).toHaveClass('button--primary');
     fireEvent.click(basic);

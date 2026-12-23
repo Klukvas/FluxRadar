@@ -6,6 +6,40 @@
 .monitoring-window .monitoring-sites + .panel {
   margin-top: var(--sp-3);
 }
+/* Every control on a monitoring screen is a thumb-sized target: the shared
+   buttons and fields are 24px on a desktop and 40px on a touch device, and the
+   monitoring screens are used from a phone as much as from a desktop. The
+   selector outranks both shared rules (including the coarse-pointer one). */
+.monitoring-window .button,
+.monitoring-window .control {
+  min-height: 44px;
+}
+.monitoring-window .button {
+  min-width: 44px;
+}
+.monitoring-window .field__hint {
+  overflow-wrap: anywhere;
+}
+/* The Monitoring entry in the workspace header: the shared account-link style is
+   a 24px line, which is too small a target on a touch device. Scoped to this one
+   entry so the account link and the desktop are untouched. */
+@media (pointer: coarse) {
+  .desktop__account-link--monitoring {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+.monitoring-list-title {
+  margin: var(--sp-3) 0 0;
+  font-size: inherit;
+}
+.monitoring-site:focus,
+.monitoring-list-title:focus,
+#monitoring-intro:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
 .monitoring-limits {
   margin: var(--sp-3) 0;
   font-size: 12px;
@@ -28,11 +62,20 @@
   background: var(--plat-100);
 }
 .monitoring-site__head {
+  /* On a phone the status chip is always the line under the name, whatever the
+     name's length, so the cards read alike. */
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--sp-2);
+}
+@media (min-width: 480px) {
+  .monitoring-site__head {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+  }
 }
 .monitoring-site__domain {
   display: block;

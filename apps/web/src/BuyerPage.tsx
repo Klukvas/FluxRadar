@@ -21,7 +21,7 @@ export function BuyerPage({
   signedIn,
   onLanguageChange,
 }: BuyerPageProps & {
-  active: 'pricing' | 'geo-audit';
+  active: 'pricing' | 'geo-audit' | 'about';
   title: string;
   children: ReactNode;
 }) {

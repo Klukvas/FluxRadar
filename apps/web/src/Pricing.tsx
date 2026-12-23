@@ -1,3 +1,5 @@
+import { PaymentTrust } from './PaymentTrust';
+import { approximateUah } from './payment-trust';
 import { freeCheckLinkCopy } from './free-check-link';
 import { publicPagePath } from './public-page-routing';
 import { pricingPageCopy } from './pricing-page-copy';
@@ -12,6 +14,8 @@ type PlanCardCopy = PricingCopy['cards'][keyof PricingCopy['cards']];
 
 function PlanCard(props: {
   plan: ChosenPlan;
+  pendingPlan?: ChosenPlan | null;
+  language: Language;
   card: PlanCardCopy;
   checksTitle: string;
   chooseLabel: string;
@@ -20,6 +24,7 @@ function PlanCard(props: {
   onChoose: (plan: ChosenPlan) => void;
 }) {
   const modifier = props.plan === 'Basic' ? 'basic' : 'complete';
+  const estimate = approximateUah(props.language, props.plan);
   const checksId = `pricing-${modifier}-checks`;
   return (
     <article className={`home__plan home__plan--${modifier}`}>
@@ -29,6 +34,7 @@ function PlanCard(props: {
       )}
       <h3>{props.card.title}</h3>
       <div className="home__price">{props.card.price}</div>
+      {estimate && <span className="price-estimate">{estimate}</span>}
       <p>{props.card.description}</p>
       <p className="home__plan-checks-title" id={checksId}>
         {props.checksTitle}
@@ -40,11 +46,15 @@ function PlanCard(props: {
       </ul>
       <p className="home__plan-limits">{props.card.limits}</p>
       <Button
+        disabled={props.pendingPlan != null}
         variant={props.recommended === null ? 'default' : 'primary'}
         onClick={() => props.onChoose(props.plan)}
       >
         {props.chooseLabel}
       </Button>
+      {props.pendingPlan === props.plan && (
+        <strong role="status">{copy[props.language].home.openingWorkspace}</strong>
+      )}
     </article>
   );
 }
@@ -54,12 +64,18 @@ function PlanCard(props: {
  * who it is for and lists what it checks; prices come from the tariff source
  * through the dictionary, never from this file.
  */
-export function PricingCards(props: { language: Language; onChoose: (plan: ChosenPlan) => void }) {
+export function PricingCards(props: {
+  language: Language;
+  pendingPlan?: ChosenPlan | null;
+  onChoose: (plan: ChosenPlan) => void;
+}) {
   const t = copy[props.language].pricing;
   return (
     <div className="home__pricing-grid">
       <PlanCard
+        language={props.language}
         plan="Basic"
+        pendingPlan={props.pendingPlan}
         card={t.cards.basic}
         checksTitle={t.checksTitle}
         chooseLabel={t.chooseBasic}
@@ -67,7 +83,9 @@ export function PricingCards(props: { language: Language; onChoose: (plan: Chose
         onChoose={props.onChoose}
       />
       <PlanCard
+        language={props.language}
         plan="Complete"
+        pendingPlan={props.pendingPlan}
         card={t.cards.complete}
         checksTitle={t.checksTitle}
         chooseLabel={t.chooseComplete}
@@ -78,63 +96,16 @@ export function PricingCards(props: { language: Language; onChoose: (plan: Chose
   );
 }
 
-/**
- * The rows of the comparison, in the order a buyer meets the question: what am
- * I asking, what do I get, what do I not get, when do I take it, what does it
- * cost, and what is the difference in one line.
- */
-const COMPARISON_ROWS = [
-  'question',
-  'included',
-  'notIncluded',
-  'chooseWhen',
-  'price',
-  'difference',
-] as const;
-
-/**
- * The two packages as a table rather than two paragraphs, because the reader's
- * question is a comparison and prose makes them hold all of it in their head.
- *
- * It stays a real table — caption, column headers, a row header per question —
- * so the relationship survives being read out. Below the phone breakpoint the
- * stylesheet stacks the rows and each cell names its own plan from `data-label`,
- * the way `.data-table` already does, so nothing scrolls sideways.
- */
-export function PricingExplainer(props: {
+export function PricingNotes(props: {
   language: Language;
   showPricingLink?: boolean;
   onFreeCheck?: (() => void) | undefined;
 }) {
   const t = copy[props.language].pricing;
   return (
-    <section className="home__pricing-explainer" aria-labelledby="pricing-explainer-title">
-      <div>
-        <span className="home__card-index">{t.explainer.kicker}</span>
-        <h3 id="pricing-explainer-title">{t.explainer.title}</h3>
-      </div>
-      <div className="plan-compare-wrap">
-        <table className="plan-compare">
-          <caption>{t.explainer.tableCaption}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t.explainer.aspect}</th>
-              <th scope="col">{t.explainer.basicColumn}</th>
-              <th scope="col">{t.explainer.completeColumn}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {COMPARISON_ROWS.map((row) => (
-              <tr key={row}>
-                <th scope="row">{t.explainer.rows[row].label}</th>
-                <td data-label={t.explainer.basicColumn}>{t.explainer.rows[row].basic}</td>
-                <td data-label={t.explainer.completeColumn}>{t.explainer.rows[row].complete}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="home__pricing-note">{t.explainer.footnote}</p>
+    <div className="home__pricing-notes">
+      <PaymentTrust language={props.language} />
+      <p className="home__pricing-note">{t.paidSummary}</p>
       <p className="home__pricing-note">{t.startInWorkspace}</p>
       <p className="home__pricing-note">
         {t.freeNote}{' '}
@@ -155,6 +126,6 @@ export function PricingExplainer(props: {
           </a>
         )}
       </p>
-    </section>
+    </div>
   );
 }

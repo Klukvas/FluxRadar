@@ -6,7 +6,7 @@ import {
   completeCatalogChecks,
   recordedCatalogIds,
 } from './complete-check-catalog';
-import { trackUpgradeClicked } from './funnel-analytics';
+import { useReportUpgrade } from './use-report-upgrade';
 import type { Language } from './i18n';
 import { moduleLabel } from './rule-titles';
 import { reportLanguage } from './report-language';
@@ -21,6 +21,7 @@ type CatalogProps = {
 };
 
 export function CompleteCheckCatalog(props: CatalogProps) {
+  const upgrade = useReportUpgrade(props.onUpgrade);
   const t = completeCatalogCopy[props.language];
   const recordedIds = recordedCatalogIds(props.modules);
   return (
@@ -28,12 +29,7 @@ export function CompleteCheckCatalog(props: CatalogProps) {
       <div className="complete-check-catalog__heading">
         <h3 id="complete-catalog-title">{t.heading}</h3>
         {props.onUpgrade === undefined ? null : (
-          <Button
-            onClick={() => {
-              trackUpgradeClicked('Complete', 'free_locked_preview');
-              props.onUpgrade?.('Complete');
-            }}
-          >
+          <Button onClick={() => upgrade('Complete', 'free_locked_preview')}>
             {t.upgrade}
           </Button>
         )}

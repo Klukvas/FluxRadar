@@ -39,7 +39,8 @@ export interface SitesServiceDeps {
 }
 
 const DEFAULT_MARKET_LANGUAGE: MonitoringMarketLanguage = 'en';
-const SUPPORTED_UI_LANGUAGES: readonly string[] = ['uk', 'en', 'ru'];
+/** Russian is never a default (it is an option the customer picks); Polish only on request for .pl. */
+const DEFAULT_ELIGIBLE_LANGUAGES: readonly string[] = ['uk', 'en'];
 
 type SubscriptionRow = AccessSubscription & {
   readonly id: string;
@@ -105,7 +106,7 @@ function resolveMarketLanguage(
     throw validationError('Polish is offered only for .pl domains');
   }
   if (requested !== undefined) return requested;
-  if (profileLanguage !== null && SUPPORTED_UI_LANGUAGES.includes(profileLanguage)) {
+  if (profileLanguage !== null && DEFAULT_ELIGIBLE_LANGUAGES.includes(profileLanguage)) {
     return profileLanguage as MonitoringMarketLanguage;
   }
   return DEFAULT_MARKET_LANGUAGE;

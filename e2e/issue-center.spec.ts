@@ -368,24 +368,19 @@ test.describe('the Issue Center on a report full of header findings', () => {
 });
 
 test.describe('the pricing block on the home page', () => {
-  test('answers "which one is right for you?" above the two cards', async ({ page, baseURL }) => {
+  test('offers two plan cards without another comparison table', async ({ page, baseURL }) => {
     await installFixtures(page, new URL(baseURL ?? '').origin, { signedIn: false });
     await page.goto('/');
     await dismissCookies(page);
 
-    const comparison = page.getByRole('table', { name: /The two packages side by side/ });
-    const basicCard = page.getByRole('heading', { name: 'Basic', level: 3 });
-    await comparison.scrollIntoViewIfNeeded();
-    const comparisonBox = await comparison.boundingBox();
-    const cardBox = await basicCard.boundingBox();
-    if (comparisonBox === null || cardBox === null) throw new Error('expected both blocks drawn');
-
-    expect(comparisonBox.y).toBeLessThan(cardBox.y);
-    // And the answers are the proof-read ones: Basic's column names, in plain
-    // words, every section it does not run.
-    const notIncluded = page.getByRole('row').filter({ hasText: 'What is not included' });
-    await expect(notIncluded).toContainText(
-      'whether visitors understand what to do next, and visitor statistics',
+    const pricing = page.locator('#pricing');
+    await expect(pricing.getByRole('table')).toHaveCount(0);
+    await expect(pricing.getByRole('article')).toHaveCount(2);
+    for (const plan of ['Basic', 'Complete']) {
+      await expect(pricing.getByRole('heading', { name: plan, exact: true })).toBeVisible();
+    }
+    await expect(pricing.locator('.home__plan--complete')).toContainText(
+      'Whether visitors understand what to do next, and visitor statistics',
     );
   });
 });

@@ -14,7 +14,7 @@ import type { GeoEvidence } from './api';
 import { Button } from './components';
 import { marketQuestionExample } from './free-market-question';
 import { freePreviewCopy } from './free-preview-copy';
-import { trackUpgradeClicked } from './funnel-analytics';
+import { useReportUpgrade } from './use-report-upgrade';
 import type { Language } from './i18n';
 import type { PaidPlan } from './plan-modules';
 import { BASIC_PRICE } from './tariff-prices';
@@ -30,6 +30,7 @@ export function FreeGeoMarketTeaser(props: {
 }) {
   const t = freePreviewCopy[props.language].preview.market;
   const { onUpgrade } = props;
+  const upgrade = useReportUpgrade(props.onUpgrade);
   return (
     <div className="free-geo-market" data-locked-capability="geo-market-questions">
       <p className="free-geo-market__title">
@@ -43,12 +44,7 @@ export function FreeGeoMarketTeaser(props: {
       <p className="muted free-geo-market__scale">{t.scale}</p>
       {onUpgrade === undefined ? null : (
         <div className="button-row">
-          <Button
-            onClick={() => {
-              trackUpgradeClicked(MARKET_UPGRADE_PLAN, 'free_ai_answer');
-              onUpgrade(MARKET_UPGRADE_PLAN);
-            }}
-          >
+          <Button onClick={() => upgrade(MARKET_UPGRADE_PLAN, 'free_ai_answer')}>
             {t.action(BASIC_PRICE)}
           </Button>
         </div>

@@ -6,12 +6,12 @@
 // at a time: the single-site desktop still shows it as its own panel, and the
 // multi-site desktop shows it once per site (see SiteNextSteps).
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { canRetrySection, isReportReady, type Scan, type SiteProfile } from './api';
 import { Button, Panel } from './components';
 import { desktopCopy, type NextStepKind } from './desktop-copy';
-import { trackUpgradeClicked } from './funnel-analytics';
+import { ReportUpgradeLock, useReportUpgrade } from './use-report-upgrade';
 import type { Language } from './i18n';
 import type { PaidPlan, Plan } from './plan-modules';
 import { displayDomain, isTerminalScanStatus } from './scan-status';
@@ -98,9 +98,20 @@ export function stepDomain(profile: SiteProfile | undefined, latest: Scan | null
 
 /** The step's body and buttons, without the panel around them. */
 export function NextStepActions(props: NextStepActionsProps) {
+  // Dashboard steps live outside ResultsRoute. Each site has its own upgrade action.
+  const upgrading = useRef(false);
+  return (
+    <ReportUpgradeLock.Provider value={upgrading}>
+      <StepButtons {...props} />
+    </ReportUpgradeLock.Provider>
+  );
+}
+
+function StepButtons(props: NextStepActionsProps) {
   const d = desktopCopy[props.language].nextStep;
   const [retrying, setRetrying] = useState(false);
   const { kind, latest, profile } = props;
+  const upgrade = useReportUpgrade(profile ? (plan) => props.onNewScan(profile, plan) : undefined);
   const domain = stepDomain(profile, latest);
   const act = (): void => {
     if (kind === 'noProfiles') {
@@ -115,8 +126,7 @@ export function NextStepActions(props: NextStepActionsProps) {
     // It is not on the Free report, so the report's switch to Complete (D-236)
     // does not move it.
     if (kind === 'freeDone' && profile) {
-      trackUpgradeClicked(FREE_DONE_UPGRADE_PLAN, 'dashboard');
-      props.onNewScan(profile, FREE_DONE_UPGRADE_PLAN);
+      upgrade(FREE_DONE_UPGRADE_PLAN, 'dashboard');
       return;
     }
     if (kind === 'partial' && latest !== null) {
