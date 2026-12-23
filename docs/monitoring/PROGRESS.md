@@ -10,7 +10,8 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 0 | Gemini without search in one-time scans | S | done (verify PASS, review approve-with-changes → fixed, re-verify PASS) | feat/monitoring-subscription | 1a9d7b40 | green (4a10d975) |
 | 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | merged; design FAIL after 3 rounds, open items moved to package 5 (D-C26) | feat/monitoring-2a | 1f53bd46 (working branch 71aac677) | green (71aac677) |
 | 2b | Creem subscription lifecycle | L | merged (D-C31): verify PASS, money review approve-with-changes after 3 fix rounds, security approve-with-changes, live QA PASS (~230 checks); design FAIL moved to package 2c | feat/monitoring-2b | d9065daf | green (ebd182fc) |
-| 2c | Subscription UI fixes | M | dev running | — | — | — |
+| 2c | Subscription UI fixes | M | merged: design recheck PASS (all 8 HIGH/MEDIUM fixed), verify PASS after 3 fix rounds (web 5551/5552, the one failure an unrelated load flake), money review approve-with-changes (1 LOW → server follow-up) | feat/monitoring-2c | 6ac972e8 | pending |
+| int | Integration of 2b, 3, 4 (API) | M | merged: verify PASS after 3 fix rounds (scoped DB 696 ×3, whole api DB 1264/1269 with only the 5 known src/deploy failures), review approve (2 LOW → package 5) | feat/monitoring-integration | 79b768c3 | pending |
 | 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | green (151ff653) |
 | 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | green (86fa6bb1) |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | pending | — | — | — |
@@ -30,4 +31,4 @@ Status notes (2026-12-23):
 
 - Working branch: after the 2a merge a frontend test from main failed because the header flag read made a second prices request; fixed by sharing one page-load prices read (verified), CI green on 71aac677.
 
-Next step: CI after the 2b merge; then in parallel the integration step (API only) and package 2c (web only), each verified and reviewed; then package 5.
+Next step: CI on the merge of the integration step, 2c and origin/main; live QA of the merged purchase, upgrade, downgrade, cancel/resume, paused resume, extra-sites and resubscribe flows on the fake Creem plus generation through the real API with fake providers; then the server follow-up from the 2c money review (PLAN, package 2c section); then package 5.
