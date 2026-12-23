@@ -60,6 +60,7 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     dailyCapMicroUsd: env.dailyCapMicroUsd,
     snapshotDailyCapMicroUsd: env.snapshotDailyCapMicroUsd,
     alerter,
+    graceDays: env.graceDays,
     tiers,
   });
   const limiter = providerRateLimiter(tiers, now, deps.sleep);
@@ -68,6 +69,7 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     context: { prisma, now, logger, ledger, limiter, alerter },
     concurrency: env.workerConcurrency,
     logger,
+    graceDays: env.graceDays,
   });
   const scheduler = createScheduler({
     prisma,

@@ -12,7 +12,9 @@
 //
 // Providers follow MONITORING_PROVIDERS (QA uses `fake`); the budgets and the
 // daily cap are the real ones, so a week that hits a cap shows it. Refuses any
-// database that is not on this machine.
+// database that is not on this machine, and `--weeks` refuses to run unless
+// MONITORING_PROVIDERS is `fake`: a clock that moves weeks in seconds would
+// otherwise pay real providers for every run it creates.
 
 import { PrismaClient } from '@prisma/client';
 
@@ -42,6 +44,17 @@ function readCount(args: readonly string[], name: string, fallback: number | nul
   return value;
 }
 
+function requireFakeProviders(environment: NodeJS.ProcessEnv): void {
+  const providers = environment.MONITORING_PROVIDERS;
+  if (providers !== 'fake') {
+    throw new Error(
+      `--weeks runs the scheduler and worker on a moving clock and needs MONITORING_PROVIDERS=fake (it is ${
+        providers === undefined ? 'not set' : `'${providers}'`
+      })`,
+    );
+  }
+}
+
 interface WeekSummary {
   readonly week: number;
   readonly from: string;
@@ -60,6 +73,7 @@ async function runWeeks(
   weeks: number,
   stepHours: number,
 ): Promise<WeekSummary[]> {
+  requireFakeProviders(process.env);
   const clock = fixedClock(start);
   const env = readMonitoringEnv(process.env);
   if (env.state === 'invalid') {

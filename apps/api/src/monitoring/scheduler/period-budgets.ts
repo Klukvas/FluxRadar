@@ -1,16 +1,20 @@
 // Opening the money for a paid period and for each service month inside it.
 //
-//  * Weekly runs are bounded per billing period: the cap opens whole
-//    (ceil(days/7) x the tier's run bound), because the number of runs is fixed
-//    by the calendar. An upgrade raises it only for the runs still to come.
+//  * Weekly runs are bounded per billing period (weekly-cap.ts): the cap opens
+//    whole, because the number of runs is fixed by the calendar, and a tier
+//    change raises it once for the runs still to come.
 //  * Monthly runs, grant scans and generation are per service month. Their caps
 //    grow by one month's allowance when the month is opened, once, so an annual
 //    customer cannot spend the year in its first month and a prorated upgrade
-//    cannot buy a month of extra spend (D-C17).
+//    cannot buy a month of extra spend (D-C17). The allowance is the whole
+//    month's, not one grant's: deleting a site profile (and its grant row) can
+//    never reopen it, and a site activated on day 0 can generate questions the
+//    same day (D-C22).
 //
-// "Opening" a month also freezes what the month includes: the tier and the site
-// limit at that moment, stored as a marker row. An upgrade, or add-on units,
-// later in the month change nothing for it; the next month's marker sees them.
+// "Opening" a month also freezes what the month includes: the tier, the site
+// limit and the sites that are members at that moment, stored as a marker row.
+// An upgrade, or add-on units, later in the month change nothing for it; the
+// next month's marker sees them.
 
 import type { PrismaClient, Subscription } from '@prisma/client';
 import type { SubscriptionBillingPeriod, SubscriptionTier } from '@fluxradar/contracts';
@@ -18,17 +22,12 @@ import type { SubscriptionBillingPeriod, SubscriptionTier } from '@fluxradar/con
 import {
   addToBudgetCap,
   ensureBudget,
-  raiseBudgetCapTo,
   type AccountBudgetKind,
   type PeriodBudgetKey,
 } from '../costs/budget.ts';
 import type { MonitoringTiersConfig } from '../config.ts';
-import {
-  weeklyRunsBudgetFor,
-  weeklyRunsPerPeriod,
-  type BillingPeriod,
-  type ServiceMonthSlice,
-} from './billing-periods.ts';
+import { type BillingPeriod, type ServiceMonthSlice } from './billing-periods.ts';
+import { provisionWeeklyCap } from './weekly-cap.ts';
 
 export const MONTH_OPEN_JOB_KIND = 'month-open';
 
@@ -48,46 +47,22 @@ export function budgetKeyOf(subscription: Subscription): PeriodBudgetKey {
   };
 }
 
-const ALL_KINDS: readonly AccountBudgetKind[] = [
-  'weekly-runs',
-  'monthly-runs',
-  'grant-scans',
-  'generation',
-];
+const MONTHLY_KINDS: readonly AccountBudgetKind[] = ['monthly-runs', 'grant-scans', 'generation'];
 
 /**
- * Opens the period's budget rows (a no-op when they exist) and, after an upgrade,
- * lifts the weekly cap to cover the runs still to come at the new tier's bound.
- * `runsDone` is the number of weekly runs the busiest site has had this period.
+ * Opens the period's budget rows (a no-op when they exist) and applies a tier
+ * change to the weekly cap. The monthly kinds start empty: a service month's
+ * allowance is added when the month is opened.
  */
 export async function provisionPeriodBudgets(
   prisma: PrismaClient,
   subscription: Subscription,
   tiers: MonitoringTiersConfig,
-  runsDone: number,
+  now: Date,
 ): Promise<void> {
-  const tier = subscription.tier as SubscriptionTier;
-  const period = billingPeriodOf(subscription);
   const key = budgetKeyOf(subscription);
-  await ensureBudget(prisma, key, 'weekly-runs', weeklyRunsBudgetFor(tiers, tier, period));
-  for (const kind of ALL_KINDS.filter((candidate) => candidate !== 'weekly-runs')) {
-    await ensureBudget(prisma, key, kind, 0n);
-  }
-  const remaining = Math.max(0, weeklyRunsPerPeriod(period) - runsDone);
-  const row = await prisma.monitoringBudget.findUnique({
-    where: {
-      subscriptionId_billingPeriodStart_kind: {
-        subscriptionId: key.subscriptionId,
-        billingPeriodStart: key.billingPeriodStart,
-        kind: 'weekly-runs',
-      },
-    },
-    select: { committedMicroUsd: true },
-  });
-  if (row === null) return;
-  const floor =
-    row.committedMicroUsd + BigInt(remaining) * BigInt(tiers.tiers[tier].weeklyRunBoundMicroUsd);
-  await raiseBudgetCapTo(prisma, key, 'weekly-runs', floor);
+  await provisionWeeklyCap(prisma, subscription, billingPeriodOf(subscription), key, tiers, now);
+  for (const kind of MONTHLY_KINDS) await ensureBudget(prisma, key, kind, 0n);
 }
 
 export interface OpenServiceMonth {
@@ -95,6 +70,12 @@ export interface OpenServiceMonth {
   readonly tier: SubscriptionTier;
   /** The site limit at that moment: how many sites may get this month's grants. */
   readonly siteLimit: number;
+  /**
+   * The sites that were active when the month opened, oldest activation first,
+   * at most `siteLimit`. Their grant slots are reserved for them: a site swapped
+   * in later cannot take the slot of one that is merely waiting for its day.
+   */
+  readonly memberSiteIds: readonly string[];
 }
 
 function markerKey(subscriptionId: string, slice: ServiceMonthSlice): string {
@@ -102,13 +83,60 @@ function markerKey(subscriptionId: string, slice: ServiceMonthSlice): string {
 }
 
 function parseMarker(payloadJson: string): OpenServiceMonth {
-  const parsed = JSON.parse(payloadJson) as OpenServiceMonth;
-  return { tier: parsed.tier, siteLimit: parsed.siteLimit };
+  const parsed = JSON.parse(payloadJson) as Partial<OpenServiceMonth> &
+    Pick<OpenServiceMonth, 'tier' | 'siteLimit'>;
+  return {
+    tier: parsed.tier,
+    siteLimit: parsed.siteLimit,
+    memberSiteIds: parsed.memberSiteIds ?? [],
+  };
+}
+
+/**
+ * What one service month's grant scans and question generation may cost for the
+ * frozen terms: the tier's own site slots at the tier's budgets, the slots beyond
+ * them (Agency extra sites) at the extra-site budgets. Generation is the plan's
+ * $0.07 a site, which covers D-C22's two generations per site.
+ */
+export function monthlyAllowance(
+  tiers: MonitoringTiersConfig,
+  terms: Pick<OpenServiceMonth, 'tier' | 'siteLimit'>,
+): { readonly grantScans: bigint; readonly generation: bigint } {
+  const config = tiers.tiers[terms.tier];
+  const ownSlots = BigInt(Math.min(terms.siteLimit, config.siteLimit));
+  const extraSlots = BigInt(Math.max(0, terms.siteLimit - config.siteLimit));
+  return {
+    grantScans:
+      ownSlots * BigInt(config.grantScanBudgetMicroUsd) +
+      extraSlots * BigInt(tiers.extraSite.grantScanBudgetMicroUsd),
+    generation:
+      ownSlots * BigInt(config.generationBudgetMicroUsd) +
+      extraSlots * BigInt(tiers.extraSite.generationBudgetMicroUsd),
+  };
+}
+
+async function memberSitesOf(
+  prisma: PrismaClient,
+  subscription: Subscription,
+  slice: ServiceMonthSlice,
+): Promise<string[]> {
+  const sites = await prisma.monitoredSite.findMany({
+    where: {
+      accountId: subscription.accountId,
+      status: 'active',
+      activatedAt: { lt: slice.end },
+    },
+    orderBy: [{ activatedAt: 'asc' }, { id: 'asc' }],
+    take: subscription.siteLimit,
+    select: { id: true },
+  });
+  return sites.map((site) => site.id);
 }
 
 /**
  * The frozen terms of a service month, opened now if this is the first look at it.
- * The first opening also adds the month's monthly-run allowance to the budget.
+ * The first opening also adds the whole month's allowance to the budgets: monthly
+ * runs, grant scans and generation. Nothing else ever adds to them.
  */
 export async function openServiceMonth(
   prisma: PrismaClient,
@@ -124,6 +152,7 @@ export async function openServiceMonth(
   const terms: OpenServiceMonth = {
     tier: subscription.tier as SubscriptionTier,
     siteLimit: subscription.siteLimit,
+    memberSiteIds: await memberSitesOf(prisma, subscription, slice),
   };
   return prisma.$transaction(async (tx) => {
     // A marker is a finished job with no finish time: the 30-day sweep of
@@ -146,10 +175,12 @@ export async function openServiceMonth(
       const winner = await tx.monitoringJob.findUniqueOrThrow({ where: { dedupKey } });
       return parseMarker(winner.payloadJson);
     }
+    const key = budgetKeyOf(subscription);
     const monthlyBound = tiers.tiers[terms.tier].monthlyRunBoundMicroUsd;
-    if (monthlyBound > 0) {
-      await addToBudgetCap(tx, budgetKeyOf(subscription), 'monthly-runs', BigInt(monthlyBound));
-    }
+    if (monthlyBound > 0) await addToBudgetCap(tx, key, 'monthly-runs', BigInt(monthlyBound));
+    const allowance = monthlyAllowance(tiers, terms);
+    await addToBudgetCap(tx, key, 'grant-scans', allowance.grantScans);
+    await addToBudgetCap(tx, key, 'generation', allowance.generation);
     return terms;
   });
 }

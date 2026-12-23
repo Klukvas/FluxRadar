@@ -14,9 +14,11 @@ import { SpendLimitReachedError } from '@fluxradar/ai';
 import { describeError, type ApiLogger } from '../../http/logger.ts';
 import { nextUtcDayStart } from '../scheduler/periods.ts';
 import type { HandlerOutcome, JobContext } from './handler-types.ts';
+import { jobEntitlementProblem } from './entitlement.ts';
 import type { HandlerRegistry } from './handlers.ts';
 import {
   MONITORING_JOB_LEASE_MS,
+  OPEN_RUN_STATUSES,
   claimNextJob,
   deferJob,
   failJob,
@@ -38,6 +40,8 @@ export interface MonitoringWorkerOptions {
   readonly context: WorkerContext;
   readonly concurrency: number;
   readonly logger: ApiLogger;
+  /** MONITORING_GRACE_DAYS: a job of a past-due subscription still runs inside it. */
+  readonly graceDays: number;
 }
 
 export interface MonitoringWorker {
@@ -68,6 +72,13 @@ export function createMonitoringWorker(options: MonitoringWorkerOptions): Monito
   async function runHandler(job: ClaimedJob, signal: AbortSignal): Promise<HandlerOutcome> {
     const handler = handlers[job.kind];
     if (handler === undefined) return { outcome: 'skipped', reason: 'no-handler' };
+    // Access can end between the queueing and the claim: nothing is asked of a
+    // provider for work nobody is entitled to any more.
+    const problem = await jobEntitlementProblem(prisma, job, now(), options.graceDays);
+    if (problem !== null) {
+      await closeRunOf(prisma, job, problem, now());
+      return { outcome: 'skipped', reason: problem };
+    }
     return (await handler(job, { ...context, signal })) ?? { outcome: 'done' };
   }
 
@@ -210,6 +221,20 @@ export function createMonitoringWorker(options: MonitoringWorkerOptions): Monito
       await Promise.allSettled(active.map((entry) => entry.promise));
     },
   };
+}
+
+/** A run whose job was skipped is over; it says why on its own row. */
+async function closeRunOf(
+  prisma: PrismaClient,
+  job: ClaimedJob,
+  reason: string,
+  now: Date,
+): Promise<void> {
+  if (job.kind !== 'visibility-run' || job.refId === null) return;
+  await prisma.visibilityRun.updateMany({
+    where: { id: job.refId, status: { in: [...OPEN_RUN_STATUSES] } },
+    data: { status: 'skipped', statusReason: reason, finishedAt: now },
+  });
 }
 
 /** A visibility run waiting for tomorrow's money says so on its own row. */

@@ -5,31 +5,31 @@
 // and the site limit of that moment. Everything here reads those terms, never the
 // subscription's current tier, which is how an upgrade or an add-on bought on day
 // 30 of 31 changes nothing until the next service month. The unique keys
-// (site + cadence + period, site + period) and the grant count against the frozen
-// site limit also make pausing and resuming, or swapping sites, unable to create
-// a second run or grant for the same month.
+// (site + cadence + period, site + period) make pausing and resuming unable to
+// create a second run or grant for the same month, and grant slots (below) make
+// swapping sites, or deleting a profile, unable to create more of them.
+//
+// A grant slot is a marker row (`grant-slot:<subscription>:<month>:<n>`), not a
+// count of grant rows: grant rows cascade away with their site, markers cascade
+// only with the account, so a deleted site never frees its slot. The sites that
+// were active when the month opened own the first slots in order; a site that
+// arrives later may take a slot nobody was promised (a second site switched on a
+// day after the first), never one that is reserved.
 
 import { randomUUID } from 'node:crypto';
 
 import type { MonitoredSite, PrismaClient, Subscription } from '@prisma/client';
 
-import { addToBudgetCap } from '../costs/budget.ts';
 import type { MonitoringTiersConfig } from '../config.ts';
 import { enqueueJob, type MonitoringJobKind } from '../queue/job-store.ts';
 import {
   currentServiceMonthSlice,
-  generationBudgetFor,
   grantBudgetFor,
   previousServiceMonthSlice,
   type ServiceMonthSlice,
 } from './billing-periods.ts';
 import { monthlySlotFor } from './periods.ts';
-import {
-  billingPeriodOf,
-  budgetKeyOf,
-  openServiceMonth,
-  type OpenServiceMonth,
-} from './period-budgets.ts';
+import { billingPeriodOf, openServiceMonth, type OpenServiceMonth } from './period-budgets.ts';
 
 export interface MonthlyWorkDeps {
   readonly prisma: PrismaClient;
@@ -109,40 +109,79 @@ async function createMonthlyRun(
   });
 }
 
+export const GRANT_SLOT_JOB_KIND = 'grant-slot';
+
+function slotPrefix(subscription: Subscription, target: MonthlyTarget): string {
+  return `${GRANT_SLOT_JOB_KIND}:${subscription.id}:${target.slice.key}:`;
+}
+
+/** The slot indexes a site may try, in order: its reserved one, or the unpromised ones. */
+function candidateSlots(site: MonitoredSite, terms: OpenServiceMonth): number[] {
+  const reserved = terms.memberSiteIds.indexOf(site.id);
+  if (reserved >= 0) return [reserved];
+  const unpromised = [];
+  for (let slot = terms.memberSiteIds.length; slot < terms.siteLimit; slot += 1) {
+    unpromised.push(slot);
+  }
+  return unpromised;
+}
+
 async function createGrant(
   deps: MonthlyWorkDeps,
   subscription: Subscription,
   site: MonitoredSite,
   target: MonthlyTarget,
   terms: OpenServiceMonth,
-  rank: number,
 ): Promise<boolean> {
   const { tiers } = deps;
-  const budget = grantBudgetFor(tiers, terms.tier, rank);
-  const generation = generationBudgetFor(tiers, terms.tier, rank);
+  const slots = candidateSlots(site, terms);
+  if (slots.length === 0) return false;
+  const prefix = slotPrefix(subscription, target);
   const id = randomUUID();
   return deps.prisma.$transaction(async (tx) => {
-    const { count } = await tx.monthlyScanGrant.createMany({
-      data: [
-        {
-          id,
-          accountId: subscription.accountId,
-          subscriptionId: subscription.id,
-          monitoredSiteId: site.id,
-          periodKey: target.slice.key,
-          billingPeriodStart: subscription.currentPeriodStart,
-          plan: tiers.tiers[terms.tier].scanPlan,
-          budgetMicroUsd: BigInt(budget),
-          aiRequestLimit: tiers.grantScan.aiRequestLimit,
-          whiteLabel: terms.tier === 'Agency',
-        },
-      ],
-      skipDuplicates: true,
+    // The grant's money was added when the month opened; this only decides who
+    // may spend it, and takes the slot in the same transaction as the grant.
+    // Slots below the tier's own site limit carry its budgets, the rest the extra-site ones.
+    const existing = await tx.monthlyScanGrant.count({
+      where: { monitoredSiteId: site.id, periodKey: target.slice.key },
     });
-    if (count === 0) return false;
-    const key = budgetKeyOf(subscription);
-    await addToBudgetCap(tx, key, 'grant-scans', BigInt(budget));
-    await addToBudgetCap(tx, key, 'generation', BigInt(generation));
+    if (existing > 0) return false;
+    let slot: number | null = null;
+    for (const candidate of slots) {
+      const claimed = await tx.monitoringJob.createMany({
+        data: [
+          {
+            kind: GRANT_SLOT_JOB_KIND,
+            dedupKey: `${prefix}${candidate}`,
+            accountId: subscription.accountId,
+            status: 'done',
+            statusReason: 'marker',
+            payloadJson: JSON.stringify({ siteId: site.id }),
+            notBefore: deps.now,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      if (claimed.count === 1) {
+        slot = candidate;
+        break;
+      }
+    }
+    if (slot === null) return false;
+    await tx.monthlyScanGrant.create({
+      data: {
+        id,
+        accountId: subscription.accountId,
+        subscriptionId: subscription.id,
+        monitoredSiteId: site.id,
+        periodKey: target.slice.key,
+        billingPeriodStart: subscription.currentPeriodStart,
+        plan: tiers.tiers[terms.tier].scanPlan,
+        budgetMicroUsd: BigInt(grantBudgetFor(tiers, terms.tier, slot)),
+        aiRequestLimit: tiers.grantScan.aiRequestLimit,
+        whiteLabel: terms.tier === 'Agency',
+      },
+    });
     await enqueueJob(tx, {
       kind: 'monthly-scan',
       dedupKey: `monthly-scan:${site.id}:${target.slice.key}`,
@@ -170,7 +209,7 @@ export async function scheduleMonthlyWork(
   // The month is opened by the first tick that sees it, not by the first site
   // whose slot comes round: a change made before the slots must not be part of it.
   await openServiceMonth(deps.prisma, subscription, current, deps.tiers, deps.now);
-  for (const [rank, site] of sites.entries()) {
+  for (const site of sites) {
     const target = monthlyTarget(site, current, previous, deps.now);
     if (target === null) continue;
     const terms = await openServiceMonth(
@@ -185,18 +224,7 @@ export async function scheduleMonthlyWork(
       if (await createMonthlyRun(deps, subscription, site, target)) monthlyRunsCreated += 1;
     }
     if (deps.kinds.has('monthly-scan')) {
-      const alreadyGranted = await deps.prisma.monthlyScanGrant.count({
-        where: { subscriptionId: subscription.id, periodKey: target.slice.key },
-      });
-      const hasOwnGrant =
-        (await deps.prisma.monthlyScanGrant.count({
-          where: { monitoredSiteId: site.id, periodKey: target.slice.key },
-        })) > 0;
-      // The frozen site limit decides how many sites share a month's grants: a
-      // site switched on after an upgrade, or swapped in for a paused one, waits.
-      if (!hasOwnGrant && alreadyGranted < terms.siteLimit) {
-        if (await createGrant(deps, subscription, site, target, terms, rank)) grantsCreated += 1;
-      }
+      if (await createGrant(deps, subscription, site, target, terms)) grantsCreated += 1;
     }
   }
   return { monthlyRunsCreated, grantsCreated };

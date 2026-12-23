@@ -236,8 +236,12 @@ describe('weekly runs', () => {
     expect(scheduledKinds().size).toBe(0);
     const result = await schedulerOf(undefined, scheduledKinds()).tick();
     expect(result?.weeklyRunsCreated).toBe(0);
-    // Only the month's terms marker exists: no work of any kind was queued.
-    expect(await db.prisma.monitoringJob.count({ where: { kind: { not: 'month-open' } } })).toBe(0);
+    // Only the budget and slot markers exist: no work of any kind was queued.
+    expect(
+      await db.prisma.monitoringJob.count({
+        where: { kind: { notIn: ['month-open', 'weekly-cap', 'grant-slot'] } },
+      }),
+    ).toBe(0);
     expect(await db.prisma.visibilityRun.count()).toBe(0);
   });
 });
@@ -247,11 +251,10 @@ describe('budgets of a paid period', () => {
     const w = await world({ tier: 'Pro' });
     await schedulerOf().tick();
     expect((await budgetOf(w.subscription.id, 'weekly-runs'))?.capMicroUsd).toBe(5n * 2_150_000n);
-    // Money for a grant is added with the grant; a site whose slot is the first
-    // instant of the month may already have one.
-    expect((await budgetOf(w.subscription.id, 'grant-scans'))?.capMicroUsd).toBe(
-      BigInt((await grants()).length) * 1_300_000n,
-    );
+    // The month's grant scans and generation open with the month, for every site
+    // slot the plan includes (Pro: three), whether or not a grant exists yet.
+    expect((await budgetOf(w.subscription.id, 'grant-scans'))?.capMicroUsd).toBe(3n * 1_300_000n);
+    expect((await budgetOf(w.subscription.id, 'generation'))?.capMicroUsd).toBe(3n * 70_000n);
     expect((await budgetOf(w.subscription.id, 'monthly-runs'))?.capMicroUsd).toBe(3_720_000n);
   });
 
@@ -313,9 +316,9 @@ describe('monthly runs and grants', () => {
       whiteLabel: false,
     });
     expect(await jobsOf('monthly-scan')).toHaveLength(1);
-    // The grant's money and the generation allowance joined the period's budgets.
-    expect((await budgetOf(w.subscription.id, 'grant-scans'))?.capMicroUsd).toBe(1_300_000n);
-    expect((await budgetOf(w.subscription.id, 'generation'))?.capMicroUsd).toBe(70_000n);
+    // The month's allowance was added once, when it opened, for all three site slots.
+    expect((await budgetOf(w.subscription.id, 'grant-scans'))?.capMicroUsd).toBe(3_900_000n);
+    expect((await budgetOf(w.subscription.id, 'generation'))?.capMicroUsd).toBe(210_000n);
     expect((await budgetOf(w.subscription.id, 'monthly-runs'))?.capMicroUsd).toBe(3_720_000n);
   });
 
@@ -356,8 +359,8 @@ describe('monthly runs and grants', () => {
     expect(await grants()).toHaveLength(2);
     expect(await runs('monthly')).toHaveLength(2);
     expect(await jobsOf('monthly-scan')).toHaveLength(2);
-    // The month's money was added once per grant, not once per tick.
-    expect((await budgetOf(w.subscription.id, 'grant-scans'))?.capMicroUsd).toBe(2_600_000n);
+    // The month's money was added once, when it opened, not once per tick or grant.
+    expect((await budgetOf(w.subscription.id, 'grant-scans'))?.capMicroUsd).toBe(3_900_000n);
   });
 
   it('does not let a swapped-in site take a grant the paused one already used', async () => {
@@ -443,7 +446,7 @@ describe('an upgrade in the middle of a service month (D-C17)', () => {
     expect(await runs('monthly')).toHaveLength(3);
   });
 
-  it('raises the weekly cap only for the runs still to come, keeping what was committed', async () => {
+  it('raises the weekly cap once for the weeks still to come, whatever was committed', async () => {
     const w = await world({ tier: 'Monitor' });
     const scheduler = schedulerOf();
     await scheduler.tick();
@@ -466,9 +469,10 @@ describe('an upgrade in the middle of a service month (D-C17)', () => {
       data: { tier: 'Pro' },
     });
     await scheduler.tick();
-    // One run done (1.08 committed), four to come at the Pro bound.
+    // The upgrade came on the first day: five weeks to come, each now 1.07 dearer.
+    // The committed 1.08 plays no part: the cap is the calendar's, not the spend's.
     expect((await db.prisma.monitoringBudget.findUniqueOrThrow({ where: key })).capMicroUsd).toBe(
-      1_080_000n + 4n * 2_150_000n,
+      5_400_000n + 5n * (2_150_000n - 1_080_000n),
     );
   });
 });

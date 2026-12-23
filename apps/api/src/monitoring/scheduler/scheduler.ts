@@ -122,12 +122,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     );
     const inGrace = access.state === 'grace';
     if (!inGrace) {
-      await provisionPeriodBudgets(
-        deps.prisma,
-        subscription,
-        tiers,
-        Math.max(0, ...history.inPeriod.values()),
-      );
+      await provisionPeriodBudgets(deps.prisma, subscription, tiers, now);
     }
     const weekly = await scheduleWeeklyWork(work, subscription, sites, history, inGrace);
     result.weeklyRunsCreated += weekly.runsCreated;

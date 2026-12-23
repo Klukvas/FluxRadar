@@ -31,6 +31,28 @@ const LAST_ERROR_MAX_LENGTH = 300;
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
+/** A run in one of these still has work ahead of it; any other status is final. */
+export const OPEN_RUN_STATUSES = ['pending', 'running', 'deferred'] as const;
+
+/**
+ * A visibility run whose job failed for good is over: it must not stay open (and
+ * so keep drawing the run counts and the dashboard's "in progress") for ever.
+ */
+async function failRunsOf(
+  db: Db,
+  jobs: ReadonlyArray<{ readonly kind: string; readonly refId: string | null }>,
+  now: Date,
+): Promise<void> {
+  const runIds = jobs.flatMap((job) =>
+    job.kind === 'visibility-run' && job.refId !== null ? [job.refId] : [],
+  );
+  if (runIds.length === 0) return;
+  await db.visibilityRun.updateMany({
+    where: { id: { in: runIds }, status: { in: [...OPEN_RUN_STATUSES] } },
+    data: { status: 'failed', statusReason: 'job-failed', finishedAt: now },
+  });
+}
+
 export interface NewMonitoringJob {
   readonly kind: MonitoringJobKind;
   /** Unique: the same period and subject can only ever be queued once. */
@@ -146,22 +168,30 @@ export interface LeaseRecovery {
  */
 export async function recoverExpiredJobs(prisma: PrismaClient, now: Date): Promise<LeaseRecovery> {
   const expired = { status: 'claimed', leaseUntil: { lte: now } } as const;
-  const failed = await prisma.monitoringJob.updateMany({
-    where: { ...expired, attempts: { gte: MONITORING_JOB_MAX_ATTEMPTS } },
-    data: {
-      status: 'failed',
-      statusReason: 'lease-expired',
-      lastError: 'the worker stopped before finishing and no attempts are left',
-      finishedAt: now,
-      claimedAt: null,
-      leaseUntil: null,
-    },
+  return prisma.$transaction(async (tx) => {
+    const exhausted = { ...expired, attempts: { gte: MONITORING_JOB_MAX_ATTEMPTS } };
+    const doomed = await tx.monitoringJob.findMany({
+      where: exhausted,
+      select: { id: true, kind: true, refId: true },
+    });
+    const failed = await tx.monitoringJob.updateMany({
+      where: { ...exhausted, id: { in: doomed.map((job) => job.id) } },
+      data: {
+        status: 'failed',
+        statusReason: 'lease-expired',
+        lastError: 'the worker stopped before finishing and no attempts are left',
+        finishedAt: now,
+        claimedAt: null,
+        leaseUntil: null,
+      },
+    });
+    await failRunsOf(tx, doomed, now);
+    const requeued = await tx.monitoringJob.updateMany({
+      where: expired,
+      data: { status: 'pending', claimedAt: null, leaseUntil: null },
+    });
+    return { requeued: requeued.count, failed: failed.count };
   });
-  const requeued = await prisma.monitoringJob.updateMany({
-    where: expired,
-    data: { status: 'pending', claimedAt: null, leaseUntil: null },
-  });
-  return { requeued: requeued.count, failed: failed.count };
 }
 
 function finishData(now: Date, status: 'done' | 'skipped', reason?: string) {
@@ -205,16 +235,19 @@ export async function failJob(
     .replace(/\s+/g, ' ')
     .slice(0, LAST_ERROR_MAX_LENGTH);
   if (job.attempts >= MONITORING_JOB_MAX_ATTEMPTS) {
-    await prisma.monitoringJob.updateMany({
-      where: { id: job.id, status: 'claimed', claimedAt: job.claimedAt },
-      data: {
-        status: 'failed',
-        statusReason: 'handler-error',
-        lastError,
-        finishedAt: now,
-        claimedAt: null,
-        leaseUntil: null,
-      },
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.monitoringJob.updateMany({
+        where: { id: job.id, status: 'claimed', claimedAt: job.claimedAt },
+        data: {
+          status: 'failed',
+          statusReason: 'handler-error',
+          lastError,
+          finishedAt: now,
+          claimedAt: null,
+          leaseUntil: null,
+        },
+      });
+      if (count === 1) await failRunsOf(tx, [job], now);
     });
     return 'failed';
   }

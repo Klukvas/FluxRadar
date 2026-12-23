@@ -49,6 +49,22 @@ const PERIOD_START = new Date('2027-01-10T12:00:00Z');
 const NOW = '2027-01-12T10:00:00Z';
 const DAILY_CAP = 50_000_000;
 const SNAPSHOT_CAP = 5_000_000;
+const GRACE_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Subscription states in which monitoring access is over at NOW. */
+const ENDED_ACCESS: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  ['refunded', { status: 'canceled' }],
+  [
+    'unpaid after the grace',
+    { status: 'past_due', pastDueSince: new Date(Date.parse(NOW) - 8 * DAY_MS) },
+  ],
+  [
+    'cancelled and ended',
+    { status: 'scheduled_cancel', currentPeriodEnd: new Date(Date.parse(NOW) - 3_600_000) },
+  ],
+  ['paused', { status: 'paused' }],
+];
 
 let db: TestDb;
 const clock = fixedClock(NOW);
@@ -61,6 +77,7 @@ function ledgerOf(overrides: { daily?: number; snapshot?: number } = {}): DbSpen
     dailyCapMicroUsd: overrides.daily ?? DAILY_CAP,
     snapshotDailyCapMicroUsd: overrides.snapshot ?? SNAPSHOT_CAP,
     alerter,
+    graceDays: GRACE_DAYS,
     tiers: monitoringTiers(),
   });
 }
@@ -296,6 +313,27 @@ describe('DbSpendLedger', () => {
       ).rejects.toBeInstanceOf(SpendLimitReachedError);
       expect(alerter.alerts.map((alert) => alert.key)).toEqual(['bound-violation']);
     });
+
+    it('keeps the day closed when a later release frees the room again', async () => {
+      const ledger = ledgerOf({ daily: 100_000, snapshot: 50_000 });
+      const violator = await ledger.reserve({
+        amountMicroUsd: 1_000,
+        scope: snapshotScope,
+        label: 'snapshot',
+      });
+      const other = await ledger.reserve({
+        amountMicroUsd: 2_000,
+        scope: snapshotScope,
+        label: 'snapshot',
+      });
+      await ledger.settle(violator, 1_500);
+      await ledger.release(other);
+      await expect(
+        ledger.reserve({ amountMicroUsd: 1, scope: snapshotScope, label: 'snapshot' }),
+      ).rejects.toBeInstanceOf(SpendLimitReachedError);
+      // A second violation on the same day does not alert the owner again.
+      expect(alerter.alerts.map((alert) => alert.key)).toEqual(['bound-violation']);
+    });
   });
 
   describe('a bound violation', () => {
@@ -422,6 +460,30 @@ describe('DbSpendLedger', () => {
         }),
       ).rejects.toMatchObject({ limit: 'blocked' });
     });
+
+    it.each(ENDED_ACCESS)('refuses a grant of a subscription that is %s', async (_name, change) => {
+      const { f, grant } = await grantFixture(5_000n);
+      await db.prisma.subscription.update({ where: { id: f.subscriptionId }, data: change });
+      await expect(
+        ledgerOf().reserve({
+          amountMicroUsd: 1_000,
+          scope: { kind: 'grant-scans', grantId: grant.id },
+          label: 'scan',
+        }),
+      ).rejects.toMatchObject({ limit: 'blocked' });
+      expect(await committed(f, 'grant-scans')).toBe(0);
+    });
+
+    it('draws the grant from the grant-scan pool whatever kind the caller names', async () => {
+      const { f, grant } = await grantFixture(5_000n);
+      const reservation = await ledgerOf().reserve({
+        amountMicroUsd: 1_000,
+        scope: { kind: 'weekly-runs', grantId: grant.id },
+        label: 'scan',
+      });
+      expect(reservation.scope.kind).toBe('grant-scans');
+      expect(await committed(f, 'grant-scans')).toBe(1_000);
+    });
   });
 
   describe('a visibility run', () => {
@@ -474,6 +536,71 @@ describe('DbSpendLedger', () => {
       const bound = monitoringTiers().tiers.Pro.weeklyRunBoundMicroUsd;
       await ledgerOf().reserve({
         amountMicroUsd: bound,
+        scope: { kind: 'weekly-runs', runId: run.id },
+        label: 'answers',
+      });
+    });
+
+    it.each(ENDED_ACCESS)('refuses a run of a subscription that is %s', async (_name, change) => {
+      const { f, run } = await runFixture('Pro', 'weekly');
+      await db.prisma.subscription.update({ where: { id: f.subscriptionId }, data: change });
+      await expect(
+        ledgerOf().reserve({
+          amountMicroUsd: 1_000,
+          scope: { kind: 'weekly-runs', runId: run.id },
+          label: 'answers',
+        }),
+      ).rejects.toMatchObject({ limit: 'blocked' });
+      expect(await committed(f)).toBe(0);
+    });
+
+    it('still lets a weekly run draw during the grace', async () => {
+      const { f, run } = await runFixture('Pro', 'weekly');
+      await db.prisma.subscription.update({
+        where: { id: f.subscriptionId },
+        data: { status: 'past_due', pastDueSince: new Date(Date.parse(NOW) - 2 * DAY_MS) },
+      });
+      await ledgerOf().reserve({
+        amountMicroUsd: 1_000,
+        scope: { kind: 'weekly-runs', runId: run.id },
+        label: 'answers',
+      });
+      expect(await committed(f)).toBe(1_000);
+    });
+
+    it("draws on the pool of the run's own cadence, not the one the caller names", async () => {
+      const { f, run } = await runFixture('Pro', 'monthly');
+      const reservation = await ledgerOf().reserve({
+        amountMicroUsd: 1_000,
+        scope: { kind: 'weekly-runs', runId: run.id },
+        label: 'answers',
+      });
+      expect(reservation.scope.kind).toBe('monthly-runs');
+      expect(await committed(f, 'monthly-runs')).toBe(1_000);
+      expect(await committed(f, 'weekly-runs')).toBe(0);
+    });
+
+    it.each(['completed', 'partial', 'budget-stopped', 'failed', 'skipped'])(
+      'refuses a run that is already %s',
+      async (status) => {
+        const { f, run } = await runFixture('Pro', 'weekly');
+        await db.prisma.visibilityRun.update({ where: { id: run.id }, data: { status } });
+        await expect(
+          ledgerOf().reserve({
+            amountMicroUsd: 1_000,
+            scope: { kind: 'weekly-runs', runId: run.id },
+            label: 'answers',
+          }),
+        ).rejects.toMatchObject({ limit: 'blocked' });
+        expect(await committed(f)).toBe(0);
+      },
+    );
+
+    it('still draws for a deferred run, which is waiting for its money', async () => {
+      const { run } = await runFixture('Pro', 'weekly');
+      await db.prisma.visibilityRun.update({ where: { id: run.id }, data: { status: 'deferred' } });
+      await ledgerOf().reserve({
+        amountMicroUsd: 1_000,
         scope: { kind: 'weekly-runs', runId: run.id },
         label: 'answers',
       });

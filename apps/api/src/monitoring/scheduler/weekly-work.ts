@@ -152,7 +152,10 @@ export async function scheduleWeeklyWork(
   for (const site of sites) {
     const target = weeklyTarget(site, deps.now, history.newestPeriodKey.get(site.id));
     if (target === null) continue;
-    if (deps.kinds.has('visibility-run') && (history.inPeriod.get(site.id) ?? 0) < perPeriodLimit) {
+    // In grace the last paid budget's remaining money is the bound (D-C20): the
+    // paid period's run count is already spent by the time its grace begins.
+    const withinRunCount = inGrace || (history.inPeriod.get(site.id) ?? 0) < perPeriodLimit;
+    if (deps.kinds.has('visibility-run') && withinRunCount) {
       const outcome = await createWeeklyRun(deps, subscription, site, target, inGrace);
       if (outcome === 'created') runsCreated += 1;
       if (outcome === 'budget-stopped') runsBudgetStopped += 1;
