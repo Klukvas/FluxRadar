@@ -1,4 +1,4 @@
-// Cancel and resume, from the customer's side.
+// Cancel and resume, from the customer's side. Resume also takes a paused subscription.
 //
 // Cancelling always asks Creem for `mode: scheduled` explicitly (its default is a
 // store setting): access stays until the end of the paid period and the customer
@@ -51,19 +51,34 @@ export async function scheduleCancellation(
   }
 }
 
+/**
+ * A scheduled cancellation can be taken back until the paid period ends. A paused
+ * subscription holds the account's one live slot, so it can always be resumed: there is
+ * no other way out of it (a new checkout is refused while the slot is taken).
+ */
+export function isResumable(
+  row: Pick<Subscription, 'status' | 'currentPeriodEnd'>,
+  now: Date,
+): boolean {
+  if (row.status === 'paused') return true;
+  return row.status === 'scheduled_cancel' && now.getTime() < row.currentPeriodEnd.getTime();
+}
+
 export async function resumeSubscription(
   runtime: SubscriptionRuntime,
   accountId: string,
 ): Promise<void> {
   const row = await liveSubscriptionOf(runtime, accountId);
-  if (
-    row.status !== 'scheduled_cancel' ||
-    runtime.now().getTime() >= row.currentPeriodEnd.getTime()
-  ) {
+  if (!isResumable(row, runtime.now())) {
     throw conflict('SUBSCRIPTION_NOT_RESUMABLE', 'this subscription cannot be resumed');
   }
   await runtime.client.resume(row.providerSubscriptionId);
-  if (row.addonProviderSubscriptionId !== null && row.addonStatus === 'scheduled_cancel') {
+  // Access comes back only through the snapshot below: it is applied when Creem reports the
+  // subscription active with a payment on record, not because the call returned.
+  if (
+    row.addonProviderSubscriptionId !== null &&
+    (row.addonStatus === 'scheduled_cancel' || row.addonStatus === 'paused')
+  ) {
     await runtime.client.resume(row.addonProviderSubscriptionId);
   }
   await applyAndRun(runtime, row.providerSubscriptionId, 'api-resume');

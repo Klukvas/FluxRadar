@@ -49,6 +49,9 @@ async function runEffect(runtime: SubscriptionRuntime, effect: SubscriptionEffec
         graceDays: runtime.config.graceDays,
         keep: effect.keep,
         ...(effect.endedReason === undefined ? {} : { endedReason: effect.endedReason }),
+        ...(effect.surplusPauseReason === undefined
+          ? {}
+          : { surplusPauseReason: effect.surplusPauseReason }),
       });
       return;
     case 'refresh-addon': {

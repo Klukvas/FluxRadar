@@ -1,6 +1,8 @@
 // Work a state change leaves for after its database transaction commits: calls to
-// Creem, the owner's inbox, and the pause of sites. The transaction decides and
-// records; these are only ever run afterwards, and each is safe to run twice.
+// Creem and the owner's inbox. The transaction decides and records, and itself pauses
+// what a smaller limit no longer pays for (enforce-limits.ts); these are only ever
+// run afterwards, and each is safe to run twice. `enforce` stays for the repair
+// passes that run it on their own.
 
 import type { SubscriptionKeepChoice } from '@fluxradar/contracts';
 
@@ -19,6 +21,7 @@ export type SubscriptionEffect =
       readonly subscriptionId: string;
       readonly keep: SubscriptionKeepChoice | null;
       readonly endedReason?: PauseReason;
+      readonly surplusPauseReason?: PauseReason;
     }
   | { readonly kind: 'refresh-addon'; readonly subscriptionId: string }
   | { readonly kind: 'owner-alert'; readonly subject: string; readonly detail: string };

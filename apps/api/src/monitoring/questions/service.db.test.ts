@@ -606,6 +606,29 @@ describe('question set service', () => {
       expect(await db.prisma.monitoringJob.count({ where: { monitoredSiteId: site.id } })).toBe(1);
     });
 
+    it('answers site-changed, not 404, when the site is removed during the call, and keeps the paid slot', async () => {
+      let siteId = '';
+      const model = modelStub(() => uniqueQuestions(4), {
+        whileCalling: async () => {
+          await db.prisma.monitoredSite.update({
+            where: { id: siteId },
+            data: { status: 'removed', removedAt: new Date('2027-01-20T10:00:00Z') },
+          });
+        },
+      });
+      const { account, site, service } = await setup({ generation: model.deps });
+      siteId = site.id;
+      const response = await service.generate(account.accountId, site.id);
+      expect(response.generation).toEqual({ source: 'ai', added: 0, notice: 'site-changed' });
+      expect(response.site).toMatchObject({ id: site.id, status: 'removed' });
+      expect(response.questions).toHaveLength(0);
+      // The call was billed: the generation stays used and the reservation stays settled.
+      expect(await db.prisma.monitoringJob.count({ where: { monitoredSiteId: site.id } })).toBe(1);
+      expect(model.state.released).toBe(0);
+      // A removed site is still not reachable by any other call.
+      await expect(service.list(account.accountId, site.id)).rejects.toMatchObject({ status: 404 });
+    });
+
     it('does not turn a paid answer into an error when the limit fills during the call', async () => {
       let accountId = '';
       let siteId = '';

@@ -5,7 +5,6 @@ import type { PrismaClient } from '@prisma/client';
 
 import type { Mailer } from '../email/mailer.ts';
 import type { ApiLogger } from '../http/logger.ts';
-import { startSubscriptionSweeps } from '../subscriptions/sweeps.ts';
 import { startMonitoringTimers } from './scheduler/timers.ts';
 import type { MonitoringRuntimePlan } from './runtime-plan.ts';
 
@@ -24,12 +23,10 @@ export function startMonitoring(
   plan: MonitoringRuntimePlan,
   deps: StartMonitoringDeps,
 ): StartedMonitoring {
-  const stoppers: Array<() => void> = [];
-  if (plan.enabled) {
-    stoppers.push(startSubscriptionSweeps(deps).stop);
-  }
+  // The subscription sweeps are not started here: index.ts starts them whether or not
+  // monitoring is on, and a second set of timers would only repeat their work.
   if (plan.scheduler && plan.env !== null) {
-    stoppers.push(startMonitoringTimers({ ...deps, env: plan.env }).stop);
+    return startMonitoringTimers({ ...deps, env: plan.env });
   }
-  return { stop: () => stoppers.forEach((stop) => stop()) };
+  return { stop: () => undefined };
 }

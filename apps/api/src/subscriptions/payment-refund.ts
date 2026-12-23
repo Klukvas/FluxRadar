@@ -11,6 +11,8 @@ import type { SubscriptionTier } from '@fluxradar/contracts';
 
 import { queueImmediateCancel } from './cancel-queue.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
+import { enforceInTransaction } from './enforce-limits.ts';
+import { lockAccountRow } from './sync-types.ts';
 import { limitsFor } from './subscription-state.ts';
 
 const OPEN_REQUEST_STATUSES = ['requested', 'sent', 'owner-action'];
@@ -130,6 +132,8 @@ async function settleRequests(
  * Records that a payment has been refunded up to `refundedCents` and does what that
  * means for the subscription: its grants are voided on a full refund, access ends now,
  * the cancellation at Creem is queued, and the owner hears of a refund nobody asked for here.
+ * The sites and questions that access no longer covers are paused in the same transaction,
+ * under the account lock, so there is no commit where a refunded plan still runs.
  */
 export async function applyPaymentRefund(
   tx: Prisma.TransactionClient,
@@ -137,8 +141,10 @@ export async function applyPaymentRefund(
   refundedCents: number,
   refundId: string | null,
   now: Date,
+  graceDays: number,
 ): Promise<{ effects: SubscriptionEffect[]; reason: string }> {
   const subscription = payment.subscription;
+  await lockAccountRow(tx, subscription.accountId);
   const refunded = Math.min(payment.amountCents, Math.max(payment.refundedCents, refundedCents));
   await tx.subscriptionPayment.update({
     where: { id: payment.id },
@@ -154,7 +160,7 @@ export async function applyPaymentRefund(
   if (payment.kind === 'addon') {
     const effects = full ? await endAddonLocally(tx, subscription, 'addon-refunded') : [];
     if (effects.length > 0) {
-      effects.push({ kind: 'enforce', subscriptionId: subscription.id, keep: null });
+      await enforceInTransaction(tx, { subscriptionId: subscription.id, now, graceDays });
     }
     return { effects, reason: 'add-on payment refunded' };
   }
@@ -164,10 +170,10 @@ export async function applyPaymentRefund(
     subscription.status === 'canceled'
       ? []
       : await endAccessLocally(tx, subscription, now, 'refunded');
-  effects.push({
-    kind: 'enforce',
+  await enforceInTransaction(tx, {
     subscriptionId: subscription.id,
-    keep: null,
+    now,
+    graceDays,
     endedReason: 'refunded',
   });
   if (!matched) {

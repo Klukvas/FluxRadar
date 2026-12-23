@@ -72,17 +72,24 @@ export async function loadPlan(
   return { subscription, access: monitoringAccess(subscription, now, { graceDays }) };
 }
 
-/** A site of this account that is not removed; anything else is "not found". */
+/**
+ * A site of this account that is not removed; anything else is "not found". A caller
+ * that already holds something paid for on the site's behalf (a generated answer) may
+ * ask to see the site even after it was removed, to say so instead of answering 404.
+ */
 export async function findOwnSite(
   db: Db,
   accountId: string,
   siteId: string,
+  options: { readonly includeRemoved?: boolean } = {},
 ): Promise<SiteWithProfile> {
   const site = await db.monitoredSite.findFirst({
     where: { id: siteId, accountId },
     include: { siteProfile: true },
   });
-  if (site === null || site.status === 'removed') throw notFound('monitored site not found');
+  if (site === null || (site.status === 'removed' && options.includeRemoved !== true)) {
+    throw notFound('monitored site not found');
+  }
   return site;
 }
 

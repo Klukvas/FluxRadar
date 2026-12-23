@@ -284,6 +284,49 @@ describe('subscription fix round 2: access and bookkeeping', () => {
       expect(afterGrace.siteLimit).toBe(withUnits.siteLimit - 3);
     });
 
+    it('clears a waiting decrease and pauses the extra sites as unpaid, not as a downgrade, and resumes them on payment', async () => {
+      await startAgencyWithAddon(3);
+      const row = await readRow();
+      // Agency allows 10 sites; the add-on lifts the limit to 13. All 13 are running.
+      for (let index = 0; index < row.siteLimit; index += 1) {
+        const profile = await db.prisma.siteProfile.create({
+          data: { accountId, name: `Site ${index}`, domain: `https://s${index}.example.com` },
+        });
+        await seedMonitoredSite(db.prisma, {
+          accountId,
+          siteProfileId: profile.id,
+          subscriptionId: row.id,
+          domain: `https://s${index}.example.com`,
+          activatedAt: new Date(kit.clock.now().getTime() + index * 1000),
+        });
+      }
+      // The customer had also asked for one unit fewer at the period end.
+      await db.prisma.subscription.update({
+        where: { id: row.id },
+        data: { pendingExtraSiteUnits: 2 },
+      });
+
+      kit.clock.advanceDays(10);
+      kit.api.setStatus('sub_addon', 'past_due');
+      await refreshSubscriptionNow(kit.runtime, 'sub_addon', 'test');
+      kit.clock.advanceDays(8);
+      await refreshSubscriptionNow(kit.runtime, 'sub_addon', 'test');
+
+      const dropped = await readRow();
+      expect(dropped).toMatchObject({ extraSiteUnits: 0, pendingExtraSiteUnits: null });
+      const paused = await db.prisma.monitoredSite.findMany({
+        where: { accountId, status: 'paused' },
+      });
+      expect(paused).toHaveLength(3);
+      expect(paused.every((site) => site.pausedReason === 'unpaid')).toBe(true);
+
+      kit.api.setStatus('sub_addon', 'active');
+      await refreshSubscriptionNow(kit.runtime, 'sub_addon', 'test');
+      expect(await db.prisma.monitoredSite.count({ where: { accountId, status: 'active' } })).toBe(
+        13,
+      );
+    });
+
     it('brings the units back when the add-on is paid again', async () => {
       await startAgencyWithAddon(2);
       kit.clock.advanceDays(10);

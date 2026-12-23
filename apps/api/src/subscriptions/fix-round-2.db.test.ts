@@ -9,7 +9,6 @@ import { deleteAccountData } from '../data-retention.ts';
 import { createTestDb, type TestDb } from '../test-utils/test-db.ts';
 import { cancelSubscriptionsBeforeDeletion } from './account-deletion-guard.ts';
 import { runCancelRequests } from './cancel-requests.ts';
-import { hashCheckoutReference } from './deletion-tombstones.ts';
 import { requestRefund } from './refunds.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
 import {
@@ -81,7 +80,7 @@ describe('subscription fix round 2: deletion and orphans', () => {
       ]);
     });
 
-    it('writes one cancel tombstone per subscription and add-on id, and a hash per checkout reference', async () => {
+    it('writes one cancel tombstone per subscription and add-on id, and a hash only for a checkout that never finished', async () => {
       const checkout = await startPro();
       await db.prisma.subscription.update({
         where: { providerSubscriptionId: SUB },
@@ -99,11 +98,10 @@ describe('subscription fix round 2: deletion and orphans', () => {
         ['sub_addon', 'account-deleted', 'done'],
         [SUB, 'account-deleted', 'done'],
       ]);
-      const hashes = await db.prisma.deletedCheckoutReference.findMany();
-      expect(hashes.map((row) => row.referenceHash)).toEqual([
-        hashCheckoutReference(checkout.reference),
-      ]);
-      expect(hashes[0]?.referenceHash).not.toContain(checkout.reference);
+      // The checkout finished: its subscription's own cancel tombstone covers it, and a
+      // reference tombstone would make a late event about an earlier add-on look unpaid.
+      expect(await db.prisma.deletedCheckoutReference.findMany()).toEqual([]);
+      expect(checkout.reference).toBeTruthy();
     });
 
     it('a late event of an old subscription of the deleted account is not a payment to refund', async () => {

@@ -245,12 +245,37 @@ export class DbSpendLedger implements SpendLedger {
             });
       runCapMicroUsd = this.runBound(subscription?.tier ?? null, run.cadence);
     }
+    const rowless = scope.grantId === undefined && scope.runId === undefined;
+    if (rowless) {
+      // A generation names no row of its own, so what it draws on comes from the
+      // subscription row, never from the caller's word (D-C28: the row's period is
+      // the last paid one). What the caller did say has to agree with it.
+      if (subscriptionId === undefined) {
+        refuse('budget', 'the scope names no subscription period to draw on');
+      }
+      const owner = await this.requireAccess(subscriptionId);
+      if (accountId !== undefined && accountId !== owner.subscription.accountId) {
+        refuse('blocked', 'the scope names an account that does not own the subscription');
+      }
+      if (
+        billingPeriodStart !== undefined &&
+        new Date(billingPeriodStart).getTime() !== owner.subscription.currentPeriodStart.getTime()
+      ) {
+        refuse('blocked', "the scope names a period other than the subscription's current one");
+      }
+      accountId = owner.subscription.accountId;
+      billingPeriodStart = owner.subscription.currentPeriodStart.toISOString();
+      if (kind === 'generation') {
+        await this.openGenerationMoney(owner.subscription, owner.access, scope);
+      }
+    } else {
+      if (subscriptionId === undefined || billingPeriodStart === undefined) {
+        refuse('budget', 'the scope names no subscription period to draw on');
+      }
+      await this.requireAccess(subscriptionId);
+    }
     if (subscriptionId === undefined || billingPeriodStart === undefined) {
       refuse('budget', 'the scope names no subscription period to draw on');
-    }
-    const { subscription, access } = await this.requireAccess(subscriptionId);
-    if (kind === 'generation' && scope.grantId === undefined && scope.runId === undefined) {
-      await this.openGenerationMoney(subscription, access, billingPeriodStart, scope);
     }
     return {
       scope: {
@@ -288,17 +313,14 @@ export class DbSpendLedger implements SpendLedger {
   /**
    * A generation may be asked for before the scheduler's first tick has opened the
    * period's budgets (a subscription activated a moment ago). Only an active
-   * subscription, and only the period the scope names: grace never opens money.
+   * subscription, and only its current period: grace never opens money.
    */
   private async openGenerationMoney(
     subscription: Subscription,
     access: MonitoringAccess,
-    billingPeriodStart: string,
     scope: MonitoringSpendScope,
   ): Promise<void> {
     if (access.state !== 'active') return;
-    if (subscription.currentPeriodStart.getTime() !== new Date(billingPeriodStart).getTime())
-      return;
     await openGenerationMoney(
       this.options.prisma,
       subscription,

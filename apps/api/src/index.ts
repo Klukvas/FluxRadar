@@ -75,6 +75,7 @@ import { createDefaultPerformanceRunner } from './integrations/performance/index
 import { createDefaultAiProvider } from './orchestrator/geo.ts';
 import { createRenderRuntime } from './orchestrator/render-config.ts';
 import { sweepRetention } from './data-retention.ts';
+import type { QuestionGenerationDeps } from './monitoring/questions/generate.ts';
 import { monitoringRouter } from './monitoring/router.ts';
 import { monitoringRuntimePlan, type MonitoringRuntimePlan } from './monitoring/runtime-plan.ts';
 import { startMonitoring } from './monitoring/timers.ts';
@@ -190,6 +191,8 @@ export interface CreateAppOptions {
    * every part of the feature is off.
    */
   readonly monitoring?: MonitoringRuntimePlan;
+  /** Test seam: what question generation spends with, instead of the configured provider and ledger. */
+  readonly monitoringGeneration?: QuestionGenerationDeps;
 }
 
 /** The monitor of every egress location this environment configures. */
@@ -432,7 +435,17 @@ export function createApp(options: CreateAppOptions): Express {
   // path that does not exist, which is what makes the flag a real off switch.
   if (monitoring.enabled) {
     app.use(
-      monitoringRouter({ prisma: options.prisma, now, plan: monitoring, requestRateLimiter }),
+      monitoringRouter({
+        prisma: options.prisma,
+        now,
+        plan: monitoring,
+        requestRateLimiter,
+        logger,
+        mailer,
+        ...(options.monitoringGeneration === undefined
+          ? {}
+          : { generation: options.monitoringGeneration }),
+      }),
     );
   }
   app.use(

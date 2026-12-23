@@ -8,6 +8,8 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { SubscriptionKeepChoice } from '@fluxradar/contracts';
 
+import { monitoringTiers } from '../monitoring/config.ts';
+import { fitAccountQuestionsToLimits } from '../monitoring/questions/resume.ts';
 import { selectSitesToPause } from '../monitoring/sites/limits.ts';
 import { monitoringAccess } from './access.ts';
 import { HOUR_MS, LATE_RENEWAL_SITE_PAUSE_DELAY_HOURS } from './subscription-state.ts';
@@ -45,6 +47,12 @@ export interface EnforceParams {
   readonly keep?: SubscriptionKeepChoice | null;
   /** Overrides the reason sites are paused with when access has ended (a refund or dispute). */
   readonly endedReason?: PauseReason;
+  /**
+   * Why sites above the new limit are paused while access goes on. A smaller plan is a
+   * `downgrade` (the default); add-on units dropped for want of payment are `unpaid`, so
+   * the sites come back with the payment instead of waiting for the customer to switch them on.
+   */
+  readonly surplusPauseReason?: PauseReason;
 }
 
 export interface EnforceResult {
@@ -65,7 +73,13 @@ export async function enforceSubscriptionState(
   });
 }
 
-async function enforceInTransaction(
+/**
+ * The same as {@link enforceSubscriptionState}, on the caller's transaction. A state
+ * change that shrinks the limits calls it in the very transaction that wrote them:
+ * the account lock is taken, surplus sites are paused, then the questions are fitted
+ * to the new limits, so no commit shows new limits with the old sites still running.
+ */
+export async function enforceInTransaction(
   tx: Prisma.TransactionClient,
   params: EnforceParams,
 ): Promise<EnforceResult> {
@@ -109,16 +123,27 @@ async function enforceInTransaction(
   if (sitesToPause.length > 0) {
     await tx.monitoredSite.updateMany({
       where: { accountId, id: { in: [...sitesToPause] } },
-      data: { status: 'paused', pausedReason: 'downgrade', pausedAt: params.now },
+      data: {
+        status: 'paused',
+        pausedReason: params.surplusPauseReason ?? 'downgrade',
+        pausedAt: params.now,
+      },
     });
   }
 
-  const pausedQuestions = await pauseSurplusQuestions(
+  const pausedByChoice = await pauseSurplusQuestions(
     tx,
     accountId,
     access.questionLimit,
     params.keep,
   );
+  // What the customer's choice did not settle: any question still over the limit, and the
+  // priority marks the new plan asks about weekly no longer has room for.
+  const fitted = await fitAccountQuestionsToLimits(tx, accountId, {
+    questionLimit: access.questionLimit,
+    priorityLimit: monitoringTiers().tiers[access.tier].weeklyQuestions,
+  });
+  const pausedQuestions = pausedByChoice + fitted.paused;
   const resumedSites =
     access.state === 'active'
       ? await resumePausedSites(

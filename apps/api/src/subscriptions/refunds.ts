@@ -22,7 +22,7 @@ import { NOTHING, WEBHOOK_OUTCOMES, type DispatchResult } from '../billing/webho
 import { conflict, notFound } from '../http/errors.ts';
 import { describeError } from '../http/logger.ts';
 import { fetchAndApply } from './apply-snapshot.ts';
-import { enforceSubscriptionState } from './enforce-limits.ts';
+import { enforceInTransaction, enforceSubscriptionState } from './enforce-limits.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
 import {
   applyPaymentRefund,
@@ -31,6 +31,7 @@ import {
   type PaymentWithSubscription,
 } from './payment-refund.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
+import { lockAccountRow } from './sync-types.ts';
 import { DAY_MS, REFUND_WINDOW_DAYS } from './subscription-state.ts';
 
 export type RefundRequestOutcome = 'refund-requested' | 'owner-notified';
@@ -149,6 +150,12 @@ export async function requestRefund(
       });
       // Access ends now, in this commit; the cancellation and the refund follow and are retried.
       await endAccessLocally(tx, row, now, 'refunded');
+      await enforceInTransaction(tx, {
+        subscriptionId: row.id,
+        now,
+        graceDays: runtime.config.graceDays,
+        endedReason: 'refunded',
+      });
       return { row, automatic: true, amountCents: 0 };
     }
     const amountCents = proRataAmount(row, owed, now);
@@ -282,6 +289,8 @@ export async function ensureCancelled(
 
 export interface RefundHandlerContext {
   readonly now: Date;
+  /** How long a past-due subscription keeps its access; the access it ends is judged by it. */
+  readonly graceDays: number;
   /** `object.transaction.refunded_amount`, when the event carries it. */
   readonly transactionRefundedCents: number | null;
 }
@@ -342,7 +351,14 @@ export async function handleSubscriptionRefund(
   // which may not be USD. Without it a refund still happened, so at least one cent is
   // recorded and the daily reconciliation corrects the figure from the transaction.
   const refundedCents = Math.max(payment.refundedCents, context.transactionRefundedCents ?? 1);
-  const applied = await applyPaymentRefund(tx, payment, refundedCents, event.refundId, context.now);
+  const applied = await applyPaymentRefund(
+    tx,
+    payment,
+    refundedCents,
+    event.refundId,
+    context.now,
+    context.graceDays,
+  );
   return {
     result: handled(payment.subscription, event.orderId, applied.reason),
     effects: applied.effects,
@@ -353,22 +369,27 @@ export async function handleSubscriptionDispute(
   tx: Prisma.TransactionClient,
   event: CreemDisputeCreatedEvent,
   now: Date,
+  graceDays: number,
 ): Promise<SubscriptionRefundResult | null> {
   const payment: PaymentWithSubscription | null = await findPayment(tx, null, event.orderId);
   if (payment === null) return null;
   const subscription = payment.subscription;
+  await lockAccountRow(tx, subscription.accountId);
   await voidPeriodGrants(tx, subscription.id, payment.periodStart, 'dispute', now);
   const effects: SubscriptionEffect[] =
     subscription.status === 'canceled'
       ? []
       : await endAccessLocally(tx, subscription, now, 'disputed');
-  effects.push(
-    { kind: 'enforce', subscriptionId: subscription.id, keep: null, endedReason: 'refunded' },
-    {
-      kind: 'owner-alert',
-      subject: 'Dispute on a subscription payment',
-      detail: `Subscription ${subscription.providerSubscriptionId} (account ${subscription.accountId}) has a dispute; access has ended and the cancellation at Creem has been requested.`,
-    },
-  );
+  await enforceInTransaction(tx, {
+    subscriptionId: subscription.id,
+    now,
+    graceDays,
+    endedReason: 'refunded',
+  });
+  effects.push({
+    kind: 'owner-alert',
+    subject: 'Dispute on a subscription payment',
+    detail: `Subscription ${subscription.providerSubscriptionId} (account ${subscription.accountId}) has a dispute; access has ended and the cancellation at Creem has been requested.`,
+  });
   return { result: handled(subscription, event.orderId, 'payment disputed'), effects };
 }

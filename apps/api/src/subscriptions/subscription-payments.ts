@@ -159,6 +159,7 @@ export async function applyRecordedRefund(
   recorded: RecordedPayment,
   subscription: Subscription,
   now: Date,
+  graceDays: number,
 ): Promise<SubscriptionEffect[]> {
   if (!recorded.isNew || recorded.providerRefundedCents <= 0) return [];
   const applied = await applyPaymentRefund(
@@ -167,6 +168,7 @@ export async function applyRecordedRefund(
     recorded.providerRefundedCents,
     null,
     now,
+    graceDays,
   );
   return applied.effects;
 }

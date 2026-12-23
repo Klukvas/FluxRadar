@@ -259,6 +259,61 @@ describe('DbSpendLedger', () => {
     ).rejects.toMatchObject({ limit: 'budget' });
   });
 
+  describe('a generation scope with no row of its own', () => {
+    it('takes the period and the account from the subscription row, not from the caller', async () => {
+      const f = await fixture({ generation: 1_000_000n });
+      const reservation = await ledgerOf().reserve({
+        amountMicroUsd: 1_000,
+        scope: { kind: 'generation', subscriptionId: f.subscriptionId, monitoredSiteId: f.siteId },
+        label: 'generation',
+      });
+      expect(reservation.scope).toMatchObject({
+        accountId: f.accountId,
+        subscriptionId: f.subscriptionId,
+        billingPeriodStart: PERIOD_START.toISOString(),
+      });
+      expect(await committed(f)).toBe(1_000);
+    });
+
+    it('refuses an account that does not own the subscription, and takes nothing', async () => {
+      const f = await fixture({ generation: 1_000_000n });
+      const other = await fixture({ generation: 1_000_000n });
+      await expect(
+        ledgerOf().reserve({
+          amountMicroUsd: 1_000,
+          scope: { ...f.scope(), accountId: other.accountId },
+          label: 'wrong account',
+        }),
+      ).rejects.toMatchObject({ limit: 'blocked' });
+      expect(await committed(f)).toBe(0);
+      expect(await committed(other)).toBe(0);
+      expect(await dayCommitted('2027-01-12')).toBe(0);
+    });
+
+    it('refuses a period that is not the subscription row’s current one', async () => {
+      const f = await fixture({ generation: 1_000_000n });
+      const earlier = new Date(PERIOD_START.getTime() - 30 * DAY_MS);
+      await ensureBudget(
+        db.prisma,
+        {
+          accountId: f.accountId,
+          subscriptionId: f.subscriptionId,
+          billingPeriodStart: earlier,
+        },
+        'generation',
+        1_000_000n,
+      );
+      await expect(
+        ledgerOf().reserve({
+          amountMicroUsd: 1_000,
+          scope: { ...f.scope(), billingPeriodStart: earlier.toISOString() },
+          label: 'stale period',
+        }),
+      ).rejects.toMatchObject({ limit: 'blocked' });
+      expect(await committed(f)).toBe(0);
+    });
+  });
+
   it.each(['weekly-runs', 'monthly-runs', 'grant-scans'] as const)(
     'refuses a %s scope that names no run and no grant, whatever the pool holds',
     async (kind) => {

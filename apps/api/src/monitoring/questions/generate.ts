@@ -28,6 +28,7 @@ import {
 } from '@fluxradar/contracts';
 import { z } from 'zod';
 
+import type { MonitoringSpendScope } from '../costs/budget.ts';
 import { matchesQuestionLanguage } from './language.ts';
 import { cleanQuestionText, questionHash } from './normalize.ts';
 
@@ -167,10 +168,15 @@ export interface QuestionGenerationDeps {
   readonly onEvent?: (event: SpendGuardEvent) => void;
 }
 
+/**
+ * Which budget a generation draws on. The period is deliberately absent: the ledger
+ * reads it from the subscription row, so a stale or forged one cannot be asked for.
+ */
 export interface GenerationBudgetScope {
   readonly accountId: string;
   readonly subscriptionId: string;
-  readonly billingPeriodStart: Date;
+  /** Lets a site above the month's frozen site limit draw its one-time allowance (D-C22). */
+  readonly monitoredSiteId: string;
 }
 
 export type GenerationOutcome =
@@ -206,16 +212,17 @@ export async function runQuestionGeneration(
   const billing = new BillingWatch();
   const consent =
     input.consent === null ? null : monitoringAiConsent(input.requestId, input.consent);
+  const scope: MonitoringSpendScope = {
+    kind: 'generation',
+    accountId: input.budget.accountId,
+    subscriptionId: input.budget.subscriptionId,
+    monitoredSiteId: input.budget.monitoredSiteId,
+  };
   const guarded = withSpendGuard({
     inner: deps.provider,
     ledger: deps.ledger,
     estimator: deps.estimator,
-    scope: {
-      kind: 'generation',
-      accountId: input.budget.accountId,
-      subscriptionId: input.budget.subscriptionId,
-      billingPeriodStart: input.budget.billingPeriodStart.toISOString(),
-    },
+    scope,
     onEvent: (event) => {
       billing.observe(event);
       deps.onEvent?.(event);

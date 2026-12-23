@@ -31,3 +31,15 @@ export async function lockSubscription(
   await tx.$queryRaw`SELECT id FROM "Subscription" WHERE id = ${id} FOR UPDATE`;
   return tx.subscription.findUniqueOrThrow({ where: { id } });
 }
+
+/**
+ * The account row lock every limit-changing write takes before it touches the
+ * subscription row: site activation and question writes lock the account first, so
+ * taking the two in the same order keeps them from waiting on each other.
+ */
+export async function lockAccountRow(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "Account" WHERE id = ${accountId} FOR UPDATE`;
+}

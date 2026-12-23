@@ -214,6 +214,7 @@ async function reconcileOne(
     Math.min(payment.amountCents, transaction.refundedCents),
     null,
     runtime.now(),
+    runtime.config.graceDays,
   );
   effects.push(...applied.effects);
   return { recorded: recorded?.isNew ?? false, refunded: true };

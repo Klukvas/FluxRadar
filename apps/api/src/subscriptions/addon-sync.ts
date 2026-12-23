@@ -8,6 +8,7 @@
 import type { Prisma, Subscription } from '@prisma/client';
 
 import { queueImmediateCancel } from './cancel-queue.ts';
+import { enforceInTransaction } from './enforce-limits.ts';
 import type { CreemSubscriptionSnapshot } from './creem-subscription-client.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
 import { requestRefundOfPayment } from './payment-refund.ts';
@@ -60,6 +61,7 @@ async function cancelAndRefund(
   base: Subscription | null,
   why: string,
   now: Date,
+  graceDays: number,
 ): Promise<SubscriptionEffect[]> {
   const paid = snapshot.lastTransaction;
   const hasPayment = paid !== null && isPaidLike(paid);
@@ -85,7 +87,7 @@ async function cancelAndRefund(
       kindOverride: 'addon-refused',
     });
     if (recorded !== null) {
-      effects.push(...(await applyRecordedRefund(tx, recorded, base, now)));
+      effects.push(...(await applyRecordedRefund(tx, recorded, base, now, graceDays)));
       if (await requestRefundOfPayment(tx, base.id, 'addon-refused', recorded.payment)) {
         effects.push({ kind: 'refund-requests', subscriptionId: base.id });
       }
@@ -114,7 +116,15 @@ export async function attachAddonFromCheckout(
       reason: why,
       accountId: checkout.accountId,
       subscriptionId: live?.id ?? null,
-      effects: await cancelAndRefund(tx, snapshot, checkout.accountId, base, why, context.now),
+      effects: await cancelAndRefund(
+        tx,
+        snapshot,
+        checkout.accountId,
+        base,
+        why,
+        context.now,
+        context.config.graceDays,
+      ),
     };
   };
   if (live === null) return refuse('no live base subscription', null);
@@ -153,7 +163,10 @@ export async function applyAddonSnapshot(
     periodEnd: snapshot.periodEnd,
     isAddon: true,
   });
-  const refundEffects = recorded === null ? [] : await applyRecordedRefund(tx, recorded, base, now);
+  const refundEffects =
+    recorded === null
+      ? []
+      : await applyRecordedRefund(tx, recorded, base, now, context.config.graceDays);
   if (refundEffects.length > 0) {
     return result('applied', base, 'add-on payment already refunded: add-on ended', refundEffects);
   }
@@ -203,7 +216,11 @@ export async function applyAddonSnapshot(
   const periodEnd = snapshot.periodEnd ?? base.addonCurrentPeriodEnd;
   const units = holdsDecrease(base, snapshot, target, now) ? base.extraSiteUnits : target;
   const pending = units === base.pendingExtraSiteUnits ? null : base.pendingExtraSiteUnits;
-  const clearedPending = addonStatus === 'canceled' || addonStatus === 'held' ? null : pending;
+  // Units dropped for want of payment end any decrease that was waiting for the period end:
+  // there is nothing left to decrease, and the add-on view must not offer to wait for it.
+  const droppedUnpaid = carries && baseCanCarry && graceRanOut && units < base.extraSiteUnits;
+  const clearedPending =
+    addonStatus === 'canceled' || addonStatus === 'held' || droppedUnpaid ? null : pending;
 
   const monthly = addonMonthlyItems(base, units, now);
   const limits = limitsFor(base.tier as 'Agency', units);
@@ -222,8 +239,15 @@ export async function applyAddonSnapshot(
       monthlyItemsFrom: monthly.from,
     },
   });
-  if (units < base.extraSiteUnits) {
-    effects.push({ kind: 'enforce', subscriptionId: base.id, keep: null });
+  // More units bring back the sites an unpaid add-on had paused; fewer pause the surplus.
+  if (units !== base.extraSiteUnits) {
+    await enforceInTransaction(tx, {
+      subscriptionId: base.id,
+      now,
+      graceDays: context.config.graceDays,
+      // Sites that lose their slot because the add-on was not paid come back with the payment.
+      ...(droppedUnpaid ? { surplusPauseReason: 'unpaid' as const } : {}),
+    });
   }
   return result('applied', base, null, effects);
 }

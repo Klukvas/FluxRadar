@@ -105,9 +105,13 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
   const { prisma } = deps;
   const logger = deps.logger ?? stdoutLogger;
 
-  async function respond(accountId: string, siteId: string): Promise<MonitoringQuestionsResponse> {
+  async function respond(
+    accountId: string,
+    siteId: string,
+    options: { readonly includeRemoved?: boolean } = {},
+  ): Promise<MonitoringQuestionsResponse> {
     const now = deps.now();
-    const site = await findOwnSite(prisma, accountId, siteId);
+    const site = await findOwnSite(prisma, accountId, siteId, options);
     const plan = await loadPlan(prisma, accountId, now, deps.graceDays);
     return buildResponse(prisma, accountId, site, plan, now);
   }
@@ -274,7 +278,9 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
     if (ai.kind === 'questions') {
       const saved = await saveGeneratedQuestions(accountId, siteId, ai.questions);
       return {
-        ...(await respond(accountId, siteId)),
+        // The call is paid for: a site removed meanwhile still gets its answer, which says why
+        // nothing was added, rather than a 404 that hides it.
+        ...(await respond(accountId, siteId, { includeRemoved: true })),
         generation: { source: 'ai', added: saved.added, notice: saved.notice },
       };
     }
@@ -335,7 +341,7 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
         budget: {
           accountId: site.accountId,
           subscriptionId: plan.subscription.id,
-          billingPeriodStart: plan.subscription.currentPeriodStart,
+          monitoredSiteId: site.id,
         },
       },
       deps.generation,
@@ -359,9 +365,10 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
   }
 
   /**
-   * Writes a model answer that was already paid for. The site or the plan may have
-   * changed during the call, so nothing here is an error: the customer is told
-   * why nothing was added instead of losing the answer to a 409.
+   * Writes a model answer that was already paid for. The site (even removed) or the plan
+   * may have changed during the call, so nothing here is an error: the customer is told
+   * why nothing was added instead of losing the answer to a 404 or a 409. The slot and the
+   * money stay spent, as for every call that may have been billed.
    */
   async function saveGeneratedQuestions(
     accountId: string,
@@ -371,9 +378,15 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
     const now = deps.now();
     return prisma.$transaction(async (tx) => {
       await lockAccount(tx, accountId);
-      const site = await findOwnSite(tx, accountId, siteId);
+      const site = await findOwnSite(tx, accountId, siteId, { includeRemoved: true });
       const plan = await loadPlan(tx, accountId, now, deps.graceDays);
       if (site.status !== 'active' || plan.access.state === 'none') {
+        logger.warn('generated questions were not saved: the site or the plan changed', {
+          siteId,
+          siteStatus: site.status,
+          accessState: plan.access.state,
+          discarded: questions.length,
+        });
         return { added: 0, notice: 'site-changed' };
       }
       const result = await insertQuestions(
