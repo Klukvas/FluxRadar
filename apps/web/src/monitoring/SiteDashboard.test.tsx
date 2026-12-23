@@ -4,8 +4,12 @@ import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { SiteDashboardResponse, VisibilityShareView } from './dashboard-api';
-import { dashboardCopy } from './dashboard-copy';
+import {
+  formatDeltaPp,
+  type SiteDashboardResponse,
+  type VisibilityShareView,
+} from './dashboard-api';
+import { dashboardCopy, periodText } from './dashboard-copy';
 import { SiteDashboard } from './SiteDashboard';
 
 // 5c's sample is the payload the real API sends; the screen is tested against it.
@@ -98,8 +102,57 @@ describe('the site dashboard on the sample from the API', () => {
     expect(headline.textContent).toContain('28 Dec 2026 – 24 Jan 2027, rolling 4 weeks');
     expect(within(headline).getByText('38%')).toBeTruthy();
     expect(within(headline).getByText('Your site was named in 69 of 182 answers.')).toBeTruthy();
-    expect(within(headline).getByText(en.unconfirmed(8))).toBeTruthy();
-    expect(within(headline).getByText(en.excluded(5, 1, 8))).toBeTruthy();
+  });
+
+  it('folds the reliability notes into plain sentences, with the numbers kept', async () => {
+    await renderSample();
+    const headline = document.querySelector('[data-metric="headline"]') as HTMLElement;
+    const details = headline.querySelector('details.dash-reliability') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(within(details).getByText(en.reliabilityTitle).tagName).toBe('SUMMARY');
+    expect(within(details).getByText(en.unconfirmed(8))).toBeTruthy();
+    expect(within(details).getByText(en.excludedFailed(5))).toBeTruthy();
+    expect(within(details).getByText(en.excludedRefused(1))).toBeTruthy();
+    expect(within(details).getByText(en.excludedSkipped(8))).toBeTruthy();
+    // The sentences stay under the engine and period of the figure they qualify.
+    expect(headline.textContent).toContain('ChatGPT + Perplexity');
+    expect(headline.textContent).not.toMatch(/Not counted|Not re-checked/);
+  });
+
+  it('shows no reliability fold when nothing was left out or unconfirmed', async () => {
+    await renderSample(
+      with_({
+        headline: {
+          ...sample.headline,
+          unconfirmed: 0,
+          excluded: { failed: 0, refused: 0, budgetSkipped: 0 },
+        },
+      }),
+    );
+    const headline = document.querySelector('[data-metric="headline"]') as HTMLElement;
+    expect(headline.querySelector('details')).toBeNull();
+  });
+
+  it('names only the engines the headline pools', async () => {
+    const notConsented = sample.engines.map((share) =>
+      share.engine === 'perplexity'
+        ? { ...share, availability: 'not-consented' as const, share: null }
+        : share,
+    );
+    await renderSample(with_({ engines: notConsented }));
+    const headline = document.querySelector('[data-metric="headline"]') as HTMLElement;
+    expect(headline.textContent).toContain('ChatGPT ·');
+    expect(headline.textContent).not.toContain('Perplexity');
+  });
+
+  it('does not name an engine that is not in the plan, and says so when none is measured', async () => {
+    const none = sample.engines.map((share) =>
+      share.engine === 'gemini' ? share : { ...share, availability: 'not-in-plan' as const },
+    );
+    await renderSample(with_({ engines: none }));
+    const headline = document.querySelector('[data-metric="headline"]') as HTMLElement;
+    expect(headline.textContent).toContain(en.noPooledEngines);
+    expect(headline.textContent).not.toContain('ChatGPT');
   });
 
   it('labels every figure with its engine and its period', async () => {
@@ -148,7 +201,10 @@ describe('the site dashboard on the sample from the API', () => {
     expect(within(block).getByText('Klinika Dobryi Dentyst')).toBeTruthy();
     expect(within(block).getByText('Answers naming it: 41')).toBeTruthy();
     expect(within(block).getAllByText(en.trackedChip)).toHaveLength(2);
-    expect(block.textContent).toContain('Share of voice 28%');
+    // The figure is the owner's own share, so it is labelled as that.
+    expect(within(block).getByText('28%').nextElementSibling?.textContent).toBe(en.ownShareLabel);
+    expect(block.textContent).toContain('Your brand was named');
+    expect(block.textContent).not.toContain('Share of voice');
   });
 
   it('shows the sources and which are the own site and a competitor', async () => {
@@ -158,6 +214,33 @@ describe('the site dashboard on the sample from the API', () => {
     expect(within(block).getByText(en.ownSiteChip)).toBeTruthy();
     expect(within(block).getByText(en.competitorChip)).toBeTruthy();
     expect(within(block).getByText('Citations: 88. Answers: 52.')).toBeTruthy();
+  });
+
+  it('puts "where to appear" above the sources, with a pointer near the top', async () => {
+    await renderSample();
+    const directories = screen.getByRole('region', { name: en.directoriesTitle });
+    const sources = screen.getByRole('region', { name: en.sourcesTitle });
+    expect(
+      directories.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const pointer = document.querySelector('.dash-jump') as HTMLElement;
+    expect(pointer.textContent).toContain(en.jumpMissing(2));
+    const headline = screen.getByRole('region', { name: en.headlineTitle });
+    expect(
+      pointer.compareDocumentPosition(headline) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(within(pointer).getByRole('link', { name: en.jumpToDirectories }));
+    expect(document.activeElement?.id).toBe('dashboard-directories');
+  });
+
+  it('points to "where to appear" under a 0% headline, and not otherwise', async () => {
+    await renderSample();
+    expect(screen.queryByText(en.zeroNextStep)).toBeNull();
+    cleanup();
+    await renderSample(with_({ headline: { ...sample.headline, share: 0, mentioned: 0 } }));
+    const next = screen.getByRole('link', { name: en.zeroNextStep });
+    fireEvent.click(next);
+    expect(document.activeElement?.id).toBe('dashboard-directories');
   });
 
   it('shows the local directories with the next step for the ones not found', async () => {
@@ -223,6 +306,26 @@ describe('the site dashboard on the sample from the API', () => {
   });
 });
 
+describe('the trend line in words', () => {
+  it('calls a small change "about the same" with the change as context, not "stable +7.5"', async () => {
+    await renderSample();
+    const headline = document.querySelector('[data-metric="headline"]') as HTMLElement;
+    const section = headline.closest('section') as HTMLElement;
+    expect(
+      within(section).getByText('About the same (+7.5 points; we call a change at 10 points)'),
+    ).toBeTruthy();
+    expect(section.textContent).not.toMatch(/Stable/);
+  });
+
+  it.each(['uk', 'ru'] as const)('says it in %s too', async (language) => {
+    await renderSample(sample, language);
+    const copy = dashboardCopy[language];
+    expect(
+      screen.getAllByText(copy.trendStable(formatDeltaPp(7.5, language))).length,
+    ).toBeGreaterThan(0);
+  });
+});
+
 describe('the trend chart on the dashboard', () => {
   it('draws a gap for the week without a finished run, never a point at 0%', async () => {
     await renderSample();
@@ -249,6 +352,51 @@ describe('the trend chart on the dashboard', () => {
     const gapRow = within(table).getByRole('row', { name: /Week 51/ });
     expect(within(gapRow).getAllByText(en.gapCell)).toHaveLength(4);
     expect(within(table).getAllByRole('row')).toHaveLength(8);
+  });
+
+  it('labels every table cell with its column, for the stacked phone layout', async () => {
+    await renderSample();
+    const table = screen.getByRole('table', { name: en.chartLabel });
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(headers).toEqual([
+      'Week',
+      'ChatGPT + Perplexity',
+      'ChatGPT',
+      'Perplexity',
+      'Gemini',
+      'Model change',
+    ]);
+    for (const row of within(table).getAllByRole('row').slice(1)) {
+      const labels = Array.from(row.querySelectorAll('td')).map((cell) =>
+        cell.getAttribute('data-label'),
+      );
+      expect(labels).toEqual(headers.slice(1));
+    }
+  });
+
+  it('labels every cell of the recent-checks table with its column', async () => {
+    await renderSample();
+    const table = screen.getByRole('table', { name: en.runsTitle });
+    const columns = en.runColumns;
+    for (const row of within(table).getAllByRole('row').slice(1)) {
+      const labels = Array.from(row.querySelectorAll('td')).map((cell) =>
+        cell.getAttribute('data-label'),
+      );
+      expect(labels).toEqual([columns.status, columns.asked, columns.finished]);
+    }
+  });
+
+  it('writes a model change without a doubled full stop in every language', () => {
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      const copy = dashboardCopy[language];
+      const line = copy.modelChangeLine('Gemini', 'a', 'b', periodText(copy, language, '2027-W01'));
+      expect(line, language).not.toContain('..');
+    }
+    expect(
+      dashboardCopy.uk.modelChangeLine('Gemini', 'a', 'b', 'Тиждень 1, з 4 січ. 2027 р.'),
+    ).toContain('2027 р. Цифри');
   });
 });
 
@@ -282,6 +430,7 @@ describe('the states of the dashboard', () => {
       }),
     );
     expect(screen.getByText(en.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(/First results appear after the first weekly check/)).toBeTruthy();
     expect(screen.queryByText(en.headlineTitle)).toBeNull();
     expect(document.querySelector('[data-metric]')).toBeNull();
     expect(screen.queryByRole('img', { name: en.chartLabel })).toBeNull();
@@ -309,6 +458,20 @@ describe('the states of the dashboard', () => {
   it('says there is no access when the subscription gives none', async () => {
     await renderSample(with_({ site: { ...sample.site, accessState: 'none' } }));
     expect(screen.getByText(`${en.pausedTitle} ${en.noAccess} ${en.pausedKeep}`)).toBeTruthy();
+  });
+
+  it('links a paused or no-access notice to the subscription page, but not a pause the customer made', async () => {
+    await renderSample(
+      with_({ site: { ...sample.site, status: 'paused', pausedReason: 'unpaid' } }),
+    );
+    const link = screen.getByRole('link', { name: en.subscriptionLink });
+    expect(link.getAttribute('href')).toBe('/monitoring/subscription');
+    cleanup();
+    await renderSample(with_({ site: { ...sample.site, accessState: 'none' } }));
+    expect(screen.getByRole('link', { name: en.subscriptionLink })).toBeTruthy();
+    cleanup();
+    await renderSample(with_({ site: { ...sample.site, status: 'paused', pausedReason: 'user' } }));
+    expect(screen.queryByRole('link', { name: en.subscriptionLink })).toBeNull();
   });
 
   it('says a postponed check is not in the results yet', async () => {
@@ -403,7 +566,7 @@ describe.each(['uk', 'ru'] as const)('the dashboard in %s', (language) => {
     expect(screen.getByText(copy.trendTitle)).toBeTruthy();
     expect(screen.getByText(copy.competitorsTitle)).toBeTruthy();
     expect(screen.getByText(copy.searchModes['model-knowledge'])).toBeTruthy();
-    expect(screen.getByText(copy.directoriesTitle)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: copy.directoriesTitle })).toBeTruthy();
     expect(screen.getByText(copy.usageTitle)).toBeTruthy();
     expect(screen.getByRole('img', { name: copy.chartLabel })).toBeTruthy();
     // The dates are written in the language, not in English month names.

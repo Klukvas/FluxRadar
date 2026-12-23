@@ -156,6 +156,25 @@ describe('the trend chart', () => {
     expect(screen.getByText(en.showTable).tagName).toBe('SUMMARY');
   });
 
+  it('explains the hatched band only when a week is missing', () => {
+    renderChart([series('headline', [0.3, 0.3, 0.35, 0.36, 0.4])]);
+    expect(screen.queryByText(en.gapLegend)).toBeNull();
+    cleanup();
+    renderChart([series('headline', [0.3, null, 0.35, 0.36, 0.4])], { missingWeeks: ['2027-W02'] });
+    expect(screen.getByText(en.gapLegend)).toBeTruthy();
+  });
+
+  it('labels each table cell with its engine and the model change column', () => {
+    renderChart([series('gemini', [0.1, 0.1, 0.2, 0.2, 0.2])], { modelChanges: [gemini] });
+    const table = screen.getByRole('table', { name: en.chartLabel });
+    for (const row of within(table).getAllByRole('row').slice(1)) {
+      const labels = Array.from(row.querySelectorAll('td')).map((cell) =>
+        cell.getAttribute('data-label'),
+      );
+      expect(labels).toEqual(['Gemini', en.tableChange]);
+    }
+  });
+
   it('adds the model change to the table', () => {
     renderChart([series('gemini', [0.1, 0.1, 0.2, 0.2, 0.2])], { modelChanges: [gemini] });
     const table = screen.getByRole('table', { name: en.chartLabel });

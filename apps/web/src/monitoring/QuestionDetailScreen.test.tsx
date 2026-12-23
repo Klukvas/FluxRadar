@@ -228,7 +228,9 @@ describe('loading the question detail', () => {
   it("says a question that is not the owner's is missing, with nothing to retry", async () => {
     stubDetail(() => failure(404));
     render(<QuestionDetailScreen language="en" siteId="site_sample_1" questionId="other" />);
-    expect((await screen.findByRole('alert')).textContent).toContain(en.loadNotFound);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(en.questionNotFound);
+    expect(alert.textContent).not.toContain('monitored sites');
     expect(screen.queryByRole('button', { name: en.retry })).toBeNull();
   });
 });

@@ -6,7 +6,7 @@
 // and its period, says plainly when a number is thin (collecting, not re-checked,
 // skipped for budget) and never turns a missing week into a zero.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { EmptyState, LoadingState, Window } from '../components';
 import type { Language } from '../i18n';
@@ -22,6 +22,7 @@ import {
   questionDetailPath,
   serviceMonthStart,
   type EngineOrHeadline,
+  type EngineTrendView,
   type QuestionResultRowView,
   type SiteDashboardResponse,
   type VisibilityShareView,
@@ -31,9 +32,10 @@ import {
   periodText,
   resultText,
   windowText,
+  withPooledHeadline,
   type DashboardCopy,
 } from './dashboard-copy';
-import { LocalDirectoriesPanel } from './LocalDirectoriesPanel';
+import { DIRECTORIES_ID, LocalDirectoriesPanel } from './LocalDirectoriesPanel';
 import { MonitoringLink } from './MonitoringLink';
 import { loadFailureOf, type LoadFailure } from './question-actions';
 import { SourcesPanel } from './SourcesPanel';
@@ -43,6 +45,7 @@ import '../styles/monitoring-base.css';
 import '../styles/monitoring-dashboard.css';
 
 const TITLE_ID = 'dashboard-title';
+const SUBSCRIPTION_PATH = '/monitoring/subscription';
 export const LOAD_ERROR_ID = 'dashboard-load-error';
 
 type LoadState =
@@ -66,11 +69,17 @@ export function ResultsLoadFailed(props: {
   readonly copy: DashboardCopy;
   readonly reason: LoadFailure;
   readonly onRetry: () => void;
+  /** What a missing thing is called here: the site by default, or a question. */
+  readonly notFoundText?: string;
 }) {
+  const text =
+    props.reason === 'not-found' && props.notFoundText !== undefined
+      ? props.notFoundText
+      : loadFailureText(props.copy, props.reason);
   return (
     <div id={LOAD_ERROR_ID} tabIndex={-1} className="alert dash-load-error" role="alert">
       <div className="alert__body">
-        <strong>{loadFailureText(props.copy, props.reason)}</strong>
+        <strong>{text}</strong>
         {props.reason === 'not-found' ? null : (
           <div className="button-row">
             <button type="button" className="button button--default" onClick={props.onRetry}>
@@ -83,11 +92,42 @@ export function ResultsLoadFailed(props: {
   );
 }
 
-function Notice(props: { readonly children: string }) {
+function Notice(props: { readonly children: string; readonly action?: ReactNode }) {
   return (
     <div className="dash-notice" role="status">
       {props.children}
+      {props.action === undefined ? null : (
+        <div className="dash-notice__action">{props.action}</div>
+      )}
     </div>
+  );
+}
+
+/** A link inside the page: it scrolls to the "where to appear" panel and moves focus there. */
+function DirectoriesLink(props: { readonly children: ReactNode }) {
+  const jump = (event: MouseEvent<HTMLAnchorElement>) => {
+    const target = document.getElementById(DIRECTORIES_ID);
+    if (target === null) return;
+    event.preventDefault();
+    target.scrollIntoView({ block: 'start' });
+    target.focus({ preventScroll: true });
+  };
+  return (
+    <a href={`#${DIRECTORIES_ID}`} onClick={jump}>
+      {props.children}
+    </a>
+  );
+}
+
+function DirectoriesPointer({ copy, data }: ViewContext) {
+  if (data.localDirectories.length === 0) return null;
+  const missing = data.localDirectories.filter(
+    (directory) => directory.presence === 'not-found-in-answers',
+  ).length;
+  return (
+    <p className="dash-jump">
+      <DirectoriesLink>{copy.jumpToDirectories}</DirectoriesLink> {copy.jumpMissing(missing)}
+    </p>
   );
 }
 
@@ -100,7 +140,14 @@ function Notices({ copy, language, data }: ViewContext) {
   return (
     <>
       {isPaused ? (
-        <Notice>
+        <Notice
+          action={
+            // A site the customer paused is resumed from the list of sites, not here.
+            site.status !== 'active' && (site.pausedReason ?? 'user') === 'user' ? undefined : (
+              <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.subscriptionLink}</MonitoringLink>
+            )
+          }
+        >
           {state === 'empty'
             ? `${copy.pausedTitle} ${pausedWhy}`
             : `${copy.pausedTitle} ${pausedWhy} ${copy.pausedKeep}`}
@@ -121,20 +168,37 @@ function Notices({ copy, language, data }: ViewContext) {
   );
 }
 
-/** What one engine's figures say about their own reliability: re-checks and exclusions. */
+/**
+ * What one engine's figures say about their own reliability, in plain sentences
+ * folded away: answers that could not be re-checked and attempts left out.
+ */
 function Reliability(props: { readonly copy: DashboardCopy; readonly share: VisibilityShareView }) {
   const { copy, share } = props;
   const { failed, refused, budgetSkipped } = share.excluded;
+  const hasExclusions = failed + refused + budgetSkipped > 0;
+  if (share.unconfirmed === 0 && !hasExclusions) return null;
   return (
-    <>
-      {share.unconfirmed > 0 ? (
-        <p className="muted">{copy.unconfirmed(share.unconfirmed)}</p>
+    <details className="dash-reliability">
+      <summary>{copy.reliabilityTitle}</summary>
+      {share.unconfirmed > 0 ? <p>{copy.unconfirmed(share.unconfirmed)}</p> : null}
+      {hasExclusions ? (
+        <>
+          <p>{copy.excludedIntro}</p>
+          <ul>
+            {failed > 0 ? <li>{copy.excludedFailed(failed)}</li> : null}
+            {refused > 0 ? <li>{copy.excludedRefused(refused)}</li> : null}
+            {budgetSkipped > 0 ? <li>{copy.excludedSkipped(budgetSkipped)}</li> : null}
+          </ul>
+        </>
       ) : null}
-      {failed + refused + budgetSkipped > 0 ? (
-        <p className="muted">{copy.excluded(failed, refused, budgetSkipped)}</p>
-      ) : null}
-    </>
+    </details>
   );
+}
+
+function trendText(copy: DashboardCopy, language: Language, trend: EngineTrendView): string {
+  const delta = trend.deltaPp === null ? null : formatDeltaPp(trend.deltaPp, language);
+  if (trend.direction === 'stable' && delta !== null) return copy.trendStable(delta);
+  return copy.trendLine(copy.trendDirections[trend.direction], delta);
 }
 
 function TrendAndPosition(props: ViewContext & { readonly engine: EngineOrHeadline }) {
@@ -143,14 +207,7 @@ function TrendAndPosition(props: ViewContext & { readonly engine: EngineOrHeadli
   const position = data.positions.find((entry) => entry.engine === engine);
   return (
     <>
-      {trend === undefined ? null : (
-        <p>
-          {copy.trendLine(
-            copy.trendDirections[trend.direction],
-            trend.deltaPp === null ? null : formatDeltaPp(trend.deltaPp, language),
-          )}
-        </p>
-      )}
+      {trend === undefined ? null : <p>{trendText(copy, language, trend)}</p>}
       {position === undefined ? null : position.medianRank === null ? (
         <p className="muted">{copy.positionUnknown}</p>
       ) : (
@@ -195,6 +252,11 @@ function HeadlinePanel(props: ViewContext) {
       </h3>
       <MeasuredFigure {...props} share={data.headline} />
       <TrendAndPosition {...props} engine="headline" />
+      {data.headline.share === 0 && data.localDirectories.length > 0 ? (
+        <p className="dash-next-step">
+          <DirectoriesLink>{copy.zeroNextStep}</DirectoriesLink>
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -363,6 +425,7 @@ function ReadyDashboard(props: ViewContext) {
   return (
     <>
       <Notices {...props} />
+      {isEmpty ? null : <DirectoriesPointer {...props} />}
       {isEmpty ? (
         <EmptyState title={copy.emptyTitle} description={copy.emptyBody} />
       ) : (
@@ -378,13 +441,13 @@ function ReadyDashboard(props: ViewContext) {
       <QuestionsPanel {...props} />
       {isEmpty ? null : (
         <>
-          <SourcesPanel language={language} copy={copy} sources={data.sources} window={range} />
           <LocalDirectoriesPanel
             language={language}
             copy={copy}
             directories={data.localDirectories}
             window={range}
           />
+          <SourcesPanel language={language} copy={copy} sources={data.sources} window={range} />
         </>
       )}
       <UsagePanel
@@ -476,7 +539,11 @@ export function SiteDashboard(props: { readonly language: Language; readonly sit
         />
       ) : null}
       {state.kind === 'ready' ? (
-        <ReadyDashboard language={language} copy={copy} data={state.data} />
+        <ReadyDashboard
+          language={language}
+          copy={withPooledHeadline(copy, state.data.engines)}
+          data={state.data}
+        />
       ) : null}
     </Window>
   );

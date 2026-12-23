@@ -22,6 +22,7 @@
   margin: 0 0 var(--sp-3);
   font-size: 12px;
 }
+#dashboard-directories:focus,
 #dashboard-title:focus,
 #question-detail-title:focus,
 #dashboard-load-error:focus {
@@ -39,6 +40,42 @@
   border: 1px solid var(--warn-line);
   background: var(--warn-fill);
   color: var(--warn-text);
+}
+
+.dash-notice__action {
+  margin-top: var(--sp-2);
+}
+.dash-jump,
+.dash-next-step {
+  margin: var(--sp-3) 0 0;
+}
+.dash-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+.dash-panel .dash-next-step {
+  margin-top: var(--sp-2);
+}
+
+/* "How reliable is this?" folds the re-check and exclusion counts away. */
+.dash-reliability > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.dash-reliability > summary:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+.dash-reliability ul {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-5);
+}
+.dash-reliability > * + * {
+  margin-top: var(--sp-1);
 }
 
 .dashboard-screen .dash-panel,
@@ -106,8 +143,23 @@
   gap: var(--sp-1) var(--sp-2);
   min-width: 0;
 }
+.dash-list a,
+.dash-jump a,
+.dash-next-step a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.dash-list a:focus-visible,
+.dash-jump a:focus-visible,
+.dash-next-step a:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
 @media (pointer: coarse) {
-  .dash-list a {
+  .dash-list a,
+  .dash-jump a,
+  .dash-next-step a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

@@ -286,6 +286,7 @@ export function QuestionDetailScreen(props: {
         <ResultsLoadFailed
           copy={copy}
           reason={state.reason}
+          notFoundText={copy.questionNotFound}
           onRetry={() => void load(true, () => true)}
         />
       ) : null}

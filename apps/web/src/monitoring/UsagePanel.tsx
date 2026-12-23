@@ -44,11 +44,13 @@ function RunsTable(props: {
           {runs.map((run) => (
             <tr key={`${run.cadence}-${run.periodKey}`}>
               <th scope="row">{periodText(copy, language, run.periodKey)}</th>
-              <td>
+              <td data-label={copy.runColumns.status}>
                 <StatusChip status={CHIP_STATUS[run.status]} label={copy.runStatuses[run.status]} />
               </td>
-              <td>{copy.usedOf(run.askedQuestions, run.plannedQuestions)}</td>
-              <td>
+              <td data-label={copy.runColumns.asked}>
+                {copy.usedOf(run.askedQuestions, run.plannedQuestions)}
+              </td>
+              <td data-label={copy.runColumns.finished}>
                 {run.finishedAt === null
                   ? copy.notFinished
                   : formatMoment(run.finishedAt, timeZone, language)}

@@ -31,6 +31,7 @@ export interface DashboardCopy {
   readonly loadFailed: string;
   readonly loadRateLimited: string;
   readonly loadNotFound: string;
+  readonly questionNotFound: string;
   readonly retry: string;
   readonly generatedAt: (moment: string, timeZone: string) => string;
   readonly engineNames: Readonly<Record<EngineOrHeadline, string>>;
@@ -48,18 +49,28 @@ export interface DashboardCopy {
   readonly pausedReasons: Readonly<Record<PausedReason, string>>;
   readonly noAccess: string;
   readonly pausedKeep: string;
+  readonly subscriptionLink: string;
+  readonly noPooledEngines: string;
   readonly budgetStopped: (asked: number, planned: number, period: string) => string;
   readonly deferred: string;
   readonly headlineTitle: string;
   readonly shareLabel: string;
   readonly answersLine: (mentioned: number, answered: number) => string;
   readonly noAnswersYet: string;
+  readonly reliabilityTitle: string;
   readonly unconfirmed: (count: number) => string;
-  readonly excluded: (failed: number, refused: number, skipped: number) => string;
+  readonly excludedIntro: string;
+  readonly excludedFailed: (count: number) => string;
+  readonly excludedRefused: (count: number) => string;
+  readonly excludedSkipped: (count: number) => string;
+  readonly zeroNextStep: string;
+  readonly jumpToDirectories: string;
+  readonly jumpMissing: (count: number) => string;
   readonly enginesTitle: string;
   readonly availability: Readonly<Record<Exclude<EngineAvailability, 'measured'>, string>>;
   readonly trendDirections: Readonly<Record<TrendDirection, string>>;
   readonly trendLine: (direction: string, deltaPp: string | null) => string;
+  readonly trendStable: (deltaPp: string) => string;
   readonly position: (rank: string, topThree: string, answers: number) => string;
   readonly positionUnknown: string;
   readonly monthlyTitle: string;
@@ -78,7 +89,8 @@ export interface DashboardCopy {
   readonly modelChangesTitle: string;
   readonly modelChangeLine: (engine: string, from: string, to: string, week: string) => string;
   readonly competitorsTitle: string;
-  readonly shareOfVoice: (share: string, brand: number, total: number) => string;
+  readonly ownShareLabel: string;
+  readonly shareOfVoice: (brand: number, total: number) => string;
   readonly instead: string;
   readonly noCompetitors: string;
   readonly answersNaming: (count: number) => string;
@@ -147,6 +159,14 @@ export interface DashboardCopy {
   readonly namedBusinesses: string;
 }
 
+/** The change in percentage points the server needs before it calls a trend up or down. */
+export const TREND_CHANGE_POINTS = 10;
+
+/** A sentence's last word may already carry its full stop ("2027 р."); never write two. */
+function withoutFinalStop(text: string): string {
+  return text.endsWith('.') ? text.slice(0, -1) : text;
+}
+
 const en: DashboardCopy = {
   windowTitle: 'Monitoring',
   pageTitle: 'AI visibility',
@@ -158,6 +178,7 @@ const en: DashboardCopy = {
   loadFailed: 'The results could not be loaded just now.',
   loadRateLimited: 'Too many requests. Wait a moment and try again.',
   loadNotFound: 'This site is not among your monitored sites.',
+  questionNotFound: 'This question was not found. It may have been removed from this site.',
   retry: 'Try again',
   generatedAt: (moment, timeZone) => `Updated ${moment} (${timeZone})`,
   engineNames: {
@@ -179,7 +200,7 @@ const en: DashboardCopy = {
   noPeriod: 'no period yet',
   emptyTitle: 'No results yet',
   emptyBody:
-    'The first check has not finished. When it has, this page shows whether ChatGPT, Perplexity and Gemini recommend your site. A steady picture needs about four weekly checks.',
+    'The first check has not finished. First results appear after the first weekly check: this page then shows whether ChatGPT, Perplexity and Gemini recommend your site. A steady picture needs about four weekly checks.',
   collecting:
     'Still collecting: the four-week window is not full yet, so these figures can move a lot from week to week.',
   pausedTitle: 'Checks are not running for this site.',
@@ -192,6 +213,8 @@ const en: DashboardCopy = {
   },
   noAccess: 'Your subscription gives no access right now.',
   pausedKeep: 'The results below are the last ones collected.',
+  subscriptionLink: 'Open the subscription page',
+  noPooledEngines: 'No assistant measured yet',
   budgetStopped: (asked, planned, period) =>
     `The latest check (${period}) stopped early: ${asked} of ${planned} questions were asked. The rest were skipped to stay within your plan's checking allowance, so this period covers fewer questions.`,
   deferred:
@@ -201,9 +224,17 @@ const en: DashboardCopy = {
   answersLine: (mentioned, answered) =>
     `Your site was named in ${mentioned} of ${answered} answers.`,
   noAnswersYet: 'No answers in this window yet.',
-  unconfirmed: (count) => `Not re-checked: ${count}. They count once.`,
-  excluded: (failed, refused, skipped) =>
-    `Not counted. Failed: ${failed}. Refused: ${refused}. Skipped for budget: ${skipped}.`,
+  reliabilityTitle: 'How reliable is this?',
+  unconfirmed: (count) =>
+    `${count} answers differ from last week and could not be asked a second time to confirm them. Each counts once, as first given.`,
+  excludedIntro: 'These attempts are left out of the percentage:',
+  excludedFailed: (count) => `${count} failed, so there is no answer to count.`,
+  excludedRefused: (count) => `${count} were refused by the assistant.`,
+  excludedSkipped: (count) =>
+    `${count} were skipped to stay within your plan's checking allowance.`,
+  zeroNextStep: 'Next step: see where to appear.',
+  jumpToDirectories: 'Where to appear',
+  jumpMissing: (count) => `Places that do not name you yet: ${count}.`,
   enginesTitle: 'By assistant',
   availability: {
     'no-data-yet': 'No data yet: this assistant has not answered in this window.',
@@ -213,13 +244,15 @@ const en: DashboardCopy = {
   trendDirections: {
     up: 'Up',
     down: 'Down',
-    stable: 'Stable',
+    stable: 'About the same',
     'not-enough-data': 'Not enough data yet to call a trend',
   },
   trendLine: (direction, deltaPp) =>
     deltaPp === null
       ? direction
       : `${direction}: ${deltaPp} percentage points against 4 weeks earlier`,
+  trendStable: (deltaPp) =>
+    `About the same (${deltaPp} points; we call a change at ${TREND_CHANGE_POINTS} points)`,
   position: (rank, topThree, answers) =>
     `Position in lists: median ${rank}; in the top 3 in ${topThree} of the ${answers} answers that name you.`,
   positionUnknown: 'Position in lists: not enough answers that name you yet.',
@@ -241,10 +274,11 @@ const en: DashboardCopy = {
   tableChange: 'Model change',
   modelChangesTitle: 'Model changes',
   modelChangeLine: (engine, from, to, week) =>
-    `${engine} switched from ${from} to ${to} in ${week}. Figures before and after may not be comparable.`,
+    `${engine} switched from ${from} to ${to} in ${withoutFinalStop(week)}. Figures before and after may not be comparable.`,
   competitorsTitle: 'Who AI recommends instead',
-  shareOfVoice: (share, brand, total) =>
-    `Share of voice ${share}: your brand was named ${brand} times out of ${total} mentions of businesses.`,
+  ownShareLabel: 'Your share of mentions',
+  shareOfVoice: (brand, total) =>
+    `Your brand was named ${brand} times out of ${total} mentions of businesses.`,
   instead: 'Named in the same answers',
   noCompetitors: 'No other business was named in these answers.',
   answersNaming: (count) => `Answers naming it: ${count}`,
@@ -346,6 +380,7 @@ const uk: DashboardCopy = {
   loadFailed: 'Зараз не вдалося завантажити результати.',
   loadRateLimited: 'Забагато запитів. Зачекайте трохи й спробуйте ще раз.',
   loadNotFound: 'Цього сайту немає серед ваших сайтів під моніторингом.',
+  questionNotFound: 'Це запитання не знайдено. Можливо, його вилучили з цього сайту.',
   retry: 'Спробувати ще раз',
   generatedAt: (moment, timeZone) => `Оновлено ${moment} (${timeZone})`,
   engineNames: {
@@ -367,7 +402,7 @@ const uk: DashboardCopy = {
   noPeriod: 'періоду ще немає',
   emptyTitle: 'Результатів ще немає',
   emptyBody:
-    'Першу перевірку ще не завершено. Коли її буде завершено, тут з’явиться, чи рекомендують ваш сайт ChatGPT, Perplexity і Gemini. Для стійкої картини потрібно близько чотирьох щотижневих перевірок.',
+    'Першу перевірку ще не завершено. Перші результати з’являться після першої щотижневої перевірки: тут буде видно, чи рекомендують ваш сайт ChatGPT, Perplexity і Gemini. Для стійкої картини потрібно близько чотирьох щотижневих перевірок.',
   collecting:
     'Дані ще збираються: чотиритижневе вікно не заповнене, тому ці цифри можуть сильно змінюватися від тижня до тижня.',
   pausedTitle: 'Для цього сайту перевірки не виконуються.',
@@ -380,6 +415,8 @@ const uk: DashboardCopy = {
   },
   noAccess: 'Ваша підписка зараз не дає доступу.',
   pausedKeep: 'Нижче останні зібрані результати.',
+  subscriptionLink: 'Відкрити сторінку підписки',
+  noPooledEngines: 'Жодного асистента ще не виміряно',
   budgetStopped: (asked, planned, period) =>
     `Останню перевірку (${period}) зупинено раніше: поставлено ${asked} із ${planned} запитань. Решту пропущено, щоб вкластися в ліміт перевірок вашого тарифу, тому цей період охоплює менше запитань.`,
   deferred:
@@ -389,9 +426,16 @@ const uk: DashboardCopy = {
   answersLine: (mentioned, answered) =>
     `Ваш сайт названо у ${mentioned} із ${answered} відповідей.`,
   noAnswersYet: 'У цьому вікні ще немає відповідей.',
-  unconfirmed: (count) => `Без повторної перевірки: ${count}. Їх враховано один раз.`,
-  excluded: (failed, refused, skipped) =>
-    `Не враховано. Помилки: ${failed}. Відмови: ${refused}. Пропущено через ліміт: ${skipped}.`,
+  reliabilityTitle: 'Наскільки це надійно?',
+  unconfirmed: (count) =>
+    `Відповідей, що відрізняються від минулого тижня й не мали повторного запитання для підтвердження: ${count}. Кожну враховано один раз, як її дали спершу.`,
+  excludedIntro: 'Ці спроби не входять у відсоток:',
+  excludedFailed: (count) => `Помилок, тож відповіді для підрахунку немає: ${count}.`,
+  excludedRefused: (count) => `Асистент відмовився відповідати: ${count}.`,
+  excludedSkipped: (count) => `Пропущено, щоб вкластися в ліміт перевірок вашого тарифу: ${count}.`,
+  zeroNextStep: 'Наступний крок: подивіться, де з’явитися.',
+  jumpToDirectories: 'Де з’явитися',
+  jumpMissing: (count) => `Місць, де вас ще не названо: ${count}.`,
   enginesTitle: 'За асистентами',
   availability: {
     'no-data-yet': 'Даних ще немає: цей асистент не відповідав у цьому вікні.',
@@ -401,13 +445,15 @@ const uk: DashboardCopy = {
   trendDirections: {
     up: 'Зростання',
     down: 'Спад',
-    stable: 'Без змін',
+    stable: 'Приблизно так само',
     'not-enough-data': 'Даних ще замало, щоб судити про тренд',
   },
   trendLine: (direction, deltaPp) =>
     deltaPp === null
       ? direction
       : `${direction}: ${deltaPp} відсоткового пункту порівняно з 4 тижнями раніше`,
+  trendStable: (deltaPp) =>
+    `Приблизно так само (${deltaPp} пункту; зміною вважаємо від ${TREND_CHANGE_POINTS} пунктів)`,
   position: (rank, topThree, answers) =>
     `Позиція в переліках: медіана ${rank}; у першій трійці в ${topThree} із ${answers} відповідей, де вас названо.`,
   positionUnknown: 'Позиція в переліках: відповідей, де вас названо, ще замало.',
@@ -430,10 +476,10 @@ const uk: DashboardCopy = {
   tableChange: 'Зміна моделі',
   modelChangesTitle: 'Зміни моделей',
   modelChangeLine: (engine, from, to, week) =>
-    `${engine} перейшов з ${from} на ${to}: ${week}. Цифри до і після зміни можуть бути непорівнянними.`,
+    `${engine} перейшов з ${from} на ${to}: ${withoutFinalStop(week)}. Цифри до і після зміни можуть бути непорівнянними.`,
   competitorsTitle: 'Кого ШІ рекомендує замість вас',
-  shareOfVoice: (share, brand, total) =>
-    `Частка згадок ${share}: ваш бренд названо ${brand} разів із ${total} згадок компаній.`,
+  ownShareLabel: 'Ваша частка згадок',
+  shareOfVoice: (brand, total) => `Ваш бренд названо ${brand} разів із ${total} згадок компаній.`,
   instead: 'Названі в тих самих відповідях',
   noCompetitors: 'У цих відповідях не названо інших компаній.',
   answersNaming: (count) => `Відповідей, де її названо: ${count}`,
@@ -535,6 +581,7 @@ const ru: DashboardCopy = {
   loadFailed: 'Сейчас не удалось загрузить результаты.',
   loadRateLimited: 'Слишком много запросов. Подождите немного и попробуйте снова.',
   loadNotFound: 'Этого сайта нет среди ваших сайтов под мониторингом.',
+  questionNotFound: 'Этот вопрос не найден. Возможно, его убрали с этого сайта.',
   retry: 'Попробовать ещё раз',
   generatedAt: (moment, timeZone) => `Обновлено ${moment} (${timeZone})`,
   engineNames: {
@@ -556,7 +603,7 @@ const ru: DashboardCopy = {
   noPeriod: 'периода пока нет',
   emptyTitle: 'Результатов пока нет',
   emptyBody:
-    'Первая проверка ещё не завершена. Когда она завершится, здесь появится, рекомендуют ли ваш сайт ChatGPT, Perplexity и Gemini. Для устойчивой картины нужно около четырёх еженедельных проверок.',
+    'Первая проверка ещё не завершена. Первые результаты появятся после первой еженедельной проверки: здесь будет видно, рекомендуют ли ваш сайт ChatGPT, Perplexity и Gemini. Для устойчивой картины нужно около четырёх еженедельных проверок.',
   collecting:
     'Данные ещё собираются: четырёхнедельное окно не заполнено, поэтому эти цифры могут сильно меняться от недели к неделе.',
   pausedTitle: 'Для этого сайта проверки не выполняются.',
@@ -569,6 +616,8 @@ const ru: DashboardCopy = {
   },
   noAccess: 'Ваша подписка сейчас не даёт доступа.',
   pausedKeep: 'Ниже последние собранные результаты.',
+  subscriptionLink: 'Открыть страницу подписки',
+  noPooledEngines: 'Ни один ассистент пока не измерен',
   budgetStopped: (asked, planned, period) =>
     `Последняя проверка (${period}) остановлена раньше: задано ${asked} из ${planned} вопросов. Остальные пропущены, чтобы уложиться в лимит проверок вашего тарифа, поэтому этот период охватывает меньше вопросов.`,
   deferred: 'Последняя проверка отложена и выполнится позже. В результатах ниже её пока нет.',
@@ -576,9 +625,17 @@ const ru: DashboardCopy = {
   shareLabel: 'Ответы, в которых назван ваш сайт',
   answersLine: (mentioned, answered) => `Ваш сайт назван в ${mentioned} из ${answered} ответов.`,
   noAnswersYet: 'В этом окне пока нет ответов.',
-  unconfirmed: (count) => `Без повторной проверки: ${count}. Они учтены один раз.`,
-  excluded: (failed, refused, skipped) =>
-    `Не учтено. Ошибки: ${failed}. Отказы: ${refused}. Пропущено из-за лимита: ${skipped}.`,
+  reliabilityTitle: 'Насколько это надёжно?',
+  unconfirmed: (count) =>
+    `Ответов, которые отличаются от прошлой недели и не получили повторного вопроса для подтверждения: ${count}. Каждый учтён один раз, как его дали сначала.`,
+  excludedIntro: 'Эти попытки не входят в процент:',
+  excludedFailed: (count) => `Ошибок, поэтому ответа для подсчёта нет: ${count}.`,
+  excludedRefused: (count) => `Ассистент отказался отвечать: ${count}.`,
+  excludedSkipped: (count) =>
+    `Пропущено, чтобы уложиться в лимит проверок вашего тарифа: ${count}.`,
+  zeroNextStep: 'Следующий шаг: посмотрите, где появиться.',
+  jumpToDirectories: 'Где появиться',
+  jumpMissing: (count) => `Мест, где вас ещё не назвали: ${count}.`,
   enginesTitle: 'По ассистентам',
   availability: {
     'no-data-yet': 'Данных пока нет: этот ассистент не отвечал в этом окне.',
@@ -588,13 +645,15 @@ const ru: DashboardCopy = {
   trendDirections: {
     up: 'Рост',
     down: 'Спад',
-    stable: 'Без изменений',
+    stable: 'Примерно так же',
     'not-enough-data': 'Данных пока мало, чтобы судить о тренде',
   },
   trendLine: (direction, deltaPp) =>
     deltaPp === null
       ? direction
       : `${direction}: ${deltaPp} процентного пункта по сравнению с 4 неделями раньше`,
+  trendStable: (deltaPp) =>
+    `Примерно так же (${deltaPp} пункта; изменением считаем от ${TREND_CHANGE_POINTS} пунктов)`,
   position: (rank, topThree, answers) =>
     `Позиция в списках: медиана ${rank}; в первой тройке в ${topThree} из ${answers} ответов, где вас назвали.`,
   positionUnknown: 'Позиция в списках: ответов, где вас назвали, пока мало.',
@@ -617,10 +676,10 @@ const ru: DashboardCopy = {
   tableChange: 'Смена модели',
   modelChangesTitle: 'Смены моделей',
   modelChangeLine: (engine, from, to, week) =>
-    `${engine} перешёл с ${from} на ${to}: ${week}. Цифры до и после смены могут быть несопоставимы.`,
+    `${engine} перешёл с ${from} на ${to}: ${withoutFinalStop(week)}. Цифры до и после смены могут быть несопоставимы.`,
   competitorsTitle: 'Кого ИИ рекомендует вместо вас',
-  shareOfVoice: (share, brand, total) =>
-    `Доля упоминаний ${share}: ваш бренд назван ${brand} раз из ${total} упоминаний компаний.`,
+  ownShareLabel: 'Ваша доля упоминаний',
+  shareOfVoice: (brand, total) => `Ваш бренд назван ${brand} раз из ${total} упоминаний компаний.`,
   instead: 'Названы в тех же ответах',
   noCompetitors: 'В этих ответах не названо других компаний.',
   answersNaming: (count) => `Ответов, где её назвали: ${count}`,
@@ -741,4 +800,30 @@ export function resultText(
 ): string {
   if (result.mentioned === null) return copy.noAnswer;
   return result.mentioned ? copy.named(result.position) : copy.notNamed;
+}
+
+/** The engines the headline pools. The server pools these two when they were checked for the account. */
+const POOLED_ENGINES = ['chatgpt', 'perplexity'] as const;
+
+/**
+ * The copy with the headline's name taken from the engines the headline really
+ * pools: an engine that is not in the plan or lacks consent is not named.
+ */
+export function withPooledHeadline(
+  copy: DashboardCopy,
+  engines: readonly {
+    readonly engine: EngineOrHeadline;
+    readonly availability: EngineAvailability;
+  }[],
+): DashboardCopy {
+  const names = POOLED_ENGINES.filter((pooled) =>
+    engines.some(
+      (share) =>
+        share.engine === pooled &&
+        share.availability !== 'not-consented' &&
+        share.availability !== 'not-in-plan',
+    ),
+  ).map((pooled) => copy.engineNames[pooled]);
+  const headline = names.length === 0 ? copy.noPooledEngines : names.join(' + ');
+  return { ...copy, engineNames: { ...copy.engineNames, headline } };
 }

@@ -2,11 +2,12 @@
 // there that names the site. For the ones that did not, the next step is stated:
 // this is the "where to appear" checklist.
 
-import { useId } from 'react';
-
 import type { Language } from '../i18n';
 import { externalHttpsUrl, type LocalDirectoryView, type WeekRange } from './dashboard-api';
 import { windowText, type DashboardCopy } from './dashboard-copy';
+
+/** The heading the in-page "Where to appear" links jump to. */
+export const DIRECTORIES_ID = 'dashboard-directories';
 
 function DirectoryRow(props: {
   readonly directory: LocalDirectoryView;
@@ -43,10 +44,9 @@ export function LocalDirectoriesPanel(props: {
   readonly window: WeekRange | null;
 }) {
   const { language, copy, directories } = props;
-  const headingId = useId();
   return (
-    <section className="panel dash-panel" aria-labelledby={headingId}>
-      <h3 id={headingId} className="panel__label">
+    <section className="panel dash-panel" aria-labelledby={DIRECTORIES_ID}>
+      <h3 id={DIRECTORIES_ID} tabIndex={-1} className="panel__label">
         {copy.directoriesTitle}
       </h3>
       <div data-metric="directories">

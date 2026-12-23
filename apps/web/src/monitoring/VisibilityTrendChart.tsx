@@ -186,7 +186,7 @@ function TrendTable(props: {
                   const share =
                     series.points.find((point) => point.periodKey === week)?.share ?? null;
                   return (
-                    <td key={series.engine}>
+                    <td key={series.engine} data-label={copy.engineNames[series.engine]}>
                       {share === null ? (
                         <span className="muted">{copy.gapCell}</span>
                       ) : (
@@ -196,7 +196,7 @@ function TrendTable(props: {
                   );
                 })}
                 {hasChanges ? (
-                  <td>
+                  <td data-label={copy.tableChange}>
                     {modelChanges
                       .filter((change) => change.periodKey === week)
                       .map((change) => `${copy.engineNames[change.engine]}: ${change.toModelId}`)
@@ -383,7 +383,7 @@ export function VisibilityTrendChart(props: {
           </g>
         </svg>
       </div>
-      <p className="trend__note muted">{copy.gapLegend}</p>
+      {weeks.some(isGapWeek) ? <p className="trend__note muted">{copy.gapLegend}</p> : null}
       {modelChanges.length > 0 ? (
         <div className="trend__changes">
           <h4 className="trend__changes-title">{copy.modelChangesTitle}</h4>
