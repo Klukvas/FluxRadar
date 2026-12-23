@@ -39,6 +39,7 @@ import {
   buildMonthlyObservations,
   buildPositionView,
   buildShareView,
+  HEADLINE_ENGINES,
   headlineEligibility,
   hostOf,
   isAnswered,
@@ -106,6 +107,7 @@ interface RunRow {
   readonly scheduledFor: Date;
   readonly finishedAt: Date | null;
   readonly modelIdsJson: string;
+  readonly plannedAnswers: number;
 }
 
 /** A result row with the status of the answer that settled it, as the light query returns it. */
@@ -141,6 +143,31 @@ function isFinished(status: string): boolean {
 // Reads
 // ---------------------------------------------------------------------------
 
+/**
+ * The week the weekly reads end at. A site that is being run reads up to this week;
+ * a paused one or one without access has no newer runs, so it reads up to its last
+ * finished weekly run and keeps showing that data however long it has been paused.
+ */
+async function readAnchorWeek(
+  db: Db,
+  siteId: string,
+  currentWeek: string,
+  isBeingRun: boolean,
+): Promise<string> {
+  if (isBeingRun) return currentWeek;
+  const last = await db.visibilityRun.findFirst({
+    where: {
+      monitoredSiteId: siteId,
+      cadence: 'weekly',
+      status: { in: [...FINISHED_RUN_STATUSES] },
+      periodKey: { lte: currentWeek },
+    },
+    orderBy: { periodKey: 'desc' },
+    select: { periodKey: true },
+  });
+  return last?.periodKey ?? currentWeek;
+}
+
 async function loadRuns(db: Db, siteId: string, currentWeek: string): Promise<RunRow[]> {
   const select = {
     id: true,
@@ -150,6 +177,7 @@ async function loadRuns(db: Db, siteId: string, currentWeek: string): Promise<Ru
     scheduledFor: true,
     finishedAt: true,
     modelIdsJson: true,
+    plannedAnswers: true,
   } as const;
   const [weekly, monthly] = await Promise.all([
     db.visibilityRun.findMany({
@@ -258,21 +286,39 @@ function eligibilityOf(
 // Run summaries
 // ---------------------------------------------------------------------------
 
-/** "N of M questions were asked" (D-C48): M = planned questions, N = those with no budget-skipped item. */
+/**
+ * The questions a run planned. The run's plan counts items (one per question and
+ * engine), so it gives the questions as that count over the engines the run's rows
+ * show. A run that stopped early has fewer rows than planned items, and the plan
+ * is then the only record of what was never reached. A run with no stored plan
+ * (0) falls back to the rows.
+ */
+function plannedQuestionCount(
+  plannedAnswers: number,
+  questionsWithRows: number,
+  enginesWithRows: number,
+): number {
+  if (plannedAnswers <= 0 || enginesWithRows === 0) return questionsWithRows;
+  return Math.max(questionsWithRows, Math.ceil(plannedAnswers / enginesWithRows));
+}
+
+/** "N of M questions were asked" (D-C48): M = planned questions, N = those answered with no budget-skipped item. */
 function summariseRun(run: RunRow, rows: readonly ResultRow[]): RunSummaryView {
-  const planned = new Set<string>();
+  const withRows = new Set<string>();
+  const engines = new Set<MonitoringEngine>();
   const skipped = new Set<string>();
   for (const row of rows) {
     if (row.runId !== run.id) continue;
-    planned.add(row.questionId);
+    withRows.add(row.questionId);
+    engines.add(row.engine);
     if (row.answerStatus === 'budget-skipped') skipped.add(row.questionId);
   }
   return {
     cadence: run.cadence,
     periodKey: run.periodKey,
     status: run.status,
-    plannedQuestions: planned.size,
-    askedQuestions: planned.size - skipped.size,
+    plannedQuestions: plannedQuestionCount(run.plannedAnswers, withRows.size, engines.size),
+    askedQuestions: withRows.size - skipped.size,
     finishedAt: run.finishedAt === null ? null : run.finishedAt.toISOString(),
   };
 }
@@ -402,7 +448,7 @@ interface Window {
   readonly finishedWeeks: ReadonlySet<string>;
 }
 
-function windowOf(runs: readonly RunRow[], siteId: string, now: Date): Window {
+function windowOf(runs: readonly RunRow[], siteId: string, now: Date, isBeingRun: boolean): Window {
   const weekly = runs.filter((run) => run.cadence === 'weekly');
   const finishedWeeks = new Set(
     weekly.filter((run) => isFinished(run.status)).map((run) => run.periodKey),
@@ -413,7 +459,8 @@ function windowOf(runs: readonly RunRow[], siteId: string, now: Date): Window {
   const span = trendSpan({
     finishedWeeks,
     openWeeks,
-    dueWeek: latestWeeklySlot(siteId, now).periodKey,
+    // A site that is not being run has no due weeks: its trend ends at its last finished week.
+    dueWeek: isBeingRun ? latestWeeklySlot(siteId, now).periodKey : null,
   });
   const end = span[span.length - 1];
   return { weeks: end === undefined ? [] : rollingWeekKeys(end), span, finishedWeeks };
@@ -468,12 +515,13 @@ function profileViews(
   site: SiteWithProfile,
   settled: readonly SettledResult[],
   weeks: readonly string[],
+  headlineEngines: readonly MonitoringEngine[],
 ): Pick<SiteDashboardResponse, 'shareOfVoice' | 'sources' | 'localDirectories'> {
   const ownHost = hostOf(site.domain);
   const own = { names: [site.siteProfile.name], host: ownHost };
   const answered = weeklyResultsIn(settled, WEEKLY_ENGINES, weeks).filter(isAnswered);
   return {
-    shareOfVoice: buildShareOfVoice({ results: settled, weeks, own }),
+    shareOfVoice: buildShareOfVoice({ results: settled, weeks, own, engines: headlineEngines }),
     sources: buildSources({ results: settled, weeks, ownHost }),
     localDirectories: buildLocalDirectories({
       catalog: catalogFor(
@@ -502,11 +550,13 @@ async function buildSiteDashboard(
       : (monitoringTiers().tiers[
           plan.subscription.tier as keyof ReturnType<typeof monitoringTiers>['tiers']
         ] ?? null);
-  const [consent, displayTimeZone, runs] = await Promise.all([
+  const isBeingRun = site.status === 'active' && plan.access.state !== 'none';
+  const [consent, displayTimeZone, readAnchor] = await Promise.all([
     latestMonitoringConsent(db as PrismaClient, accountId),
     displayTimeZoneOf(db, accountId),
-    loadRuns(db, site.id, isoWeekKey(now)),
+    readAnchorWeek(db, site.id, isoWeekKey(now), isBeingRun),
   ]);
+  const runs = await loadRuns(db, site.id, readAnchor);
   const consented = consent === null ? null : new Set(consent.providers);
   const eligibility = Object.fromEntries(
     ENGINE_ORDER.map((engine) => [engine, eligibilityOf(engine, consented, tier)]),
@@ -520,9 +570,12 @@ async function buildSiteDashboard(
   );
   const finishedIds = new Set(runs.filter((run) => isFinished(run.status)).map((run) => run.id));
   const finishedRows = allRows.filter((row) => finishedIds.has(row.runId));
-  const window = windowOf(runs, site.id, now);
+  const window = windowOf(runs, site.id, now, isBeingRun);
   const settled = await settledResultsOf(db, accountId, site.id, runs, finishedRows, window);
   const trendEngines = WEEKLY_ENGINES.filter((engine) => eligibility[engine] === 'in-plan');
+  // The headline pools only the engines consented and in the plan now, so a reader can
+  // name them from `engines[].availability`.
+  const headlineEngines = HEADLINE_ENGINES.filter((engine) => eligibility[engine] === 'in-plan');
   const summaries = [...runs]
     .sort((a, b) => b.scheduledFor.getTime() - a.scheduledFor.getTime())
     .slice(0, RUNS_SHOWN)
@@ -548,6 +601,7 @@ async function buildSiteDashboard(
       }),
       results: settled,
       weeks: window.weeks,
+      headlineEngines,
     }),
     engines: engineViews(settled, window.weeks, eligibility),
     monthly: buildMonthlyObservations(settled),
@@ -557,6 +611,7 @@ async function buildSiteDashboard(
         results: settled,
         span: window.span,
         finishedWeeks: window.finishedWeeks,
+        headlineEngines,
       }),
     ),
     missingWeeks: missingWeeksOf(window.span, window.finishedWeeks),
@@ -564,15 +619,16 @@ async function buildSiteDashboard(
       runs
         .filter((run) => isFinished(run.status))
         .map((run) => ({
+          cadence: run.cadence,
           periodKey: run.periodKey,
           scheduledFor: run.scheduledFor,
           modelIds: readModelIds(run.modelIdsJson),
         })),
     ),
     positions: (['headline', ...trendEngines] as const).map((engine) =>
-      buildPositionView({ engine, results: settled, weeks: window.weeks }),
+      buildPositionView({ engine, results: settled, weeks: window.weeks, headlineEngines }),
     ),
-    ...profileViews(site, settled, window.weeks),
+    ...profileViews(site, settled, window.weeks, headlineEngines),
     questions: await buildQuestionRows(db, accountId, site.id, finishedRows),
     usage: await buildUsage(db, accountId, site, plan, tier, summaries[0] ?? null),
     runs: summaries,

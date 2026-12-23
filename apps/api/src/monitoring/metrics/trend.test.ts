@@ -63,6 +63,16 @@ describe('trendSpan', () => {
     ).toEqual(['2027-W01']);
   });
 
+  it('ends at the last finished week when the site is no longer run (no due week)', () => {
+    expect(
+      trendSpan({
+        finishedWeeks: new Set(['2027-W01', '2027-W02']),
+        openWeeks: new Set(),
+        dueWeek: null,
+      }),
+    ).toEqual(['2027-W01', '2027-W02']);
+  });
+
   it('is empty before any run has finished', () => {
     expect(
       trendSpan({ finishedWeeks: new Set(), openWeeks: new Set(), dueWeek: '2027-W02' }),
@@ -196,5 +206,16 @@ describe('buildTrend', () => {
     });
     expect(trend.engine).toBe('headline');
     expect(trend.points).toEqual([{ periodKey: '2027-W01', share: 0.5, answered: 2 }]);
+  });
+
+  it('pools only the headline engines it is given', () => {
+    const trend = buildTrend({
+      engine: 'headline',
+      results: [weekly('2027-W01', true, 'chatgpt'), weekly('2027-W01', false, 'perplexity')],
+      span: ['2027-W01'],
+      finishedWeeks: new Set(['2027-W01']),
+      headlineEngines: ['chatgpt'],
+    });
+    expect(trend.points).toEqual([{ periodKey: '2027-W01', share: 1, answered: 1 }]);
   });
 });

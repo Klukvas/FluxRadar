@@ -96,6 +96,33 @@ function onDomain(urlHost: string, domain: string): boolean {
   return urlHost === domain || urlHost.endsWith(`.${domain}`);
 }
 
+/**
+ * Where a business profile lives on directories whose domain also serves pages
+ * that are no profile at all. A Google search or news URL on google.com says
+ * nothing about the business, so only Maps, a g.page short link, a Maps share
+ * link and the Business Profile manager count as a profile page.
+ */
+const PROFILE_PAGE_RULES: Readonly<Record<string, (url: URL) => boolean>> = {
+  'google-business': (url) => {
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'g.page' || host === 'maps.app.goo.gl' || host === 'business.google.com') {
+      return true;
+    }
+    if (/^maps\.google\.[a-z.]+$/.test(host)) return true;
+    return /^google\.[a-z.]+$/.test(host) && /^\/maps(\/|$)/.test(url.pathname);
+  },
+};
+
+function isProfilePage(entry: DirectoryEntry, page: CitedPage): boolean {
+  const rule = PROFILE_PAGE_RULES[entry.key];
+  if (rule === undefined) return onDomain(page.host, entry.domain);
+  try {
+    return rule(new URL(page.url));
+  } catch {
+    return false;
+  }
+}
+
 function cleanUrlHost(url: string): string | null {
   try {
     return new URL(url).hostname.toLowerCase().replace(/^www\./, '');
@@ -179,11 +206,13 @@ export function buildLocalDirectories(input: {
   readonly competitorHosts: ReadonlySet<string>;
 }): LocalDirectoryView[] {
   const { pages, answersByHost } = citedPages(input.results);
-  const presenceOn = (domain: string): LocalDirectoryView['evidenceUrl'] =>
-    pages.find((page) => onDomain(page.host, domain) && namesBrand(page, input.brand))?.url ?? null;
+  const presenceOn = (
+    isOnDirectory: (page: CitedPage) => boolean,
+  ): LocalDirectoryView['evidenceUrl'] =>
+    pages.find((page) => isOnDirectory(page) && namesBrand(page, input.brand))?.url ?? null;
 
   const fromCatalog = input.catalog.map((entry): LocalDirectoryView => {
-    const evidenceUrl = presenceOn(entry.domain);
+    const evidenceUrl = presenceOn((page) => isProfilePage(entry, page));
     return {
       key: entry.key,
       name: entry.name,
@@ -197,13 +226,16 @@ export function buildLocalDirectories(input: {
   const known = (host: string): boolean =>
     onDomain(host, input.brand.host) ||
     input.competitorHosts.has(host) ||
-    input.catalog.some((entry) => onDomain(host, entry.domain));
+    input.catalog.some((entry) => onDomain(host, entry.domain)) ||
+    pages.some(
+      (page) => page.host === host && input.catalog.some((entry) => isProfilePage(entry, page)),
+    );
   const fromAnswers = [...answersByHost]
     .filter(([host, answers]) => answers >= FOUND_IN_ANSWERS_MIN_ANSWERS && !known(host))
     .sort(([hostA, a], [hostB, b]) => b - a || hostA.localeCompare(hostB))
     .slice(0, FOUND_IN_ANSWERS_LIMIT)
     .map(([host]): LocalDirectoryView => {
-      const evidenceUrl = presenceOn(host);
+      const evidenceUrl = presenceOn((page) => onDomain(page.host, host));
       return {
         key: `answers-${host.replace(/[^a-z0-9]+/g, '-')}`,
         name: host,

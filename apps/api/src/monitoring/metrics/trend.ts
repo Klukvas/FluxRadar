@@ -14,9 +14,9 @@ import type {
 } from '@fluxradar/contracts';
 
 import {
-  HEADLINE_ENGINES,
   ROLLING_WEEKS,
   countShare,
+  enginesOfView,
   rollingWeekKeys,
   roundShare,
   shiftWeek,
@@ -36,8 +36,12 @@ export interface TrendSpanInput {
   readonly finishedWeeks: ReadonlySet<string>;
   /** Weeks whose weekly run is still `pending`, `running` or `deferred`. */
   readonly openWeeks: ReadonlySet<string>;
-  /** The newest week whose slot has been reached for this site. */
-  readonly dueWeek: string;
+  /**
+   * The newest week whose slot has been reached for this site, or null when the
+   * site is no longer being run (paused, no access): then the trend ends at its
+   * last finished week and the weeks since are not gaps.
+   */
+  readonly dueWeek: string | null;
 }
 
 function newest(weeks: Iterable<string>): string | null {
@@ -54,8 +58,9 @@ function newest(weeks: Iterable<string>): string | null {
 export function trendSpan(input: TrendSpanInput): string[] {
   const first = [...input.finishedWeeks].sort()[0];
   if (first === undefined) return [];
-  const dueIsSettled = !input.openWeeks.has(input.dueWeek);
-  const end = newest(dueIsSettled ? [...input.finishedWeeks, input.dueWeek] : input.finishedWeeks);
+  const { dueWeek } = input;
+  const dueIsSettled = dueWeek !== null && !input.openWeeks.has(dueWeek);
+  const end = newest(dueIsSettled ? [...input.finishedWeeks, dueWeek] : input.finishedWeeks);
   if (end === null) return [];
   const earliest = shiftWeek(end, -(TREND_MAX_WEEKS - 1));
   const start = first > earliest ? first : earliest;
@@ -96,8 +101,9 @@ export function buildTrend(input: {
   readonly results: readonly SettledResult[];
   readonly span: readonly string[];
   readonly finishedWeeks: ReadonlySet<string>;
+  readonly headlineEngines?: readonly MonitoringEngine[];
 }): EngineTrendView {
-  const engines = input.engine === 'headline' ? HEADLINE_ENGINES : [input.engine];
+  const engines = enginesOfView(input.engine, input.headlineEngines);
   const figures = new Map<string, WindowFigure>();
   const points: TrendPointView[] = input.span.map((week) => {
     if (!input.finishedWeeks.has(week)) return { periodKey: week, share: null, answered: 0 };

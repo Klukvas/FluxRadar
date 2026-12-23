@@ -8,8 +8,9 @@ function run(
   modelIds: RunModels['modelIds'],
   month = 0,
   year = 2027,
+  cadence: RunModels['cadence'] = 'weekly',
 ): RunModels {
-  return { periodKey, scheduledFor: new Date(Date.UTC(year, month, day)), modelIds };
+  return { cadence, periodKey, scheduledFor: new Date(Date.UTC(year, month, day)), modelIds };
 }
 
 describe('detectModelChanges', () => {
@@ -62,5 +63,19 @@ describe('detectModelChanges', () => {
       run('2027-W02', 12, { chatgpt: 'b', gemini: 'y' }),
     ]);
     expect(changes.map((change) => change.engine)).toEqual(['chatgpt', 'gemini']);
+  });
+
+  it('compares weekly runs with weekly runs and monthly runs with monthly runs', () => {
+    const changes = detectModelChanges([
+      run('2027-W01', 4, { chatgpt: 'model-x' }),
+      run('2027-01', 6, { chatgpt: 'model-y' }, 0, 2027, 'monthly'),
+      run('2027-W02', 11, { chatgpt: 'model-y' }),
+      run('2027-02', 8, { chatgpt: 'model-y' }, 1, 2027, 'monthly'),
+      run('2027-03', 8, { chatgpt: 'model-z' }, 2, 2027, 'monthly'),
+    ]);
+    expect(changes).toEqual([
+      { engine: 'chatgpt', periodKey: '2027-W02', fromModelId: 'model-x', toModelId: 'model-y' },
+      { engine: 'chatgpt', periodKey: '2027-03', fromModelId: 'model-y', toModelId: 'model-z' },
+    ]);
   });
 });

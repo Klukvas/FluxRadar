@@ -357,6 +357,94 @@ describe('dashboard service', () => {
     expect(dashboard.usage.sites.limit).toBe(0);
   });
 
+  it('keeps a paused site on its last finished weeks, with no gaps for the weeks since', async () => {
+    const f = await fixture({ siteStatus: 'paused' });
+    const qs = await questions(f);
+    for (const back of [8, 7, 6, 5]) await finishedWeek(f, back, qs);
+    const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+    expect(dashboard.state).toBe('ready');
+    expect(dashboard.headline.window).toEqual({ fromWeek: f.week(8), toWeek: f.week(5) });
+    expect(dashboard.headline).toMatchObject({ availability: 'measured', answered: 24 });
+    expect(dashboard.missingWeeks).toEqual([]);
+    expect(dashboard.trend[0]?.points.map((point) => point.periodKey)).toEqual([
+      f.week(8),
+      f.week(7),
+      f.week(6),
+      f.week(5),
+    ]);
+  });
+
+  it('still shows the data of a site paused for longer than the weeks the dashboard reads', async () => {
+    const f = await fixture({ siteStatus: 'paused' });
+    const qs = await questions(f);
+    for (const back of [25, 24, 23, 22]) await finishedWeek(f, back, qs);
+    const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+    expect(dashboard.state).toBe('ready');
+    expect(dashboard.headline).toMatchObject({ availability: 'measured', answered: 24 });
+    expect(dashboard.headline.window).toEqual({ fromWeek: f.week(25), toWeek: f.week(22) });
+    expect(dashboard.missingWeeks).toEqual([]);
+  });
+
+  it('pools only the engines that are consented and in the plan into the headline', async () => {
+    const f = await fixture({ providers: ['openai', 'google'] });
+    const qs = await questions(f);
+    for (const back of [3, 2, 1, 0]) await finishedWeek(f, back, qs);
+    const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+    const byEngine = Object.fromEntries(dashboard.engines.map((view) => [view.engine, view]));
+    expect(byEngine.perplexity?.availability).toBe('not-consented');
+    // Perplexity answered in the past, but is not consented now: it is not in the headline.
+    expect(dashboard.headline).toMatchObject({
+      availability: 'measured',
+      answered: byEngine.chatgpt?.answered,
+      mentioned: byEngine.chatgpt?.mentioned,
+      share: byEngine.chatgpt?.share,
+    });
+    expect(dashboard.headline.answered).toBe(12);
+    const headlineTrend = dashboard.trend.find((series) => series.engine === 'headline');
+    const chatgptTrend = dashboard.trend.find((series) => series.engine === 'chatgpt');
+    expect(headlineTrend?.points).toEqual(chatgptTrend?.points);
+    expect(dashboard.positions.find((view) => view.engine === 'headline')).toMatchObject({
+      mentionedAnswers: 4,
+    });
+  });
+
+  it('takes M of "N of M" from the run plan, so a run that stopped early still counts what it never reached', async () => {
+    const f = await fixture();
+    const [first, second, third] = await questions(f);
+    const failed = await seedRun(db.prisma, {
+      site: f.ids,
+      periodKey: f.dueWeek,
+      status: 'failed',
+      plannedAnswers: 4,
+    });
+    for (const question of [first, second, third] as MonitoredQuestion[]) {
+      await seedResult(db.prisma, { run: failed, question, engine: 'chatgpt', mentioned: false });
+    }
+    const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+    expect(dashboard.usage.latestRun).toMatchObject({
+      status: 'failed',
+      plannedQuestions: 4,
+      askedQuestions: 3,
+    });
+  });
+
+  it('counts the run plan in questions, not in question-and-engine items, when every engine answered', async () => {
+    const f = await fixture();
+    const qs = await questions(f);
+    const run = await seedRun(db.prisma, {
+      site: f.ids,
+      periodKey: f.dueWeek,
+      plannedAnswers: 9,
+    });
+    for (const question of qs) {
+      for (const engine of WEEKLY_ENGINES) {
+        await seedResult(db.prisma, { run, question, engine, mentioned: false });
+      }
+    }
+    const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+    expect(dashboard.usage.latestRun).toMatchObject({ plannedQuestions: 3, askedQuestions: 3 });
+  });
+
   it('names an engine that is not consented or not in the plan, and does not measure it', async () => {
     const f = await fixture({ tier: 'Monitor', providers: ['openai'] });
     const qs = await questions(f);
@@ -437,6 +525,44 @@ describe('dashboard service', () => {
         periodKey: f.dueWeek,
         fromModelId: 'gemini-3.7-flash',
         toModelId: 'gemini-3.8-flash',
+      },
+    ]);
+  });
+
+  it('marks a model change against the same cadence, whatever runs of the other cadence came between', async () => {
+    const f = await fixture();
+    const qs = await questions(f);
+    await finishedWeek(f, 2, qs, { modelIds: { chatgpt: 'model-x' } });
+    await finishedWeek(f, 1, qs, { modelIds: { chatgpt: 'model-y' } });
+    await finishedWeek(f, 0, qs, { modelIds: { chatgpt: 'model-y' } });
+    const day = 86_400_000;
+    const weekRun = async (weeksBack: number) =>
+      db.prisma.visibilityRun.findFirstOrThrow({
+        where: { monitoredSiteId: f.site.id, cadence: 'weekly', periodKey: f.week(weeksBack) },
+      });
+    // Monthly runs sit in time between the weekly ones: weekly X, monthly Y, weekly Y.
+    await seedRun(db.prisma, {
+      site: f.ids,
+      cadence: 'monthly',
+      periodKey: 'sm-2027-01-05',
+      scheduledFor: new Date((await weekRun(2)).scheduledFor.getTime() + day),
+      modelIds: { chatgpt: 'model-y' },
+    });
+    await seedRun(db.prisma, {
+      site: f.ids,
+      cadence: 'monthly',
+      periodKey: 'sm-2027-02-05',
+      scheduledFor: new Date((await weekRun(0)).scheduledFor.getTime() + day),
+      modelIds: { chatgpt: 'model-z' },
+    });
+    const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+    expect(dashboard.modelChanges).toEqual([
+      { engine: 'chatgpt', periodKey: f.week(1), fromModelId: 'model-x', toModelId: 'model-y' },
+      {
+        engine: 'chatgpt',
+        periodKey: 'sm-2027-02-05',
+        fromModelId: 'model-y',
+        toModelId: 'model-z',
       },
     ]);
   });

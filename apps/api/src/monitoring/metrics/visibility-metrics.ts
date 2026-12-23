@@ -252,14 +252,28 @@ function availabilityOf(eligibility: EngineEligibility, counts: ShareCounts): En
   return counts.answered + excluded === 0 ? 'no-data-yet' : 'measured';
 }
 
+/**
+ * The engines a view pools: the one engine named, or for the headline the engines
+ * that are consented and in the plan right now (`headlineEngines`, every headline
+ * engine when the caller does not narrow it).
+ */
+export function enginesOfView(
+  engine: EngineOrHeadline,
+  headlineEngines: readonly MonitoringEngine[] = HEADLINE_ENGINES,
+): readonly MonitoringEngine[] {
+  return engine === 'headline' ? headlineEngines : [engine];
+}
+
 /** The rolling-window share of one engine, or of the headline pool (`engine: 'headline'`). */
 export function buildShareView(input: {
   readonly engine: EngineOrHeadline;
   readonly eligibility: EngineEligibility;
   readonly results: readonly SettledResult[];
   readonly weeks: readonly string[];
+  /** Headline only: the engines pooled, narrowed to the consented ones in the plan. */
+  readonly headlineEngines?: readonly MonitoringEngine[];
 }): VisibilityShareView {
-  const engines = input.engine === 'headline' ? HEADLINE_ENGINES : [input.engine];
+  const engines = enginesOfView(input.engine, input.headlineEngines);
   const counts = countShare(weeklyResultsIn(input.results, engines, input.weeks));
   const availability = availabilityOf(input.eligibility, counts);
   const shown = availability === 'measured' || availability === 'no-data-yet';
@@ -311,8 +325,9 @@ export function buildPositionView(input: {
   readonly engine: EngineOrHeadline;
   readonly results: readonly SettledResult[];
   readonly weeks: readonly string[];
+  readonly headlineEngines?: readonly MonitoringEngine[];
 }): PositionView {
-  const engines = input.engine === 'headline' ? HEADLINE_ENGINES : [input.engine];
+  const engines = enginesOfView(input.engine, input.headlineEngines);
   const mentionedResults = weeklyResultsIn(input.results, engines, input.weeks).filter(
     (result) => isAnswered(result) && result.mentioned === true,
   );

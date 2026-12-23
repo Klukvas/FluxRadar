@@ -99,7 +99,17 @@ describe('catalogFor', () => {
       { domain: 'https://clinic.example', marketLanguage: 'uk' },
       { domain: 'https://clinic.example', marketLanguage: 'ru' },
     ]) {
-      expect(catalogFor(site, null).map((entry) => entry.domain)).toContain('2gis.ua');
+      expect(catalogFor(site, null).map((entry) => entry.domain)).toContain('olx.ua');
+    }
+  });
+
+  it('never suggests 2GIS, a Russian-origin service, to any market', () => {
+    const everything = Object.values(localDirectories().markets).flat();
+    expect(everything.map((entry) => entry.domain)).not.toContain('2gis.ua');
+    expect(everything.map((entry) => entry.key)).not.toContain('2gis-ua');
+    for (const marketLanguage of ['uk', 'ru', 'pl', 'en']) {
+      const site = { domain: 'https://clinic.ua', marketLanguage };
+      expect(catalogFor(site, null).map((entry) => entry.domain)).not.toContain('2gis.ua');
     }
   });
 
@@ -149,6 +159,56 @@ describe('buildLocalDirectories', () => {
         evidenceUrl: null,
       },
     ]);
+  });
+
+  describe('Google Business Profile', () => {
+    const GOOGLE_BUSINESS: readonly DirectoryEntry[] = [
+      { key: 'google-business', name: 'Google Business Profile', domain: 'google.com' },
+    ];
+    const presenceOf = (url: string, title: string | null = null) =>
+      buildLocalDirectories({
+        catalog: GOOGLE_BUSINESS,
+        results: [answer([{ url, title }])],
+        brand: BRAND,
+        competitorHosts: new Set(),
+      })[0]?.presence;
+
+    it('does not count a generic google.com URL that merely carries the brand', () => {
+      expect(presenceOf('https://www.google.com/search?q=smile+clinic+kyiv')).toBe(
+        'not-found-in-answers',
+      );
+      expect(presenceOf('https://news.google.com/articles/smile-clinic', 'Smile Clinic')).toBe(
+        'not-found-in-answers',
+      );
+      expect(presenceOf('https://www.google.com/maps-help/smile-clinic')).toBe(
+        'not-found-in-answers',
+      );
+    });
+
+    it.each([
+      'https://maps.google.com/?cid=1&q=smile-clinic',
+      'https://maps.google.com.ua/maps/place/Smile+Clinic',
+      'https://www.google.com/maps/place/Smile+Clinic/@50.4,30.5,17z',
+      'https://www.google.pl/maps/place/Smile+Clinic',
+      'https://g.page/smile-clinic-kyiv',
+      'https://maps.app.goo.gl/smile-clinic',
+      'https://business.google.com/smile-clinic',
+    ])('counts %s as a profile page', (url) => {
+      expect(presenceOf(url, 'Smile Clinic')).toBe('found-in-answers');
+    });
+
+    it('does not offer a Google profile host as a "found in answers" suggestion', () => {
+      const views = buildLocalDirectories({
+        catalog: GOOGLE_BUSINESS,
+        results: [
+          answer([{ url: 'https://g.page/other-clinic' }]),
+          answer([{ url: 'https://g.page/another-clinic' }]),
+        ],
+        brand: BRAND,
+        competitorHosts: new Set(),
+      });
+      expect(views.map((view) => view.key)).toEqual(['google-business']);
+    });
   });
 
   it('also matches the brand in the page title or the site domain in the address', () => {

@@ -158,6 +158,21 @@ describe('buildShareView', () => {
     expect(view.share).toBe(0.5);
   });
 
+  it('pools only the headline engines it is given', () => {
+    const view = buildShareView({
+      engine: 'headline',
+      eligibility: 'in-plan',
+      weeks,
+      headlineEngines: ['chatgpt'],
+      results: [
+        result({ engine: 'chatgpt', mentioned: true }),
+        result({ engine: 'perplexity', mentioned: false }),
+      ],
+    });
+    expect(view.answered).toBe(1);
+    expect(view.share).toBe(1);
+  });
+
   it('labels Gemini as model knowledge', () => {
     const view = buildShareView({ engine: 'gemini', eligibility: 'in-plan', weeks, results: [] });
     expect(view.searchMode).toBe('model-knowledge');

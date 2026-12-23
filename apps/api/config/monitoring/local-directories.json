@@ -8,7 +8,6 @@
       { "key": "yelp", "name": "Yelp", "domain": "yelp.com" }
     ],
     "ua": [
-      { "key": "2gis-ua", "name": "2GIS", "domain": "2gis.ua" },
       { "key": "olx-ua", "name": "OLX", "domain": "olx.ua" },
       { "key": "prom-ua", "name": "Prom.ua", "domain": "prom.ua" },
       { "key": "doc-ua", "name": "Doc.ua", "domain": "doc.ua", "niches": ["dentistry"] },
