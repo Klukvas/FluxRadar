@@ -1,25 +1,26 @@
-import { useState } from 'react';
 import { BuyerBasicDialog, BuyerFaq, BuyerPage, type BuyerPageProps } from './BuyerPage';
 import { geoAuditCopy } from './geo-audit-copy';
 import { copy } from './i18n';
-import { PricingCards, PricingExplainer, type ChosenPlan } from './Pricing';
+import { usePublicNavigation } from './plan-actions';
+import { PricingCards, PricingNotes, type ChosenPlan } from './Pricing';
 import { pricingPageCopy } from './pricing-page-copy';
 import { publicPagePath } from './public-page-routing';
 
 export function PricingPage(props: BuyerPageProps) {
   const { language, planActions } = props;
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const { pendingPlan, onChoosePlan, onStartSite, authDialog, dialogOpen, openBasic, closeBasic } =
+    usePublicNavigation(props.signedIn, planActions);
   function choose(plan: ChosenPlan) {
-    if (plan === 'Basic' && planActions.onGuestAccount) setDialogOpen(true);
-    else planActions.onChoosePlan(plan);
+    if (plan === 'Basic' && planActions.onGuestAccount) openBasic();
+    else onChoosePlan(plan);
   }
   return (
     <BuyerPage {...props} title={pricingPageCopy[language].title} active="pricing">
-      <PricingCards language={language} onChoose={choose} />
-      <PricingExplainer
+      <PricingCards language={language} pendingPlan={pendingPlan} onChoose={choose} />
+      <PricingNotes
         language={language}
         showPricingLink={false}
-        onFreeCheck={planActions.onStartSite ? () => planActions.onStartSite?.(null) : undefined}
+        onFreeCheck={!props.signedIn && planActions.onStartSite ? () => onStartSite(null) : undefined}
       />
       <BuyerFaq language={language} section="buying" />
       <p className="home__pricing-links">
@@ -28,11 +29,12 @@ export function PricingPage(props: BuyerPageProps) {
         </a>
         <a href={publicPagePath('geoAudit', language)}>{geoAuditCopy[language].link}</a>
       </p>
+      {authDialog}
       {dialogOpen && (
         <BuyerBasicDialog
           language={language}
-          actions={planActions}
-          close={() => setDialogOpen(false)}
+          actions={{ ...planActions, onChoosePlan }}
+          close={closeBasic}
         />
       )}
     </BuyerPage>

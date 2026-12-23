@@ -30,6 +30,9 @@ describe('public locale routing', () => {
     expect(legacyPublicRedirect(input)).toBe(expected);
   });
   it.each([
+    ['/about', 'about', 'en'],
+    ['/uk/about', 'about', 'uk'],
+    ['/ru/about', 'about', 'ru'],
     ['/pr%69cing/', 'pricing', 'en'],
     ['/uk/pricing/', 'pricing', 'uk'],
     ['/ru/%70ricing', 'pricing', 'ru'],

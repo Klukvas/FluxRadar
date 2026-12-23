@@ -244,9 +244,9 @@ describe('Free upsell → what the complete verification adds', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'SEO issues on the pages the crawler can read',
-      'How AI assistants describe your business',
-      'Fixes you can request in an AI action plan',
+      'What makes your pages harder to find on Google',
+      'Whether assistants mention you or competitors you added before the scan',
+      'Which fixes to start with',
     ]);
     expect(
       within(block).getByText(`Basic — ${BASIC_PRICE}, paid once, no subscription.`),
@@ -273,9 +273,9 @@ describe('Free upsell → what the complete verification adds', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'SEO-проблеми на сторінках, доступних сканеру',
-      'Як ШІ-асистенти описують ваш бізнес',
-      'Що виправити — в AI-плані дій за запитом',
+      'Що заважає знайти ваші сторінки в Google',
+      'Чи згадують асистенти вас або конкурентів, яких ви додали перед перевіркою',
+      'З яких виправлень почати',
     ]);
     expect(
       within(block).getByText(`Basic — ${BASIC_PRICE}, оплата один раз, без підписки.`),

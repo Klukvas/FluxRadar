@@ -42,6 +42,9 @@ export interface SitesCopy {
   readonly graceNotice: (date: string) => string;
   readonly errors: Readonly<Record<string, string>>;
   readonly genericError: string;
+  readonly tooManyChanges: string;
+  readonly openSubscription: string;
+  readonly listTitle: string;
 }
 
 const EN: SitesCopy = {
@@ -103,6 +106,9 @@ const EN: SitesCopy = {
       'The last payment did not go through. Sites can be switched on again once it is paid.',
   },
   genericError: 'That did not work. Try again in a moment.',
+  tooManyChanges: 'Too many changes in a short time. Try again in a few minutes.',
+  openSubscription: 'Open subscription',
+  listTitle: 'Your sites',
 };
 
 const UK: SitesCopy = {
@@ -164,6 +170,9 @@ const UK: SitesCopy = {
       'Останній платіж не пройшов. Сайти можна буде вмикати знову, щойно його буде сплачено.',
   },
   genericError: 'Не вийшло. Спробуйте за хвилину.',
+  tooManyChanges: 'Забагато змін за короткий час. Спробуйте за кілька хвилин.',
+  openSubscription: 'Відкрити підписку',
+  listTitle: 'Ваші сайти',
 };
 
 const RU: SitesCopy = {
@@ -226,6 +235,9 @@ const RU: SitesCopy = {
       'Последний платёж не прошёл. Сайты можно будет включать снова, как только он будет оплачен.',
   },
   genericError: 'Не получилось. Попробуйте через минуту.',
+  tooManyChanges: 'Слишком много изменений за короткое время. Попробуйте через несколько минут.',
+  openSubscription: 'Открыть подписку',
+  listTitle: 'Ваши сайты',
 };
 
 export const sitesCopy: Readonly<Record<Language, SitesCopy>> = { en: EN, uk: UK, ru: RU };

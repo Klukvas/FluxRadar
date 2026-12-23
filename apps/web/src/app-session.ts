@@ -106,7 +106,18 @@ export function useConfirmEmailSignedIn(
 export function useSessionBoot(boot: SessionBoot): void {
   const { entryRoute, setAccount, setBooting, setScreen, setSessionError, sessionAttempt } = boot;
   const { openScanById, confirmEmailSignedIn, language, setError } = boot;
+  const hasRequestedPlan = useRef(false);
   useEffect(() => {
+    if (entryRoute.screen === 'new-scan') {
+      const url = new URL(window.location.href);
+      const plan = url.searchParams.get('plan');
+      if (plan === 'Basic' || plan === 'Complete') {
+        boot.setNewScanPlan(plan);
+        hasRequestedPlan.current = true;
+        url.searchParams.delete('plan');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      }
+    }
     if (entryRoute.screen === 'not-found') {
       // A missing page needs no session, and a signed-in owner must not be moved
       // on to a running scan from an address that names nothing.
@@ -149,7 +160,12 @@ export function useSessionBoot(boot: SessionBoot): void {
     };
     readSession()
       .then((value) => {
-        return restoreSignedInSession(value, boot, finishSignInLink(signIn, linkOutcome));
+        return restoreSignedInSession(
+          value,
+          boot,
+          finishSignInLink(signIn, linkOutcome),
+          hasRequestedPlan.current,
+        );
       })
       .catch((caught: unknown) => {
         // Authentication is required before any workspace screen is fetched. The
@@ -290,6 +306,7 @@ async function restoreSignedInSession(
   value: Account,
   boot: SessionBoot,
   freeSite: string | null,
+  hasRequestedPlan: boolean,
 ): Promise<void> {
   const { entryRoute, confirmEmailSignedIn, openScanById, setProfiles } = boot;
   const { setAccount, setScreen, setSelectedProfile, setSelectedScan, setTourOpen } = boot;
@@ -392,6 +409,8 @@ async function restoreSignedInSession(
       await openScanById(entryRoute.scanId, scanRoutePreference(entryRoute.screen));
       return;
     }
+    // Keep the explicit plan ahead of onboarding, including on session retry.
+    if (hasRequestedPlan) return;
     if (value.onboarding?.status === 'pending') {
       setScreen('desktop');
       window.history.replaceState(null, '', pathForScreen('desktop', null));

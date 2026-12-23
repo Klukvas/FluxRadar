@@ -30,8 +30,8 @@ export function defaultGrantSpendDeps(): GrantSpendDeps {
 }
 
 /** Prices nothing: it only lets a request reach a ledger that refuses it. */
-const ZERO_ESTIMATOR: SpendEstimator = {
-  boundMicroUsd: () => 0,
+const REFUSED_ESTIMATOR: SpendEstimator = {
+  boundMicroUsd: () => 1,
   actualMicroUsd: () => 0,
 };
 
@@ -63,7 +63,7 @@ export async function guardGrantScanProvider(
     return withSpendGuard({
       inner,
       ledger: new FailClosedSpendLedger(),
-      estimator: ZERO_ESTIMATOR,
+      estimator: REFUSED_ESTIMATOR,
       scope: { kind: 'grant-scans' },
     });
   }

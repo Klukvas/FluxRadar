@@ -8,10 +8,10 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 |---|---|---|---|---|---|---|
 | 1 | Step 0 facts, plan, decision review | - | done (FACTS, PLAN v2, COSTS v2, OWNER-QUEUE 1–17) | feat/monitoring-subscription | baec43b2 | — |
 | 0 | Gemini without search in one-time scans | S | done (verify PASS, review approve-with-changes → fixed, re-verify PASS) | feat/monitoring-subscription | 1a9d7b40 | green (4a10d975) |
-| 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | in progress | feat/monitoring-2a | — | — |
-| 2b | Creem subscription lifecycle | L | pending (after 2a) | — | — | — |
-| 3 | Queue, scheduler, budgets | M | pending (after 2a) | — | — | — |
-| 4 | Question set: generation, niche templates, editor | M | pending (after 2a) | — | — | — |
+| 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | merged; design FAIL after 3 rounds, open items moved to package 5 (D-C26) | feat/monitoring-2a | 1f53bd46 | pending |
+| 2b | Creem subscription lifecycle | L | in development | feat/monitoring-2b | — | — |
+| 3 | Queue, scheduler, budgets | M | built, checks pending | feat/monitoring-3 | 45e32746 | — |
+| 4 | Question set: generation, niche templates, editor | M | built, checks pending | feat/monitoring-4 | de1ce6f6 | — |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | pending | — | — | — |
 | 6 | Site health, alerts, digest, Telegram bot | M | pending | — | — | — |
 | 7 | What to fix and draft generator | M | pending | — | — | — |
@@ -21,4 +21,10 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 
 Decision review: four independent opinions (architecture, scope, risk, testability), all approve-with-changes; decisions D-C1…D-C16 in PLAN.md section 3. An independent recheck of COSTS.md v2 arithmetic runs alongside package 2a.
 
-Next step: package 2a implementation, then verify → review → design → live QA.
+Status notes (2026-12-23):
+- 2a: verify PASS ×3, review approve (after round 1), live QA PASS (round 2), design FAIL → fix round 3 (last) → design recheck FAIL (2 medium, 3 low; the earlier 8 failures fixed) → merged per D-C26, open items in package 5. Commits a163cc4b, da495869, 1008b2a4, 1f53bd46 on feat/monitoring-2a.
+- 2b, 3, 4 started from 2a candidate da495869 in their own worktrees (FluxRadar-mon-2b/-3/-4); the final 2a is merged into each before its checks.
+- 4: built; follow-up (router wiring, resume vs question limit) before checks. Decision D-C22: question generation for a newly activated site is allowed at once even right after an upgrade (bounded by 2 per site per service month and the account budget, ≈ $0.07/site) — exception to D-C17.
+- Carry-overs: 2b — deletion copy for scheduled_cancel, expiry of abandoned `incomplete` checkouts; 3 — keep `question-generation` MonitoringJob rows (status done, slot counters) out of the queue; resume never creates a second monthly run/grant; 8 — terminalize void-grant scans, assert Partial, white-label gate for grant scans.
+
+Next step: CI on the working branch after the 2a merge; merge the final 2a into feat/monitoring-3 and -4, then verify, review, design (4) and live QA for both; 2b checks when its build is done.

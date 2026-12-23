@@ -136,6 +136,7 @@ function configurationPanel(): HTMLElement {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
   window.localStorage.clear();
@@ -279,29 +280,35 @@ describe('what the configuration panel claims', () => {
   });
 });
 
+/** Follow the full navigation from a signed-in home page with a fresh app instance. */
+async function openFromHomeCard(plan: 'Basic' | 'Complete'): Promise<void> {
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+  const home = render(<App />);
+  await screen.findByText(ACCOUNT.email);
+  const label = plan === 'Complete' ? copy.en.pricing.chooseComplete : copy.en.pricing.chooseBasic;
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  expect(assign).toHaveBeenCalledExactlyOnceWith(`/scan?plan=${plan}&lang=en`);
+  const destination = assign.mock.calls[0]![0];
+  home.unmount();
+  assign.mockRestore();
+  window.history.replaceState(null, '', destination);
+  render(<App />);
+  await screen.findByText(copy.en.newScan.windowTitle, { selector: '.window__titlebar > span' });
+  await waitFor(() => expect(checkedPlan()).toBe(plan));
+}
+
 // A plan chosen on a pricing card is applied to the form by the shell, and the
 // launch saves it as a new configuration version before the checkout opens. The
 // panel said "Saved · version 2" over a form holding Complete, so the owner was
 // never told their saved settings were about to change — and then they did, in
 // silence, before a payment.
 describe('a plan the visitor chose on a pricing card', () => {
-  /** Opens the form the way the pricing card does: choose the plan, then sign in. */
   async function chooseOnCard(
     profiles: readonly object[],
     plan: 'Basic' | 'Complete',
   ): Promise<void> {
     stub(profiles);
-    render(<App />);
-    await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
-    });
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: plan === 'Complete' ? copy.en.pricing.chooseComplete : copy.en.pricing.chooseBasic,
-      }),
-    );
-    await screen.findByText(copy.en.newScan.windowTitle, { selector: '.window__titlebar > span' });
-    await waitFor(() => expect(checkedPlan()).toBe(plan));
+    await openFromHomeCard(plan);
   }
 
   it('says the saved settings will change when the card names another plan', async () => {
@@ -462,17 +469,7 @@ describe('the first site, from an account that has none', () => {
         Promise.resolve(handler(new URL(String(input)).pathname, init)),
       ),
     );
-    render(<App />);
-    await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
-    });
-
-    // The plan is chosen the way a visitor chooses it: on a pricing card.
-    fireEvent.click(await screen.findByRole('button', { name: copy.en.pricing.chooseBasic }));
-    await screen.findByText(copy.en.newScan.windowTitle, { selector: '.window__titlebar > span' });
-    // The plan the card chose is applied once the deployment has confirmed it
-    // can actually be bought here.
-    await waitFor(() => expect(checkedPlan()).toBe('Basic'));
+    await openFromHomeCard('Basic');
 
     // No profile yet, so the screen offers the way to make one.
     fireEvent.click(screen.getByRole('button', { name: newScanCopy.en.createProfile }));

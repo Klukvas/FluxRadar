@@ -36,7 +36,9 @@ for (const scenario of [
 
       await page.goto('/');
       await page.getByRole('button', { name: 'Only necessary', exact: true }).click();
-      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      const toggle = page.getByRole('button', { name: 'Open menu' });
+      if (await toggle.isVisible()) await toggle.click();
+      await page.getByRole('link', { name: 'Sign in', exact: true }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
       for (const name of ['email', 'password']) {

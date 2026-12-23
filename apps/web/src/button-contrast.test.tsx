@@ -12,9 +12,11 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Button } from './components';
+import { GeoAuditPage } from './GeoAuditPage';
+import { geoAuditCopy } from './geo-audit-copy';
 
 const STYLES = join(resolve(process.cwd()), 'src', 'styles');
 const BASE_CSS = readFileSync(join(STYLES, 'base.css'), 'utf8');
@@ -173,6 +175,25 @@ describe('hero copy panel contrast', () => {
   }
 
   const panel = (): string => declared(ruleIn(HERO_CSS, '.home-hero__panel'), 'background');
+
+  it('reads the GEO introduction at AA on the form panel', () => {
+    render(
+      <GeoAuditPage
+        language="en"
+        signedIn={false}
+        onLanguageChange={vi.fn()}
+        planActions={{ onChoosePlan: vi.fn() }}
+      />,
+    );
+    const intro = screen.getByText(geoAuditCopy.en.intro);
+    expect(intro).toHaveClass('legal-lede');
+    expect(intro.parentElement).toHaveClass('geo-audit__form');
+    const buyerCss = readFileSync(join(STYLES, 'buyer-pages.css'), 'utf8');
+    const background = declared(ruleIn(buyerCss, '.geo-audit__form'), 'background');
+    expect(contrast(declared(rule('.legal-lede'), 'color'), background)).toBeGreaterThanOrEqual(
+      AA_NORMAL_TEXT,
+    );
+  });
 
   it('puts the copy column on the terminal background, in a bordered window', () => {
     const body = ruleIn(HERO_CSS, '.home-hero__panel');

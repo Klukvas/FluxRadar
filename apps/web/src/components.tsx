@@ -112,28 +112,7 @@ const WORKSPACE_TABS: readonly {
   { screen: 'integrations', label: 'integrations', matches: ['integrations'] },
 ];
 
-/**
- * The one header the whole site ships, with one row of destinations everywhere:
- * FluxRadar, Home, the four workspace tabs, FAQ, Blog and the language switch.
- * A reader who moves between the home page, a public document and the blog must
- * not watch the navigation grow and shrink under them.
- *
- * `variant` decides how those destinations are wired, not which of them exist.
- * The `app` variant lives inside the running SPA, so it navigates through
- * `onNavigate` and enables the workspace tabs once there is a session. The
- * `public` variant is for the public documents — /faq, /checks, /privacy,
- * /terms, /cookies — and for the static blog pages that hand-write this same
- * markup, so it links out with plain `href`s. Its workspace tabs are disabled
- * for a visitor and become links into the workspace once the page learns the
- * reader has a session. The static blog learns it from the same `/auth/me`
- * request, and `public/blog/blog.js` swaps in the same links.
- *
- * The full row needs about 900px in English and 980px in Ukrainian, so the
- * burger takes over below 1000px (`base.css` and `public/blog/blog.css`), not
- * at the 700px phone breakpoint. Below it the row used to overflow the bar and
- * hide FAQ and Blog behind a scrollbar. A new destination or a longer label has
- * to fit that width, or the breakpoint moves in both stylesheets at once.
- */
+/** Public pages use links. Workspace tabs only appear after session discovery. */
 export type MenuBarProps =
   | {
       variant: 'public';
@@ -169,12 +148,16 @@ export function MenuBar(props: MenuBarProps) {
   const isSignedIn = props.variant === 'public' ? (props.signedIn ?? false) : props.signedIn;
   const labels = copy[props.language].nav;
   const menuLabels = MENU_LABELS[props.language];
+  const toggle = useRef<HTMLButtonElement>(null);
   const [isMenuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!isMenuOpen) return undefined;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenuOpen(false);
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        toggle.current?.focus();
+      }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -214,6 +197,7 @@ export function MenuBar(props: MenuBarProps) {
         </button>
       )}
       <button
+        ref={toggle}
         className="menubar__toggle"
         type="button"
         aria-expanded={isMenuOpen}
@@ -268,14 +252,14 @@ export function MenuBar(props: MenuBarProps) {
               {labels.home}
             </button>
           )}
-          {WORKSPACE_TABS.map((tab) => {
+          {isSignedIn && WORKSPACE_TABS.map((tab) => {
             const className = tab.matches.includes(props.active)
               ? 'menubar__item is-active'
               : 'menubar__item';
             // A public page cannot switch the app's screen, so a signed-in reader
             // gets a plain link; the workspace boots there with the session. The
             // language rides along, since it is only stored with consent.
-            return isPublic && isSignedIn ? (
+            return isPublic ? (
               <a
                 key={tab.screen}
                 className={className}
@@ -292,12 +276,20 @@ export function MenuBar(props: MenuBarProps) {
                 type="button"
                 title={labels.descriptions[tab.label]}
                 onClick={() => navigateAndClose(tab.screen)}
-                disabled={!isSignedIn}
               >
                 {labels[tab.label]}
               </button>
             );
           })}
+          {!isSignedIn && (
+            <a
+              className="menubar__item"
+              href={'/login?lang=' + props.language}
+              onClick={() => setMenuOpen(false)}
+            >
+              {copy[props.language].home.signIn}
+            </a>
+          )}
           <span className="menubar__spacer" />
         </div>
         <div className="menubar__meta">

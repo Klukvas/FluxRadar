@@ -1,3 +1,4 @@
+import { aboutCopy } from './about-copy';
 import { renderToString } from 'react-dom/server';
 
 import { App } from './App';
@@ -28,7 +29,7 @@ const NO_SCRIPT_COPY: Readonly<
       readonly notice: string;
       readonly navigation: string;
       readonly pages: Readonly<
-        Record<'home' | 'checks' | 'exampleReport' | 'faq' | 'bot' | 'pricing' | 'geoAudit', string>
+        Record<'home' | 'checks' | 'exampleReport' | 'faq' | 'bot' | 'pricing' | 'geoAudit' | 'about', string>
       >;
       readonly knowledgeBase: string;
     }
@@ -41,6 +42,7 @@ const NO_SCRIPT_COPY: Readonly<
     pages: {
       home: 'Home',
       pricing: pricingPageCopy.en.link,
+      about: aboutCopy.en.title,
       geoAudit: geoAuditCopy.en.link,
       checks: 'Audit coverage',
       exampleReport: 'Example report',
@@ -55,6 +57,7 @@ const NO_SCRIPT_COPY: Readonly<
     pages: {
       home: 'Головна',
       pricing: pricingPageCopy.uk.link,
+      about: aboutCopy.uk.title,
       geoAudit: geoAuditCopy.uk.link,
       checks: 'Перелік перевірок',
       exampleReport: 'Приклад звіту',
@@ -70,6 +73,7 @@ const NO_SCRIPT_COPY: Readonly<
     pages: {
       home: 'Главная',
       pricing: pricingPageCopy.ru.link,
+      about: aboutCopy.ru.title,
       geoAudit: geoAuditCopy.ru.link,
       checks: 'Перечень проверок',
       exampleReport: 'Пример отчёта',
@@ -82,7 +86,7 @@ const NO_SCRIPT_COPY: Readonly<
 
 function noScriptNavigation(language: Language): string {
   const text = NO_SCRIPT_COPY[language];
-  const links = (['home', 'checks', 'exampleReport', 'faq', 'bot', 'pricing', 'geoAudit'] as const)
+  const links = (['home', 'checks', 'exampleReport', 'faq', 'bot', 'pricing', 'geoAudit', 'about'] as const)
     .map((id) => `<a href="${publicPagePath(id, language)}">${text.pages[id]}</a>`)
     .join('');
   return `<noscript><p>${text.notice}</p><nav class="public-noscript-nav" aria-label="${text.navigation}">${links}<a href="/knowledge-base">${text.knowledgeBase}</a></nav></noscript>`;

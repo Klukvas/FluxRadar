@@ -78,8 +78,6 @@
     'nav.navigate': { en: 'Navigate', uk: 'Навігація' },
     'nav.system': { en: 'System', uk: 'Система' },
     'nav.home': { en: 'Home', uk: 'Головна' },
-    // The workspace tabs the product header lists: shipped disabled, as a visitor
-    // sees them everywhere, until readSession finds a signed-in reader.
     'nav.profiles': { en: 'My sites', uk: 'Мої сайти' },
     'nav.scan': { en: 'Scan', uk: 'Перевірка' },
     'nav.reports': { en: 'Reports', uk: 'Звіти' },
@@ -401,6 +399,31 @@
   }
 
   var currentLanguage = initialLanguage();
+  var destinationLanguage = currentLanguage;
+  var signIn = document.createElement('a');
+  signIn.className = 'menubar__item';
+  signIn.setAttribute('data-sign-in', '');
+  document.querySelector('.menubar__nav')?.append(signIn);
+  document.querySelectorAll('button.menubar__item:disabled').forEach(function (button) {
+    button.hidden = true;
+  });
+  var operator = document.createElement('span');
+  var about = document.createElement('a');
+  about.setAttribute('data-about', '');
+  document.querySelector('.site-footer')?.append(operator, about);
+
+  function syncPublicChrome(language) {
+    destinationLanguage = language;
+    signIn.textContent = { en: 'Sign in', uk: 'Увійти', ru: 'Войти' }[language];
+    signIn.href = '/login?lang=' + language;
+    operator.textContent = {
+      en: 'Pavlenko Andrii Volodymyrovich',
+      uk: 'ФОП Павленко Андрій Володимирович',
+      ru: 'ФЛП Павленко Андрей Владимирович',
+    }[language];
+    about.textContent = { en: 'About FluxRadar', uk: 'Про FluxRadar', ru: 'О FluxRadar' }[language];
+    about.href = (language === 'en' ? '' : '/' + language) + '/about';
+  }
 
   function applyLanguage(language, options) {
     currentLanguage = language;
@@ -409,6 +432,7 @@
     // Russian reader gets a Ukrainian article list and Russian app links.
     // Picking a filter is picking a language, so that choice wins outright.
     var destination = options && options.pushUrl ? language : publicLocale();
+    syncPublicChrome(destination);
     window.fluxradarPublicLinks?.(destination);
     syncWorkspaceTabs(destination);
     if (!isIndex) {
@@ -1019,7 +1043,8 @@
       link.textContent = button.textContent;
       button.replaceWith(link);
     });
-    syncWorkspaceTabs(currentLanguage);
+    signIn.remove();
+    syncWorkspaceTabs(destinationLanguage);
   }
 
   // A visitor's 401 is the ordinary answer. Any other answer, or a failed request,
@@ -1126,7 +1151,9 @@
       if (languageButton !== null) languageButton.focus();
       return;
     }
-    if (sheet !== null && sheet.classList.contains('is-open')) setMenuOpen(false);
+    if (sheet !== null && sheet.classList.contains('is-open')) {
+      setMenuOpen(false);
+    }
   });
 
   // ── Filter bar (index only) ─────────────────────────────────────────────

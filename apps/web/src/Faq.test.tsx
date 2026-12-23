@@ -88,7 +88,7 @@ describe('/faq route', () => {
 const SITE_MENU = /^(Site menu|Меню сайту)$/;
 
 describe('/faq header is the platform header', () => {
-  const ENGLISH_ROW = ['Home', 'My sites', 'Scan', 'Reports', 'Integrations'];
+  const ENGLISH_ROW = ['Home', 'Sign in'];
 
   function headerNav(): HTMLElement {
     return screen.getByRole('navigation', { name: SITE_MENU });
@@ -141,15 +141,14 @@ describe('/faq header is the platform header', () => {
     );
   });
 
-  // A visitor without a session sees the workspace tabs in the state every other
-  // page shows them; public-header-session.test.tsx covers a signed-in reader.
-  it('shows the workspace tabs in the signed-out state the rest of the site shows', async () => {
+  // public-header-session.test.tsx covers the signed-in workspace links.
+  it('omits all workspace destinations for guests', async () => {
     renderFaq();
     await screen.findByRole('heading', { name: 'Every check, explained in plain language' });
 
     const nav = headerNav();
     for (const label of ['My sites', 'Scan', 'Reports', 'Integrations']) {
-      expect(within(nav).getByRole('button', { name: label })).toBeDisabled();
+      expect(within(nav).queryByText(label)).toBeNull();
     }
   });
 
@@ -185,6 +184,11 @@ describe('/faq header is the platform header', () => {
     const close = document.querySelector('.menubar__close');
     fireEvent.click(close as Element);
     expect(sheet).not.toHaveClass('is-open');
+    fireEvent.click(toggle);
+    within(headerNav()).getByRole('link', { name: 'Sign in' }).focus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(toggle).toHaveFocus();
+    expect(sheet).not.toHaveClass('is-open');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -195,7 +199,7 @@ describe('/faq header is the platform header', () => {
     switchLanguageToUkrainian();
 
     const nav = headerNav();
-    expect(destinations(nav)).toEqual(['Головна', 'Мої сайти', 'Перевірка', 'Звіти', 'Інтеграції']);
+    expect(destinations(nav)).toEqual(['Головна', 'Увійти']);
     expect(within(nav).getByRole('link', { name: 'Головна' })).toHaveAttribute('href', '/uk');
     const footer = document.querySelector('footer') as HTMLElement;
     expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/uk/faq');

@@ -281,9 +281,8 @@ describe('blog header renders the same way on every page variant', () => {
     expect(page.querySelector('footer a[href="/blog"]')).not.toBeNull();
   });
 
-  // The pages ship the tabs the way the product renders them for a reader who
-  // is not signed in; blog.js turns them into links only once a session answers.
-  it.each(PAGES)('%s shows the workspace tabs in the signed-out state', (name) => {
+  // CSS hides the placeholders before the session request. Only an owner gets links.
+  it.each(PAGES)('%s ships disabled placeholders for the workspace links', (name) => {
     const tabs = [...headerOf(name).querySelectorAll('button.menubar__item')];
     expect(tabs).toHaveLength(4);
     for (const tab of tabs) expect(tab.hasAttribute('disabled')).toBe(true);
@@ -301,17 +300,8 @@ describe('blog header renders the same way on every page variant', () => {
     expect(burgerBreakpoint(BLOG_CSS)).toBe(burgerBreakpoint(BASE_CSS));
   });
 
-  // A visitor's tabs are inert. Without the rule they would read as four live
-  // controls in full contrast, which is not how the product draws them.
-  it('greys the inert workspace tabs the way the React header greys them', () => {
-    const declarations = (css: string) => {
-      const start = css.indexOf('.menubar button:disabled {');
-      if (start === -1) throw new Error('no disabled rule for menubar buttons');
-      return css.slice(start, css.indexOf('}', start));
-    };
-    expect(declarations(BLOG_CSS)).toMatch(/color: var\(--plat-400\);/);
-    expect(declarations(BLOG_CSS)).toMatch(/cursor: not-allowed;/);
-    expect(declarations(BASE_CSS)).toMatch(/color: var\(--plat-400\);/);
+  it('hides workspace placeholders in the first paint, before the session request', () => {
+    expect(BLOG_CSS).toMatch(/\.menubar button\.menubar__item:disabled\s*\{\s*display: none;/);
   });
 
   // A disabled tab still matches `:hover`, so the selector has to exclude it or
@@ -538,16 +528,14 @@ describe('blog language filter', () => {
       if (language === 'uk') filterButton('uk').click();
       const labels = copy[language].nav;
 
-      const destinations = Array.from(document.querySelectorAll('.menubar__item')).map((item) =>
-        item.textContent?.trim(),
-      );
-      expect(destinations).toEqual([
+      const destinations = Array.from(document.querySelectorAll('.menubar__item:not([hidden])'));
+      expect(destinations.map((item) => item.textContent?.trim())).toEqual([
         labels.home,
-        labels.profiles,
-        labels.scan,
-        labels.reports,
-        labels.integrations,
+        copy[language].home.signIn,
       ]);
+      expect(document.querySelector('[data-about]')).toHaveAttribute(
+        'href', language === 'uk' ? '/uk/about' : '/about',
+      );
       expect(document.querySelector('[data-t="nav.profiles"]')?.getAttribute('title')).toBe(
         labels.descriptions.profiles,
       );

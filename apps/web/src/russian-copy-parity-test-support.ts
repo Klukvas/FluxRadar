@@ -33,6 +33,8 @@
 // page says so above the report, and the rules apply to those words like any
 // others.
 
+import { aboutCopy } from './about-copy';
+import { paymentTrustCopy } from './payment-trust';
 import { geoAuditCopy } from './geo-audit-copy';
 import { pricingPageCopy } from './pricing-page-copy';
 import { accountCopy } from './account-copy';
@@ -64,6 +66,8 @@ export const UKRAINIAN_ONLY = /[іїєґ]/i;
 
 /** The catalogues whose Russian half is written in Russian. */
 const CATALOGUES = {
+  aboutCopy,
+  paymentTrustCopy,
   geoAuditCopy,
   pricingPageCopy,
   copy,
@@ -112,8 +116,6 @@ const SAME_AS_ENGLISH: readonly RegExp[] = [
   // the free tier is named after the plan rather than after what it costs.
   /^newScanCopy\.planCards\.(?:Free|Basic|Complete)\.name$/,
   /^copy\.pricing\.cards\.(?:basic|complete)\.title$/,
-  /^copy\.pricing\.explainer\.(?:basicColumn|completeColumn)$/,
-  /^copy\.pricing\.explainer\.rows\.price\.(?:basic|complete)$/,
   /^copy\.pricing\.cards\.(?:basic|complete)\.price$/,
   // Brand, product and standard names, and the addresses they live at.
   /^copy\.nav\.faq$/,
