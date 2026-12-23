@@ -15,7 +15,7 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 2d | Subscription server follow-up (D-C33: past-due cancel, add-on edge cases, 72 h add-on send, add-on dates) | M | merged: money review approve after 3 fix rounds (2 BLOCKING found and fixed: stale-row cancel, paid add-on sites dropped early), verify PASS (API DB 697 ×3, web 5601/5601); residuals accepted in PLAN | feat/monitoring-2d | a6ad6e05 | green (be85cf84) |
 | 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | green (151ff653) |
 | 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | green (86fa6bb1) |
-| 5 | Runs, metrics, sources, local directories, dashboard, trends | L | in progress: 5f, 5a, 5c, 5d merged (5a review approve after 1 fix round; 5c review approve after 3 rounds; 5d design PASS after 3 rounds; all verify PASS); 5b in dev; next: interface-A swap, then 5e | feat/monitoring-5d | 308f1e1a | 5a merge green (461f18e5) |
+| 5 | Runs, metrics, sources, local directories, dashboard, trends | L | in progress: 5f, 5a, 5c, 5d merged; integration step (answer reader swap, extraction clock fix, dashboard test split) merged, verify PASS (LOW: no test pins the extraction cache version guard; accepted residual); flaky frontend tests (ux-journey, new-scan-review) hardened, verify PASS; 5b fix round 1 (review 7 non-blocking + verify mutation gap) done, re-verify and re-review running; next: 5e | feat/monitoring-5b | b41385a4 | green 13/13 (8a9cbee9) |
 | 6 | Site health, alerts, digest, Telegram bot | M | pending | — | — | — |
 | 7 | What to fix and draft generator | M | pending | — | — | — |
 | 8 | Monthly grant scans, PDF, Agency branding and extra sites | M | pending | — | — | — |
@@ -38,4 +38,4 @@ Status notes (2026-12-23):
 
 - Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
 
-Next step: build and check 5a, 5c, 5f, then 5d, 5b, 5e; package-5 integration verify, review, live QA and design recheck.
+Next step: finish 5b (re-verify, re-review, live QA), merge, then 5e; package-5 integration verify, review, live QA and design recheck.
