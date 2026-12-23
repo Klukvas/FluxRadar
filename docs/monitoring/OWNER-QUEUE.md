@@ -82,7 +82,7 @@ The design review measured the workspace header links (the existing account link
 
 ## 20. Creem test-mode checks before enabling (recommended: yes, in test mode, about 30 minutes)
 
-The billing code follows Creem's documentation, but a few behaviours are only visible in a real store. In Creem test mode, buy Pro monthly, upgrade to Agency, schedule a downgrade, add extra sites, cancel and resume, and refund once. Check that: transactions carry `period_start` / `period_end`; a failed proration charge on upgrade leaves the subscription on the old plan; test and live mode map to the right product ids; changing add-on units updates the quantity; `checkout.completed` carries the subscription id. Anything that differs goes back as a small fix before `MONITORING_ENABLED=true`.
+The billing code follows Creem's documentation, but a few behaviours are only visible in a real store. In Creem test mode, buy Pro monthly, upgrade to Agency, schedule a downgrade, add extra sites, cancel and resume, and refund once. Check that: transactions carry `period_start` / `period_end`; a failed proration charge on upgrade leaves the subscription on the old plan; test and live mode map to the right product ids; changing add-on units updates the quantity; `checkout.completed` carries the subscription id; when a renewal payment fails, whether `current_period_end_date` stays at the last paid end or moves forward (the add-on's lapse check relies on it); whether a scheduled cancel of a `past_due` subscription stops the payment retries. Anything that differs goes back as a small fix before `MONITORING_ENABLED=true`.
 
 ## 21. Pausing subscriptions by hand in Creem (recommended: do not pause; cancel instead)
 
