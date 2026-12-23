@@ -124,6 +124,8 @@ export interface SubscriptionCopy {
   ) => string;
   readonly confirmExtraSitesAdd: string;
   readonly extraSitesRemoveConfirm: string;
+  /** The add-on is past due and unpaid: removing it ends the extra sites now, not at a period end. */
+  readonly extraSitesRemoveConfirmLapsed: string;
   readonly confirmExtraSitesRemove: string;
   readonly extraSitesCharged: (units: number) => string;
   readonly extraSitesDecreaseNote: string;

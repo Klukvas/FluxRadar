@@ -167,6 +167,8 @@ export const EN: SubscriptionCopy = {
   confirmExtraSitesAdd: 'Add the sites and pay',
   extraSitesRemoveConfirm:
     'Remove all extra sites? They end at the end of the extra-sites billing period, and you keep them until then. This cannot be undone on this screen. You can buy extra sites again after that period ends.',
+  extraSitesRemoveConfirmLapsed:
+    'Remove all extra sites? Their payment is overdue, so they end now. This cannot be undone on this screen. You can buy extra sites again at any time.',
   confirmExtraSitesRemove: 'Yes, remove them',
   extraSitesCharged: (units) =>
     `Done. You have ${counted('en', units, EXTRA_SITES)}. The part for the rest of this extra-sites period was charged now.`,

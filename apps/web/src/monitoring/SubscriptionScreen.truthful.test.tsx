@@ -209,6 +209,25 @@ describe('taking the extra sites to zero', () => {
     expect(calls.some(isExtraSitesCall)).toBe(false);
   });
 
+  it.each(LANGUAGES)(
+    'says the extra sites end now when the add-on is past due, in %s',
+    async (language) => {
+      const words = subscriptionCopy[language];
+      stubApi(() => view(agency({ addonStatus: 'past_due' })));
+      render(<SubscriptionScreen language={language} />);
+      const group = await askForZero(language);
+      expect(group.textContent).toContain(words.extraSitesRemoveConfirmLapsed);
+      expect(group.textContent).not.toContain(words.extraSitesRemoveConfirm);
+    },
+  );
+
+  it('keeps the end-of-period words for an add-on that is paid', async () => {
+    stubApi(() => view(agency({ addonStatus: 'active' })));
+    render(<SubscriptionScreen language="en" />);
+    const group = await askForZero('en');
+    expect(group.textContent).not.toContain(copy.extraSitesRemoveConfirmLapsed);
+  });
+
   it('sends the request only after the confirmation', async () => {
     let current = view(agency());
     const calls = stubApi(

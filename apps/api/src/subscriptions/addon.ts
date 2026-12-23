@@ -21,16 +21,27 @@ function unitsAtCreem(snapshot: CreemSubscriptionSnapshot | null): number {
   return (snapshot?.items ?? []).reduce((sum, item) => sum + Math.max(0, item.units), 0);
 }
 
-/** The add-on is past due and its own paid period has ended: nothing paid is left to keep (D-C33). */
-function isAddonLapsed(
-  row: Pick<Subscription, 'addonStatus' | 'addonCurrentPeriodEnd'>,
-  now: Date,
-): boolean {
-  return (
-    row.addonStatus === 'past_due' &&
-    row.addonCurrentPeriodEnd !== null &&
-    now.getTime() >= row.addonCurrentPeriodEnd.getTime()
-  );
+/**
+ * The add-on is past due and its own paid time is over: nothing paid is left to keep (D-C33).
+ * Like the base plan's D-C28, it does not read the period end Creem states, which may move
+ * forward on a failed renewal: the time is the stored past-due moment (clamped to the last
+ * paid end when it was recorded) and the end of the last add-on payment actually recorded.
+ */
+async function isAddonLapsed(
+  runtime: SubscriptionRuntime,
+  row: Pick<Subscription, 'id' | 'addonStatus' | 'addonPastDueSince'>,
+): Promise<boolean> {
+  if (row.addonStatus !== 'past_due' || row.addonPastDueSince === null) return false;
+  const nowMs = runtime.now().getTime();
+  if (nowMs < row.addonPastDueSince.getTime()) return false;
+  // A past-due state first seen before the paid period ended is stored as "now": the
+  // recorded payments still say how long the paid time runs.
+  const paid = await runtime.prisma.subscriptionPayment.aggregate({
+    where: { subscriptionId: row.id, kind: 'addon' },
+    _max: { periodEnd: true },
+  });
+  const lastPaidEnd = paid._max.periodEnd;
+  return lastPaidEnd === null || nowMs >= lastPaidEnd.getTime();
 }
 
 /**
@@ -105,6 +116,15 @@ export async function changeExtraSites(
     }
   }
   if (units === 0) return endExtraSites(runtime, row, addonId, run);
+  if (units === row.extraSiteUnits) {
+    // A set-back to the current number while a decrease is only stored: Creem holds the full
+    // count, so the stored decrease is simply dropped; "changes to N" would name no change.
+    await runtime.prisma.subscription.update({
+      where: { id: row.id },
+      data: { pendingExtraSiteUnits: null },
+    });
+    return 'unchanged';
+  }
   // Fewer, not none: stored here, sent to Creem 72 hours (D-C32) before the add-on's period ends.
   await runtime.prisma.subscription.update({
     where: { id: row.id },
@@ -119,7 +139,7 @@ async function endExtraSites(
   addonId: string,
   run: (addonId: string, trigger: string) => Promise<void>,
 ): Promise<ExtraSitesResult> {
-  if (isAddonLapsed(row, runtime.now())) {
+  if (await isAddonLapsed(runtime, row)) {
     // The unpaid add-on has no paid time left: an overdue invoice must not be collected
     // after the customer said stop. The snapshot ends the row and its sites.
     await cancelAtCreem(runtime, addonId, 'immediate');

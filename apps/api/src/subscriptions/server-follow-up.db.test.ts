@@ -289,6 +289,22 @@ describe('subscription server follow-up (package 2d)', () => {
     });
   });
 
+  describe('D-C33: a set-back while a decrease is only stored', () => {
+    it('to the current count drops the stored decrease instead of saving the same number', async () => {
+      await startAgency();
+      await buyAddon(5);
+      expect(await changeExtraSites(kit.runtime, accountId, 3)).toBe('decrease-scheduled');
+      expect(await readBase()).toMatchObject({ extraSiteUnits: 5, pendingExtraSiteUnits: 3 });
+
+      expect(await changeExtraSites(kit.runtime, accountId, 5)).toBe('unchanged');
+
+      expect(await readBase()).toMatchObject({ extraSiteUnits: 5, pendingExtraSiteUnits: null });
+      expect(
+        kit.api.callsTo(`/v1/subscriptions/${ADDON}`).filter((call) => call.body?.['items']),
+      ).toEqual([]);
+    });
+  });
+
   describe('D-C33: a sent decrease holds the paid units to the period end', () => {
     async function sendDecreaseOf(from: number, to: number) {
       await startAgency();
@@ -396,6 +412,26 @@ describe('subscription server follow-up (package 2d)', () => {
         pendingExtraSiteUnits: null,
         addonStatus: 'canceled',
       });
+    });
+
+    it('cancels at once when Creem moved the period end forward on the failed renewal', async () => {
+      await startAgency();
+      await buyAddon(2);
+      kit.clock.advanceDays(31);
+      // Creem rolled the dates on without a payment: the stated end is a month ahead, unpaid.
+      const start = kit.clock.now();
+      kit.api.renew(ADDON, 'txn_unpaid_period', start, new Date(start.getTime() + 30 * DAY));
+      kit.api.pointLastTransactionAt(ADDON, 'txn_addon');
+      kit.api.setStatus(ADDON, 'past_due');
+      await refreshSubscriptionNow(kit.runtime, ADDON, 'test');
+      const stored = await readBase();
+      expect(stored.addonStatus).toBe('past_due');
+      expect(stored.addonCurrentPeriodEnd?.getTime()).toBeGreaterThan(kit.clock.now().getTime());
+
+      expect(await changeExtraSites(kit.runtime, accountId, 0)).toBe('ending');
+
+      expect(addonCancelModes()).toEqual(['immediate']);
+      expect(await readBase()).toMatchObject({ extraSiteUnits: 0, addonStatus: 'canceled' });
     });
 
     it('keeps the scheduled cancel inside the paid period', async () => {

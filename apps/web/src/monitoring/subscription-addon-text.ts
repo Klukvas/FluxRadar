@@ -70,6 +70,9 @@ export function removeConfirmText(
   details: SubscriptionDetails,
   language: Language,
 ): string {
+  // The view carries no paid end for a past-due add-on (the period end Creem states may have
+  // moved on a failed renewal), and the server ends an unpaid one at once: say so for every one.
+  if (details.addonStatus === 'past_due') return copy.extraSitesRemoveConfirmLapsed;
   const date = addonEndDate(details, language);
   return date === null ? copy.extraSitesRemoveConfirm : copy.extraSitesRemoveConfirmOn(date);
 }
