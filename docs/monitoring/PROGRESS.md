@@ -31,4 +31,6 @@ Status notes (2026-12-23):
 
 - Working branch: after the 2a merge a frontend test from main failed because the header flag read made a second prices request; fixed by sharing one page-load prices read (verified), CI green on 71aac677.
 
-Next step: CI on the merge of the integration step, 2c and origin/main; live QA of the merged purchase, upgrade, downgrade, cancel/resume, paused resume, extra-sites and resubscribe flows on the fake Creem plus generation through the real API with fake providers; then the server follow-up from the 2c money review (PLAN, package 2c section); then package 5.
+- Merged result f45e096e: live QA PASS on all 9 assertions (purchase and entitlements, upgrade, downgrade with the 72 h send, cancel/resume and paused resume, extra sites, resubscribe and first-only 14-day refund, refund/dispute/deletion tombstones, generation through the real API with the ledger, kill switch), 217 checks, evidence/qa-merged. CI on f45e096e: one E2E test still clicked the old plan change without the new confirm; spec updated in 76c2bf13 (verify PASS).
+
+Next step: CI on 76c2bf13; then the server follow-up from the 2c money review and the merged QA (PLAN, package 2c section); then package 5.
