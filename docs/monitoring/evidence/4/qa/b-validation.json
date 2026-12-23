@@ -1,0 +1,975 @@
+[
+ {
+  "label": "validation: empty body",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "Invalid input: expected object, received undefined"
+   }
+  }
+ },
+ {
+  "label": "validation: empty object",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {},
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Invalid input: expected string, received undefined"
+   }
+  }
+ },
+ {
+  "label": "validation: empty text",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "validation: whitespace only",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "      "
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "validation: too short (5)",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "abcde"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters"
+   }
+  }
+ },
+ {
+  "label": "validation: 301 chars",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "ааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааааа"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too big: expected string to have <=300 characters"
+   }
+  }
+ },
+ {
+  "label": "validation: no letters",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "12345 67890 !!! ???"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "validation: control char (tab-newline ok? NUL)",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "What is the best dentist\u0000 in Kyiv?"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: must not contain control characters"
+   }
+  }
+ },
+ {
+  "label": "validation: control char C1",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "What is the best dentist in Kyiv?"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: must not contain control characters"
+   }
+  }
+ },
+ {
+  "label": "validation: zero-width space",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "What is the best dent​ist in Kyiv?"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: must not contain invisible characters"
+   }
+  }
+ },
+ {
+  "label": "validation: RTL override",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "What is the best dentist ‮ in Kyiv?"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: must not contain invisible characters"
+   }
+  }
+ },
+ {
+  "label": "validation: BOM",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "﻿What is the best dentist in Kyiv?"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 2,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "validation: text number",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": 12345678
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Invalid input: expected string, received number"
+   }
+  }
+ },
+ {
+  "label": "validation: text array",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": [
+    "What is the best dentist in Kyiv?"
+   ]
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Invalid input: expected string, received array"
+   }
+  }
+ },
+ {
+  "label": "validation: text null",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": null
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Invalid input: expected string, received null"
+   }
+  }
+ },
+ {
+  "label": "validation: text object",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": {
+    "$ne": 1
+   }
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Invalid input: expected string, received object"
+   }
+  }
+ },
+ {
+  "label": "validation: extra field",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "What is the best dentist in Kyiv?",
+   "isPriority": true
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "Unrecognized key: \"isPriority\""
+   }
+  }
+ },
+ {
+  "label": "validation: extra field source",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "What is the best dentist in Kyiv?",
+   "source": "generated",
+   "status": "disabled"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "Unrecognized keys: \"source\", \"status\""
+   }
+  }
+ },
+ {
+  "label": "validation: array body",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": [
+   "What is the best dentist in Kyiv?"
+  ],
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "Invalid input: expected object, received array"
+   }
+  }
+ },
+ {
+  "label": "validation: string body",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": "\"just a string\"",
+  "status": 500,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "INTERNAL",
+    "message": "internal server error"
+   }
+  }
+ },
+ {
+  "label": "validation: malformed json",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": "{\"text\": ",
+  "status": 500,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "INTERNAL",
+    "message": "internal server error"
+   }
+  }
+ },
+ {
+  "label": "boundary 6",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "aaaaaa"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 3,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "boundary 300",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 4,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "whitespace collapse",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "  Як   вибрати \n\t стоматолога у Львові?  "
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 5,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "validation: patch empty",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {},
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "send exactly one of text, isPriority, status"
+   }
+  }
+ },
+ {
+  "label": "validation: patch two fields",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {
+   "isPriority": true,
+   "status": "active"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "send exactly one of text, isPriority, status"
+   }
+  }
+ },
+ {
+  "label": "validation: patch bad status paused",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {
+   "status": "paused"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "status: Invalid option: expected one of \"active\"|\"disabled\""
+   }
+  }
+ },
+ {
+  "label": "validation: patch status number",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {
+   "status": 1
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "status: Invalid option: expected one of \"active\"|\"disabled\""
+   }
+  }
+ },
+ {
+  "label": "validation: patch isPriority string",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {
+   "isPriority": "true"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "isPriority: Invalid input: expected boolean, received string"
+   }
+  }
+ },
+ {
+  "label": "validation: patch text too short",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {
+   "text": "ab"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters"
+   }
+  }
+ },
+ {
+  "label": "validation: patch extra field",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {
+   "isPriority": true,
+   "foo": 1
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "Unrecognized key: \"foo\""
+   }
+  }
+ },
+ {
+  "label": "validation: patch zero width text",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {
+   "text": "Нова​ редакція питання"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: must not contain invisible characters"
+   }
+  }
+ },
+ {
+  "label": "validation: patch id in body",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi98100159kl0720s11y7",
+  "requestBody": {
+   "id": "x",
+   "isPriority": true
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "Unrecognized key: \"id\""
+   }
+  }
+ },
+ {
+  "label": "validation: templates bad niche",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/templates",
+  "requestBody": {
+   "nicheKey": "astrology"
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "nicheKey: Invalid option: expected one of \"dentistry\"|\"lawyers\"|\"real-estate\"|\"online-store\"|\"beauty-salon\"|\"car-service\""
+   }
+  }
+ },
+ {
+  "label": "validation: templates niche number",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/templates",
+  "requestBody": {
+   "nicheKey": 5
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "nicheKey: Invalid option: expected one of \"dentistry\"|\"lawyers\"|\"real-estate\"|\"online-store\"|\"beauty-salon\"|\"car-service\""
+   }
+  }
+ },
+ {
+  "label": "validation: templates extra field",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/templates",
+  "requestBody": {
+   "nicheKey": "dentistry",
+   "count": 999
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "Unrecognized key: \"count\""
+   }
+  }
+ },
+ {
+  "label": "validation: generate extra field",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/generate",
+  "requestBody": {
+   "count": 999
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "Unrecognized key: \"count\""
+   }
+  }
+ },
+ {
+  "label": "validation: generate body string",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/generate",
+  "requestBody": "\"x\"",
+  "status": 500,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "INTERNAL",
+    "message": "internal server error"
+   }
+  }
+ },
+ {
+  "label": "huge question id",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "question not found"
+   }
+  }
+ },
+ {
+  "label": "NUL site id",
+  "who": "qa-monitor@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/%00/questions",
+  "requestBody": null,
+  "status": 500,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "INTERNAL",
+    "message": "internal server error"
+   }
+  }
+ }
+]

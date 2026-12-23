@@ -1,0 +1,632 @@
+[
+ {
+  "label": "gen 1",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bmr5i00bn9kl0om7p5cm2",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-gen2.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 100,
+     "countedQuestions": 12,
+     "priorityLimit": 50,
+     "countedPriority": 12,
+     "allAskedWeekly": false,
+     "generationsAllowed": 2,
+     "generationsUsed": 1,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": "dentistry",
+    "questions": [
+     {
+      "id": "cmy0bnk3b00099kffpjb6mqco",
+      "text": "Which clinic number 100 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T16:03:04.440Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3d000b9kfftx9jo0cm",
+      "text": "Which clinic number 101 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:03:04.441Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3e000d9kffvvxtb4if",
+      "text": "Which clinic number 102 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:03:04.442Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3f000f9kff8kmapsl0",
+      "text": "Which clinic number 103 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:03:04.443Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3g000h9kffn4xv8vww",
+      "text": "Which clinic number 104 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:03:04.444Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3h000j9kffngj3zk8q",
+      "text": "Which clinic number 105 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:03:04.445Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3i000l9kffhe6jzof8",
+      "text": "Which clinic number 106 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:03:04.446Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3i000n9kffke1rwf3z",
+      "text": "Which clinic number 107 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:03:04.447Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3j000p9kffvl6gkklr",
+      "text": "Which clinic number 108 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:03:04.448Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3k000r9kffnks97ljf",
+      "text": "Which clinic number 109 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:03:04.449Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3l000t9kffl323llpd",
+      "text": "Which clinic number 110 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T16:03:04.450Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3m000v9kffbq25bry8",
+      "text": "Which clinic number 111 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T16:03:04.450Z",
+      "disabledAt": null
+     }
+    ],
+    "generation": {
+     "source": "ai",
+     "added": 12,
+     "notice": null
+    }
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "gen 2",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bmr5i00bn9kl0om7p5cm2",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-gen2.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 100,
+     "countedQuestions": 24,
+     "priorityLimit": 50,
+     "countedPriority": 24,
+     "allAskedWeekly": false,
+     "generationsAllowed": 2,
+     "generationsUsed": 2,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": "dentistry",
+    "questions": [
+     {
+      "id": "cmy0bnk3b00099kffpjb6mqco",
+      "text": "Which clinic number 100 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T16:03:04.440Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3d000b9kfftx9jo0cm",
+      "text": "Which clinic number 101 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:03:04.441Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3e000d9kffvvxtb4if",
+      "text": "Which clinic number 102 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:03:04.442Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3f000f9kff8kmapsl0",
+      "text": "Which clinic number 103 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:03:04.443Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3g000h9kffn4xv8vww",
+      "text": "Which clinic number 104 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:03:04.444Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3h000j9kffngj3zk8q",
+      "text": "Which clinic number 105 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:03:04.445Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3i000l9kffhe6jzof8",
+      "text": "Which clinic number 106 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:03:04.446Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3i000n9kffke1rwf3z",
+      "text": "Which clinic number 107 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:03:04.447Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3j000p9kffvl6gkklr",
+      "text": "Which clinic number 108 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:03:04.448Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3k000r9kffnks97ljf",
+      "text": "Which clinic number 109 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:03:04.449Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3l000t9kffl323llpd",
+      "text": "Which clinic number 110 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T16:03:04.450Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnk3m000v9kffbq25bry8",
+      "text": "Which clinic number 111 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T16:03:04.450Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkbn00119kffy6xe2pq1",
+      "text": "Which clinic number 200 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T16:03:04.740Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkbp00139kffnqjaiqrd",
+      "text": "Which clinic number 201 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T16:03:04.741Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkbt00159kffjvcye91o",
+      "text": "Which clinic number 202 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T16:03:04.745Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkbu00179kff2knik1er",
+      "text": "Which clinic number 203 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T16:03:04.746Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkbv00199kffbp3awh4x",
+      "text": "Which clinic number 204 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T16:03:04.747Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkbw001b9kffj2xzabgj",
+      "text": "Which clinic number 205 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T16:03:04.748Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkbx001d9kff6nugdu4u",
+      "text": "Which clinic number 206 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T16:03:04.749Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkby001f9kffimah77m5",
+      "text": "Which clinic number 207 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T16:03:04.750Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkbz001h9kff7n5kfas2",
+      "text": "Which clinic number 208 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T16:03:04.751Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkc0001j9kffbkk57ghj",
+      "text": "Which clinic number 209 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T16:03:04.752Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkc1001l9kffmxeu5xnw",
+      "text": "Which clinic number 210 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T16:03:04.753Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bnkc2001n9kffbwjdre2k",
+      "text": "Which clinic number 211 suits implants best?",
+      "language": "en",
+      "source": "generated",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T16:03:04.754Z",
+      "disabledAt": null
+     }
+    ],
+    "generation": {
+     "source": "ai",
+     "added": 12,
+     "notice": null
+    }
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "gen 3",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "GENERATION_LIMIT_REACHED",
+    "message": "both generations of this month are used"
+   }
+  }
+ },
+ {
+  "label": "burst 0",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "GENERATION_LIMIT_REACHED",
+    "message": "both generations of this month are used"
+   }
+  }
+ },
+ {
+  "label": "burst 1",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "GENERATION_LIMIT_REACHED",
+    "message": "both generations of this month are used"
+   }
+  }
+ },
+ {
+  "label": "burst 2",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "GENERATION_LIMIT_REACHED",
+    "message": "both generations of this month are used"
+   }
+  }
+ },
+ {
+  "label": "burst 3",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 429,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "RATE_LIMITED",
+    "message": "too many requests, try again later"
+   }
+  }
+ },
+ {
+  "label": "burst 4",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 429,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "RATE_LIMITED",
+    "message": "too many requests, try again later"
+   }
+  }
+ },
+ {
+  "label": "after burst, check envelope",
+  "who": "qa-gen2@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmr5i00bn9kl0om7p5cm2/questions/generate",
+  "requestBody": {},
+  "status": 429,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "RATE_LIMITED",
+    "message": "too many requests, try again later"
+   }
+  }
+ }
+]

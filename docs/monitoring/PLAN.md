@@ -271,9 +271,13 @@ One developer step on the working branch, then verify and review. Items handed o
 - Pass the shared request rate limiter from monitoring/router.ts into the subscriptions router (2b review S7).
 - monitoring/timers.ts no longer starts the subscription sweeps; index.ts does (2b fix round 1) — remove the redundant call.
 - Bind supertest apps to 127.0.0.1 in `test-utils/monitoring-app.ts`, so stub servers of other local processes on the same port number cannot answer test requests.
-- A generated answer for a site removed during the call returns `site-changed`, not 404.
+- A generated answer for a site removed during the call returns `site-changed`, not 404 (package 4 QA reproduced it: questions/service.ts:374 → store.ts:85 throws not-found for a removed site; the billed answer is dropped).
+- Pass the `generation` dependency in monitoring/router.ts:44 (today generate always falls back to templates), with the DB ledger and the provider rate limiter; live QA of generation through the real API.
+- Direct loads of /monitoring/* (email links): a failed `/billing/prices` read must not bounce a signed-in subscriber to /profiles (MonitoringRoutes.tsx:43-47 with monitoring-api.ts:60-62 caching `false`). Treat a failed read as unknown: show a retry state, never cache the failure; redirect only on an explicit `monitoringEnabled: false`. A signed-out direct load goes to sign-in and returns to the URL after it (package 4 design recheck).
 
 ### Package 5 — Runs, metrics, sources, dashboard (L)
+
+From package 4 design (LOW, carried here): row note after Add may be far below the focused add field (scroll to it or link); window title "Questions" repeats the h2; "Back to sites" focuses #monitoring-intro — give the sites screen a tabIndex=-1 heading; disabled shared-button contrast. Pre-existing, outside the task: malformed JSON bodies give a generic 500 instead of 400 (http/error-handler.ts:93) — OWNER-QUEUE note only.
 
 From package 3 QA: weekly-run budgets are per account (all tracked questions), runs are per site; each site run reserves only its own share (its questions × engines × per-answer bound), so the sum of a week's site runs fits the account bound. Package 3 handlers are still stubs (`scheduled = false`); package 5 turns them on, and its QA must exercise the daily service cap and `budget-stopped` with real (fake-provider) spend.
 
