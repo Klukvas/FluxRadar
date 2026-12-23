@@ -55,7 +55,10 @@ export function visitorHandlers(app: AppModel) {
         const { screen, href } = app.authOrigin;
         app.setScreen(screen);
         app.setAuthOrigin(null);
-        if (isAuthDialogEntry()) window.history.back();
+        // A signed-in owner's hand-off to Basic calls location.assign right
+        // after this close, and a pending Back could race that navigation.
+        const leavesPageNext = app.account !== null;
+        if (isAuthDialogEntry() && !leavesPageNext) window.history.back();
         else if (window.location.href !== href) window.history.replaceState(null, '', href);
         return;
       }

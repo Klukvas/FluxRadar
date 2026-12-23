@@ -31,6 +31,8 @@ type HappyWindow = { happyDOM: { setURL: (url: string) => void } };
 
 function visit(url: string): void {
   (window as unknown as HappyWindow).happyDOM.setURL(url);
+  // setURL leaves the history entry behind; a real page load starts at this URL.
+  window.history.replaceState(null, '', url);
 }
 
 function eventsNamed(name: string): Record<string, unknown>[] {
@@ -303,6 +305,9 @@ it.each([
   const t = expressBasicCopy.en;
   const checkout = await screen.findByRole('dialog', { name: t.title });
   expect(await within(checkout).findByText(t.lead('$39'))).toBeVisible();
+  // Closing the sign-in dialog may pop its history entry after this handler.
+  await waitFor(() => expect(window.location.pathname).toBe(path));
+  expect(screen.getByRole('dialog', { name: t.title })).toBe(checkout);
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(requests.filter((url) => url === '/auth/free-check-link')).toHaveLength(1);
   expect(requests.filter((url) => url === '/billing/prices')).toHaveLength(1);
@@ -394,7 +399,8 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: t.send }));
   await screen.findByRole('heading', { name: t.inbox });
   fireEvent.keyDown(window, { key: 'Escape' });
-  expect(window.location.pathname).toBe(path);
+  // A browser delivers the Back that closes the dialog one task later.
+  await waitFor(() => expect(window.location.pathname).toBe(path));
   expect(opener).toHaveFocus();
   expect(eventsNamed('free_check_requested')).toEqual([{ signed_in: false }]);
 });
