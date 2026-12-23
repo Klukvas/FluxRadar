@@ -4,14 +4,14 @@
 // All limits are the server's: this screen shows them and relays a refusal in
 // words, it never decides one. Its address is /monitoring.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiRequestError, type SiteProfile } from '../api';
 import {
+  AlertDialog,
   Button,
   EmptyState,
   LoadingState,
-  Notice,
   Panel,
   SelectField,
   StatusChip,
@@ -74,21 +74,48 @@ function isNameShared(candidates: readonly SiteProfile[], candidate: SiteProfile
   return candidates.some((other) => other.id !== candidate.id && other.name === candidate.name);
 }
 
+const INTRO_ID = 'monitoring-intro';
+const LIST_HEADING_ID = 'monitoring-sites-heading';
+const rowId = (siteId: string): string => `monitoring-site-${siteId}`;
+
+/** Where keyboard focus goes after an action: the first of these that is still on the page. */
+function focusFirstPresent(ids: readonly string[]): void {
+  for (const id of ids) {
+    const element = document.getElementById(id);
+    if (element !== null) {
+      element.focus();
+      return;
+    }
+  }
+}
+
 function SiteRow(props: {
   readonly site: MonitoredSiteView;
   readonly copy: SitesCopy;
   readonly language: Language;
   readonly busy: boolean;
   readonly canSwitchOn: boolean;
+  /** No subscription to act under: the row is a record, not a control surface. */
+  readonly readOnly: boolean;
   readonly onPause: () => void;
   readonly onResume: () => void;
   readonly onRemove: () => void;
 }) {
   const { site, copy, language, busy } = props;
   const [confirming, setConfirming] = useState(false);
+  const removeTriggerRef = useRef<HTMLButtonElement>(null);
+  const keepButtonRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    // Opening the question puts focus on the safe answer; closing it without
+    // removing anything gives focus back to the button that opened it.
+    if (confirming) keepButtonRef.current?.focus();
+    else if (wasConfirming.current) removeTriggerRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
   const isActive = site.status === 'active';
   return (
-    <li className="monitoring-site" data-status={site.status}>
+    <li className="monitoring-site" data-status={site.status} id={rowId(site.id)} tabIndex={-1}>
       <div className="monitoring-site__head">
         <div>
           <strong>{site.name}</strong>
@@ -106,14 +133,22 @@ function SiteRow(props: {
         {' · '}
         {copy.languageNames[site.marketLanguage] ?? site.marketLanguage}
       </p>
-      {confirming ? (
+      {props.readOnly ? null : confirming ? (
         <div className="monitoring-site__confirm" role="group" aria-label={copy.remove}>
           <p>{copy.removeConfirm(safeHostname(site.domain))}</p>
           <div className="button-row">
             <Button variant="danger" disabled={busy} onClick={props.onRemove}>
               {copy.remove}
             </Button>
-            <Button onClick={() => setConfirming(false)}>{copy.keepIt}</Button>
+            {/* A plain button with the shared classes: it needs a ref for focus. */}
+            <button
+              ref={keepButtonRef}
+              type="button"
+              className="button button--default"
+              onClick={() => setConfirming(false)}
+            >
+              {copy.keepIt}
+            </button>
           </div>
         </div>
       ) : (
@@ -127,9 +162,15 @@ function SiteRow(props: {
               {copy.resume}
             </Button>
           )}
-          <Button disabled={busy} onClick={() => setConfirming(true)}>
+          <button
+            ref={removeTriggerRef}
+            type="button"
+            className="button button--default"
+            disabled={busy}
+            onClick={() => setConfirming(true)}
+          >
             {copy.remove}
-          </Button>
+          </button>
         </div>
       )}
     </li>
@@ -203,6 +244,7 @@ export function MonitoredSitesScreen(props: {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<readonly string[] | null>(null);
 
   const load = useCallback(async () => {
     setState({ kind: 'loading' });
@@ -217,12 +259,25 @@ export function MonitoredSitesScreen(props: {
     void load();
   }, [load]);
 
-  async function act(action: () => Promise<unknown>): Promise<void> {
+  useEffect(() => {
+    if (pendingFocus === null) return;
+    focusFirstPresent(pendingFocus);
+    setPendingFocus(null);
+  }, [pendingFocus, state]);
+
+  /**
+   * Runs one change. On success focus moves to `focusIds` (the first one still on
+   * the page), so a keyboard user is not dropped at the top of the document when
+   * the button they pressed re-renders or disappears; on failure the error
+   * dialog takes focus instead.
+   */
+  async function act(action: () => Promise<unknown>, focusIds: readonly string[]): Promise<void> {
     setBusy(true);
     setProblem(null);
     try {
       await action();
       setState({ kind: 'ready', data: await loadMonitoredSites() });
+      setPendingFocus(focusIds);
     } catch (caught) {
       setProblem(errorMessage(copy, caught));
     } finally {
@@ -232,9 +287,16 @@ export function MonitoredSitesScreen(props: {
 
   return (
     <Window title={copy.windowTitle} className="monitoring-window">
-      <p>{copy.intro}</p>
+      <p id={INTRO_ID} tabIndex={-1}>
+        {copy.intro}
+      </p>
       {problem !== null ? (
-        <Notice message={problem} onClose={() => setProblem(null)} closeLabel="OK" />
+        <AlertDialog
+          message={problem}
+          language={language}
+          floating
+          onClose={() => setProblem(null)}
+        />
       ) : null}
       {state.kind === 'loading' ? (
         <div role="status" aria-label={copy.loading}>
@@ -242,10 +304,12 @@ export function MonitoredSitesScreen(props: {
         </div>
       ) : null}
       {state.kind === 'failed' ? (
-        <EmptyState
-          title={copy.loadFailed}
-          action={<Button onClick={() => void load()}>{copy.retry}</Button>}
-        />
+        <div role="alert">
+          <EmptyState
+            title={copy.loadFailed}
+            action={<Button onClick={() => void load()}>{copy.retry}</Button>}
+          />
+        </div>
       ) : null}
       {state.kind === 'ready' ? (
         <SitesBody
@@ -268,7 +332,7 @@ function SitesBody(props: {
   readonly language: Language;
   readonly profiles: readonly SiteProfile[];
   readonly busy: boolean;
-  readonly act: (action: () => Promise<unknown>) => Promise<void>;
+  readonly act: (action: () => Promise<unknown>, focusIds: readonly string[]) => Promise<void>;
   readonly onOpenSubscription: () => void;
 }) {
   const { data, copy, language, profiles, busy, act } = props;
@@ -285,7 +349,7 @@ function SitesBody(props: {
             </Button>
           </div>
         </Panel>
-        {sites.length > 0 ? <SiteList {...props} /> : null}
+        {sites.length > 0 ? <SiteList {...props} readOnly /> : null}
       </>
     );
   }
@@ -298,6 +362,11 @@ function SitesBody(props: {
       {access.state === 'grace' && access.accessEndsAt !== null ? (
         <Panel>
           <p role="status">{copy.graceNotice(formatDate(access.accessEndsAt, language))}</p>
+          <div className="button-row">
+            <Button variant="primary" onClick={props.onOpenSubscription}>
+              {copy.openSubscription}
+            </Button>
+          </div>
         </Panel>
       ) : null}
       <p className="monitoring-limits technical">
@@ -325,7 +394,10 @@ function SitesBody(props: {
           busy={busy}
           canSwitchOn={canSwitchOn}
           onActivate={(siteProfileId, marketLanguage) =>
-            void act(() => activateMonitoredSite({ siteProfileId, marketLanguage }))
+            void act(
+              () => activateMonitoredSite({ siteProfileId, marketLanguage }),
+              [LIST_HEADING_ID, INTRO_ID],
+            )
           }
         />
       ) : null}
@@ -339,24 +411,33 @@ function SiteList(props: {
   readonly language: Language;
   readonly busy: boolean;
   readonly canSwitchOn?: boolean;
-  readonly act: (action: () => Promise<unknown>) => Promise<void>;
+  readonly readOnly?: boolean;
+  readonly act: (action: () => Promise<unknown>, focusIds: readonly string[]) => Promise<void>;
 }) {
   const { data, copy, language, busy, act } = props;
+  // A removed row is gone, so focus falls back to the list heading, then the intro.
+  const afterRemoval = [LIST_HEADING_ID, INTRO_ID];
   return (
-    <ul className="monitoring-sites">
-      {data.sites.map((site) => (
-        <SiteRow
-          key={site.id}
-          site={site}
-          copy={copy}
-          language={language}
-          busy={busy}
-          canSwitchOn={props.canSwitchOn ?? false}
-          onPause={() => void act(() => pauseMonitoredSite(site.id))}
-          onResume={() => void act(() => resumeMonitoredSite(site.id))}
-          onRemove={() => void act(() => removeMonitoredSite(site.id))}
-        />
-      ))}
-    </ul>
+    <>
+      <h2 id={LIST_HEADING_ID} tabIndex={-1} className="monitoring-list-title">
+        {copy.listTitle}
+      </h2>
+      <ul className="monitoring-sites">
+        {data.sites.map((site) => (
+          <SiteRow
+            key={site.id}
+            site={site}
+            copy={copy}
+            language={language}
+            busy={busy}
+            canSwitchOn={props.canSwitchOn ?? false}
+            readOnly={props.readOnly ?? false}
+            onPause={() => void act(() => pauseMonitoredSite(site.id), [rowId(site.id)])}
+            onResume={() => void act(() => resumeMonitoredSite(site.id), [rowId(site.id)])}
+            onRemove={() => void act(() => removeMonitoredSite(site.id), afterRemoval)}
+          />
+        ))}
+      </ul>
+    </>
   );
 }

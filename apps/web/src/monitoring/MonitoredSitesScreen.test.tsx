@@ -394,6 +394,152 @@ describe('the monitored sites screen', () => {
   });
 });
 
+describe('errors, focus and read-only states', () => {
+  const screenFor = (language: 'en' | 'uk' | 'ru' = 'en', profiles = [shop]) =>
+    render(
+      <MonitoredSitesScreen
+        onOpenSubscription={() => {}}
+        language={language}
+        profiles={profiles}
+      />,
+    );
+
+  it.each(['en', 'uk', 'ru'] as const)(
+    'shows a refusal as an alert in %s, not as a self-dismissing confirmation',
+    async (language) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        stubApi((call) =>
+          call.method === 'POST'
+            ? refusal(409, 'SITE_LIMIT_REACHED')
+            : envelope(response({ sites: [monitored()] })),
+        );
+        screenFor(language);
+        fireEvent.click(await screen.findByRole('button', { name: sitesCopy[language].pause }));
+        const alert = await screen.findByRole('alert');
+        expect(alert.textContent).toContain(sitesCopy[language].errors.SITE_LIMIT_REACHED);
+        // The alert's close button is localised, and it takes focus.
+        const close = within(alert).getByRole('button');
+        expect(close.textContent).not.toBe('');
+        await waitFor(() => expect(document.activeElement).toBe(close));
+        // Nothing dismisses it on a timer.
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(screen.getByRole('alert')).toBeTruthy();
+        fireEvent.click(close);
+        expect(screen.queryByRole('alert')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('moves focus into the stop question and back to its trigger when it is dismissed', async () => {
+    stubApi(() => envelope(response()));
+    screenFor();
+    const trigger = await screen.findByRole('button', { name: sitesCopy.en.remove });
+    fireEvent.click(trigger);
+    const group = screen.getByRole('group');
+    const keep = within(group).getByRole('button', { name: sitesCopy.en.keepIt });
+    await waitFor(() => expect(document.activeElement).toBe(keep));
+
+    fireEvent.click(keep);
+    const restored = await screen.findByRole('button', { name: sitesCopy.en.remove });
+    await waitFor(() => expect(document.activeElement).toBe(restored));
+  });
+
+  it('focuses the affected row after pausing and resuming it', async () => {
+    let paused = false;
+    stubApi((call) => {
+      if (call.method === 'POST') paused = call.path.endsWith('/pause');
+      return envelope(
+        response({
+          sites: [paused ? monitored({ status: 'paused', pausedReason: 'user' }) : monitored()],
+        }),
+      );
+    });
+    screenFor();
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.pause }));
+    const row = (await screen.findByRole('button', { name: sitesCopy.en.resume })).closest('li');
+    await waitFor(() => expect(document.activeElement).toBe(row));
+
+    fireEvent.click(screen.getByRole('button', { name: sitesCopy.en.resume }));
+    await screen.findByRole('button', { name: sitesCopy.en.pause });
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('LI'));
+  });
+
+  it('focuses the list heading after a site is removed', async () => {
+    let removed = false;
+    stubApi((call) => {
+      if (call.method === 'DELETE') removed = true;
+      return envelope(
+        response({
+          sites: removed
+            ? [monitored({ id: 'ms-2', name: 'Other' })]
+            : [monitored(), monitored({ id: 'ms-2', name: 'Other' })],
+        }),
+      );
+    });
+    screenFor();
+    const [first] = await screen.findAllByRole('button', { name: sitesCopy.en.remove });
+    fireEvent.click(first!);
+    fireEvent.click(
+      within(screen.getByRole('group')).getByRole('button', { name: sitesCopy.en.remove }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: sitesCopy.en.listTitle }),
+      ),
+    );
+  });
+
+  it('offers the subscription from the grace panel too', async () => {
+    stubApi(() =>
+      envelope(
+        response({
+          access: { state: 'grace', reason: null, accessEndsAt: '2027-02-04T00:00:00.000Z' },
+        }),
+      ),
+    );
+    const onOpenSubscription = vi.fn();
+    render(
+      <MonitoredSitesScreen
+        onOpenSubscription={onOpenSubscription}
+        language="en"
+        profiles={[shop]}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.openSubscription }));
+    expect(onOpenSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces a failed load as an alert with a retry', async () => {
+    stubApi(() => refusal(500, 'INTERNAL'));
+    screenFor();
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(sitesCopy.en.loadFailed)).toBeTruthy();
+    expect(within(alert).getByRole('button', { name: sitesCopy.en.retry })).toBeTruthy();
+  });
+
+  it('lists the sites read-only when there is no access to act under', async () => {
+    stubApi(() =>
+      envelope(
+        response({
+          access: { state: 'none', reason: 'unpaid', accessEndsAt: null },
+          limits: null,
+          sites: [monitored(), monitored({ id: 'ms-2', status: 'paused', pausedReason: 'unpaid' })],
+        }),
+      ),
+    );
+    screenFor();
+    expect(await screen.findAllByRole('listitem')).toHaveLength(2);
+    for (const name of [sitesCopy.en.pause, sitesCopy.en.resume, sitesCopy.en.remove]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.getByRole('button', { name: sitesCopy.en.openSubscription })).toBeTruthy();
+  });
+});
+
 describe('the monitoring copy', () => {
   it('has the same keys in every interface language', () => {
     const shape = (value: unknown): unknown =>

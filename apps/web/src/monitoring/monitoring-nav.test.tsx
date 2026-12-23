@@ -104,5 +104,9 @@ describe('touch targets on the monitoring screens', () => {
       /\.monitoring-window \.button,\s*\.monitoring-window \.control\s*\{\s*min-height: 44px;/,
     );
     expect(css).toMatch(/\.monitoring-window \.button\s*\{\s*min-width: 44px;/);
+    // The header entry is sized on touch devices only, and only this entry.
+    expect(css).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.desktop__account-link--monitoring \{[^}]*min-height: 44px;/,
+    );
   });
 });

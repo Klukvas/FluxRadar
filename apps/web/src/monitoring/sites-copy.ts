@@ -44,6 +44,7 @@ export interface SitesCopy {
   readonly genericError: string;
   readonly tooManyChanges: string;
   readonly openSubscription: string;
+  readonly listTitle: string;
 }
 
 const EN: SitesCopy = {
@@ -107,6 +108,7 @@ const EN: SitesCopy = {
   genericError: 'That did not work. Try again in a moment.',
   tooManyChanges: 'Too many changes in a short time. Try again in a few minutes.',
   openSubscription: 'Open subscription',
+  listTitle: 'Your sites',
 };
 
 const UK: SitesCopy = {
@@ -170,6 +172,7 @@ const UK: SitesCopy = {
   genericError: 'Не вийшло. Спробуйте за хвилину.',
   tooManyChanges: 'Забагато змін за короткий час. Спробуйте за кілька хвилин.',
   openSubscription: 'Відкрити підписку',
+  listTitle: 'Ваші сайти',
 };
 
 const RU: SitesCopy = {
@@ -234,6 +237,7 @@ const RU: SitesCopy = {
   genericError: 'Не получилось. Попробуйте через минуту.',
   tooManyChanges: 'Слишком много изменений за короткое время. Попробуйте через несколько минут.',
   openSubscription: 'Открыть подписку',
+  listTitle: 'Ваши сайты',
 };
 
 export const sitesCopy: Readonly<Record<Language, SitesCopy>> = { en: EN, uk: UK, ru: RU };
