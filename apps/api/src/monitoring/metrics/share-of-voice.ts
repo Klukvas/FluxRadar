@@ -17,8 +17,8 @@ import {
   weekRange,
   weeklyResultsIn,
   type SettledResult,
-  type StoredCompetitor,
 } from './visibility-metrics.ts';
+import type { StoredCompetitor } from '../runs/answer-json.ts';
 
 export const RECOMMENDED_INSTEAD_LIMIT = 10;
 

@@ -24,8 +24,8 @@ import type {
   WeekRange,
 } from '@fluxradar/contracts';
 import { foldForMatching } from '@fluxradar/ai';
-import { z } from 'zod';
 
+import type { StoredCitation, StoredCompetitor } from '../runs/answer-json.ts';
 import { isoWeekKey, isoWeekStart, DAY_MS } from '../scheduler/periods.ts';
 
 export const ROLLING_WEEKS = 4;
@@ -43,70 +43,6 @@ export const SEARCH_MODE_BY_ENGINE: Readonly<Record<MonitoringEngine, SearchMode
 
 const DAYS_PER_WEEK = 7;
 const SHARE_DECIMALS = 10_000;
-
-// ---------------------------------------------------------------------------
-// Stored answer JSON. Mirrors runs/answer-json.ts (package 5a); swap the import at integration.
-// ---------------------------------------------------------------------------
-
-export interface StoredCitation {
-  readonly url: string;
-  readonly title: string | null;
-  readonly domain: string;
-}
-
-export interface StoredCompetitor {
-  readonly name: string;
-  readonly source: 'tracked' | 'extracted';
-  readonly domain: string | null;
-}
-
-const storedCitationsSchema = z.array(
-  z.object({ url: z.string(), title: z.string().nullable(), domain: z.string() }),
-);
-const storedCompetitorsSchema = z.array(
-  z.object({
-    name: z.string(),
-    source: z.enum(['tracked', 'extracted']),
-    domain: z.string().nullable(),
-  }),
-);
-const storedDomainsSchema = z.array(z.string());
-
-/** Derived columns that cannot be read are treated as absent: the raw answer stays the source of truth. */
-function readJson<T>(json: string | null, schema: z.ZodType<T>): T | null {
-  if (json === null) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(json);
-  } catch {
-    return null;
-  }
-  const parsed = schema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
-
-export function readCitations(json: string | null): readonly StoredCitation[] {
-  return readJson(json, storedCitationsSchema) ?? [];
-}
-
-export function readCompetitors(json: string | null): readonly StoredCompetitor[] {
-  return readJson(json, storedCompetitorsSchema) ?? [];
-}
-
-export function readSourceDomains(json: string | null): readonly string[] {
-  return readJson(json, storedDomainsSchema) ?? [];
-}
-
-export function readModelIds(json: string): Partial<Record<MonitoringEngine, string>> {
-  const parsed = readJson(json, z.record(z.string(), z.string()));
-  if (parsed === null) return {};
-  const modelIds: Partial<Record<MonitoringEngine, string>> = {};
-  for (const engine of ['chatgpt', 'perplexity', 'gemini', 'claude'] as const) {
-    const modelId = parsed[engine];
-    if (modelId !== undefined && modelId !== '') modelIds[engine] = modelId;
-  }
-  return modelIds;
-}
 
 // ---------------------------------------------------------------------------
 // Names and hosts

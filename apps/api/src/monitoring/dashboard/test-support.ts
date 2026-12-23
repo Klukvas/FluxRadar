@@ -14,7 +14,7 @@ import type {
 } from '@fluxradar/contracts';
 
 import { isoWeekStart } from '../scheduler/periods.ts';
-import type { StoredCitation, StoredCompetitor } from '../metrics/visibility-metrics.ts';
+import type { StoredCitation, StoredCompetitor } from '../runs/answer-json.ts';
 
 const ENGINE_PROVIDER: Readonly<Record<MonitoringEngine, string>> = {
   chatgpt: 'openai',

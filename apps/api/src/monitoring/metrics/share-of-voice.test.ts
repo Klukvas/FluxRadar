@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildShareOfVoice } from './share-of-voice.ts';
-import {
-  rollingWeekKeys,
-  type SettledResult,
-  type StoredCompetitor,
-} from './visibility-metrics.ts';
+import type { StoredCompetitor } from '../runs/answer-json.ts';
+import { rollingWeekKeys, type SettledResult } from './visibility-metrics.ts';
 
 const WEEKS = rollingWeekKeys('2027-W02');
 const OWN = { names: ['Smile Clinic'], host: 'smile.example' };
