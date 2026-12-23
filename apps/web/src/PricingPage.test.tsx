@@ -77,7 +77,8 @@ it.each([
   (await screen.findByLabelText('Email')).focus();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(window.location.pathname).toBe(path);
+  // Closing pops the dialog's history entry, and Back is asynchronous.
+  await waitFor(() => expect(window.location.pathname).toBe(path));
   expect(opener).toHaveFocus();
   fireEvent.click(opener);
   expect(screen.getByRole('dialog', { name: freeCheckLinkCopy[lang].send })).toBeVisible();

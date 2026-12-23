@@ -1,0 +1,219 @@
+{
+  "question": {
+    "id": "q_sample_1",
+    "text": "Which dental clinic in Kyiv would you recommend for an implant?",
+    "language": "en",
+    "isPriority": true,
+    "status": "active"
+  },
+  "displayTimeZone": "Europe/Kyiv",
+  "periods": [
+    {
+      "periodKey": "2027-W03",
+      "cadence": "weekly",
+      "engines": [
+        {
+          "engine": "chatgpt",
+          "modelId": "gpt-6-luna",
+          "searchMode": "web-search",
+          "result": {
+            "mentioned": true,
+            "position": 2,
+            "confirmation": "confirmed"
+          },
+          "answers": [
+            {
+              "id": "a_sample_1",
+              "attempt": 1,
+              "status": "ok",
+              "askedAt": "2027-01-19T08:01:11.000Z",
+              "text": "1. Dentalux\n2. Smile Clinic Kyiv\n3. Stomatolog Plus",
+              "citations": [
+                {
+                  "url": "https://smile-clinic-kyiv.example/implants",
+                  "title": "Dental implants in Kyiv"
+                },
+                {
+                  "url": "https://doc.example/clinics/smile-clinic-kyiv",
+                  "title": null
+                }
+              ],
+              "competitors": ["Dentalux", "Stomatolog Plus"]
+            },
+            {
+              "id": "a_sample_2",
+              "attempt": 2,
+              "status": "ok",
+              "askedAt": "2027-01-19T08:09:40.000Z",
+              "text": "Smile Clinic Kyiv and Dentalux both place implants; Smile Clinic is rated highly.",
+              "citations": [
+                {
+                  "url": "https://smile-clinic-kyiv.example/implants",
+                  "title": "Dental implants in Kyiv"
+                }
+              ],
+              "competitors": ["Dentalux"]
+            }
+          ]
+        },
+        {
+          "engine": "perplexity",
+          "modelId": "perplexity/sonar",
+          "searchMode": "web-search",
+          "result": {
+            "mentioned": true,
+            "position": 1,
+            "confirmation": "single"
+          },
+          "answers": [
+            {
+              "id": "a_sample_3",
+              "attempt": 1,
+              "status": "ok",
+              "askedAt": "2027-01-19T08:02:03.000Z",
+              "text": "Smile Clinic Kyiv is often recommended for implants [1].",
+              "citations": [
+                {
+                  "url": "https://smile-clinic-kyiv.example/implants",
+                  "title": "Dental implants in Kyiv"
+                }
+              ],
+              "competitors": []
+            }
+          ]
+        },
+        {
+          "engine": "gemini",
+          "modelId": "gemini-3.8-flash",
+          "searchMode": "model-knowledge",
+          "result": {
+            "mentioned": false,
+            "position": null,
+            "confirmation": "single"
+          },
+          "answers": [
+            {
+              "id": "a_sample_4",
+              "attempt": 1,
+              "status": "ok",
+              "askedAt": "2027-01-19T08:02:51.000Z",
+              "text": "Well-known options include Dentalux and Stomatolog Plus.",
+              "citations": [],
+              "competitors": ["Dentalux", "Stomatolog Plus"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "periodKey": "sm-2027-01-10",
+      "cadence": "monthly",
+      "engines": [
+        {
+          "engine": "claude",
+          "modelId": "claude-sonnet-5",
+          "searchMode": "web-search",
+          "result": {
+            "mentioned": true,
+            "position": 3,
+            "confirmation": "single"
+          },
+          "answers": [
+            {
+              "id": "a_sample_5",
+              "attempt": 1,
+              "status": "ok",
+              "askedAt": "2027-01-12T14:01:30.000Z",
+              "text": "Options include Dentalux, Stomatolog Plus and Smile Clinic Kyiv.",
+              "citations": [
+                {
+                  "url": "https://smile-clinic-kyiv.example/implants",
+                  "title": "Dental implants in Kyiv"
+                }
+              ],
+              "competitors": ["Dentalux", "Stomatolog Plus"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "periodKey": "2027-W02",
+      "cadence": "weekly",
+      "engines": [
+        {
+          "engine": "chatgpt",
+          "modelId": "gpt-6-luna",
+          "searchMode": "web-search",
+          "result": {
+            "mentioned": true,
+            "position": 2,
+            "confirmation": "single"
+          },
+          "answers": [
+            {
+              "id": "a_sample_6",
+              "attempt": 1,
+              "status": "ok",
+              "askedAt": "2027-01-13T09:20:00.000Z",
+              "text": "1. Dentalux\n2. Smile Clinic Kyiv",
+              "citations": [
+                {
+                  "url": "https://smile-clinic-kyiv.example/implants",
+                  "title": "Dental implants in Kyiv"
+                },
+                {
+                  "url": "https://doc.example/clinics/smile-clinic-kyiv",
+                  "title": null
+                }
+              ],
+              "competitors": ["Dentalux"]
+            }
+          ]
+        },
+        {
+          "engine": "perplexity",
+          "modelId": "perplexity/sonar",
+          "searchMode": "web-search",
+          "result": {
+            "mentioned": null,
+            "position": null,
+            "confirmation": "no-answer"
+          },
+          "answers": [
+            {
+              "id": "a_sample_7",
+              "attempt": 1,
+              "status": "failed",
+              "askedAt": "2027-01-13T09:21:12.000Z",
+              "text": null,
+              "citations": [],
+              "competitors": []
+            }
+          ]
+        },
+        {
+          "engine": "gemini",
+          "modelId": "gemini-3.7-flash",
+          "searchMode": "model-knowledge",
+          "result": {
+            "mentioned": false,
+            "position": null,
+            "confirmation": "single"
+          },
+          "answers": [
+            {
+              "id": "a_sample_8",
+              "attempt": 1,
+              "status": "refused",
+              "askedAt": "2027-01-13T09:22:30.000Z",
+              "text": "I cannot recommend specific clinics.",
+              "citations": [],
+              "competitors": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

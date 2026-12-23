@@ -1,0 +1,69 @@
+// Local directories and review sites, and whether the assistants cited a page
+// there that names the site. For the ones that did not, the next step is stated:
+// this is the "where to appear" checklist.
+
+import type { Language } from '../i18n';
+import { externalHttpsUrl, type LocalDirectoryView, type WeekRange } from './dashboard-api';
+import { windowText, type DashboardCopy } from './dashboard-copy';
+
+/** The heading the in-page "Where to appear" links jump to. */
+export const DIRECTORIES_ID = 'dashboard-directories';
+
+function DirectoryRow(props: {
+  readonly directory: LocalDirectoryView;
+  readonly copy: DashboardCopy;
+}) {
+  const { directory, copy } = props;
+  const isFound = directory.presence === 'found-in-answers';
+  // The address comes from an answer; only an https page is offered as a link.
+  const evidence = directory.evidenceUrl === null ? null : externalHttpsUrl(directory.evidenceUrl);
+  return (
+    <li className="dash-list__item" data-presence={directory.presence}>
+      <div className="dash-list__main">
+        <strong>{directory.name}</strong>
+        <span className="technical muted">{directory.domain}</span>
+        <span className={`status-chip status-chip--${isFound ? 'ok' : 'warning'}`}>
+          {isFound ? copy.directoryFound : copy.directoryMissing}
+        </span>
+      </div>
+      {isFound ? null : <span>{copy.directoryHowTo}</span>}
+      {isFound && evidence !== null ? (
+        <a href={evidence} target="_blank" rel="noopener noreferrer">
+          {copy.directoryEvidence(directory.name)}
+          <span className="sr-only"> ({copy.newTab})</span>
+        </a>
+      ) : null}
+    </li>
+  );
+}
+
+export function LocalDirectoriesPanel(props: {
+  readonly language: Language;
+  readonly copy: DashboardCopy;
+  readonly directories: readonly LocalDirectoryView[];
+  readonly window: WeekRange | null;
+}) {
+  const { language, copy, directories } = props;
+  return (
+    <section className="panel dash-panel" aria-labelledby={DIRECTORIES_ID}>
+      <h3 id={DIRECTORIES_ID} tabIndex={-1} className="panel__label">
+        {copy.directoriesTitle}
+      </h3>
+      <div data-metric="directories">
+        <p>{copy.directoriesIntro}</p>
+        <p className="dash-scope">
+          {copy.allEngines} · {windowText(copy, language, props.window)}
+        </p>
+        {directories.length === 0 ? (
+          <p className="muted">{copy.noDirectories}</p>
+        ) : (
+          <ul className="dash-list">
+            {directories.map((directory) => (
+              <DirectoryRow key={directory.key} directory={directory} copy={copy} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

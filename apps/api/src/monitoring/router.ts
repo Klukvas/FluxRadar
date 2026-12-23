@@ -56,7 +56,7 @@ export function monitoringRouter(deps: MonitoringRouterDeps): Router {
       ...(generation === undefined ? {} : { generation }),
     }),
   );
-  router.use(monitoringDashboardRouter(base));
+  router.use(monitoringDashboardRouter({ ...base, graceDays, ...limited }));
   router.use(monitoringAlertsRouter(base));
   router.use(monitoringTelegramRouter(base));
   router.use(monitoringActionsRouter(base));

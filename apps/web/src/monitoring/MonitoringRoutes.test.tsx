@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AppModel } from '../app-model';
-import { MonitoringRoutes } from './MonitoringRoutes';
+import { MonitoringRoutes, monitoringViewFor } from './MonitoringRoutes';
 import { resetMonitoringEnabledCache } from './monitoring-api';
 import { subscriptionCopy } from './subscription-copy';
 
@@ -181,5 +181,73 @@ describe('a direct load of a monitoring address (a link in an email)', () => {
     render(<MonitoringRoutes app={appModel()} />);
     expect(await screen.findByText(subscriptionCopy.en.introNew)).toBeTruthy();
     expect(window.location.pathname).toBe('/monitoring/subscription');
+  });
+});
+
+describe('monitoringViewFor', () => {
+  it.each([
+    ['/monitoring', { kind: 'sites' }],
+    ['/monitoring/', { kind: 'sites' }],
+    ['/monitoring/sites', { kind: 'sites' }],
+    ['/monitoring/unknown', { kind: 'sites' }],
+    ['/monitoring/subscription', { kind: 'subscription' }],
+    ['/monitoring/sites/x', { kind: 'site', siteId: 'x' }],
+    ['/monitoring/sites/x/', { kind: 'site', siteId: 'x' }],
+    ['/monitoring/sites/x/anything', { kind: 'site', siteId: 'x' }],
+    ['/monitoring/sites/x/questions', { kind: 'questions', siteId: 'x' }],
+    ['/monitoring/sites/x/questions/', { kind: 'questions', siteId: 'x' }],
+    ['/monitoring/sites/x/questions/y', { kind: 'question', siteId: 'x', questionId: 'y' }],
+    ['/monitoring/sites/x/questions/y/', { kind: 'question', siteId: 'x', questionId: 'y' }],
+    // Nothing below a question is a screen of its own: the question stays on screen.
+    [
+      '/monitoring/sites/x/questions/y/more/parts',
+      { kind: 'question', siteId: 'x', questionId: 'y' },
+    ],
+    [
+      '/monitoring/sites/a%20b/questions/c%2Fd',
+      { kind: 'question', siteId: 'a b', questionId: 'c/d' },
+    ],
+  ])('reads %s', (pathname, expected) => {
+    expect(monitoringViewFor(pathname)).toEqual(expected);
+  });
+
+  it('keeps an id with a broken percent sequence as typed instead of throwing', () => {
+    expect(monitoringViewFor('/monitoring/sites/%E0%A4%A/questions/100%')).toEqual({
+      kind: 'question',
+      siteId: '%E0%A4%A',
+      questionId: '100%',
+    });
+  });
+});
+
+describe('the question detail address', () => {
+  it('draws the question screen for /monitoring/sites/:siteId/questions/:questionId', async () => {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const path = new URL(url).pathname;
+        requested.push(path);
+        if (path === '/billing/prices') return envelope({ plans: [], monitoringEnabled: true });
+        return envelope({
+          question: {
+            id: 'q1',
+            text: 'Where do I find a dentist?',
+            language: 'en',
+            isPriority: false,
+            status: 'active',
+          },
+          displayTimeZone: 'UTC',
+          periods: [],
+        });
+      }),
+    );
+    window.history.replaceState(null, '', '/monitoring/sites/s%201/questions/q1');
+
+    render(<MonitoringRoutes app={appModel()} />);
+
+    expect(await screen.findByText('Where do I find a dentist?')).toBeTruthy();
+    expect(requested).toContain('/monitoring/sites/s%201/questions/q1/results');
+    expect(screen.queryByText('Coming soon')).toBeNull();
   });
 });
