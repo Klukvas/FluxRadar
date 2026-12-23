@@ -75,6 +75,8 @@ export function AccountScreen(props: {
   onDeleted: () => void;
   onNotice: (value: string) => void;
   onError: (value: string) => void;
+  /** Opens the monitoring subscription screen, for the deletion refusal that points at it. */
+  onOpenSubscription?: () => void;
 }) {
   const t = accountCopy[props.language];
   const monitoringEnabled = useMonitoringEnabled();
@@ -104,7 +106,11 @@ export function AccountScreen(props: {
             ))}
           </ul>
         </Panel>
-        <DeletionPanel {...props} showSubscriptionNotice={monitoringEnabled || hasSubscription} />
+        <DeletionPanel
+          {...props}
+          showSubscriptionNotice={monitoringEnabled || hasSubscription}
+          onOpenSubscription={monitoringEnabled ? props.onOpenSubscription : undefined}
+        />
       </div>
     </Window>
   );
@@ -353,6 +359,10 @@ export function PurchasesPanel(props: {
   );
 }
 
+/** The id the deletion refusal takes focus on, and the delete button it hands focus back to. */
+const DELETION_REFUSAL_ID = 'account-deletion-refusal';
+const DELETION_SUBMIT_ID = 'account-deletion-submit';
+
 export function DeletionPanel(props: {
   account: Account;
   language: Language;
@@ -360,14 +370,26 @@ export function DeletionPanel(props: {
   onError: (value: string) => void;
   /** Monitoring is offered here, so a subscription may exist and deleting ends it. */
   showSubscriptionNotice?: boolean;
+  /** Opens the subscription screen; given only where that screen exists. */
+  onOpenSubscription?: () => void;
 }) {
   const t = accountCopy[props.language].deletion;
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
+  // A refusal about the subscription stays next to the button until it is closed: the
+  // floating dialog it used to be left the screen, and the way to fix it, behind.
+  const [refusal, setRefusal] = useState<string | null>(null);
   const confirmed = typed.trim().toLowerCase() === props.account.email.toLowerCase();
+
+  // The button was disabled while deleting, so focus waits until the refusal is on screen.
+  useEffect(() => {
+    if (refusal !== null) document.getElementById(DELETION_REFUSAL_ID)?.focus();
+  }, [refusal]);
+
   const remove = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     if (!confirmed) return;
+    setRefusal(null);
     setDeleting(true);
     try {
       await apiRequest<{ deleted: boolean }>('/account', { method: 'DELETE' });
@@ -376,15 +398,9 @@ export function DeletionPanel(props: {
       // A live subscription must be cancelled first, and an unfinished checkout finished or
       // expired; say so in the page language.
       const code = caught instanceof ApiRequestError ? caught.code : null;
-      props.onError(
-        code === 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION'
-          ? t.hasSubscription
-          : code === 'ACCOUNT_HAS_OPEN_CHECKOUT'
-            ? t.hasOpenCheckout
-            : caught instanceof Error
-              ? caught.message
-              : t.submit,
-      );
+      if (code === 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION') setRefusal(t.hasSubscription);
+      else if (code === 'ACCOUNT_HAS_OPEN_CHECKOUT') setRefusal(t.hasOpenCheckout);
+      else props.onError(caught instanceof Error ? caught.message : t.submit);
       setDeleting(false);
     }
   };
@@ -401,10 +417,49 @@ export function DeletionPanel(props: {
           technical
           autoComplete="off"
         />
+        {refusal === null ? null : (
+          <div
+            id={DELETION_REFUSAL_ID}
+            tabIndex={-1}
+            className="alert account-deletion-refusal"
+            role="alert"
+          >
+            <p>{refusal}</p>
+            <div className="button-row">
+              {props.onOpenSubscription === undefined ? null : (
+                <a
+                  className="button button--primary account-deletion-refusal__link"
+                  href="/monitoring/subscription"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    props.onOpenSubscription?.();
+                  }}
+                >
+                  {t.openSubscription}
+                </a>
+              )}
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setRefusal(null);
+                  document.getElementById(DELETION_SUBMIT_ID)?.focus();
+                }}
+              >
+                {t.dismiss}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="button-row">
-          <Button type="submit" variant="danger" disabled={!confirmed || deleting}>
+          <button
+            id={DELETION_SUBMIT_ID}
+            type="submit"
+            className="button button--danger"
+            disabled={!confirmed || deleting}
+          >
             {deleting ? t.deleting : t.submit}
-          </Button>
+          </button>
         </div>
       </form>
     </Panel>

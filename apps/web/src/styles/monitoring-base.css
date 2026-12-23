@@ -107,3 +107,6 @@
     justify-self: start;
   }
 }
+.monitoring-subscription-link {
+  margin: var(--sp-3) 0;
+}

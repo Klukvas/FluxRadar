@@ -20,6 +20,7 @@ import {
 import { loadProfiles } from './app-session';
 import type { AppState, VisitorIntent } from './app-state';
 import { startFreeCheckForSite } from './auto-free-check';
+import { navigateToMonitoringKeepingAddress } from './monitoring/navigate-keeping-address';
 import type { Language } from './i18n';
 
 /** What the actions act on: the shell's state, its language, and the two ways it moves. */
@@ -262,7 +263,8 @@ function onAuthedFor(
     if (pending !== null && (await followIntent(pending, value))) return;
     // Sign-in is a detour, not a destination: whoever followed a workspace link
     // gets that screen, and everyone else gets the workspace they signed in for.
-    navigate(isWorkspaceScreen(entryRoute.screen) ? entryRoute.screen : 'desktop');
+    if (entryRoute.screen === 'monitoring') navigateToMonitoringKeepingAddress(navigate);
+    else navigate(isWorkspaceScreen(entryRoute.screen) ? entryRoute.screen : 'desktop');
     if (value.onboarding?.status === 'pending') setTourOpen(true);
   };
 }

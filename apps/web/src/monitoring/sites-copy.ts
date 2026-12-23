@@ -44,6 +44,8 @@ export interface SitesCopy {
   readonly genericError: string;
   readonly tooManyChanges: string;
   readonly openSubscription: string;
+  /** The link that is on the screen in every state, whatever the subscription is doing. */
+  readonly subscriptionLink: string;
   readonly listTitle: string;
   readonly questionsLink: string;
   readonly questionsLinkFor: (host: string) => string;
@@ -110,6 +112,7 @@ const EN: SitesCopy = {
   genericError: 'That did not work. Try again in a moment.',
   tooManyChanges: 'Too many changes in a short time. Try again in a few minutes.',
   openSubscription: 'Open subscription',
+  subscriptionLink: 'Subscription and billing',
   listTitle: 'Your sites',
   questionsLink: 'Questions',
   questionsLinkFor: (host) => `Questions of ${host}`,
@@ -176,6 +179,7 @@ const UK: SitesCopy = {
   genericError: 'Не вийшло. Спробуйте за хвилину.',
   tooManyChanges: 'Забагато змін за короткий час. Спробуйте за кілька хвилин.',
   openSubscription: 'Відкрити підписку',
+  subscriptionLink: 'Підписка та оплата',
   listTitle: 'Ваші сайти',
   questionsLink: 'Запитання',
   questionsLinkFor: (host) => `Запитання сайту ${host}`,
@@ -243,6 +247,7 @@ const RU: SitesCopy = {
   genericError: 'Не получилось. Попробуйте через минуту.',
   tooManyChanges: 'Слишком много изменений за короткое время. Попробуйте через несколько минут.',
   openSubscription: 'Открыть подписку',
+  subscriptionLink: 'Подписка и оплата',
   listTitle: 'Ваши сайты',
   questionsLink: 'Вопросы',
   questionsLinkFor: (host) => `Вопросы сайта ${host}`,

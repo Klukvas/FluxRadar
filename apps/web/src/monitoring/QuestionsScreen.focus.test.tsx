@@ -545,9 +545,7 @@ describe('moving between screens (I14)', () => {
         ],
       }),
     );
-    render(
-      <MonitoredSitesScreen language="en" profiles={[profile]} onOpenSubscription={() => {}} />,
-    );
+    render(<MonitoredSitesScreen language="en" profiles={[profile]} />);
     const link = await screen.findByRole('link', {
       name: sitesCopy.en.questionsLinkFor('shop.example'),
     });

@@ -1,0 +1,121 @@
+// The shape of the subscription screen's words; each language fills it in.
+
+import type {
+  SubscriptionBillingPeriod,
+  SubscriptionStatus,
+  SubscriptionTier,
+} from './subscription-api';
+
+export interface SubscriptionCopy {
+  readonly windowTitle: string;
+  readonly pageTitle: string;
+  readonly backToSites: string;
+  /** The lead text, one per situation: choosing a plan, managing one, or starting again. */
+  readonly introNew: string;
+  readonly introManage: string;
+  readonly introEnded: string;
+  readonly loading: string;
+  readonly loadFailed: string;
+  readonly loadRateLimited: string;
+  readonly retry: string;
+  readonly dismiss: string;
+  readonly genericError: string;
+  /** The server sent a link that is not a Creem page: nothing is opened. */
+  readonly unsafeLink: string;
+  readonly errors: Readonly<Record<string, string>>;
+  /** The public prices could not be read, so plans and their prices are unknown. */
+  readonly offersFailed: string;
+  readonly unavailable: string;
+  readonly plansTitle: string;
+  readonly resubscribeTitle: string;
+  readonly periodLabel: string;
+  readonly periodNames: Readonly<Record<SubscriptionBillingPeriod, string>>;
+  readonly price: (amount: string, period: SubscriptionBillingPeriod) => string;
+  /** The rough amount in local money that goes next to a dollar price; the charge is in dollars. */
+  readonly approximateLocal: (amount: string) => string;
+  readonly tierLimits: (limits: { sites: number; questions: number; weekly: number }) => string;
+  readonly choosePlan: string;
+  readonly chosenPlan: string;
+  readonly termsTitle: string;
+  readonly terms: (amount: string, period: SubscriptionBillingPeriod) => string;
+  readonly cancelTerms: string;
+  readonly refundTerms: string;
+  readonly currencyNote: string;
+  readonly expressConsent: string;
+  readonly subscribe: string;
+  readonly openCheckoutTitle: string;
+  readonly openCheckoutBody: (tier: string, period: string) => string;
+  readonly openExtraSitesCheckoutBody: string;
+  readonly continuePayment: string;
+  readonly abandonCheckout: string;
+  readonly returnedNotice: string;
+  readonly currentTitle: string;
+  readonly planLine: (tier: SubscriptionTier, period: string) => string;
+  readonly statusNames: Readonly<Record<SubscriptionStatus, string>>;
+  readonly renewsOn: (date: string, period: SubscriptionBillingPeriod) => string;
+  readonly limitsLine: (limits: { sites: number; questions: number }) => string;
+  readonly scheduledCancelTitle: string;
+  readonly scheduledCancelBody: (date: string) => string;
+  readonly resume: string;
+  readonly resumeDone: string;
+  readonly pastDueTitle: string;
+  readonly pastDueBody: (date: string) => string;
+  readonly pastDueEndedTitle: string;
+  readonly pastDueEndedBody: string;
+  readonly pausedTitle: string;
+  readonly pausedBody: string;
+  readonly canceledTitle: string;
+  readonly canceledBody: string;
+  readonly pendingChange: (tier: string, date: string) => string;
+  readonly changeLocked: string;
+  readonly changePlanTitle: string;
+  readonly changePlanHint: string;
+  readonly changePlanAction: string;
+  readonly noOtherPlan: string;
+  readonly newPlanLabel: string;
+  readonly planOption: (tier: string, price: string) => string;
+  readonly cancelPendingChange: string;
+  readonly upgradeConfirm: (tier: string, price: string) => string;
+  readonly confirmUpgrade: (tier: string) => string;
+  readonly planChanged: (tier: string) => string;
+  readonly downgradeScheduled: (tier: string, date: string) => string;
+  readonly pendingChangeCleared: string;
+  readonly extraSitesTitle: string;
+  readonly extraSitesHint: (price: string, period: SubscriptionBillingPeriod) => string;
+  readonly extraSitesNone: string;
+  readonly extraSitesCurrent: (units: number) => string;
+  readonly extraSitesLabel: string;
+  readonly extraSitesAddLabel: string;
+  readonly extraSitesApply: string;
+  readonly extraSitesBuy: string;
+  readonly extraSitesTerms: (total: string, period: SubscriptionBillingPeriod) => string;
+  readonly extraSitesPending: (units: number) => string;
+  readonly extraSitesUpdated: (units: number) => string;
+  readonly extraSitesEnding: string;
+  readonly extraSitesHeld: string;
+  readonly cancelAction: string;
+  readonly cancelConfirm: (date: string) => string;
+  readonly confirmCancel: string;
+  readonly keepSubscription: string;
+  readonly back: string;
+  readonly portalAction: string;
+  readonly portalNote: string;
+  readonly refundTitle: string;
+  readonly refundAutomatic: string;
+  readonly refundRequestBody: string;
+  readonly refundAnnualBody: string;
+  readonly refundAction: string;
+  readonly refundConfirm: (automatic: boolean) => string;
+  readonly confirmRefund: string;
+  readonly refundRequested: string;
+  readonly keepDialog: {
+    readonly title: string;
+    readonly body: (tier: string, limits: { sites: number; questions: number }) => string;
+    readonly sitesHeading: string;
+    readonly questionsHeading: string;
+    readonly counter: (chosen: number, max: number) => string;
+    readonly confirm: string;
+    readonly cancel: string;
+    readonly loading: string;
+  };
+}

@@ -2,127 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SubscriptionScreen } from './SubscriptionScreen';
-import type {
-  KeepCandidates,
-  SubscriptionDetails,
-  SubscriptionOffers,
-  SubscriptionTierOffer,
-  SubscriptionView,
-} from './subscription-api';
+import type { KeepCandidates } from './subscription-api';
 import { subscriptionCopy } from './subscription-copy';
+import { details, envelope, offers, refusal, stubApi, view } from './subscription-test-support';
 
 const copy = subscriptionCopy.en;
-
-function offer(
-  tier: SubscriptionTierOffer['tier'],
-  overrides: Partial<SubscriptionTierOffer> = {},
-) {
-  const sizes: Readonly<Record<SubscriptionTierOffer['tier'], readonly [number, number]>> = {
-    Monitor: [1, 10],
-    Pro: [3, 30],
-    Agency: [10, 100],
-  };
-  const [siteLimit, questionLimit] = sizes[tier];
-  return {
-    tier,
-    priceMonthlyCents: { Monitor: 2900, Pro: 7900, Agency: 19900 }[tier],
-    priceAnnualCents: { Monitor: 29000, Pro: 79000, Agency: 199000 }[tier],
-    siteLimit,
-    questionLimit,
-    weeklyQuestions: 5,
-    competitorLimit: 3,
-    availableMonthly: true,
-    availableAnnual: true,
-    ...overrides,
-  } satisfies SubscriptionTierOffer;
-}
-
-const offers: SubscriptionOffers = {
-  currency: 'USD',
-  tiers: [offer('Monitor'), offer('Pro'), offer('Agency', { availableAnnual: false })],
-  extraSite: {
-    priceMonthlyCents: 1500,
-    priceAnnualCents: 15000,
-    availableMonthly: true,
-    availableAnnual: false,
-  },
-};
-
-const terms = { renewalTermsVersion: 'monitoring-renewal-terms-v1', noticeVersion: 'notice-v1' };
-
-function details(overrides: Partial<SubscriptionDetails> = {}): SubscriptionDetails {
-  return {
-    tier: 'Pro',
-    billingPeriod: 'month',
-    status: 'active',
-    accessState: 'active',
-    currentPeriodEnd: '2027-02-09T12:00:00.000Z',
-    graceEndsAt: null,
-    cancelAtPeriodEnd: false,
-    siteLimit: 3,
-    questionLimit: 30,
-    extraSiteUnits: 0,
-    pendingExtraSiteUnits: null,
-    addonStatus: null,
-    pendingTier: null,
-    pendingChangeAt: null,
-    planChangeLocked: false,
-    canResume: false,
-    refund: null,
-    ...overrides,
-  };
-}
-
-function view(
-  subscription: SubscriptionDetails | null,
-  openCheckout: SubscriptionView['openCheckout'] = null,
-) {
-  return { terms, subscription, openCheckout } satisfies SubscriptionView;
-}
-
-function envelope(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify({ success: true, data, error: null }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
-function refusal(status: number, code: string): Response {
-  return new Response(
-    JSON.stringify({ success: false, data: null, error: { code, message: 'server text' } }),
-    { status, headers: { 'content-type': 'application/json' } },
-  );
-}
-
-interface Call {
-  readonly method: string;
-  readonly path: string;
-  readonly body: unknown;
-}
-
-/** Answers the two reads every load makes, and whatever the test's handler says for the rest. */
-function stubApi(
-  current: () => SubscriptionView,
-  handler: (call: Call) => Response | null = () => null,
-) {
-  const calls: Call[] = [];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const call: Call = {
-        method: init?.method ?? 'GET',
-        path: new URL(url).pathname,
-        body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
-      };
-      calls.push(call);
-      const special = handler(call);
-      if (special !== null) return special;
-      if (call.path === '/billing/prices') return envelope({ subscriptions: offers });
-      return envelope(current());
-    }),
-  );
-  return calls;
-}
 
 afterEach(() => {
   cleanup();
@@ -252,7 +136,7 @@ describe('the subscription screen, with a subscription', () => {
   it('shows the plan, the renewal date and the limits', async () => {
     stubApi(() => view(details()));
     render(<SubscriptionScreen language="en" />);
-    expect(await screen.findByText('Pro, Monthly')).toBeTruthy();
+    expect(await screen.findByText('Pro, monthly')).toBeTruthy();
     expect(screen.getByText(/Renews automatically on 9 February 2027/)).toBeTruthy();
     expect(screen.getByText('Up to 3 sites and 30 questions.')).toBeTruthy();
   });
@@ -308,17 +192,18 @@ describe('the subscription screen, with a subscription', () => {
     await waitFor(() => expect(openUrl).toHaveBeenCalledWith('https://billing.example/p'));
   });
 
-  it('upgrades at once, without asking what to keep', async () => {
+  it('upgrades after one confirmation, without asking what to keep', async () => {
     const calls = stubApi(
       () => view(details()),
       (call) => (call.path.endsWith('/plan') ? envelope(view(details({ tier: 'Agency' }))) : null),
     );
     render(<SubscriptionScreen language="en" />);
-    await screen.findByText('Pro, Monthly');
+    await screen.findByText('Pro, monthly');
     fireEvent.change(screen.getByRole('combobox', { name: copy.newPlanLabel }), {
       target: { value: 'Agency' },
     });
     fireEvent.click(screen.getByRole('button', { name: copy.changePlanAction }));
+    fireEvent.click(screen.getByRole('button', { name: copy.confirmUpgrade('Agency') }));
     await waitFor(() => expect(calls.some((call) => call.path.endsWith('/plan'))).toBe(true));
     expect(calls.find((call) => call.path.endsWith('/plan'))?.body).toEqual({ tier: 'Agency' });
     expect(calls.some((call) => call.path.endsWith('/keep-candidates'))).toBe(false);
@@ -342,7 +227,7 @@ describe('the subscription screen, with a subscription', () => {
       },
     );
     render(<SubscriptionScreen language="en" />);
-    await screen.findByText('Pro, Monthly');
+    await screen.findByText('Pro, monthly');
     fireEvent.change(screen.getByRole('combobox', { name: copy.newPlanLabel }), {
       target: { value: 'Monitor' },
     });
@@ -370,7 +255,7 @@ describe('the subscription screen, with a subscription', () => {
   it('shows extra sites only on the Agency plan', async () => {
     stubApi(() => view(details()));
     const { unmount } = render(<SubscriptionScreen language="en" />);
-    await screen.findByText('Pro, Monthly');
+    await screen.findByText('Pro, monthly');
     expect(screen.queryByText(copy.extraSitesTitle)).toBeNull();
     unmount();
     stubApi(() => view(details({ tier: 'Agency' })));
@@ -408,7 +293,7 @@ describe('the subscription screen, with a subscription', () => {
     expect(await screen.findByText(copy.loadFailed)).toBeTruthy();
     failing = false;
     fireEvent.click(screen.getByRole('button', { name: copy.retry }));
-    expect(await screen.findByText('Pro, Monthly')).toBeTruthy();
+    expect(await screen.findByText('Pro, monthly')).toBeTruthy();
   });
 });
 

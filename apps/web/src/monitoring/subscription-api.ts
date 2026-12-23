@@ -96,6 +96,8 @@ export interface StartCheckoutInput {
   readonly billingPeriod: SubscriptionBillingPeriod;
   readonly noticeVersion: string;
   readonly renewalTermsVersion: string;
+  /** A first purchase of extra sites for an Agency plan; a base plan when left out. */
+  readonly extraSiteUnits?: number;
 }
 
 const BASE = '/monitoring/subscription';
@@ -111,16 +113,10 @@ export function loadSubscription(): Promise<SubscriptionView> {
   return apiRequest<SubscriptionView>(BASE);
 }
 
-/** The public offer; null while monitoring is off or the read failed (the screen then offers nothing). */
+/** The public offer; null while monitoring is off. A failed read throws, so the screen can say so. */
 export async function loadSubscriptionOffers(): Promise<SubscriptionOffers | null> {
-  try {
-    const prices = await apiRequest<{ subscriptions?: SubscriptionOffers | null }>(
-      '/billing/prices',
-    );
-    return prices.subscriptions ?? null;
-  } catch {
-    return null;
-  }
+  const prices = await apiRequest<{ subscriptions?: SubscriptionOffers | null }>('/billing/prices');
+  return prices.subscriptions ?? null;
 }
 
 export function loadKeepCandidates(): Promise<KeepCandidates> {
@@ -132,9 +128,12 @@ export function startSubscriptionCheckout(input: StartCheckoutInput): Promise<{
   readonly reference: string;
   readonly expiresAt: string;
 }> {
+  const { extraSiteUnits, ...terms } = input;
   return post('/checkout', {
-    kind: 'base',
-    ...input,
+    ...(extraSiteUnits === undefined
+      ? { kind: 'base' }
+      : { kind: 'extra-sites', units: extraSiteUnits }),
+    ...terms,
     // The server records this with the renewal terms: it is what the checkbox on the screen says.
     expressStartConsent: true,
   });

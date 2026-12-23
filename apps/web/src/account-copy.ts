@@ -94,6 +94,9 @@ export type AccountCopy = {
     readonly hasOpenCheckout: string;
     /** Shown beside the delete button while monitoring is offered: deleting ends a subscription at once. */
     readonly subscriptionNotice: string;
+    /** The link in a refusal that is about the subscription, to the screen where it is dealt with. */
+    readonly openSubscription: string;
+    readonly dismiss: string;
   };
 };
 
@@ -193,6 +196,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
         'You have an unfinished checkout, so nothing was deleted. Finish it or wait for it to expire (up to 24 hours), then delete the account.',
       subscriptionNotice:
         'If you have a monitoring subscription, it is cancelled immediately when the account is deleted. The time you already paid for is lost and is not refunded.',
+      openSubscription: 'Open subscription',
+      dismiss: 'Close',
     },
   },
   uk: {
@@ -285,6 +290,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
         'У вас є незавершена оплата, тому нічого не видалено. Завершіть її або зачекайте, поки вона спливе (до 24 годин), а потім видаліть акаунт.',
       subscriptionNotice:
         'Якщо у вас є підписка на моніторинг, її буде одразу скасовано під час видалення акаунта. Уже оплачений час втрачається й не повертається.',
+      openSubscription: 'Відкрити підписку',
+      dismiss: 'Закрити',
     },
   },
   ru: {
@@ -377,6 +384,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
         'У вас есть незавершённая оплата, поэтому ничего не удалено. Завершите её или дождитесь, пока она истечёт (до 24 часов), а затем удалите аккаунт.',
       subscriptionNotice:
         'Если у вас есть подписка на мониторинг, она будет сразу отменена при удалении аккаунта. Уже оплаченное время теряется и не возвращается.',
+      openSubscription: 'Открыть подписку',
+      dismiss: 'Закрыть',
     },
   },
 };

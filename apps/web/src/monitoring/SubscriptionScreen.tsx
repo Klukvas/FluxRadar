@@ -3,16 +3,38 @@
 //
 // Every limit, price and refusal is the server's: this screen shows them in words
 // and never decides one. Payment happens on the payment provider's own page.
+//
+// Keyboard focus is managed here, as on the question screen: a button that was
+// pressed is disabled while its request runs and may be gone when it ends, so each
+// change names where focus goes next (see subscription-ids.ts) and it is moved once
+// the request is over. A refusal is shown next to the control that was used and
+// stays until it is dismissed or the next change starts.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiRequestError } from '../api';
-import { Button, EmptyState, LoadingState, Notice, Panel, Window } from '../components';
+import { EmptyState, LoadingState, Window } from '../components';
+import { formatDate } from '../format-date';
 import type { Language } from '../i18n';
 import { DowngradeKeepDialog, type KeepLimits } from './DowngradeKeepDialog';
-import { CurrentSubscription, type CurrentActions } from './SubscriptionCurrent';
+import { MonitoringLink } from './MonitoringLink';
+import type { CurrentActions } from './subscription-actions';
+import { CurrentSubscription } from './SubscriptionCurrent';
+import { focusFirstPresent } from './subscription-focus';
+import {
+  CURRENT_HEADING_ID,
+  INTRO_ID,
+  LOAD_ERROR_ID,
+  NOTICE_ID,
+  PLANS_HEADING_ID,
+  TITLE_ID,
+  controlId,
+  regionId,
+} from './subscription-ids';
+import { StartSubscription } from './SubscriptionStart';
+import { SubscriptionButton } from './SubscriptionButton';
 import { isSafeNavigationTarget } from './SubscriptionNavigation';
-import { PlanPicker } from './SubscriptionPlanPicker';
+import type { Feedback, Outcome, Problem, ProblemScope } from './subscription-problems';
 import {
   SUBSCRIPTION_TIER_ORDER,
   abandonSubscriptionCheckout,
@@ -28,6 +50,7 @@ import {
   startSubscriptionCheckout,
   type KeepCandidates,
   type KeepChoice,
+  type SubscriptionDetails,
   type SubscriptionOffers,
   type SubscriptionTier,
   type SubscriptionView,
@@ -36,15 +59,30 @@ import { subscriptionCopy, type SubscriptionCopy } from './subscription-copy';
 import '../styles/monitoring-base.css';
 import '../styles/monitoring-subscription.css';
 
+type LoadFailure = 'rate-limited' | 'other';
+
 type LoadState =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'failed' }
+  | { readonly kind: 'failed'; readonly reason: LoadFailure }
   | { readonly kind: 'ready'; readonly view: SubscriptionView };
 
 interface KeepRequest {
   readonly tier: SubscriptionTier;
   readonly limits: KeepLimits;
   readonly candidates: KeepCandidates;
+  readonly current: SubscriptionDetails;
+}
+
+/** What one change does to focus and to the message shown for it. */
+interface ActOptions {
+  /** Where the result is shown. */
+  readonly scope: ProblemScope;
+  /** Where a refusal is shown, when it is not where the result goes (the keep dialog). */
+  readonly problemScope?: ProblemScope;
+  readonly focusOnSuccess: readonly string[];
+  readonly focusOnFailure: readonly string[];
+  /** What the customer is told once the change went through. */
+  readonly outcome?: (view: SubscriptionView) => string | null;
 }
 
 /** After paying, the confirmation arrives by webhook: look again for a short while. */
@@ -56,8 +94,15 @@ class UnsafeLinkError extends Error {}
 
 function errorMessage(copy: SubscriptionCopy, caught: unknown): string {
   if (caught instanceof UnsafeLinkError) return copy.unsafeLink;
+  // The write limiter answers 429 whatever the code says: one sentence, not a guess.
+  if (caught instanceof ApiRequestError && caught.status === 429)
+    return copy.errors.RATE_LIMITED ?? copy.genericError;
   const code = caught instanceof ApiRequestError ? caught.code : null;
   return (code !== null ? copy.errors[code] : undefined) ?? copy.genericError;
+}
+
+function loadFailureOf(caught: unknown): LoadFailure {
+  return caught instanceof ApiRequestError && caught.status === 429 ? 'rate-limited' : 'other';
 }
 
 function isReturnFromPayment(): boolean {
@@ -73,6 +118,25 @@ function isDowngrade(from: SubscriptionTier, to: SubscriptionTier): boolean {
   return SUBSCRIPTION_TIER_ORDER.indexOf(to) < SUBSCRIPTION_TIER_ORDER.indexOf(from);
 }
 
+/** A subscription that has ended: nothing is live, so a new one can be bought. */
+function hasEnded(view: SubscriptionView): boolean {
+  const status = view.subscription?.status;
+  return status === 'canceled' || status === 'paused';
+}
+
+/** True while keyboard focus is on the page itself or the screen's heading, i.e. nowhere the customer chose. */
+function isFocusFree(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || active.id === TITLE_ID;
+}
+
+function introFor(copy: SubscriptionCopy, view: SubscriptionView): string {
+  if (view.subscription === null || hasEnded(view)) {
+    return view.subscription === null ? copy.introNew : copy.introEnded;
+  }
+  return copy.introManage;
+}
+
 export function SubscriptionScreen(props: {
   readonly language: Language;
   /** Where the customer goes to pay or manage billing; the page itself by default. */
@@ -83,35 +147,74 @@ export function SubscriptionScreen(props: {
   const copy = subscriptionCopy[language];
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [offers, setOffers] = useState<SubscriptionOffers | null>(null);
+  const [offersFailed, setOffersFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [keepRequest, setKeepRequest] = useState<KeepRequest | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<readonly string[] | null>(null);
   const [waitingForPayment, setWaitingForPayment] = useState(isReturnFromPayment);
   const [pollTick, setPollTick] = useState(0);
   const polls = useRef(0);
+  // A synchronous guard: `busy` only disables the buttons after the next render, so a
+  // fast double submit would otherwise send two requests.
+  const isRunning = useRef(false);
+  const lastFocus = useRef<readonly string[]>([]);
 
-  const load = useCallback(async () => {
-    setState({ kind: 'loading' });
+  const loadOffers = useCallback(async () => {
     try {
-      const [view, loadedOffers] = await Promise.all([
-        loadSubscription(),
-        loadSubscriptionOffers(),
-      ]);
-      setOffers(loadedOffers);
-      setState({ kind: 'ready', view });
+      setOffers(await loadSubscriptionOffers());
+      setOffersFailed(false);
     } catch {
-      setState({ kind: 'failed' });
+      setOffers(null);
+      setOffersFailed(true);
     }
   }, []);
 
+  const load = useCallback(
+    async (isRetry: boolean) => {
+      setState({ kind: 'loading' });
+      try {
+        const [view] = await Promise.all([loadSubscription(), loadOffers()]);
+        setState({ kind: 'ready', view });
+        if (isRetry) setPendingFocus([TITLE_ID]);
+      } catch (caught) {
+        setState({ kind: 'failed', reason: loadFailureOf(caught) });
+        // The first load may fail while the customer is already somewhere else.
+        if (isRetry || isFocusFree()) setPendingFocus([LOAD_ERROR_ID]);
+      }
+    },
+    [loadOffers],
+  );
+
+  // Arriving on the screen puts focus on its heading, so a keyboard or screen reader
+  // user starts here and not on whatever the previous screen left behind.
   useEffect(() => {
-    void load();
+    document.getElementById(TITLE_ID)?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    void load(false);
   }, [load]);
 
-  const hasSubscription = state.kind === 'ready' && state.view.subscription !== null;
+  useEffect(() => {
+    // A disabled button cannot take focus, so wait until the request is over.
+    if (pendingFocus === null || busy) return;
+    focusFirstPresent(pendingFocus);
+    setPendingFocus(null);
+  }, [pendingFocus, state, busy]);
+
+  // The payment that is being confirmed: no subscription yet, or an extra-sites payment still open.
+  const isConfirmingPayment =
+    state.kind === 'ready' &&
+    (state.view.subscription === null || state.view.openCheckout !== null);
   useEffect(() => {
     if (!waitingForPayment) return undefined;
-    if (hasSubscription || polls.current >= RETURN_POLL_ATTEMPTS) {
+    if (state.kind === 'ready' && !isConfirmingPayment) {
+      setWaitingForPayment(false);
+      return undefined;
+    }
+    if (polls.current >= RETURN_POLL_ATTEMPTS) {
       setWaitingForPayment(false);
       return undefined;
     }
@@ -123,51 +226,107 @@ export function SubscriptionScreen(props: {
         .finally(() => setPollTick((tick) => tick + 1));
     }, RETURN_POLL_MS);
     return () => window.clearTimeout(timer);
-  }, [waitingForPayment, hasSubscription, pollTick]);
+  }, [waitingForPayment, isConfirmingPayment, state.kind, pollTick]);
 
-  async function act(action: () => Promise<SubscriptionView | void>): Promise<void> {
+  /** Runs one change; resolves true when it went through. */
+  async function act(
+    action: () => Promise<SubscriptionView | void>,
+    options: ActOptions,
+  ): Promise<boolean> {
+    if (isRunning.current) return false;
+    isRunning.current = true;
     setBusy(true);
     setProblem(null);
+    setOutcome(null);
     try {
       const view = await action();
-      if (view !== undefined) setState({ kind: 'ready', view });
+      if (view !== undefined) {
+        setState({ kind: 'ready', view });
+        const message = options.outcome?.(view) ?? null;
+        if (message !== null) setOutcome({ scope: options.scope, message });
+        lastFocus.current = options.focusOnSuccess;
+        setPendingFocus(options.focusOnSuccess);
+      }
+      return true;
     } catch (caught) {
-      setProblem(errorMessage(copy, caught));
+      lastFocus.current = options.focusOnFailure;
+      setProblem({
+        scope: options.problemScope ?? options.scope,
+        message: errorMessage(copy, caught),
+      });
+      setPendingFocus(options.focusOnFailure);
+      return false;
     } finally {
+      isRunning.current = false;
       setBusy(false);
     }
   }
 
+  function dismissProblem(): void {
+    setProblem(null);
+    // The button that was pressed is still there: the customer carries on from it.
+    focusFirstPresent(lastFocus.current);
+  }
+
+  const feedback: Feedback = { problem, outcome, onDismissProblem: dismissProblem };
+  const view = state.kind === 'ready' ? state.view : null;
+  const current = view?.subscription ?? null;
+
   async function startCheckout(
-    view: SubscriptionView,
     tier: SubscriptionTier,
     period: 'month' | 'year',
-  ) {
-    await act(async () => {
-      const result = await startSubscriptionCheckout({
-        tier,
-        billingPeriod: period,
-        noticeVersion: view.terms.noticeVersion,
-        renewalTermsVersion: view.terms.renewalTermsVersion,
-      });
-      openUrl(result.checkoutUrl);
-    });
+    extraSiteUnits?: number,
+  ): Promise<void> {
+    if (view === null) return;
+    const isExtra = extraSiteUnits !== undefined;
+    await act(
+      async () => {
+        const result = await startSubscriptionCheckout({
+          tier,
+          billingPeriod: period,
+          noticeVersion: view.terms.noticeVersion,
+          renewalTermsVersion: view.terms.renewalTermsVersion,
+          ...(isExtra ? { extraSiteUnits } : {}),
+        });
+        openUrl(result.checkoutUrl);
+      },
+      {
+        scope: isExtra ? 'extra-sites' : 'checkout',
+        focusOnSuccess: [],
+        focusOnFailure: [controlId(isExtra ? 'extra-buy' : 'subscribe')],
+      },
+    );
   }
 
   /** Reopens a payment that is already started; a link the screen will not open is reported. */
-  function continueToPayment(url: string): void {
+  function continuePayment(url: string): void {
     setProblem(null);
+    lastFocus.current = [controlId('continue')];
     try {
       openUrl(url);
     } catch (caught) {
-      setProblem(errorMessage(copy, caught));
+      setProblem({ scope: 'open-checkout', message: errorMessage(copy, caught) });
+      setPendingFocus([controlId('continue')]);
     }
   }
 
-  async function requestPlan(current: SubscriptionTier, target: SubscriptionTier) {
+  async function changePlan(from: SubscriptionDetails, target: SubscriptionTier): Promise<void> {
     const offer = offers?.tiers.find((entry) => entry.tier === target);
-    if (!isDowngrade(current, target) || offer === undefined) {
-      await act(() => changeSubscriptionPlan(target));
+    const periodEnd = formatDate(from.currentPeriodEnd, language);
+    const planOptions = (focusOnFailure: string): ActOptions => ({
+      scope: 'plan',
+      focusOnSuccess: [regionId('plan-result'), CURRENT_HEADING_ID, TITLE_ID],
+      focusOnFailure: [focusOnFailure, controlId('plan-change')],
+      outcome: () =>
+        target === from.tier
+          ? copy.pendingChangeCleared
+          : isDowngrade(from.tier, target)
+            ? copy.downgradeScheduled(target, periodEnd)
+            : copy.planChanged(target),
+    });
+    const failureTarget = target === from.tier ? controlId('plan-keep') : controlId('plan-change');
+    if (!isDowngrade(from.tier, target) || offer === undefined) {
+      await act(() => changeSubscriptionPlan(target), planOptions(failureTarget));
       return;
     }
     await act(async () => {
@@ -177,80 +336,162 @@ export function SubscriptionScreen(props: {
         candidates.sites.length > limits.siteLimit ||
         candidates.questions.length > limits.questionLimit;
       if (!needsChoice) return changeSubscriptionPlan(target);
-      setKeepRequest({ tier: target, limits, candidates });
+      setKeepRequest({ tier: target, limits, candidates, current: from });
       return undefined;
-    });
+    }, planOptions(failureTarget));
   }
 
-  async function confirmKeep(choice: KeepChoice) {
-    if (keepRequest === null) return;
-    const tier = keepRequest.tier;
-    await act(async () => {
-      const view = await changeSubscriptionPlan(tier, choice);
-      setKeepRequest(null);
-      return view;
-    });
+  function closeKeepDialog(): void {
+    setKeepRequest(null);
+    setProblem(null);
+    setPendingFocus([controlId('plan-change'), CURRENT_HEADING_ID, TITLE_ID]);
   }
+
+  async function confirmKeep(choice: KeepChoice): Promise<void> {
+    if (keepRequest === null) return;
+    const { tier, current: from } = keepRequest;
+    const periodEnd = formatDate(from.currentPeriodEnd, language);
+    await act(
+      async () => {
+        const view = await changeSubscriptionPlan(tier, choice);
+        // Closed in the same render that shows the result, so focus is not pulled back to the page.
+        setKeepRequest(null);
+        return view;
+      },
+      {
+        scope: 'plan',
+        problemScope: 'keep',
+        focusOnSuccess: [regionId('plan-result'), CURRENT_HEADING_ID, TITLE_ID],
+        focusOnFailure: [controlId('keep-confirm')],
+        outcome: () => copy.downgradeScheduled(tier, periodEnd),
+      },
+    );
+  }
+
+  const extraSitesOutcome = (after: SubscriptionView): string | null => {
+    const details = after.subscription;
+    if (details === null) return null;
+    if (details.pendingExtraSiteUnits === 0) return copy.extraSitesEnding;
+    if (details.pendingExtraSiteUnits !== null) {
+      return copy.extraSitesPending(details.pendingExtraSiteUnits);
+    }
+    return copy.extraSitesUpdated(details.extraSiteUnits);
+  };
 
   const actions: CurrentActions = {
     changePlan: (tier) => {
-      if (state.kind === 'ready' && state.view.subscription !== null) {
-        void requestPlan(state.view.subscription.tier, tier);
-      }
+      if (current !== null) void changePlan(current, tier);
     },
-    setExtraSites: (units) => void act(() => changeExtraSites(units)),
-    cancel: () => void act(cancelSubscription),
-    resume: () => void act(resumeSubscription),
-    refund: () => void act(requestSubscriptionRefund),
-    openPortal: () =>
-      void act(async () => {
-        const link = await openBillingPortal();
-        openUrl(link.url);
+    setExtraSites: (units) =>
+      void act(() => changeExtraSites(units), {
+        scope: 'extra-sites',
+        focusOnSuccess: [regionId('extra-result'), controlId('extra-apply')],
+        focusOnFailure: [controlId('extra-apply')],
+        outcome: extraSitesOutcome,
       }),
+    buyExtraSites: (units) => {
+      if (current !== null) void startCheckout('Agency', current.billingPeriod, units);
+    },
+    continuePayment,
+    abandonCheckout: () =>
+      void act(abandonSubscriptionCheckout, {
+        scope: 'open-checkout',
+        focusOnSuccess: [PLANS_HEADING_ID, CURRENT_HEADING_ID, TITLE_ID],
+        focusOnFailure: [controlId('abandon')],
+      }),
+    cancel: () =>
+      void act(cancelSubscription, {
+        scope: 'cancel',
+        focusOnSuccess: [NOTICE_ID, CURRENT_HEADING_ID, TITLE_ID],
+        focusOnFailure: [controlId('cancel')],
+      }),
+    resume: () =>
+      void act(resumeSubscription, {
+        scope: 'resume',
+        focusOnSuccess: [regionId('resume-result'), CURRENT_HEADING_ID, TITLE_ID],
+        focusOnFailure: [controlId('resume')],
+        outcome: () => copy.resumeDone,
+      }),
+    refund: () =>
+      void act(requestSubscriptionRefund, {
+        scope: 'refund',
+        focusOnSuccess: [regionId('refund-panel'), NOTICE_ID, CURRENT_HEADING_ID, TITLE_ID],
+        focusOnFailure: [controlId('refund')],
+      }),
+    openPortal: () =>
+      void act(
+        async () => {
+          const link = await openBillingPortal();
+          openUrl(link.url);
+        },
+        { scope: 'portal', focusOnSuccess: [], focusOnFailure: [controlId('portal')] },
+      ),
   };
 
   return (
     <Window title={copy.windowTitle} className="monitoring-window subscription-screen">
-      <p>{copy.intro}</p>
-      {state.kind === 'loading' ? (
-        <div role="status" aria-label={copy.loading}>
-          <LoadingState />
+      <main className="subscription-main" aria-labelledby={TITLE_ID}>
+        <div className="subscription-back">
+          <MonitoringLink to="/monitoring">
+            <span aria-hidden="true">{'← '}</span>
+            {copy.backToSites}
+          </MonitoringLink>
         </div>
-      ) : null}
-      {state.kind === 'failed' ? (
-        <EmptyState
-          title={copy.loadFailed}
-          action={<Button onClick={() => void load()}>{copy.retry}</Button>}
-        />
-      ) : null}
-      {state.kind === 'ready' ? (
-        state.view.subscription !== null ? (
+        <h2 id={TITLE_ID} tabIndex={-1} className="subscription-title">
+          {copy.pageTitle}
+        </h2>
+        <p id={INTRO_ID} tabIndex={-1}>
+          {view === null ? copy.introNew : introFor(copy, view)}
+        </p>
+        {state.kind === 'loading' ? (
+          <div role="status" aria-label={copy.loading}>
+            <LoadingState />
+          </div>
+        ) : null}
+        {state.kind === 'failed' ? (
+          <div id={LOAD_ERROR_ID} tabIndex={-1} role="alert" className="subscription-load-error">
+            <EmptyState
+              title={state.reason === 'rate-limited' ? copy.loadRateLimited : copy.loadFailed}
+              action={
+                <SubscriptionButton onClick={() => void load(true)}>
+                  {copy.retry}
+                </SubscriptionButton>
+              }
+            />
+          </div>
+        ) : null}
+        {view !== null && current !== null ? (
           <CurrentSubscription
             copy={copy}
             language={language}
-            details={state.view.subscription}
+            details={current}
+            openCheckout={view.openCheckout}
             offers={offers}
+            offersFailed={offersFailed}
+            onRetryOffers={() => void loadOffers()}
             busy={busy}
-            problem={problem}
-            onCloseProblem={() => setProblem(null)}
+            feedback={feedback}
             actions={actions}
           />
-        ) : (
-          <NewSubscription
+        ) : null}
+        {view !== null && (current === null || hasEnded(view)) ? (
+          <StartSubscription
             copy={copy}
             language={language}
-            view={state.view}
+            view={view}
             offers={offers}
+            offersFailed={offersFailed}
+            onRetryOffers={() => void loadOffers()}
             busy={busy}
-            problem={problem}
             waiting={waitingForPayment}
-            onCloseProblem={() => setProblem(null)}
-            onSubscribe={(tier, period) => void startCheckout(state.view, tier, period)}
-            onContinue={continueToPayment}
-            onAbandon={() => void act(abandonSubscriptionCheckout)}
+            resubscribe={current !== null}
+            feedback={feedback}
+            onSubscribe={(tier, period) => void startCheckout(tier, period)}
+            onContinue={continuePayment}
+            onAbandon={actions.abandonCheckout}
           />
-        )
-      ) : null}
+        ) : null}
+      </main>
       {keepRequest !== null ? (
         <DowngradeKeepDialog
           copy={copy}
@@ -258,63 +499,12 @@ export function SubscriptionScreen(props: {
           limits={keepRequest.limits}
           candidates={keepRequest.candidates}
           busy={busy}
+          problem={problem?.scope === 'keep' ? problem.message : null}
+          onDismissProblem={dismissProblem}
           onConfirm={(choice) => void confirmKeep(choice)}
-          onCancel={() => setKeepRequest(null)}
+          onCancel={closeKeepDialog}
         />
       ) : null}
     </Window>
-  );
-}
-
-function NewSubscription(props: {
-  readonly copy: SubscriptionCopy;
-  readonly language: Language;
-  readonly view: SubscriptionView;
-  readonly offers: SubscriptionOffers | null;
-  readonly busy: boolean;
-  readonly problem: string | null;
-  readonly waiting: boolean;
-  readonly onCloseProblem: () => void;
-  readonly onSubscribe: (tier: SubscriptionTier, period: 'month' | 'year') => void;
-  readonly onContinue: (url: string) => void;
-  readonly onAbandon: () => void;
-}) {
-  const { copy, view } = props;
-  const open = view.openCheckout;
-  return (
-    <>
-      {props.problem !== null ? (
-        <Notice message={props.problem} onClose={props.onCloseProblem} closeLabel="OK" />
-      ) : null}
-      {props.waiting ? (
-        <Panel>
-          <p role="status">{copy.returnedNotice}</p>
-        </Panel>
-      ) : null}
-      {open !== null && open.kind === 'base' ? (
-        <Panel title={copy.openCheckoutTitle}>
-          <p>{copy.openCheckoutBody(open.tier, copy.periodNames[open.billingPeriod])}</p>
-          <div className="button-row">
-            {open.checkoutUrl !== null ? (
-              <Button variant="primary" onClick={() => props.onContinue(open.checkoutUrl ?? '')}>
-                {copy.continuePayment}
-              </Button>
-            ) : null}
-            <Button disabled={props.busy} onClick={props.onAbandon}>
-              {copy.abandonCheckout}
-            </Button>
-          </div>
-        </Panel>
-      ) : (
-        <PlanPicker
-          copy={copy}
-          language={props.language}
-          offers={props.offers}
-          terms={view.terms}
-          busy={props.busy}
-          onSubscribe={props.onSubscribe}
-        />
-      )}
-    </>
   );
 }

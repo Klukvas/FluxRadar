@@ -49,40 +49,80 @@ export interface ActivateMonitoredSiteInput {
   readonly marketLanguage?: MonitoringMarketLanguage;
 }
 
-let enabledRead: Promise<boolean> | null = null;
+/** What the public prices say about monitoring; `unknown` when they could not be read. */
+export type MonitoringReading = 'on' | 'off' | 'unknown';
+
+/** `checking` until the public prices answer, so a direct visit is not bounced early. */
+export type MonitoringAvailability = 'checking' | MonitoringReading;
+
+let settledReading: 'on' | 'off' | null = null;
+let readingInFlight: Promise<MonitoringReading> | null = null;
+/** Screens that were told "unknown" and want to hear when a later read settles it. */
+const settledListeners = new Set<(reading: 'on' | 'off') => void>();
+
+async function readMonitoringOnce(): Promise<MonitoringReading> {
+  try {
+    const prices = await readPageLoadPrices();
+    const reading = prices.monitoringEnabled === true ? 'on' : 'off';
+    settledReading = reading;
+    settledListeners.forEach((listener) => listener(reading));
+    return reading;
+  } catch {
+    // A failed read says nothing about the deployment: it is not remembered, so the next
+    // ask reads again, and the page shows a retry instead of sending a subscriber away.
+    resetPublicPrices();
+    return 'unknown';
+  }
+}
 
 /**
- * Whether this deployment offers monitoring, read once per page load from the
- * public prices. A failed read counts as "no": the navigation entry stays hidden
- * rather than leading to a screen that would 404.
+ * Whether this deployment offers monitoring, read from the public prices once per page
+ * load when the read works. Only a successful read is remembered; a failed one is
+ * `unknown`, never "off".
  */
-export function readMonitoringEnabled(): Promise<boolean> {
-  enabledRead ??= readPageLoadPrices()
-    .then((prices) => prices.monitoringEnabled === true)
-    .catch(() => false);
-  return enabledRead;
+export function readMonitoringAvailability(): Promise<MonitoringReading> {
+  if (settledReading !== null) return Promise.resolve(settledReading);
+  readingInFlight ??= readMonitoringOnce().finally(() => {
+    readingInFlight = null;
+  });
+  return readingInFlight;
+}
+
+/**
+ * The navigation flag: on only when the server says so. An unreadable answer keeps the
+ * entry hidden rather than leading to a screen that would 404.
+ */
+export async function readMonitoringEnabled(): Promise<boolean> {
+  return (await readMonitoringAvailability()) === 'on';
 }
 
 /** Forgets the cached answer; tests and a sign-in switch use it. */
 export function resetMonitoringEnabledCache(): void {
-  enabledRead = null;
+  settledReading = null;
+  readingInFlight = null;
   resetPublicPrices();
 }
 
-/** `checking` until the public prices answer, so a direct visit is not bounced early. */
-export type MonitoringAvailability = 'checking' | 'on' | 'off';
-
-export function useMonitoringAvailability(): MonitoringAvailability {
-  const [availability, setAvailability] = useState<MonitoringAvailability>('checking');
+/** `attempt` changes to ask again, after a failed read. */
+export function useMonitoringAvailability(attempt = 0): MonitoringAvailability {
+  const [availability, setAvailability] = useState<MonitoringAvailability>(
+    settledReading ?? 'checking',
+  );
   useEffect(() => {
     let isCurrent = true;
-    void readMonitoringEnabled().then((value) => {
-      if (isCurrent) setAvailability(value ? 'on' : 'off');
+    setAvailability(settledReading ?? 'checking');
+    const onSettled = (reading: 'on' | 'off') => {
+      if (isCurrent) setAvailability(reading);
+    };
+    settledListeners.add(onSettled);
+    void readMonitoringAvailability().then((value) => {
+      if (isCurrent) setAvailability(value);
     });
     return () => {
       isCurrent = false;
+      settledListeners.delete(onSettled);
     };
-  }, []);
+  }, [attempt]);
   return availability;
 }
 

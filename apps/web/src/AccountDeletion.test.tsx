@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function deleteWith(language: Language, response: Response) {
+async function deleteWith(language: Language, response: Response, onOpenSubscription?: () => void) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => response),
@@ -31,26 +31,42 @@ async function deleteWith(language: Language, response: Response) {
   const onError = vi.fn();
   const onDeleted = vi.fn();
   render(
-    <DeletionPanel account={account} language={language} onDeleted={onDeleted} onError={onError} />,
+    <DeletionPanel
+      account={account}
+      language={language}
+      onDeleted={onDeleted}
+      onError={onError}
+      onOpenSubscription={onOpenSubscription}
+    />,
   );
   const t = accountCopy[language].deletion;
   fireEvent.change(screen.getByLabelText(t.confirmLabel(account.email)), {
     target: { value: account.email },
   });
   fireEvent.click(screen.getByRole('button', { name: t.submit }));
-  await waitFor(() => expect(onError.mock.calls.length + onDeleted.mock.calls.length).toBe(1));
+  await waitFor(() =>
+    expect(
+      onError.mock.calls.length +
+        onDeleted.mock.calls.length +
+        screen.queryAllByRole('alert').length,
+    ).toBeGreaterThan(0),
+  );
   return { onError, onDeleted };
 }
 
 it.each(['en', 'uk', 'ru'] as const)(
-  'explains in %s that the subscription must be cancelled first',
+  'explains in %s, beside the button, that the subscription must be cancelled first',
   async (language) => {
     const { onError, onDeleted } = await deleteWith(
       language,
       refusal(409, 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION'),
     );
-    expect(onError).toHaveBeenCalledWith(accountCopy[language].deletion.hasSubscription);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain(accountCopy[language].deletion.hasSubscription);
+    // Not a floating message: it stays in the panel, and focus moves to it.
+    expect(onError).not.toHaveBeenCalled();
     expect(onDeleted).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(alert);
   },
 );
 
@@ -61,11 +77,33 @@ it.each(['en', 'uk', 'ru'] as const)(
       language,
       refusal(409, 'ACCOUNT_HAS_OPEN_CHECKOUT'),
     );
-    expect(onError).toHaveBeenCalledWith(accountCopy[language].deletion.hasOpenCheckout);
+    expect(screen.getByRole('alert').textContent).toContain(
+      accountCopy[language].deletion.hasOpenCheckout,
+    );
     expect(accountCopy[language].deletion.hasOpenCheckout.length).toBeGreaterThan(20);
+    expect(onError).not.toHaveBeenCalled();
     expect(onDeleted).not.toHaveBeenCalled();
   },
 );
+
+it('links the refusal to the subscription screen, and focus returns to the delete button when it is closed', async () => {
+  const openSubscription = vi.fn();
+  await deleteWith('en', refusal(409, 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION'), openSubscription);
+  const t = accountCopy.en.deletion;
+  const link = screen.getByRole('link', { name: t.openSubscription });
+  expect(link.getAttribute('href')).toBe('/monitoring/subscription');
+  fireEvent.click(link);
+  expect(openSubscription).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: t.dismiss }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: t.submit }));
+});
+
+it('offers no link where there is no subscription screen', async () => {
+  await deleteWith('en', refusal(409, 'ACCOUNT_HAS_ACTIVE_SUBSCRIPTION'));
+  expect(screen.queryByRole('link')).toBeNull();
+});
 
 it('keeps the generic path for any other refusal', async () => {
   const { onError } = await deleteWith('en', refusal(500, 'INTERNAL'));
