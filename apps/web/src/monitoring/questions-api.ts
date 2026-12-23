@@ -64,7 +64,8 @@ export interface QuestionsResponse {
   readonly questions: readonly QuestionView[];
 }
 
-export type GenerationNotice = 'ai-unavailable' | 'no-niche' | 'nothing-new' | 'limit-reached';
+export type GenerationNotice =
+  'ai-unavailable' | 'ai-unusable' | 'no-niche' | 'nothing-new' | 'limit-reached' | 'site-changed';
 
 export interface GenerationResponse extends QuestionsResponse {
   readonly generation: {

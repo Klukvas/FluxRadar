@@ -29,6 +29,13 @@ describe('question normalisation', () => {
     expect(normalizedQuestionKey('A  —  B?')).toBe('a b');
   });
 
+  it('ignores invisible format characters, so a hidden character cannot make a duplicate', () => {
+    const base = questionHash('Best dentist in Kyiv?');
+    expect(questionHash('Best\u200B dentist in\u200D Kyiv?')).toBe(base);
+    expect(questionHash('\u202EBest dentist in Kyiv?\u202C')).toBe(base);
+    expect(normalizedQuestionKey('a\u2066b')).toBe('ab');
+  });
+
   it('produces a stable sha256 hex digest', () => {
     expect(questionHash('x question')).toMatch(/^[0-9a-f]{64}$/);
   });

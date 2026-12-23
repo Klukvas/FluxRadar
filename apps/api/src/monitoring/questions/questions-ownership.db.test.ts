@@ -1,3 +1,6 @@
+import { createServer, type Server } from 'node:http';
+
+import type { Express } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -5,24 +8,42 @@ import { createTestDb, type TestDb } from '../../test-utils/test-db.ts';
 import { buildMonitoringApp, signInWithProfile } from '../../test-utils/monitoring-app.ts';
 import { seedSubscription } from '../../test-utils/monitoring-seed.ts';
 
+/**
+ * supertest binds an Express app to a wildcard port. Another process listening on
+ * 127.0.0.1 with the same port number (stub servers of parallel test runs) would then
+ * answer the request instead, with a stray 404 that looks like a failing route.
+ * Binding to 127.0.0.1 makes the operating system refuse that collision.
+ */
+/** The test helpers only hand the app to supertest, which takes a listening server just as well. */
+const asApp = (server: Server): Express => server as unknown as Express;
+
+async function listenOnLoopback(app: Express): Promise<Server> {
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return server;
+}
+
 // A site and its questions belong to one account. Another account's ids answer
 // 404, exactly as missing ones do, so nobody learns that they exist.
 
 describe('monitored questions routes', () => {
   let db: TestDb;
+  const servers: Server[] = [];
 
   beforeEach(async () => {
     db = await createTestDb();
   });
 
   afterEach(async () => {
+    await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
     await db.cleanup();
   });
 
   async function setup() {
-    const app = buildMonitoringApp(db.prisma);
-    const owner = await signInWithProfile(app, 'owner@example.com');
-    const intruder = await signInWithProfile(app, 'intruder@example.com');
+    const app = await listenOnLoopback(buildMonitoringApp(db.prisma));
+    servers.push(app);
+    const owner = await signInWithProfile(asApp(app), 'owner@example.com');
+    const intruder = await signInWithProfile(asApp(app), 'intruder@example.com');
     await seedSubscription(db.prisma, { accountId: owner.accountId, tier: 'Pro' });
     await seedSubscription(db.prisma, { accountId: intruder.accountId, tier: 'Pro' });
     const activate = (user: typeof owner) =>

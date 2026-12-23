@@ -51,6 +51,8 @@ export interface QuestionsCopy {
   readonly disabledHint: string;
   readonly tooShort: (min: number) => string;
   readonly tooLong: (max: number) => string;
+  readonly noLetters: string;
+  readonly invisibleCharacters: string;
   readonly generationAdded: (count: number) => string;
   readonly generationNotices: Readonly<Record<GenerationNotice, string>>;
   readonly templatesAdded: (count: number) => string;
@@ -115,14 +117,22 @@ const EN: QuestionsCopy = {
     'Turned-off questions are not asked, but keep their results. Typing the same question again brings it back with its history.',
   tooShort: (min) => `Write at least ${min} characters.`,
   tooLong: (max) => `Keep it under ${max} characters.`,
+  noLetters: 'Write the question in words: it needs at least one letter.',
+  invisibleCharacters:
+    'The text has invisible characters (for example from copy and paste). Retype it.',
   generationAdded: (count) => `Added ${count} questions.`,
   generationNotices: {
     'ai-unavailable':
       'Generating with AI is not available right now, so ready templates for your niche were added instead. This did not use one of your monthly generations.',
     'no-niche':
       'We could not generate questions and could not tell your niche from the profile. Choose a niche below to start from a template, or add questions yourself.',
+    'ai-unusable':
+      'The AI did not return usable questions, so ready templates for your niche were added instead. This counts as one of your monthly generations.',
     'nothing-new': 'There was nothing new to add: these questions are already in your set.',
-    'limit-reached': 'Both generations of this month are used.',
+    'limit-reached':
+      "The generation worked, but your plan's question limit filled up meanwhile, so no questions were added. Free some room and add questions yourself or use a template. This counts as one of your monthly generations.",
+    'site-changed':
+      'The site was switched off or the subscription changed while the questions were being written, so none were added. This counts as one of your monthly generations.',
   },
   templatesAdded: (count) => `Added ${count} template questions.`,
   errors: {
@@ -139,7 +149,8 @@ const EN: QuestionsCopy = {
     GENERATION_LIMIT_REACHED: 'Both generations of this month are used.',
     NICHE_REQUIRED: 'Choose a niche to take templates from.',
     RATE_LIMITED: 'Too many requests. Wait a moment and try again.',
-    VALIDATION: 'That question cannot be saved. Check its length and try again.',
+    VALIDATION:
+      'That question cannot be saved. Check its length and that it is written in words, then try again.',
     NOT_FOUND: 'This site or question was not found.',
   },
   genericError: 'That did not work. Try again in a moment.',
@@ -202,14 +213,22 @@ const UK: QuestionsCopy = {
     'Вимкнені запитання не ставлять, але їхні результати зберігаються. Якщо ввести те саме запитання знову, воно повернеться з історією.',
   tooShort: (min) => `Напишіть щонайменше ${min} символів.`,
   tooLong: (max) => `Не довше ${max} символів.`,
+  noLetters: 'Напишіть запитання словами: потрібна хоча б одна літера.',
+  invisibleCharacters:
+    'У тексті є невидимі символи (наприклад, після копіювання). Введіть його заново.',
   generationAdded: (count) => `Додано запитань: ${count}.`,
   generationNotices: {
     'ai-unavailable':
       'Генерація через AI зараз недоступна, тому замість неї додано готові шаблони для вашої ніші. Це не зменшило ваші місячні генерації.',
     'no-niche':
       'Не вдалося згенерувати запитання й визначити вашу нішу за профілем. Оберіть нішу нижче, щоб почати з шаблону, або додайте запитання самі.',
+    'ai-unusable':
+      'AI не повернув придатних запитань, тому замість них додано готові шаблони для вашої ніші. Це зараховано як одну з ваших місячних генерацій.',
     'nothing-new': 'Нічого нового додавати: ці запитання вже є у вашому наборі.',
-    'limit-reached': 'Обидві генерації цього місяця використано.',
+    'limit-reached':
+      'Генерація спрацювала, але ліміт запитань вашого тарифу тим часом заповнився, тому нічого не додано. Звільніть місце й додайте запитання самі або з шаблону. Це зараховано як одну з ваших місячних генерацій.',
+    'site-changed':
+      'Поки запитання створювалися, сайт вимкнули або змінилася підписка, тому нічого не додано. Це зараховано як одну з ваших місячних генерацій.',
   },
   templatesAdded: (count) => `Додано запитань із шаблону: ${count}.`,
   errors: {
@@ -226,7 +245,8 @@ const UK: QuestionsCopy = {
     GENERATION_LIMIT_REACHED: 'Обидві генерації цього місяця використано.',
     NICHE_REQUIRED: 'Оберіть нішу, з якої взяти шаблони.',
     RATE_LIMITED: 'Забагато запитів. Зачекайте трохи й спробуйте знову.',
-    VALIDATION: 'Це запитання не можна зберегти. Перевірте довжину й спробуйте знову.',
+    VALIDATION:
+      'Це запитання не можна зберегти. Перевірте довжину й те, що воно написане словами, і спробуйте знову.',
     NOT_FOUND: 'Сайт або запитання не знайдено.',
   },
   genericError: 'Не вийшло. Спробуйте за хвилину.',
@@ -288,14 +308,22 @@ const RU: QuestionsCopy = {
     'Выключенные вопросы не задаются, но их результаты сохраняются. Если ввести тот же вопрос снова, он вернётся с историей.',
   tooShort: (min) => `Напишите не меньше ${min} символов.`,
   tooLong: (max) => `Не длиннее ${max} символов.`,
+  noLetters: 'Напишите вопрос словами: нужна хотя бы одна буква.',
+  invisibleCharacters:
+    'В тексте есть невидимые символы (например, после копирования). Введите его заново.',
   generationAdded: (count) => `Добавлено вопросов: ${count}.`,
   generationNotices: {
     'ai-unavailable':
       'Генерация через AI сейчас недоступна, поэтому вместо неё добавлены готовые шаблоны для вашей ниши. Это не уменьшило ваши месячные генерации.',
     'no-niche':
       'Не удалось сгенерировать вопросы и определить вашу нишу по профилю. Выберите нишу ниже, чтобы начать с шаблона, или добавьте вопросы сами.',
+    'ai-unusable':
+      'AI не вернул пригодных вопросов, поэтому вместо них добавлены готовые шаблоны для вашей ниши. Это засчитано как одна из ваших месячных генераций.',
     'nothing-new': 'Добавлять нечего: эти вопросы уже есть в вашем наборе.',
-    'limit-reached': 'Обе генерации этого месяца использованы.',
+    'limit-reached':
+      'Генерация сработала, но лимит вопросов вашего тарифа тем временем заполнился, поэтому ничего не добавлено. Освободите место и добавьте вопросы сами или из шаблона. Это засчитано как одна из ваших месячных генераций.',
+    'site-changed':
+      'Пока вопросы создавались, сайт выключили или изменилась подписка, поэтому ничего не добавлено. Это засчитано как одна из ваших месячных генераций.',
   },
   templatesAdded: (count) => `Добавлено вопросов из шаблона: ${count}.`,
   errors: {
@@ -312,7 +340,8 @@ const RU: QuestionsCopy = {
     GENERATION_LIMIT_REACHED: 'Обе генерации этого месяца использованы.',
     NICHE_REQUIRED: 'Выберите нишу, из которой взять шаблоны.',
     RATE_LIMITED: 'Слишком много запросов. Подождите немного и попробуйте снова.',
-    VALIDATION: 'Этот вопрос нельзя сохранить. Проверьте длину и попробуйте снова.',
+    VALIDATION:
+      'Этот вопрос нельзя сохранить. Проверьте длину и то, что он написан словами, и попробуйте снова.',
     NOT_FOUND: 'Сайт или вопрос не найден.',
   },
   genericError: 'Не получилось. Попробуйте через минуту.',

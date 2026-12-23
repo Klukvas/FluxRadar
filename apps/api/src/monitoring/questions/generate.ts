@@ -115,6 +115,8 @@ export function buildGenerationRequest(
 
 const responseSchema = z.object({ questions: z.array(z.string()) });
 const URL_LIKE = /https?:\/\/|www\./iu;
+const INVISIBLE_FORMAT_CHARACTER = /\p{Cf}/u;
+const LETTER = /\p{L}/u;
 
 function jsonPayload(rawText: string): unknown {
   const trimmed = rawText.trim();
@@ -146,6 +148,8 @@ export function parseGeneratedQuestions(
     const text = cleanQuestionText(candidate);
     if (text.length < QUESTION_TEXT_MIN_LENGTH || text.length > QUESTION_TEXT_MAX_LENGTH) continue;
     if (URL_LIKE.test(text) || !matchesQuestionLanguage(text, language)) continue;
+    // The same rules the customer's own questions meet: letters, nothing invisible.
+    if (INVISIBLE_FORMAT_CHARACTER.test(text) || !LETTER.test(text)) continue;
     const hash = questionHash(text);
     if (seen.has(hash)) continue;
     seen.add(hash);
@@ -171,7 +175,15 @@ export interface GenerationBudgetScope {
 
 export type GenerationOutcome =
   | { readonly kind: 'generated'; readonly questions: readonly string[]; readonly modelId: string }
-  | { readonly kind: 'unavailable'; readonly reason: string };
+  | {
+      readonly kind: 'unavailable';
+      readonly reason: string;
+      /**
+       * True unless the spend guard proved nothing was billed: a call that
+       * timed out, failed with a 5xx or was cut off may have been paid for.
+       */
+      readonly possiblyBilled: boolean;
+    };
 
 export interface GenerationInput {
   readonly site: GenerationSite;
@@ -191,6 +203,7 @@ export async function runQuestionGeneration(
   input: GenerationInput,
   deps: QuestionGenerationDeps,
 ): Promise<GenerationOutcome> {
+  const billing = new BillingWatch();
   const consent =
     input.consent === null ? null : monitoringAiConsent(input.requestId, input.consent);
   const guarded = withSpendGuard({
@@ -203,7 +216,10 @@ export async function runQuestionGeneration(
       subscriptionId: input.budget.subscriptionId,
       billingPeriodStart: input.budget.billingPeriodStart.toISOString(),
     },
-    ...(deps.onEvent === undefined ? {} : { onEvent: deps.onEvent }),
+    onEvent: (event) => {
+      billing.observe(event);
+      deps.onEvent?.(event);
+    },
   });
   try {
     const result = await runAiRequest(
@@ -217,11 +233,16 @@ export async function runQuestionGeneration(
       },
     );
     if (result.outcome.kind === 'unavailable') {
-      return { kind: 'unavailable', reason: result.outcome.reason };
+      return {
+        kind: 'unavailable',
+        reason: result.outcome.reason,
+        possiblyBilled: billing.possiblyBilled,
+      };
     }
     const { response } = result.outcome;
-    if (response.finishReason === 'safety')
-      return { kind: 'unavailable', reason: 'ProviderRefusal' };
+    if (response.finishReason === 'safety') {
+      return { kind: 'unavailable', reason: 'ProviderRefusal', possiblyBilled: true };
+    }
     return {
       kind: 'generated',
       questions: parseGeneratedQuestions(response.rawText, input.site.language, input.count),
@@ -231,6 +252,31 @@ export async function runQuestionGeneration(
     if (input.signal?.aborted === true) throw error;
     // A refusal from the ledger or a broken adapter: nothing was produced, and
     // the customer still gets templates. The reason names the failure, not its text.
-    return { kind: 'unavailable', reason: error instanceof Error ? error.name : 'unknown' };
+    return {
+      kind: 'unavailable',
+      reason: error instanceof Error ? error.name : 'unknown',
+      possiblyBilled: billing.possiblyBilled,
+    };
+  }
+}
+
+/**
+ * Reads the spend guard's events to tell a call that was proven not to be billed
+ * from one that may have been. Nothing reserved (no consent, no ledger, no
+ * budget, an unpriced request) or a reservation that was released: not billed.
+ * A reservation that was settled, or whose release or settlement failed, stays
+ * committed at its bound, so the call counts as possibly billed.
+ */
+class BillingWatch {
+  private reserved = false;
+  private released = false;
+
+  observe(event: SpendGuardEvent): void {
+    if (event.type === 'reserved') this.reserved = true;
+    if (event.type === 'released') this.released = true;
+  }
+
+  get possiblyBilled(): boolean {
+    return this.reserved && !this.released;
   }
 }

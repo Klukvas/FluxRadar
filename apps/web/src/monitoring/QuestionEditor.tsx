@@ -7,6 +7,9 @@ import { Button } from '../components';
 import { QUESTION_TEXT_MAX_LENGTH, QUESTION_TEXT_MIN_LENGTH } from './questions-api';
 import type { QuestionsCopy } from './questions-copy';
 
+const INVISIBLE_FORMAT_CHARACTER = /\p{Cf}/u;
+const LETTER = /\p{L}/u;
+
 function collapse(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
@@ -39,7 +42,11 @@ export function QuestionEditor(props: {
       ? copy.tooShort(QUESTION_TEXT_MIN_LENGTH)
       : cleaned.length > QUESTION_TEXT_MAX_LENGTH
         ? copy.tooLong(QUESTION_TEXT_MAX_LENGTH)
-        : null;
+        : INVISIBLE_FORMAT_CHARACTER.test(cleaned)
+          ? copy.invisibleCharacters
+          : !LETTER.test(cleaned)
+            ? copy.noLetters
+            : null;
   const showError = touched && error !== null;
   const unchanged = cleaned === collapse(props.initialText);
 

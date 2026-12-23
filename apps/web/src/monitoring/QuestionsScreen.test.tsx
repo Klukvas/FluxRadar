@@ -262,6 +262,39 @@ describe('the question set screen', () => {
     );
   });
 
+  it.each([
+    ['ai-unusable', /counts as one of your monthly generations/],
+    ['limit-reached', /question limit filled up meanwhile/],
+    ['site-changed', /switched off or the subscription changed/],
+  ] as const)(
+    'shows the %s outcome of a generation as a sentence, not an error',
+    async (notice, text) => {
+      const generated: GenerationResponse = {
+        ...response({ questions: [] }),
+        generation: { source: 'none', added: 0, notice },
+      };
+      stubApi((call) =>
+        call.method === 'POST' ? envelope(generated) : envelope(response({ questions: [] })),
+      );
+      render(<QuestionsScreen language="en" siteId="ms-1" />);
+      fireEvent.click(await screen.findByRole('button', { name: en.generate }));
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByText(en.genericError)).toBeNull();
+    },
+  );
+
+  it('refuses text without letters or with invisible characters before it asks the server', async () => {
+    const calls = stubApi(() => envelope(response({ questions: [] })));
+    render(<QuestionsScreen language="en" siteId="ms-1" />);
+    const box = await screen.findByRole('textbox', { name: en.addLabel });
+    fireEvent.change(box, { target: { value: '1234 5678 ?!' } });
+    expect(screen.getByText(en.noLetters)).toBeTruthy();
+    fireEvent.change(box, { target: { value: 'Which dentist\u200B is best?' } });
+    expect(screen.getByText(en.invisibleCharacters)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: en.addButton }));
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
   it('asks the customer to choose a niche before it adds templates', async () => {
     const calls = stubApi(() => envelope(response()));
     render(<QuestionsScreen language="en" siteId="ms-1" />);

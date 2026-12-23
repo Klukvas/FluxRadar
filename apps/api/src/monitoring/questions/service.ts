@@ -272,39 +272,26 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
       throw conflict('GENERATION_LIMIT_REACHED', 'both generations of this month are used');
     }
     if (ai.kind === 'questions') {
-      let added = 0;
-      await writeLocked(
-        accountId,
-        siteId,
-        async ({ tx, site: lockedSite, limits: lockedLimits }) => {
-          const result = await insertQuestions(
-            tx,
-            lockedSite,
-            effectiveQuestionLanguage(lockedSite),
-            ai.questions.map((text) => ({ text, source: 'generated', priorityIfRoom: true })),
-            lockedLimits,
-          );
-          added = result.added + result.reEnabled;
-        },
-      );
+      const saved = await saveGeneratedQuestions(accountId, siteId, ai.questions);
       return {
         ...(await respond(accountId, siteId)),
-        generation: {
-          source: 'ai',
-          added,
-          notice: added === 0 ? 'nothing-new' : null,
-        },
+        generation: { source: 'ai', added: saved.added, notice: saved.notice },
       };
     }
-    return generateFromTemplates(accountId, siteId);
+    return generateFromTemplates(accountId, siteId, ai.slotKept);
   }
 
   async function generateFromTemplates(
     accountId: string,
     siteId: string,
+    generationWasUsed: boolean,
   ): Promise<QuestionGenerationResponse> {
     const outcome = await fillFromTemplates(accountId, siteId, null);
-    const notice: QuestionGenerationNotice | null = outcome.noNiche ? 'no-niche' : 'ai-unavailable';
+    const notice: QuestionGenerationNotice = outcome.noNiche
+      ? 'no-niche'
+      : generationWasUsed
+        ? 'ai-unusable'
+        : 'ai-unavailable';
     return {
       ...(await respond(accountId, siteId)),
       generation: {
@@ -317,18 +304,26 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
 
   type ModelOutcome =
     | { readonly kind: 'questions'; readonly questions: readonly string[] }
-    | { readonly kind: 'unavailable' }
+    /** `slotKept`: the call may have been billed, so the customer's generation stays used. */
+    | { readonly kind: 'unavailable'; readonly slotKept: boolean }
     | { readonly kind: 'limit' };
 
+  /**
+   * A generation is given back only when the call is proven not to have been
+   * billed (no consent, no budget, a refused or throttled request). A call that
+   * may have been paid for keeps its slot, whatever came back: a timeout, a 5xx
+   * or an answer with no usable question can be provoked again and again, and
+   * the two-per-month cap is what bounds the account's shared AI budget.
+   */
   async function generateWithModel(
     site: SiteWithProfile,
     plan: ActivePlan,
     count: number,
     now: Date,
   ): Promise<ModelOutcome> {
-    if (deps.generation === undefined) return { kind: 'unavailable' };
+    if (deps.generation === undefined) return { kind: 'unavailable', slotKept: false };
     const consent = await latestMonitoringConsent(prisma, site.accountId, logger);
-    if (consent === null) return { kind: 'unavailable' };
+    if (consent === null) return { kind: 'unavailable', slotKept: false };
     const slot = await claimGenerationSlot(site, plan.subscription, now);
     if (slot === null) return { kind: 'limit' };
     const outcome = await runQuestionGeneration(
@@ -346,22 +341,52 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
       deps.generation,
     );
     if (outcome.kind === 'unavailable') {
-      // Nothing usable came back, so the customer keeps the generation; what the
-      // provider may have billed is bounded by the budget's own reservation.
-      await prisma.monitoringJob.deleteMany({ where: { dedupKey: slot } });
+      if (!outcome.possiblyBilled)
+        await prisma.monitoringJob.deleteMany({ where: { dedupKey: slot } });
       logger.warn('question generation was not used', {
         siteId: site.id,
         reason: outcome.reason,
+        slotKept: outcome.possiblyBilled,
       });
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', slotKept: outcome.possiblyBilled };
     }
     if (outcome.questions.length === 0) {
-      // The model answered with nothing usable: same as no answer, the slot is kept for later.
-      await prisma.monitoringJob.deleteMany({ where: { dedupKey: slot } });
+      // The call was paid for and the answer was junk: it counts as a generation.
       logger.warn('question generation returned no usable question', { siteId: site.id });
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', slotKept: true };
     }
     return { kind: 'questions', questions: outcome.questions };
+  }
+
+  /**
+   * Writes a model answer that was already paid for. The site or the plan may have
+   * changed during the call, so nothing here is an error: the customer is told
+   * why nothing was added instead of losing the answer to a 409.
+   */
+  async function saveGeneratedQuestions(
+    accountId: string,
+    siteId: string,
+    questions: readonly string[],
+  ): Promise<{ readonly added: number; readonly notice: QuestionGenerationNotice | null }> {
+    const now = deps.now();
+    return prisma.$transaction(async (tx) => {
+      await lockAccount(tx, accountId);
+      const site = await findOwnSite(tx, accountId, siteId);
+      const plan = await loadPlan(tx, accountId, now, deps.graceDays);
+      if (site.status !== 'active' || plan.access.state === 'none') {
+        return { added: 0, notice: 'site-changed' };
+      }
+      const result = await insertQuestions(
+        tx,
+        site,
+        effectiveQuestionLanguage(site),
+        questions.map((text) => ({ text, source: 'generated', priorityIfRoom: true })),
+        writeLimits(plan),
+      );
+      const added = result.added + result.reEnabled;
+      if (added > 0) return { added, notice: null };
+      return { added, notice: result.stoppedAtLimit ? 'limit-reached' : 'nothing-new' };
+    });
   }
 
   return { list: respond, add, update, generate, addTemplates };

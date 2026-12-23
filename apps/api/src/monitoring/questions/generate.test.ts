@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   FailClosedSpendLedger,
+  UnavailableError,
   type AiProvider,
   type AiRequest,
   type NormalizedAiResponse,
@@ -157,6 +158,17 @@ describe('parseGeneratedQuestions', () => {
     expect(parseGeneratedQuestions(`\`\`\`json\n${GOOD}\n\`\`\``, 'uk', 2)).toHaveLength(2);
   });
 
+  it('drops text without letters and text with invisible characters', () => {
+    const raw = JSON.stringify({
+      questions: [
+        '1234567 89 0?',
+        'Яку клінікуу\u200B порадите у Києві?',
+        'Яку клініку порадите у Києві?',
+      ],
+    });
+    expect(parseGeneratedQuestions(raw, 'uk', 5)).toEqual(['Яку клініку порадите у Києві?']);
+  });
+
   it('returns nothing for an answer that is not the agreed shape', () => {
     expect(parseGeneratedQuestions('not json', 'uk', 5)).toEqual([]);
     expect(parseGeneratedQuestions('{"items":[]}', 'uk', 5)).toEqual([]);
@@ -233,6 +245,73 @@ describe('runQuestionGeneration', () => {
       (await runQuestionGeneration(input(), { provider: refused.provider, ledger, estimator }))
         .kind,
     ).toBe('unavailable');
+  });
+
+  describe('says whether a failed call may have been billed', () => {
+    async function failure(error: Error) {
+      const { provider } = stubProvider(error);
+      const { ledger } = recordingLedger();
+      return runQuestionGeneration(input(), {
+        provider,
+        ledger,
+        estimator: createSpendEstimator(),
+      });
+    }
+
+    it('proves nothing was billed when the call never left or the provider refused it', async () => {
+      const refused = await failure(new UnavailableError('OpenAI rejected the request'));
+      expect(refused).toMatchObject({ kind: 'unavailable', possiblyBilled: false });
+      const throttled = await failure(new UnavailableError('OpenAI answered HTTP 429'));
+      expect(throttled).toMatchObject({ kind: 'unavailable', possiblyBilled: false });
+
+      const { provider, sent } = stubProvider(response(GOOD));
+      const closed = await runQuestionGeneration(input(), {
+        provider,
+        ledger: new FailClosedSpendLedger(),
+        estimator: createSpendEstimator(),
+      });
+      expect(closed).toMatchObject({ kind: 'unavailable', possiblyBilled: false });
+      const noConsent = await runQuestionGeneration(input({ consent: null }), {
+        provider,
+        ledger: recordingLedger().ledger,
+        estimator: createSpendEstimator(),
+      });
+      expect(noConsent).toMatchObject({ kind: 'unavailable', possiblyBilled: false });
+      expect(sent).toHaveLength(0);
+    });
+
+    it('treats a timeout, a 5xx, an unknown error and a refusal answer as possibly billed', async () => {
+      const timeout = await failure(new UnavailableError('OpenAI timed out'));
+      expect(timeout).toMatchObject({ kind: 'unavailable', possiblyBilled: true });
+      const server = await failure(new UnavailableError('OpenAI answered HTTP 503'));
+      expect(server).toMatchObject({ kind: 'unavailable', possiblyBilled: true });
+      const unknown = await failure(new Error('boom'));
+      expect(unknown).toMatchObject({ kind: 'unavailable', possiblyBilled: true });
+
+      const refused = stubProvider(response('{"questions":[]}', 'safety'));
+      const outcome = await runQuestionGeneration(input(), {
+        provider: refused.provider,
+        ledger: recordingLedger().ledger,
+        estimator: createSpendEstimator(),
+      });
+      expect(outcome).toMatchObject({ kind: 'unavailable', possiblyBilled: true });
+    });
+
+    it('treats a release that failed as billed, because the reservation then stays committed', async () => {
+      const { provider } = stubProvider(new UnavailableError('OpenAI rejected the request'));
+      const ledger: SpendLedger = {
+        ...recordingLedger().ledger,
+        async release() {
+          throw new Error('ledger down');
+        },
+      };
+      const outcome = await runQuestionGeneration(input(), {
+        provider,
+        ledger,
+        estimator: createSpendEstimator(),
+      });
+      expect(outcome).toMatchObject({ kind: 'unavailable', possiblyBilled: true });
+    });
   });
 
   it('lets a cancellation through instead of hiding it as unavailable', async () => {

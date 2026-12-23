@@ -37,8 +37,11 @@ export const QUESTION_GENERATIONS_PER_SERVICE_MONTH = 2;
 
 // eslint-disable-next-line no-control-regex -- the point is to refuse control characters
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
+/** Zero-width and direction-override characters: invisible, so two texts that look alike would differ. */
+const INVISIBLE_FORMAT_CHARACTERS = /\p{Cf}/u;
+const LETTER = /\p{L}/u;
 
-/** A question as the customer types it: whitespace collapsed, no control characters. */
+/** A question as the customer types it: whitespace collapsed, no control or invisible characters, some letters. */
 export const questionTextSchema = z
   .string()
   .transform((value) => value.replace(/\s+/g, ' ').trim())
@@ -47,7 +50,12 @@ export const questionTextSchema = z
       .string()
       .min(QUESTION_TEXT_MIN_LENGTH)
       .max(QUESTION_TEXT_MAX_LENGTH)
-      .refine((value) => !CONTROL_CHARACTERS.test(value), 'must not contain control characters'),
+      .refine((value) => !CONTROL_CHARACTERS.test(value), 'must not contain control characters')
+      .refine(
+        (value) => !INVISIBLE_FORMAT_CHARACTERS.test(value),
+        'must not contain invisible characters',
+      )
+      .refine((value) => LETTER.test(value), 'must contain letters'),
   );
 
 export const createQuestionInputSchema = z.strictObject({ text: questionTextSchema });
@@ -126,10 +134,16 @@ export type MonitoringQuestionsResponse = z.infer<typeof monitoringQuestionsResp
 
 /** Why a generation request added fewer questions than asked, or none. */
 export const QUESTION_GENERATION_NOTICES = [
+  /** No call was made or it was refused before it cost anything: the generation is not used. */
   'ai-unavailable',
+  /** The call may have been billed but gave nothing usable: the generation counts as used. */
+  'ai-unusable',
   'no-niche',
   'nothing-new',
+  /** The plan's question limit filled while the model was answering. */
   'limit-reached',
+  /** The site was switched off or the subscription ended while the model was answering. */
+  'site-changed',
 ] as const;
 export type QuestionGenerationNotice = (typeof QUESTION_GENERATION_NOTICES)[number];
 

@@ -1,6 +1,9 @@
 // Switching a paused site back on never fails for its questions: whatever does
 // not fit the account's question limit is kept, paused and not counted.
 
+import { createServer, type Server } from 'node:http';
+
+import type { Express } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -14,18 +17,35 @@ import { seedSubscription } from '../../test-utils/monitoring-seed.ts';
 
 const QUESTION_LIMIT = 10;
 
+/**
+ * supertest binds an Express app to a wildcard port. Another process listening on
+ * 127.0.0.1 with the same port number (stub servers of parallel test runs) would then
+ * answer the request instead, with a stray 404 that looks like a failing route.
+ * Binding to 127.0.0.1 makes the operating system refuse that collision.
+ */
+/** The test helpers only hand the app to supertest, which takes a listening server just as well. */
+const asApp = (server: Server): Express => server as unknown as Express;
+
+async function listenOnLoopback(app: Express): Promise<Server> {
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return server;
+}
+
 describe('resuming a site whose questions may not all fit', () => {
   let db: TestDb;
+  const servers: Server[] = [];
 
   beforeEach(async () => {
     db = await createTestDb();
   });
 
   afterEach(async () => {
+    await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
     await db.cleanup();
   });
 
-  type App = ReturnType<typeof buildMonitoringApp>;
+  type App = Server;
   type User = Awaited<ReturnType<typeof signInWithProfile>>;
 
   const resume = (app: App, user: User, siteId: string) =>
@@ -40,14 +60,19 @@ describe('resuming a site whose questions may not all fit', () => {
     readonly paused: { readonly priority: number; readonly plain: number };
     readonly running: number;
   }) {
-    const app = buildMonitoringApp(db.prisma);
-    const user = await signInWithProfile(app, 'resume-questions@example.com');
+    const app = await listenOnLoopback(buildMonitoringApp(db.prisma));
+    servers.push(app);
+    const user = await signInWithProfile(asApp(app), 'resume-questions@example.com');
     await seedSubscription(db.prisma, {
       accountId: user.accountId,
       tier: 'Pro',
       questionLimit: QUESTION_LIMIT,
     });
-    const otherProfile = await addProfile(app, user, 'https://resume-questions-two.example.com');
+    const otherProfile = await addProfile(
+      asApp(app),
+      user,
+      'https://resume-questions-two.example.com',
+    );
     const pausedSite = (
       await request(app)
         .post('/monitoring/sites')

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   FailClosedSpendLedger,
+  UnavailableError,
   type AiProvider,
   type NormalizedAiResponse,
   type SpendLedger,
@@ -41,8 +42,18 @@ function answer(questions: readonly string[]): NormalizedAiResponse {
   };
 }
 
-function modelStub(questionsFor: (call: number) => readonly string[]) {
-  const state = { calls: 0 };
+interface ModelStubOptions {
+  /** Runs inside the provider call, while the customer's request is still waiting. */
+  readonly whileCalling?: () => Promise<void>;
+  /** An error for a call number, instead of an answer. */
+  readonly failWith?: (call: number) => Error | null;
+}
+
+function modelStub(
+  questionsFor: (call: number) => readonly string[],
+  options: ModelStubOptions = {},
+) {
+  const state = { calls: 0, released: 0, settled: 0 };
   const provider: AiProvider = {
     config: {
       provider: 'openai',
@@ -53,6 +64,9 @@ function modelStub(questionsFor: (call: number) => readonly string[]) {
     },
     async send() {
       state.calls += 1;
+      await options.whileCalling?.();
+      const failure = options.failWith?.(state.calls) ?? null;
+      if (failure !== null) throw failure;
       return answer(questionsFor(state.calls));
     },
   };
@@ -61,9 +75,12 @@ function modelStub(questionsFor: (call: number) => readonly string[]) {
       return { id: 'r', amountMicroUsd: request.amountMicroUsd, scope: request.scope };
     },
     async settle() {
+      state.settled += 1;
       return { boundViolation: false };
     },
-    async release() {},
+    async release() {
+      state.released += 1;
+    },
   };
   const deps: QuestionGenerationDeps = { provider, ledger, estimator: createSpendEstimator() };
   return { state, deps };
@@ -503,6 +520,115 @@ describe('question set service', () => {
       const response = await service.generate(account.accountId, site.id);
       expect(response.generation.added).toBe(1);
       expect(texts(response)).toHaveLength(2);
+    });
+  });
+
+  describe('generation slots and money', () => {
+    const EMPTY_ANSWER = () => [] as readonly string[];
+
+    it('keeps the slot of a paid answer with no usable question, so the cap of two holds', async () => {
+      const model = modelStub(EMPTY_ANSWER);
+      const { account, site, service } = await setup({
+        tier: 'Pro',
+        industry: 'Dental clinic',
+        generation: model.deps,
+      });
+      const first = await service.generate(account.accountId, site.id);
+      expect(first.generation.notice).toBe('ai-unusable');
+      expect(first.limits?.generationsUsed).toBe(1);
+      const second = await service.generate(account.accountId, site.id);
+      expect(second.limits?.generationsUsed).toBe(2);
+      await expect(service.generate(account.accountId, site.id)).rejects.toMatchObject({
+        status: 409,
+        code: 'GENERATION_LIMIT_REACHED',
+      });
+      expect(model.state.calls).toBe(2);
+      expect(model.state.settled).toBe(2);
+    });
+
+    it('keeps the slot of a call that timed out or failed with a 5xx, which may have been billed', async () => {
+      const model = modelStub(() => uniqueQuestions(3), {
+        failWith: (call) =>
+          call === 1
+            ? new UnavailableError('OpenAI request timed out')
+            : new UnavailableError('OpenAI HTTP 503'),
+      });
+      const { account, site, service } = await setup({
+        tier: 'Pro',
+        industry: 'Dental clinic',
+        generation: model.deps,
+      });
+      expect((await service.generate(account.accountId, site.id)).limits?.generationsUsed).toBe(1);
+      expect((await service.generate(account.accountId, site.id)).limits?.generationsUsed).toBe(2);
+      await expect(service.generate(account.accountId, site.id)).rejects.toMatchObject({
+        code: 'GENERATION_LIMIT_REACHED',
+      });
+      expect(model.state.calls).toBe(2);
+      expect(model.state.released).toBe(0);
+    });
+
+    it('gives the slot back for a failure proven to be pre-billing, and says the generation was not used', async () => {
+      const model = modelStub(() => uniqueQuestions(3), {
+        failWith: (call) =>
+          call <= 3 ? new UnavailableError('OpenAI rejected the request') : null,
+      });
+      const { account, site, service } = await setup({
+        tier: 'Pro',
+        industry: 'Dental clinic',
+        generation: model.deps,
+      });
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const response = await service.generate(account.accountId, site.id);
+        expect(response.generation.notice).toBe('ai-unavailable');
+        expect(response.limits?.generationsUsed).toBe(0);
+      }
+      expect(model.state.released).toBe(3);
+      const real = await service.generate(account.accountId, site.id);
+      expect(real.generation).toMatchObject({ source: 'ai', added: 3 });
+      expect(real.limits?.generationsUsed).toBe(1);
+    });
+
+    it('does not turn a paid answer into an error when the site is paused during the call', async () => {
+      let siteId = '';
+      const model = modelStub(() => uniqueQuestions(4), {
+        whileCalling: async () => {
+          await db.prisma.monitoredSite.update({
+            where: { id: siteId },
+            data: { status: 'paused' },
+          });
+        },
+      });
+      const { account, site, service } = await setup({ generation: model.deps });
+      siteId = site.id;
+      const response = await service.generate(account.accountId, site.id);
+      expect(response.generation).toEqual({ source: 'ai', added: 0, notice: 'site-changed' });
+      expect(response.questions).toHaveLength(0);
+      expect(await db.prisma.monitoringJob.count({ where: { monitoredSiteId: site.id } })).toBe(1);
+    });
+
+    it('does not turn a paid answer into an error when the limit fills during the call', async () => {
+      let accountId = '';
+      let siteId = '';
+      const model = modelStub(() => uniqueQuestions(4), {
+        whileCalling: async () => {
+          await db.prisma.monitoredQuestion.createMany({
+            data: uniqueQuestions(3, 500).map((text, index) => ({
+              monitoredSiteId: siteId,
+              accountId,
+              text,
+              normalizedHash: `filled-${index}`,
+              language: 'en',
+              source: 'custom',
+            })),
+          });
+        },
+      });
+      const { account, site, service } = await setup({ questionLimit: 3, generation: model.deps });
+      accountId = account.accountId;
+      siteId = site.id;
+      const response = await service.generate(account.accountId, site.id);
+      expect(response.generation).toEqual({ source: 'ai', added: 0, notice: 'limit-reached' });
+      expect(response.limits).toMatchObject({ countedQuestions: 3, generationsUsed: 1 });
     });
   });
 
