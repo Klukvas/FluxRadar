@@ -284,6 +284,29 @@ describe('createVisibilityEngines', () => {
     });
   }
 
+  it('warns once, with no secret, when a test flag outside a test build makes every real engine refuse', () => {
+    const warnings: { message: string; context: unknown }[] = [];
+    const logger = {
+      info: () => undefined,
+      error: () => undefined,
+      warn: (message: string, context?: unknown) => void warnings.push({ message, context }),
+    };
+    engines('real', new CountingLedger(), {
+      environment: { ...KEYS, NODE_ENV: 'production' },
+      logger,
+    });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.message).toBe('monitoring.real-providers-refused-in-test-process');
+    expect(JSON.stringify(warnings[0])).not.toContain('test-key');
+    // A genuine test build, and fake mode, stay quiet.
+    engines('real', new CountingLedger(), { environment: { ...KEYS, NODE_ENV: 'test' }, logger });
+    engines('fake', new CountingLedger(), {
+      environment: { ...KEYS, NODE_ENV: 'production' },
+      logger,
+    });
+    expect(warnings).toHaveLength(1);
+  });
+
   it('refuses to build when a configured model cannot be priced or no longer fits the tiers', () => {
     expect(() =>
       engines('fake', new CountingLedger(), {

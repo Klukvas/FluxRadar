@@ -8,7 +8,7 @@ import {
   type AiRequest,
   type NormalizedAiResponse,
 } from '@fluxradar/ai';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seedMonitoredSite, seedSubscription } from '../../test-utils/monitoring-seed.ts';
 import { createTestDb, seedAccountWithProfile, type TestDb } from '../../test-utils/test-db.ts';
@@ -18,7 +18,9 @@ import { DbSpendLedger, ensureBudget } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { createSpendEstimator } from '../costs/request-bound.ts';
 import { providerRateLimiter } from '../queue/provider-limiter.ts';
-import { createEngines, type ExtractionInput } from './engines.ts';
+import { silentLogger } from '../../http/logger.ts';
+import { answerHash } from './answer-json.ts';
+import { createEngines, type EnginesDeps, type ExtractionInput } from './engines.ts';
 import { EXTRACTOR_VERSION } from './extraction.ts';
 
 const PERIOD_START = new Date('2027-01-10T12:00:00Z');
@@ -56,7 +58,7 @@ const provider: AiProvider = {
   },
 };
 
-function engines() {
+function engines(options: Pick<EnginesDeps, 'logger'> = { logger: silentLogger }) {
   const tiers = monitoringTiers();
   return createEngines({
     prisma: db.prisma,
@@ -72,6 +74,7 @@ function engines() {
     estimator: createSpendEstimator(),
     limiter: providerRateLimiter(tiers, clock.now),
     providers: { forAnswer: async () => provider, forExtraction: async () => provider },
+    ...options,
   });
 }
 
@@ -129,12 +132,15 @@ async function accountWithTwoBrands() {
   return { accountId: account.accountId, runs };
 }
 
-function inputOf(accountId: string, runId: string, answerHash = 'hash-1'): ExtractionInput {
+const ANSWER_TEXT = 'Try DentCare (dentcare.test).';
+const OTHER_ANSWER_TEXT = 'Try DentCare (dentcare.test), or ask a friend.';
+
+function inputOf(accountId: string, runId: string, text = ANSWER_TEXT): ExtractionInput {
   return {
     accountId,
     runId,
-    answerHash,
-    text: 'Try DentCare (dentcare.test).',
+    answerHash: answerHash(text),
+    text,
     signal: new AbortController().signal,
   };
 }
@@ -166,7 +172,7 @@ describe('extraction cache', () => {
     const rows = await db.prisma.extractionCache.findMany({ where: { accountId } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      answerHash: 'hash-1',
+      answerHash: answerHash(ANSWER_TEXT),
       extractorVersion: EXTRACTOR_VERSION,
       modelId: DEFAULT_MONITORING_MODELS.extraction,
       costMicroUsd: first.costMicroUsd,
@@ -178,7 +184,7 @@ describe('extraction cache', () => {
     await db.prisma.extractionCache.create({
       data: {
         accountId,
-        answerHash: 'hash-1',
+        answerHash: answerHash(ANSWER_TEXT),
         extractorVersion: 'monitoring-extraction-v0',
         resultJson: JSON.stringify({
           businesses: [{ name: 'Stale', domain: null }],
@@ -202,15 +208,97 @@ describe('extraction cache', () => {
     const two = await accountWithTwoBrands();
     await engines().extract(inputOf(one.accountId, one.runs[0]!));
     await engines().extract(inputOf(two.accountId, two.runs[0]!));
-    await engines().extract(inputOf(two.accountId, two.runs[0]!, 'hash-2'));
+    await engines().extract(inputOf(two.accountId, two.runs[0]!, OTHER_ANSWER_TEXT));
     expect(sent).toHaveLength(3);
   });
 
   it('spends nothing for a run that is not the accounts own', async () => {
     const one = await accountWithTwoBrands();
     const two = await accountWithTwoBrands();
-    const result = await engines().extract(inputOf(one.accountId, two.runs[0]!, 'hash-x'));
+    const result = await engines().extract(inputOf(one.accountId, two.runs[0]!, OTHER_ANSWER_TEXT));
     expect(result).toMatchObject({ fallback: true, costMicroUsd: 0 });
     expect(sent).toEqual([]);
+  });
+});
+
+describe('extraction cache writes', () => {
+  it('survives parallel writes of one key: no rejection, one row, every caller gets its lists', async () => {
+    const { accountId, runs } = await accountWithTwoBrands();
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => engines().extract(inputOf(accountId, runs[0]!))),
+    );
+    for (const result of results) {
+      expect(result).toMatchObject({ fallback: false, businesses: [{ name: 'DentCare' }] });
+    }
+    const rows = await db.prisma.extractionCache.findMany({ where: { accountId } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.extractorVersion).toBe(EXTRACTOR_VERSION);
+  });
+
+  it('never overwrites a row written by a newer extractor version', async () => {
+    const { accountId, runs } = await accountWithTwoBrands();
+    await db.prisma.extractionCache.create({
+      data: {
+        accountId,
+        answerHash: answerHash(ANSWER_TEXT),
+        extractorVersion: 'monitoring-extraction-v99',
+        resultJson: JSON.stringify({
+          businesses: [{ name: 'Newer', domain: null }],
+          sourceDomains: [],
+        }),
+        modelId: 'newer-model',
+        costMicroUsd: 1,
+      },
+    });
+    const result = await engines().extract(inputOf(accountId, runs[0]!));
+    expect(result.businesses).toEqual([{ name: 'DentCare', domain: 'dentcare.test' }]);
+    const rows = await db.prisma.extractionCache.findMany({ where: { accountId } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      extractorVersion: 'monitoring-extraction-v99',
+      modelId: 'newer-model',
+    });
+  });
+
+  it('returns the paid result and warns when the cache write fails', async () => {
+    const { accountId, runs } = await accountWithTwoBrands();
+    const warnings: string[] = [];
+    const failingWrite = vi
+      .spyOn(db.prisma.extractionCache, 'createMany')
+      .mockRejectedValueOnce(new Error('connection reset'));
+    const result = await engines({
+      logger: { ...silentLogger, warn: (message) => void warnings.push(message) },
+    }).extract(inputOf(accountId, runs[0]!));
+    failingWrite.mockRestore();
+    expect(result).toMatchObject({ fallback: false, businesses: [{ name: 'DentCare' }] });
+    expect(result.costMicroUsd).toBeGreaterThan(0);
+    expect(warnings).toEqual(['monitoring.extraction-cache-write-failed']);
+    expect(await db.prisma.extractionCache.count({ where: { accountId } })).toBe(0);
+  });
+
+  it('neither reads nor writes the cache for a key that is not the hash of the text', async () => {
+    const { accountId, runs } = await accountWithTwoBrands();
+    await db.prisma.extractionCache.create({
+      data: {
+        accountId,
+        answerHash: 'not-the-hash',
+        extractorVersion: EXTRACTOR_VERSION,
+        resultJson: JSON.stringify({
+          businesses: [{ name: 'Wrong', domain: null }],
+          sourceDomains: [],
+        }),
+        modelId: 'm',
+        costMicroUsd: 1,
+      },
+    });
+    const result = await engines().extract({
+      ...inputOf(accountId, runs[0]!),
+      answerHash: 'not-the-hash',
+    });
+    expect(result).toMatchObject({ fallback: false, businesses: [{ name: 'DentCare' }] });
+    expect(result.costMicroUsd).toBeGreaterThan(0);
+    const rows = await db.prisma.extractionCache.findMany({ where: { accountId } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.modelId).toBe('m');
   });
 });

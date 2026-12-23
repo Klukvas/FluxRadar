@@ -23,6 +23,7 @@ import { DbSpendLedger, ensureBudget, type AccountBudgetKind } from '../costs/bu
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { createSpendEstimator } from '../costs/request-bound.ts';
 import { providerRateLimiter } from '../queue/provider-limiter.ts';
+import { answerHash } from './answer-json.ts';
 import {
   EXTRACTION_CAPS,
   ENGINE_CAPS,
@@ -38,6 +39,7 @@ import {
   type EngineProviderSource,
   type VisibilityEngines,
 } from './engines.ts';
+import { FakeAnswerProvider, fakeScript, lazyFakeFixtures } from './fake-engines.ts';
 
 const PERIOD_START = new Date('2027-01-10T12:00:00Z');
 const NOW = '2027-01-12T10:00:00Z';
@@ -58,6 +60,8 @@ interface Rig {
   readonly subscriptionId: string;
   readonly sent: AiRequest[];
   setReply(reply: Reply): void;
+  /** Answers come from this provider instead of the scripted reply (extraction is unchanged). */
+  useAnswerProvider(make: (engine: MonitoringEngine, input: EngineAskInput) => AiProvider): void;
   committed(kind: AccountBudgetKind): Promise<number>;
   runCost(runId: string): Promise<number>;
   askInput(engine: MonitoringEngine, overrides?: Partial<EngineAskInput>): EngineAskInput;
@@ -74,7 +78,12 @@ function typicalReply(request: AiRequest): NormalizedAiResponse {
 
 function responseOf(
   request: AiRequest,
-  usage: { inputTokens: number; outputTokens: number; searchUnits?: number },
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    searchUnits?: number;
+    reasoningUnits?: number;
+  },
   overrides: Partial<NormalizedAiResponse> = {},
 ): NormalizedAiResponse {
   const modelId = DEFAULT_MONITORING_MODELS[request.provider];
@@ -162,8 +171,10 @@ async function buildRig(budgetCap: bigint = BIG): Promise<Rig> {
       return reply(request);
     },
   });
+  let answerProvider: ((engine: MonitoringEngine, input: EngineAskInput) => AiProvider) | null =
+    null;
   const providers: EngineProviderSource = {
-    forAnswer: async (engine) => providerFor(engine),
+    forAnswer: async (engine, input) => answerProvider?.(engine, input) ?? providerFor(engine),
     forExtraction: async () => providerFor('extraction'),
   };
   const tiers = monitoringTiers();
@@ -206,6 +217,9 @@ async function buildRig(budgetCap: bigint = BIG): Promise<Rig> {
     sent,
     setReply(next) {
       reply = next;
+    },
+    useAnswerProvider(make) {
+      answerProvider = make;
     },
     async committed(kind) {
       const row = await prisma.monitoringBudget.findUniqueOrThrow({
@@ -419,6 +433,74 @@ describe('the Perplexity bound (L5)', () => {
   });
 });
 
+describe('an answer that settles above its reservation', () => {
+  it('is a failed, paid answer even when the contract passes: Gemini thinking despite thinking off', async () => {
+    const rig = await buildRig();
+    rig.setReply((request) =>
+      responseOf(request, { inputTokens: 1_200, outputTokens: 900, reasoningUnits: 800 }),
+    );
+    const answer = await rig.engines.ask('gemini', rig.askInput('gemini'));
+    const request = rig.sent[0]!;
+    const bound = boundOf(request, DEFAULT_MONITORING_MODELS.google);
+    expect(answer).toMatchObject({ status: 'failed', failureClass: 'maybe-billed', text: null });
+    expect(answer.costMicroUsd).toBeGreaterThan(bound);
+    expect(answer.reasoningTokens).toBe(800);
+    expect(await rig.committed('weekly-runs')).toBe(answer.costMicroUsd);
+    // The existing violation path still fires: budget blocked, one owner alert.
+    const row = await db.prisma.monitoringBudget.findFirstOrThrow({
+      where: { subscriptionId: rig.subscriptionId, kind: 'weekly-runs' },
+    });
+    expect(row.boundViolationAt).not.toBeNull();
+    expect(alerter.alerts).toHaveLength(1);
+  });
+});
+
+describe('the model-switch script through the guard', () => {
+  it('changes the reported model id and never settles above a reservation', async () => {
+    const rig = await buildRig();
+    const script = fakeScript('model-switch');
+    const fixtures = lazyFakeFixtures();
+    rig.useAnswerProvider(
+      (engine, input) =>
+        new FakeAnswerProvider({
+          script,
+          provider: ENGINE_PROVIDER[engine],
+          modelId: DEFAULT_MONITORING_MODELS[ENGINE_MODEL_KEY[engine]],
+          fixtures,
+          context: {
+            engine,
+            cadence: input.cadence,
+            periodKey: input.periodKey,
+            questionId: input.questionId,
+            attempt: input.attempt,
+            language: input.language,
+            brand: { name: 'Smile Studio', domain: 'smile-studio.test' },
+          },
+        }),
+    );
+    const before = await rig.engines.ask(
+      'chatgpt',
+      rig.askInput('chatgpt', { periodKey: '2026-W49' }),
+    );
+    const afterInput = rig.askInput('chatgpt', { periodKey: '2026-W50', questionId: 'q2' });
+    const after = await rig.engines.ask('chatgpt', afterInput);
+    expect(before).toMatchObject({ status: 'ok', modelId: DEFAULT_MONITORING_MODELS.openai });
+    expect(after.status).toBe('ok');
+    expect(after.modelId).not.toBe(DEFAULT_MONITORING_MODELS.openai);
+    expect(after.modelId.startsWith(`${DEFAULT_MONITORING_MODELS.openai}-`)).toBe(true);
+    // Priced like the configured model: no bound violation, no alert, budget not blocked.
+    expect(after.costMicroUsd).toBeLessThanOrEqual(
+      boundOf(buildEngineRequest('chatgpt', afterInput), DEFAULT_MONITORING_MODELS.openai),
+    );
+    expect(alerter.alerts).toEqual([]);
+    const row = await db.prisma.monitoringBudget.findFirstOrThrow({
+      where: { subscriptionId: rig.subscriptionId, kind: 'weekly-runs' },
+    });
+    expect(row.boundViolationAt).toBeNull();
+    expect(await rig.committed('weekly-runs')).toBe(before.costMicroUsd + after.costMicroUsd);
+  });
+});
+
 describe('a request that asks Gemini to search', () => {
   it('is refused before anything is reserved or sent', async () => {
     const rig = await buildRig();
@@ -480,7 +562,7 @@ describe('the extraction call', () => {
     const result = await rig.engines.extract({
       accountId: rig.accountId,
       runId: rig.weeklyRunId,
-      answerHash: 'h-extract',
+      answerHash: answerHash('Try DentCare.'),
       text: 'Try DentCare.',
       signal: new AbortController().signal,
     });
@@ -499,7 +581,7 @@ describe('the extraction call', () => {
       rig.engines.extract({
         accountId: rig.accountId,
         runId: rig.weeklyRunId,
-        answerHash: 'h-spent',
+        answerHash: answerHash('Try DentCare.'),
         text: 'Try DentCare.',
         signal: new AbortController().signal,
       }),

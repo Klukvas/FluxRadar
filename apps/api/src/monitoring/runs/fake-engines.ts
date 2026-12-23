@@ -29,6 +29,7 @@ import {
 } from '@fluxradar/contracts';
 import { z } from 'zod';
 
+import { DEFAULT_MONITORING_MODELS } from '../config.ts';
 import { inputAllowanceFor } from './engine-requests.ts';
 import { registrableDomain } from './answer-parse.ts';
 
@@ -73,6 +74,7 @@ const DEFAULT_MENTION_RATE = 0.4;
 const DEFAULT_USAGE_FACTOR = 0.6;
 /** Where the `flip` and `model-switch` scripts start by default; a caller spreads its own over it. */
 const DEFAULT_CHANGE_WEEK = '2026-W50';
+const MODEL_SWITCH_REPORTED_ID = `${DEFAULT_MONITORING_MODELS.openai}-2027-01-04`;
 
 const STEADY: Omit<FakeEngineScript, 'seed'> = {
   mentionRate: {},
@@ -96,7 +98,10 @@ export function fakeScript(name: FakeScriptName, seed: string = DEFAULT_SEED): F
         modelSwitch: {
           engine: 'chatgpt',
           fromPeriod: DEFAULT_CHANGE_WEEK,
-          modelId: 'gpt-5.6-luna',
+          // A dated id of the configured model, the way a provider reports a
+          // silent update: it prices like the configured row, so the switch
+          // week stays inside its reservations.
+          modelId: MODEL_SWITCH_REPORTED_ID,
         },
       };
     case 'failures':

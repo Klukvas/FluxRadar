@@ -259,7 +259,7 @@ describe('answers', () => {
     const after = await answer(script, 'chatgpt', { periodKey: '2026-W50' });
     const other = await answer(script, 'gemini', { periodKey: '2026-W50' });
     expect(before.response.modelId).toBe(DEFAULT_MONITORING_MODELS[ENGINE_MODEL_KEY.chatgpt]);
-    expect(after.response.modelId).toBe('gpt-5.6-luna');
+    expect(after.response.modelId).toBe(`${DEFAULT_MONITORING_MODELS.openai}-2027-01-04`);
     expect(other.response.modelId).toBe(DEFAULT_MONITORING_MODELS[ENGINE_MODEL_KEY.gemini]);
   });
 

@@ -25,6 +25,7 @@ import {
 } from '@fluxradar/ai';
 import type { MonitoringEngine } from '@fluxradar/contracts';
 
+import { stdoutLogger, type ApiLogger } from '../http/logger.ts';
 import { readIntegrationConfig, type IntegrationConfig } from '../integrations/config.ts';
 import {
   monitoringPrices,
@@ -184,6 +185,8 @@ export interface VisibilityEnginesOptions {
   readonly environment?: NodeJS.ProcessEnv;
   /** 'fake' mode only; the `steady` script when omitted. */
   readonly fakeScript?: FakeEngineScript;
+  /** Where a startup warning goes; the process's stdout/stderr logger when omitted. */
+  readonly logger?: ApiLogger;
 }
 
 const DISPLAY_NAME: Readonly<Record<AiProviderName, string>> = {
@@ -227,14 +230,31 @@ function realProvider(
   }
 }
 
+function hasAnyProviderKey(keys: IntegrationConfig): boolean {
+  return [keys.openAiApiKey, keys.perplexityApiKey, keys.googleAiApiKey, keys.anthropicApiKey].some(
+    (key) => key !== null,
+  );
+}
+
 function realProviderSource(
   models: MonitoringEnv['models'],
   environment: NodeJS.ProcessEnv,
+  logger: ApiLogger,
 ): EngineProviderSource {
   const keys = readIntegrationConfig(environment);
   // An explicit environment cannot switch a test process into building real
   // transports: the process's own environment counts too.
   const testProcess = isTestProcess(environment) || isTestProcess(process.env);
+  // Every engine then refuses without a word. When the cause is a stray test
+  // flag outside a test build (NODE_ENV is not `test`), say so once, so a
+  // production start that never answers is not a mystery. No value is logged.
+  const nodeEnv = environment.NODE_ENV ?? process.env.NODE_ENV;
+  if (testProcess && nodeEnv !== 'test' && hasAnyProviderKey(keys)) {
+    logger.warn('monitoring.real-providers-refused-in-test-process', {
+      nodeEnv: nodeEnv ?? null,
+      vitestFlag: environment.VITEST === 'true' || process.env.VITEST === 'true',
+    });
+  }
   const answers = new Map<MonitoringEngine, AiProvider>();
   const extraction = realProvider('openai', models.extraction, keys, testProcess);
   return {
@@ -333,7 +353,7 @@ export function createVisibilityEngines(options: VisibilityEnginesOptions): Visi
           options.models,
           options.fakeScript ?? fakeScript('steady'),
         )
-      : realProviderSource(options.models, environment);
+      : realProviderSource(options.models, environment, options.logger ?? stdoutLogger);
   return createEngines({
     prisma: options.prisma,
     limiter: options.limiter,
@@ -341,6 +361,12 @@ export function createVisibilityEngines(options: VisibilityEnginesOptions): Visi
     estimator: options.estimator ?? createSpendEstimator(),
     providers,
     ...(options.onSpendEvent === undefined ? {} : { onSpendEvent: options.onSpendEvent }),
-    ...(options.requestFor === undefined ? {} : { requestFor: options.requestFor }),
+    // The seam exists to prove the guards hold when the builder is wrong; a
+    // process that is not a test never takes a replacement request builder.
+    ...(options.requestFor === undefined ||
+    (!isTestProcess(environment) && !isTestProcess(process.env))
+      ? {}
+      : { requestFor: options.requestFor }),
+    ...(options.logger === undefined ? {} : { logger: options.logger }),
   });
 }

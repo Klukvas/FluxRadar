@@ -97,7 +97,19 @@ export async function readExtractionCache(
   return storedLists(row.resultJson);
 }
 
-/** A new version replaces the old row, so the row's own age starts again. */
+/** `monitoring-extraction-v2` is 2; a version with no number ranks lowest. */
+function extractorVersionRank(version: string): number {
+  const match = /-v(\d+)$/u.exec(version);
+  return match?.[1] === undefined ? 0 : Number(match[1]);
+}
+
+/**
+ * Stores a result without ever failing on a race. The row is inserted unless one
+ * is there (a plain INSERT ... ON CONFLICT DO NOTHING, so parallel writers of
+ * one key cannot throw); an older extractor version is then replaced, and a
+ * newer one is never overwritten. The replace names the version it read, so a
+ * writer that lost the race changes nothing.
+ */
 export async function writeExtractionCache(
   prisma: PrismaClient,
   key: { readonly accountId: string; readonly answerHash: string },
@@ -108,16 +120,45 @@ export async function writeExtractionCache(
   },
 ): Promise<void> {
   const where = { accountId: key.accountId, answerHash: key.answerHash };
-  await prisma.$transaction([
-    prisma.extractionCache.deleteMany({ where }),
-    prisma.extractionCache.create({
-      data: {
-        ...where,
-        extractorVersion: EXTRACTOR_VERSION,
-        resultJson: JSON.stringify(result.lists),
-        modelId: result.modelId,
-        costMicroUsd: result.costMicroUsd,
-      },
-    }),
-  ]);
+  const data = {
+    extractorVersion: EXTRACTOR_VERSION,
+    resultJson: JSON.stringify(result.lists),
+    modelId: result.modelId,
+    costMicroUsd: result.costMicroUsd,
+  };
+  const inserted = await prisma.extractionCache.createMany({
+    data: [{ ...where, ...data }],
+    skipDuplicates: true,
+  });
+  if (inserted.count > 0) return;
+  const existing = await prisma.extractionCache.findUnique({
+    where: { accountId_answerHash: where },
+    select: { extractorVersion: true },
+  });
+  if (existing === null) return;
+  if (extractorVersionRank(existing.extractorVersion) > extractorVersionRank(EXTRACTOR_VERSION)) {
+    return;
+  }
+  // The row's own age starts again with the new version.
+  await prisma.extractionCache.updateMany({
+    where: { ...where, extractorVersion: existing.extractorVersion },
+    data: { ...data, createdAt: new Date() },
+  });
+}
+
+/**
+ * The cache is an optimisation and the extraction behind it is already paid
+ * for, so a failed write is reported and the caller carries on with the result.
+ */
+export async function writeExtractionCacheSafely(
+  prisma: PrismaClient,
+  key: { readonly accountId: string; readonly answerHash: string },
+  result: Parameters<typeof writeExtractionCache>[2],
+  onFailure: (error: unknown) => void,
+): Promise<void> {
+  try {
+    await writeExtractionCache(prisma, key, result);
+  } catch (error) {
+    onFailure(error);
+  }
 }

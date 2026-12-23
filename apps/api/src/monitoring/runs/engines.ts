@@ -51,11 +51,13 @@ import {
   buildExtractionRequest,
   inputAllowanceFor,
 } from './engine-requests.ts';
+import { describeError, stdoutLogger, type ApiLogger } from '../../http/logger.ts';
+import { answerHash } from './answer-json.ts';
 import {
   fallbackResult,
   parseExtractionText,
   readExtractionCache,
-  writeExtractionCache,
+  writeExtractionCacheSafely,
 } from './extraction.ts';
 
 // ---------------------------------------------------------------------------
@@ -185,6 +187,21 @@ class SpendTrace {
     return this.reservation !== null;
   }
 
+  /** The most this call was allowed to cost; null when nothing was reserved. */
+  get reservedMicroUsd(): number | null {
+    return this.reservation?.amountMicroUsd ?? null;
+  }
+
+  /** The call settled above what was reserved for it: a bound violation. */
+  get settledAboveReservation(): boolean {
+    return (
+      this.reservation !== null &&
+      !this.released &&
+      this.settledAmount !== null &&
+      this.settledAmount > this.reservation.amountMicroUsd
+    );
+  }
+
   /** Released: nothing billed. Settled: the actual. Settlement lost: the bound stays committed. */
   get costMicroUsd(): number {
     if (this.reservation === null || this.released) return 0;
@@ -213,6 +230,8 @@ export interface EnginesDeps {
   readonly estimator: SpendEstimator;
   readonly providers: EngineProviderSource;
   readonly onSpendEvent?: (event: SpendGuardEvent) => void;
+  /** Where a failed cache write is reported; the paid extraction is returned regardless. */
+  readonly logger?: ApiLogger;
   /**
    * Replaces the request builder. For tests that prove the guards hold when the
    * builder is wrong (a Gemini request that asks to search); never set in production.
@@ -310,9 +329,20 @@ export async function sendThroughRoad(
 
   // The call happened and was paid for. An answer outside the contract is still
   // paid for, so it is a failed answer with its settled cost, never a free one.
-  const violations = validateNormalizedResponse(response, capsFor(request), {
-    inputAllowanceTokens: inputAllowanceFor(request),
-  });
+  const violations = [
+    ...validateNormalizedResponse(response, capsFor(request), {
+      inputAllowanceTokens: inputAllowanceFor(request),
+    }),
+  ];
+  // The shared contract does not hold reasoning units to the request's cap (a
+  // one-time scan never needed it), so a thinking model that ignored "off" can
+  // pass it and still settle above its reservation. Cost above the reservation
+  // is a contract failure here: an ok answer never costs more than reserved.
+  if (trace.settledAboveReservation) {
+    violations.push(
+      `settled cost ${String(trace.costMicroUsd)} exceeds the reservation ${String(trace.reservedMicroUsd)}`,
+    );
+  }
   if (violations.length > 0) {
     return { kind: 'contract', response, violations, costMicroUsd: trace.costMicroUsd };
   }
@@ -388,6 +418,7 @@ function answerFrom(
 // ---------------------------------------------------------------------------
 
 export function createEngines(deps: EnginesDeps): VisibilityEngines {
+  const logger = deps.logger ?? stdoutLogger;
   async function ask(engine: MonitoringEngine, input: EngineAskInput): Promise<EngineAnswer> {
     const request = (deps.requestFor ?? buildEngineRequest)(engine, input);
     const inner = await deps.providers.forAnswer(engine, input);
@@ -410,7 +441,13 @@ export function createEngines(deps: EnginesDeps): VisibilityEngines {
   }
 
   async function extract(input: ExtractionInput): Promise<ExtractionResult> {
-    const cached = await readExtractionCache(deps.prisma, input);
+    // A key that is not the hash of the text would serve one answer's lists for
+    // another's, so such a call neither reads nor writes the cache.
+    const isKeyTrusted = answerHash(input.text) === input.answerHash;
+    if (!isKeyTrusted) {
+      logger.warn('monitoring.extraction-cache-key-mismatch', { runId: input.runId });
+    }
+    const cached = isKeyTrusted ? await readExtractionCache(deps.prisma, input) : null;
     if (cached !== null) return { ...cached, fallback: false, costMicroUsd: 0 };
 
     // The run decides whose money and whose consent this is; a run that is not
@@ -437,11 +474,18 @@ export function createEngines(deps: EnginesDeps): VisibilityEngines {
     if (response.finishReason !== 'stop') return fallbackResult(costMicroUsd);
     const lists = parseExtractionText(response.rawText);
     if (lists === null) return fallbackResult(costMicroUsd);
-    await writeExtractionCache(deps.prisma, input, {
-      lists,
-      modelId: response.modelId,
-      costMicroUsd,
-    });
+    if (isKeyTrusted) {
+      await writeExtractionCacheSafely(
+        deps.prisma,
+        input,
+        { lists, modelId: response.modelId, costMicroUsd },
+        (error) =>
+          logger.warn('monitoring.extraction-cache-write-failed', {
+            runId: input.runId,
+            error: describeError(error),
+          }),
+      );
+    }
     return { ...lists, fallback: false, costMicroUsd };
   }
 

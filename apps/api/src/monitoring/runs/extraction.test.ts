@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { providerRateLimiter } from '../queue/provider-limiter.ts';
 import { monitoringTiers } from '../config.ts';
+import { answerHash } from './answer-json.ts';
 import { EXTRACTION_CAPS, buildExtractionRequest } from './engine-requests.ts';
 import { createEngines, type ExtractionInput } from './engines.ts';
 import { EXTRACTOR_VERSION, parseExtractionText } from './extraction.ts';
@@ -27,11 +28,12 @@ const CONSENT: AiConsent = {
   providers: ['openai'],
   noticeVersion: CURRENT_MONITORING_PROCESSING_NOTICE_VERSION,
 };
+const ANSWER_TEXT = 'Try DentCare (dentcare.test) or Dentalux. https://www.example-guide.test/x';
 const INPUT: ExtractionInput = {
   accountId: 'acc1',
   runId: 'run1',
-  answerHash: 'hash1',
-  text: 'Try DentCare (dentcare.test) or Dentalux. https://www.example-guide.test/x',
+  answerHash: answerHash(ANSWER_TEXT),
+  text: ANSWER_TEXT,
   signal: new AbortController().signal,
 };
 
@@ -109,8 +111,7 @@ function harness(reply: () => Promise<NormalizedAiResponse>): Harness {
         cache.get(
           `${where.accountId_answerHash.accountId}:${where.accountId_answerHash.answerHash}`,
         ) ?? null,
-      deleteMany: async () => ({ count: 0 }),
-      create: async ({
+      createMany: async ({
         data,
       }: {
         data: {
@@ -118,18 +119,20 @@ function harness(reply: () => Promise<NormalizedAiResponse>): Harness {
           answerHash: string;
           extractorVersion: string;
           resultJson: string;
-        };
+        }[];
       }) => {
-        cache.set(`${data.accountId}:${data.answerHash}`, {
-          extractorVersion: data.extractorVersion,
-          resultJson: data.resultJson,
-        });
+        for (const row of data) {
+          cache.set(`${row.accountId}:${row.answerHash}`, {
+            extractorVersion: row.extractorVersion,
+            resultJson: row.resultJson,
+          });
+        }
+        return { count: data.length };
       },
     },
     visibilityRun: {
       findUnique: async () => ({ accountId: 'acc1', cadence: 'weekly' }),
     },
-    $transaction: async (operations: Promise<unknown>[]) => Promise.all(operations),
   } as unknown as PrismaClient;
   const engines = createEngines({
     prisma,
@@ -196,7 +199,7 @@ describe('extract', () => {
     });
     expect(h.ledger.reserved).toEqual([650]);
     expect(h.ledger.settled).toEqual([200]);
-    expect(h.cache.get('acc1:hash1')?.extractorVersion).toBe(EXTRACTOR_VERSION);
+    expect(h.cache.get(`acc1:${INPUT.answerHash}`)?.extractorVersion).toBe(EXTRACTOR_VERSION);
     // The second ask is a cache hit: free, and nothing is sent.
     const again = await h.extract();
     expect(again).toMatchObject({ fallback: false, costMicroUsd: 0 });
