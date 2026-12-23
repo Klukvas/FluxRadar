@@ -168,14 +168,14 @@ export const russianFindingsCopy: FindingsCopy = {
         return `На главной странице ${domain} в пунктах, которые смотрит эта проверка (их ${checks}), проблем нет. ${rest}`;
       return `Проверка нашла на главной странице ${domain} ${problems} ${ruProblems(problems)} в пунктах, которые смотрит (их ${checks}). ${rest}`;
     },
-    basic: `Basic за ${BASIC_PRICE}: SEO и AI/GEO для поиска и видимости в ИИ, а также ИИ-план действий.`,
+    basic: `С Basic за ${BASIC_PRICE} мы проверим до 5 000 открытых страниц сайта, спросим ChatGPT и Claude о вашей сфере и покажем, что исправить в первую очередь.`,
     basicAction: `Выбрать Basic за ${BASIC_PRICE}`,
-    difference: `Complete добавляет проверки безопасности, скорости и других аспектов, экспорт и историю за дополнительные $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} к Basic. Оба тарифа включают SEO и AI/GEO.`,
+    difference: `За дополнительные $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} к стоимости Basic тариф Complete добавляет проверки безопасности и скорости, историю проверок и экспорт отчёта.`,
     listIntro: 'Что проверяет Basic',
     points: [
-      'SEO-проблемы на страницах, доступных сканеру',
-      'Как ИИ-ассистенты описывают ваш бизнес',
-      'ИИ-план действий по запросу: что исправить',
+      'Что мешает найти ваши страницы в Google',
+      'Упоминают ли ассистенты вас или конкурентов, которых вы добавили перед проверкой',
+      'С каких исправлений начать',
     ],
     price: `Basic стоит ${BASIC_PRICE}, оплата один раз, без подписки.`,
     action: `Запустить полную проверку за ${COMPLETE_PRICE}`,

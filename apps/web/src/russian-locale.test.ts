@@ -46,6 +46,7 @@ describe('the Russian locale has its own public addresses', () => {
       '/ru/cookies',
       '/ru/pricing',
       '/ru/geo-audit',
+      '/ru/about',
     ]);
   });
 
@@ -61,6 +62,7 @@ describe('the Russian locale has its own public addresses', () => {
     ['/ru/cookies', 'cookies'],
     ['/ru/pricing', 'pricing'],
     ['/ru/geo-audit', 'geoAudit'],
+    ['/ru/about', 'about'],
     ['/ru/bot', 'bot'],
   ])('reads %s back as the Russian %s page', (path, page) => {
     expect(publicPageRoute(path)).toEqual({ page, language: 'ru' });
@@ -208,7 +210,7 @@ describe('the report document stays Ukrainian for a Russian reader', () => {
 
   it('still renders every other section in Russian', () => {
     expect(copy.ru.nav.home).toBe('Главная');
-    expect(copy.ru.home.hero.submit).toBe('Проверьте свой сайт');
+    expect(copy.ru.home.hero.submit).toBe('Проверить сайт бесплатно');
     expect(copy.ru.nav).not.toBe(copy.uk.nav);
   });
 });

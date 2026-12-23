@@ -6,9 +6,8 @@
 // report describes (`example-report-fixture.ts`), for the reason
 // `example-home-preview.ts` gives: two invented reports about one invented site
 // is one too many. So the plan steps and the developer message are read off
-// that fixture's own problems and its real generated message, and what is new
-// here — the AI answers and the security rows — is data the full example does
-// not draw at all.
+// that fixture's own problems and its real generated message. Both pages use
+// the same assistant answers and cited pages.
 //
 // What is new adds no problem. The full example is a Complete report, which
 // runs Security and asks AI assistants, and both it and the slider's first
@@ -32,6 +31,7 @@ export interface ExampleAiAnswer {
   readonly provider: (typeof AI_PROCESSING_PROVIDERS)[number];
   /** The salon's own page the answer linked to. */
   readonly citedPage: string;
+  readonly excerpt: Readonly<Record<Language, string>>;
 }
 
 /**
@@ -44,14 +44,32 @@ export const EXAMPLE_AI_QUESTION: Readonly<Record<Language, string>> = {
   ru: 'Посоветуй салон маникюра с онлайн-записью',
 };
 
+export const EXAMPLE_COMPETITORS = ['Petal Nail Studio', 'Lilac Nail Bar'] as const;
+
 /**
  * The two assistants a paid scan asks by default, in the order the notice
  * names them. Both named the salon and linked one of its pages, each a page
  * the full example's crawl read.
  */
 export const EXAMPLE_AI_ANSWERS: readonly ExampleAiAnswer[] = [
-  { provider: 'anthropic', citedPage: `${EXAMPLE_DOMAIN}/prices` },
-  { provider: 'openai', citedPage: `${EXAMPLE_DOMAIN}/contact` },
+  {
+    provider: 'anthropic',
+    citedPage: EXAMPLE_DOMAIN + '/prices',
+    excerpt: {
+      en: 'Bloom Nails offers online booking. Two other options are Petal Nail Studio and Lilac Nail Bar.',
+      uk: 'У Bloom Nails є онлайн-запис. Ще два варіанти — Petal Nail Studio і Lilac Nail Bar.',
+      ru: 'В Bloom Nails есть онлайн-запись. Можно также выбрать Petal Nail Studio или Lilac Nail Bar.',
+    },
+  },
+  {
+    provider: 'openai',
+    citedPage: EXAMPLE_DOMAIN + '/contact',
+    excerpt: {
+      en: 'Try Bloom Nails for online booking. You can also compare appointments at Lilac Nail Bar.',
+      uk: 'Спробуйте записатися онлайн у Bloom Nails. Можна також порівняти вільні години в Lilac Nail Bar.',
+      ru: 'Попробуйте записаться онлайн в Bloom Nails. Можно также сравнить свободное время в Lilac Nail Bar.',
+    },
+  },
 ];
 
 /** One security check of the salon's report, which it passed. */

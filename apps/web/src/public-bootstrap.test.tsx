@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { copy } from './i18n';
@@ -116,4 +117,52 @@ describe('deterministic public entry', () => {
     expect(matchingPublicSnapshot('home:en', '/', '', '#integrations')).toBeNull();
     expect(matchingPublicSnapshot('home:en', '/', '', '#styleguide')).toBeNull();
   });
+});
+
+it.each([
+  ['/', 401],
+  ['/', 503],
+  ['/pricing', 401],
+  ['/pricing', 503],
+  ['/geo-audit', 401],
+  ['/geo-audit', 503],
+  ['/example-report', 401],
+  ['/example-report', 503],
+  ['/about', 401],
+  ['/about', 503],
+] as const)('hydrates %s without guest workspace controls after HTTP %s', async (path, status) => {
+  window.history.replaceState(null, '', path);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    let finish!: (value: Response) => void;
+    const session = new Promise<Response>((resolve) => { finish = resolve; });
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      new URL(String(input)).pathname === '/auth/me' ? session : Promise.resolve(response(null)),
+    ));
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<App />);
+    document.body.append(container);
+    const onRecoverableError = vi.fn();
+    render(<App />, { container, hydrate: true, onRecoverableError });
+    const checkGuest = () => {
+      expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?lang=en');
+      expect(container.querySelector('.menubar')).not.toHaveTextContent(/My sites|Reports|Integrations/);
+      expect(container.querySelector('.home__account-bar')).toBeNull();
+      expect(container.querySelectorAll('h1')).toHaveLength(1);
+    };
+    checkGuest();
+    await act(async () => { finish(response(null, status)); });
+    if (status === 503) {
+      await waitFor(() => {
+        expect(log).toHaveBeenCalledWith('FluxRadar session unavailable', expect.any(Error));
+      });
+    } else {
+      expect(log).not.toHaveBeenCalledWith('FluxRadar session unavailable', expect.anything());
+    }
+    checkGuest();
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(log.mock.calls.flat().join(' ')).not.toMatch(/hydration|did not match/i);
+  } finally {
+    log.mockRestore();
+  }
 });

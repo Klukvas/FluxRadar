@@ -3,12 +3,13 @@
 // confirmation link opened while signed in, the account screen, and the
 // report's way from "what is wrong" to "fix this first".
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './App';
 import { saveCookieConsent } from './browser-consent';
 import { copy } from './i18n';
+import { newScanCopy } from './new-scan-copy';
 import { COMPLETE_PRICE } from './tariff-prices';
 import { checkedPlan } from './new-scan-test-support';
 
@@ -70,7 +71,11 @@ function failure(status: number, code: string, message: string): Response {
   });
 }
 
-type Handler = (path: string, init: RequestInit | undefined, search: string) => Response;
+type Handler = (
+  path: string,
+  init: RequestInit | undefined,
+  search: string,
+) => Response | Promise<Response>;
 
 function stubApi(handler: Handler): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -102,28 +107,24 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-describe('the home page carries what the visitor asked for through sign-up', () => {
-  /** Types an address on the home page and creates an account in the dialog it opens. */
-  async function checkSiteAndRegister(): Promise<void> {
+describe('the free check and paid plan journeys', () => {
+  async function checkSiteByEmail(): Promise<void> {
     render(<App />);
-    await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
-    });
     fireEvent.change(screen.getByRole('textbox', { name: 'Your website address' }), {
       target: { value: 'shop.example.com/pricing' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Check my site' }));
-
+    fireEvent.click(screen.getByRole('button', { name: copy.en.home.hero.submit }));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('shop.example.com');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create account' }));
+    expect(dialog).toHaveTextContent('https://shop.example.com');
+    expect(within(dialog).queryByRole('button', { name: 'Create account' })).toBeNull();
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Email' }), {
       target: { value: account.email },
     });
-    fireEvent.change(within(dialog).getByLabelText('Password'), {
-      target: { value: 'valid-password' },
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create account' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Email me the free check' }));
+    await screen.findByRole('heading', { name: 'Check your inbox' });
+    cleanup();
+    window.history.replaceState(null, '', '/?sign_in_token=single-use&free_check_site=https%3A%2F%2Fshop.example.com');
+    render(<App />);
   }
 
   const runningScan = { ...freeScan, status: 'Running', completedAt: null, modules: [] };
@@ -134,7 +135,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
    * overridden; `registered` flips when the account is created.
    */
   function newVisitorApi(
-    routes: Partial<Record<string, () => Response>> = {},
+    routes: Partial<Record<string, () => Response | Promise<Response>>> = {},
   ): ReturnType<typeof vi.fn> {
     let registered = false;
     return stubApi((path, init) => {
@@ -142,7 +143,8 @@ describe('the home page carries what the visitor asked for through sign-up', () 
       if (override !== undefined) return override();
       if (path === '/auth/me')
         return registered ? envelope(account) : failure(401, 'UNAUTHORIZED', 'no');
-      if (path === '/auth/register') {
+      if (path === '/auth/free-check-link') return envelope({ status: 'accepted' }, 202);
+      if (path === '/auth/sign-in-link/consume') {
         registered = true;
         return envelope(account, 201);
       }
@@ -165,14 +167,18 @@ describe('the home page carries what the visitor asked for through sign-up', () 
 
   // Of the first twenty-one accounts, eleven never saved a site: the address
   // they had typed opened a form that asked for it again. The check now starts.
-  it('starts the free check of a typed site the moment the account exists', async () => {
+  it('starts the normalized site once the email link is consumed', async () => {
     const fetchMock = newVisitorApi();
-    await checkSiteAndRegister();
+    await checkSiteByEmail();
 
     await waitFor(() => expect(window.location.pathname).toBe(`/scans/${freeScan.id}`));
+    expect(calls(fetchMock, '/auth/free-check-link', 'POST')).toEqual([
+      '|' + JSON.stringify({ email: account.email, site: 'https://shop.example.com', language: 'en' }),
+    ]);
     // Saved, asked whether it answers, and only then started.
     expect(postedPaths(fetchMock)).toEqual([
-      '/auth/register',
+      '/auth/free-check-link',
+      '/auth/sign-in-link/consume',
       '/profiles/resolve',
       `/profiles/${profile.id}/reachability`,
       `/profiles/${profile.id}/free-check`,
@@ -195,7 +201,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
         failure(409, 'FREE_CHECK_DOMAIN_USED', 'already checked'),
     });
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await checkSiteAndRegister();
+    await checkSiteByEmail();
 
     await waitFor(() => expect(window.location.pathname).toBe('/scan'));
     // The site stays in the address, so a reload reopens the form on it.
@@ -214,7 +220,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
       [`/profiles/${profile.id}/reachability`]: () =>
         envelope({ state: 'unreachable', canPurchase: false, checkedAt: null }),
     });
-    await checkSiteAndRegister();
+    await checkSiteByEmail();
 
     await waitFor(() => expect(window.location.pathname).toBe('/scan'));
     expect(calls(fetchMock, `/profiles/${profile.id}/free-check`, 'POST')).toHaveLength(0);
@@ -229,7 +235,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
       '/profiles': () => envelope([]),
     });
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await checkSiteAndRegister();
+    await checkSiteByEmail();
 
     await waitFor(() => expect(window.location.pathname).toBe('/profiles'));
     expect(new URLSearchParams(window.location.search).get('add')).toBe('https://shop.example.com');
@@ -238,46 +244,81 @@ describe('the home page carries what the visitor asked for through sign-up', () 
     errorLog.mockRestore();
   });
 
-  it('says it is checking the site while the site is being asked', async () => {
-    newVisitorApi({
-      // The site takes its time: the window has to be there meanwhile.
-      [`/profiles/${profile.id}/reachability`]: () => {
-        throw new Error('never answered in this test');
-      },
+  it('shows the add-site prompt when the scan profile read succeeds with no sites', async () => {
+    stubApi((path) => {
+      if (path === '/auth/me') return envelope(account);
+      if (path === '/profiles') return envelope([]);
+      return envelope(null);
     });
-    let release: (value: Response) => void = () => {};
+    window.history.replaceState(null, '', '/scan');
+    render(<App />);
+    expect(await screen.findByText(newScanCopy.en.site.noneLead)).toBeVisible();
+    expect(screen.getByRole('button', { name: newScanCopy.en.createProfile })).toBeVisible();
+    expect(screen.queryByText(copy.en.workspace.sitesLoadFailed)).toBeNull();
+    expect(screen.queryByRole('button', { name: copy.en.workspace.sitesRetry })).toBeNull();
+  });
+
+  it('keeps focus in the checking dialog while the homepage check starts', async () => {
+    let release!: (response: Response) => void;
     const slow = new Promise<Response>((resolve) => {
       release = resolve;
     });
-    const fetchMock = vi.mocked(fetch);
-    const answer = fetchMock.getMockImplementation();
-    fetchMock.mockImplementation((input, init) =>
-      new URL(String(input)).pathname === `/profiles/${profile.id}/reachability`
-        ? slow
-        : (answer as NonNullable<typeof answer>)(input, init),
-    );
-    await checkSiteAndRegister();
+    const fetchMock = newVisitorApi({
+      '/auth/me': () => envelope({ ...account, freeCheckUsed: false }),
+      [`/profiles/${profile.id}/reachability`]: () => slow,
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Open workspace' });
+    fireEvent.change(screen.getByLabelText(copy.en.home.hero.formLabel), {
+      target: { value: 'shop.example.com' },
+    });
+    const submit = screen.getByRole('button', { name: copy.en.home.hero.submit });
+    act(() => {
+      submit.click();
+      submit.click();
+    });
 
     const status = await screen.findByRole('dialog', { name: 'Checking your site' });
+    expect(status).toHaveTextContent('starting the free homepage check');
     expect(status).toHaveTextContent('shop.example.com');
-    // The focus is on it, not on the covered button that started it.
-    expect(within(status).getByRole('heading', { name: 'Checking your site' })).toHaveFocus();
+    const heading = within(status).getByRole('heading', { name: 'Checking your site' });
+    expect(heading).toHaveFocus();
+    expect(status.closest('[inert]')).toBeNull();
+    const background = submit.closest('[inert]');
+    expect(background).not.toBeNull();
+    for (const shiftKey of [false, true]) {
+      expect(fireEvent.keyDown(heading, { key: 'Tab', shiftKey })).toBe(false);
+      expect(heading).toHaveFocus();
+
+      fireEvent.click(status.closest('.modal-backdrop')!);
+      // fireEvent.click does not simulate the browser blurring a focused heading.
+      heading.blur();
+      expect(document.body).toHaveFocus();
+      expect(fireEvent.keyDown(document.body, { key: 'Tab', shiftKey })).toBe(false);
+      expect(heading).toHaveFocus();
+    }
+    await waitFor(() => expect(calls(fetchMock, '/profiles/resolve', 'POST')).toHaveLength(1));
+    expect(calls(fetchMock, '/profiles')).toHaveLength(1);
     release(envelope({ state: 'reachable', canPurchase: true, checkedAt: null }));
     await waitFor(() => expect(window.location.pathname).toBe(`/scans/${freeScan.id}`));
     expect(screen.queryByRole('dialog', { name: 'Checking your site' })).toBeNull();
+    expect(background).not.toHaveAttribute('inert');
+    expect(calls(fetchMock, '/profiles/resolve', 'POST')).toHaveLength(1);
+    expect(calls(fetchMock, '/profiles/' + profile.id + '/free-check', 'POST')).toHaveLength(1);
+    expect(calls(fetchMock, '/auth/free-check-link', 'POST')).toHaveLength(0);
   });
 
   it('refuses an address that is not a website before asking for an account', async () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'UNAUTHORIZED', 'no') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Your website address' }), {
       target: { value: 'not a website' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Check my site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check my site for free' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a public website address');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -299,6 +340,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
     });
     window.history.replaceState(null, '', '/');
     render(<App />);
+    await screen.findByRole('button', { name: 'Open workspace' });
     const field = await screen.findByRole('textbox', { name: 'Your website address' });
     fireEvent.change(field, { target: { value: 'shop.example.com' } });
     return fetchMock;
@@ -308,7 +350,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
   // refused is no reason to save a site behind their back.
   it('gives a signed-in owner with a spent free check the form, and saves nothing', async () => {
     const fetchMock = await typeSiteAsOwner({ ...account, freeCheckUsed: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Check my site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check my site for free' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/profiles'));
     expect(new URLSearchParams(window.location.search).get('add')).toBe('https://shop.example.com');
@@ -328,10 +370,11 @@ describe('the home page carries what the visitor asked for through sign-up', () 
     });
     window.history.replaceState(null, '', '/');
     render(<App />);
+    await screen.findByRole('button', { name: 'Open workspace' });
     fireEvent.change(await screen.findByRole('textbox', { name: 'Your website address' }), {
       target: { value: 'shop.example.com' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Check my site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check my site for free' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/profiles'));
     expect(postedPaths(fetchMock)).toEqual([]);
@@ -339,7 +382,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
 
   it('starts one check however often a signed-in owner presses the button', async () => {
     const fetchMock = await typeSiteAsOwner(account);
-    const button = screen.getByRole('button', { name: 'Check my site' });
+    const button = screen.getByRole('button', { name: 'Check my site for free' });
     fireEvent.click(button);
     fireEvent.click(button);
     fireEvent.click(button);
@@ -363,7 +406,7 @@ describe('the home page carries what the visitor asked for through sign-up', () 
     });
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     // Complete: a visitor's Basic card opens the Basic dialog instead, which

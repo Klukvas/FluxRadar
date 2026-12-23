@@ -119,7 +119,11 @@ describe('Free report distinguishes points, performed checks and paid catalog', 
     expect(document.querySelector('.free-score')).not.toHaveTextContent(
       '100% of the checks were done',
     );
-    expect(document.querySelector('.upsell > p')).toHaveTextContent(/\b6\b/);
+    const upsell = document.querySelector('.upsell')!;
+    expect(upsell.querySelector('p')).toHaveTextContent(/\b6\b/);
+    expect(upsell).toHaveTextContent('With Basic for $39, we check up to 5,000 public pages');
+    expect(upsell).toHaveTextContent('ChatGPT and Claude');
+    expect(upsell).toHaveTextContent('For $48 more than Basic');
   });
 
   it('puts the recorded issue first, then passes, with separately named groups', async () => {
@@ -145,6 +149,8 @@ describe('Free report distinguishes points, performed checks and paid catalog', 
     expect(within(locked).getByText('Canonical URLs')).toBeInTheDocument();
     expect(within(locked).getByText('Redirect chains and loops')).toBeInTheDocument();
     expect(locked.querySelectorAll('details')).toHaveLength(10);
+    expect(locked).not.toHaveTextContent(/With Basic for/);
+    expect(panel).not.toHaveTextContent(/With Basic for/);
     expect(within(locked).getByText('TLS certificate validity')).toBeInTheDocument();
     expect(within(locked).getByText('Server response time (lab TTFB)')).toBeInTheDocument();
     expect(locked.querySelectorAll('[data-locked-rule]')).toHaveLength(89);

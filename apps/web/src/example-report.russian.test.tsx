@@ -290,3 +290,11 @@ describe('what the translated example does not change', () => {
     expect(document.querySelector('.example-translation')).toBeNull();
   });
 });
+
+it('labels illustrative answers, citations and invented competitors in Russian', async () => {
+  await openExample('ru');
+  const answers = document.querySelector('.example-ai');
+  expect(answers).toHaveTextContent('Примеры ответов о вымышленном салоне');
+  expect(answers).toHaveTextContent('Вымышленные конкуренты');
+  expect(answers?.querySelectorAll('blockquote')).toHaveLength(2);
+});

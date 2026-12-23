@@ -11,6 +11,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 
+import { EXAMPLE_AI_ANSWERS, EXAMPLE_AI_QUESTION, EXAMPLE_COMPETITORS } from './example-offer-fixture';
 import { exampleReportCopy } from './example-report-copy';
 import {
   EXAMPLE_DASHBOARD,
@@ -46,6 +47,30 @@ describe('the report it shows is truthful about the product', () => {
         expect(title.length).toBeGreaterThan(8);
       }
     }
+  });
+
+  it.each(['en', 'uk', 'ru'] as const)('keeps AI answers supplementary in %s', async (language) => {
+    await openExample(language);
+    const report = document.querySelector('.example-report')!;
+    const panel = report.querySelector<HTMLElement>('.example-ai')!;
+    expect(panel).toHaveTextContent(EXAMPLE_AI_QUESTION[language]);
+    expect(panel).toHaveTextContent(exampleReportCopy[language].aiFix);
+    expect(panel.querySelectorAll('.example-ai__answer')).toHaveLength(2);
+    for (const answer of EXAMPLE_AI_ANSWERS) {
+      const claude = answer.provider === 'anthropic';
+      const provider = within(panel).getByRole('heading', {
+        name: claude ? /Claude/ : /ChatGPT/,
+      });
+      const row = provider.closest('.example-ai__answer')!;
+      expect(row.querySelector('blockquote')).toHaveTextContent(answer.excerpt[language]);
+      expect(row.querySelector('.technical')?.textContent).toBe(
+        EXAMPLE_DOMAIN + (claude ? '/prices' : '/contact'),
+      );
+    }
+    expect([...panel.querySelectorAll('li')].map((item) => item.textContent)).toEqual(EXAMPLE_COMPETITORS);
+    expect(report.querySelectorAll('.example-sections__item')).toHaveLength(6);
+    expect(report.querySelectorAll('.example-finding')).toHaveLength(6);
+    expect(EXAMPLE_RULE_IDS).toContain('SEO-TECH-006');
   });
 
   it('keeps the fixture consistent with itself', () => {
@@ -565,23 +590,18 @@ describe('nothing on it acts', () => {
     expect(report.querySelectorAll('textarea')).toHaveLength(0);
   });
 
-  it('ends on the free check and the pages that explain more, not on a purchase', async () => {
+  it('keeps the paid and free actions outside the fictional report', async () => {
     await openExample();
     const cta = document.querySelector('.example-cta') as HTMLElement;
     const inside = within(cta);
-
-    expect(inside.getByRole('link', { name: exampleReportCopy.en.ctaFree })).toHaveAttribute(
-      'href',
-      '/',
-    );
+    expect(cta.closest('.example-report')).toBeNull();
+    expect(inside.getByRole('button', { name: exampleReportCopy.en.ctaFree })).toBeEnabled();
+    expect(inside.getByRole('button', { name: 'Get my Basic report · $39' })).toBeEnabled();
     expect(inside.getByRole('link', { name: exampleReportCopy.en.ctaCoverage })).toHaveAttribute(
       'href',
       '/checks',
     );
-    // No price and no way to start a purchase. "It needs no payment and no
-    // card" is the opposite of a purchase button, so the pin is on the figure
-    // and on where the links go, not on the word.
-    expect(cta.textContent).not.toMatch(/\$\d|\bUSD\b|\b\d+ USD\b/);
+    expect(cta).not.toHaveTextContent('bloom-nails.example');
     for (const link of within(cta).getAllByRole('link')) {
       expect(link.getAttribute('href')).toMatch(/^\/(checks|faq|pricing|geo-audit)?$/);
     }

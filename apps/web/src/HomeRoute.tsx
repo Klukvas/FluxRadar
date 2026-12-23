@@ -20,12 +20,9 @@ function visitorHome(app: AppModel) {
   return (
     <HomeScreen
       signedIn={false}
-      onStart={handlers.onStart}
       onStartSite={handlers.onStartSite}
       onChoosePlan={handlers.onChoosePlan}
       pendingSite={intent?.site ?? null}
-      onLogin={handlers.onLogin}
-      onRegister={handlers.onRegister}
       onOpenWorkspace={() => undefined}
       scrollTo={entryRoute.scrollTo}
       language={language}
@@ -50,17 +47,14 @@ function ownerHome(app: AppModel, account: Account) {
     <HomeScreen
       signedIn
       accountEmail={account.email}
-      onStart={() => navigate('desktop')}
       onStartSite={(site) => {
         if (site === null) {
           navigate('desktop');
           return;
         }
-        void followIntent({ site, plan: null }, account);
+        return followIntent({ site, plan: null }, account);
       }}
       onChoosePlan={ownerPlanHandlers(app).onChoosePlan}
-      onLogin={() => undefined}
-      onRegister={() => undefined}
       onOpenWorkspace={() => navigate('desktop')}
       onOpenScreen={navigate}
       scrollTo={entryRoute.scrollTo}

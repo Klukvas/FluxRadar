@@ -8,11 +8,12 @@ import { expressBasicCopy } from './express-basic-copy';
 import { FreeAiLanguageField } from './FreeAiLanguageField';
 import { copy, type Language } from './i18n';
 import { OFFERINGS_MAX_LENGTH } from './market-context-gate';
+import { PaymentTrust } from './PaymentTrust';
 import { PurchaseTerms } from './NewScanOrderSummary';
 import { TermsNotice } from './NewScanPlanStep';
 import { publicPagePath } from './public-page-routing';
 import { normalizeSiteAddress } from './site-address-input';
-import { useFormDialog } from './use-form-dialog';
+import { useDialogHandoff, useFormDialog } from './use-form-dialog';
 import {
   useBasicOffer,
   useExpressBasic,
@@ -79,15 +80,13 @@ export function ExpressBasicDialog(props: ExpressBasicDialogProps) {
 function OfferGate(props: ExpressBasicDialogProps & { offer: Offer; flow: ExpressBasicState }) {
   const t = expressBasicCopy[props.language];
   const { offer } = props;
+  const openFallback = useDialogHandoff(props.known ? props.onOpenScanForm : props.onCreateAccount);
   if (offer.state === 'loading') return <p className="muted">{t.loadingOffer}</p>;
   if (offer.state === 'unavailable') {
     return (
       <div className="stack">
         <p>{props.known ? t.knownUnavailable : t.unavailable}</p>
-        <Button
-          variant="primary"
-          onClick={props.known ? props.onOpenScanForm : props.onCreateAccount}
-        >
+        <Button variant="primary" onClick={openFallback}>
           {props.known ? t.openScanForm : t.createAccount}
         </Button>
       </div>
@@ -104,6 +103,7 @@ function ExpressBasicSteps(
   return (
     <div className="stack">
       <p className="muted">{t.lead(props.price)}</p>
+      <PaymentTrust language={props.language} basicPrice={props.price} />
       {flow.step === 'details' ? <DetailsStep flow={flow} language={props.language} /> : null}
       {flow.step === 'email-taken' && !props.known ? (
         <EmailTakenStep flow={flow} language={props.language} onSignIn={props.onSignIn} />
@@ -170,10 +170,11 @@ function EmailTakenStep(props: {
   const { flow } = props;
   const t = expressBasicCopy[props.language];
   const typed = normalizeSiteAddress(flow.site);
+  const signIn = useDialogHandoff(() => props.onSignIn(typed.ok ? typed.origin : null));
   return (
     <div className="stack">
       <p role="alert">{t.emailTaken}</p>
-      <Button variant="primary" onClick={() => props.onSignIn(typed.ok ? typed.origin : null)}>
+      <Button variant="primary" onClick={signIn}>
         {t.signIn}
       </Button>
       <Button

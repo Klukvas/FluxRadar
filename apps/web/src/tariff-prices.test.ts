@@ -1,3 +1,4 @@
+import { copy } from './i18n';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -35,4 +36,10 @@ describe('tariff prices', () => {
   it('shows the Complete price the contract charges', () => {
     expect(TARIFF_PRICES_USD.Complete).toBe(contractPriceUsd(source, 'Complete'));
   });
+});
+
+it.each(['en', 'uk', 'ru'] as const)('keeps catalog card prices in USD only in %s', (language) => {
+  const { basic, complete } = copy[language].pricing.cards;
+  expect(basic.price).toBe('$' + TARIFF_PRICES_USD.Basic + ' USD');
+  expect(complete.price).toBe('$' + TARIFF_PRICES_USD.Complete + ' USD');
 });

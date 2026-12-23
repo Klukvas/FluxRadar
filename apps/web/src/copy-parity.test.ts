@@ -12,6 +12,8 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { aboutCopy } from './about-copy';
+import { paymentTrustCopy } from './payment-trust';
 import { geoAuditCopy } from './geo-audit-copy';
 import { pricingPageCopy } from './pricing-page-copy';
 import { accountCopy } from './account-copy';
@@ -27,6 +29,8 @@ import { reportFailureCopy } from './report-failure-copy';
 
 /** The copy objects this test owns, by the name the failure message shows. */
 const CATALOGUES = {
+  aboutCopy,
+  paymentTrustCopy,
   geoAuditCopy,
   pricingPageCopy,
   newScanCopy,

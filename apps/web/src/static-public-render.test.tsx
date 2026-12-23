@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { aboutCopy } from './about-copy';
+import { freeCheckLinkCopy } from './free-check-link';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Window } from 'happy-dom';
@@ -15,16 +17,16 @@ import { staticPublicFiles } from './static-public-render';
 const template = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 describe('public first-response HTML', () => {
   const files = staticPublicFiles(template);
-  // Ten public pages in three locales. The count is spelled out so that a
+  // Eleven public pages in three locales. The count is spelled out so that a
   // page or a locale added to the routing and forgotten in the prerender is a
   // failure here, rather than a URL that silently serves the English shell.
   const documents = PUBLIC_LOCALES.length * Object.keys(PUBLIC_PAGE_PATHS).length;
   it(`renders all ${documents} locale documents without a browser or network`, () => {
-    expect(documents).toBe(30);
+    expect(documents).toBe(33);
     expect(files).toHaveLength(documents);
     expect(new Set(files.map((file) => file.fileName)).size).toBe(documents);
     for (const file of files) {
-      expect(file.html).toContain('<h1');
+      expect(file.html.match(/<h1\b/g)).toHaveLength(1);
       expect(file.html).toContain('data-public-snapshot=');
       expect(file.html).not.toContain('<div id="root"></div>');
       expect(file.html).toContain('<noscript>');
@@ -68,27 +70,55 @@ describe('public first-response HTML', () => {
     },
   );
 
-  // Only the standalone email-link button names the free offer on buyer pages.
-  it.each(buyerDocuments.filter(({ language }) => language !== 'en'))(
-    'avoids prohibited wording in /$path copy',
-    ({ language, main, path }) => {
-      const content = main.cloneNode(true);
-      if (path.endsWith('/pricing')) {
-        const label =
-          language === 'uk'
-            ? 'Надіслати посилання на безкоштовну перевірку'
-            : 'Прислать ссылку на бесплатную проверку';
-        const button = Array.from(content.querySelectorAll('button')).find(
-          (node) => node.textContent === label,
-        );
-        expect(button).toBeDefined();
-        button?.remove();
-      }
-      expect(content.textContent).not.toMatch(language === 'uk' ? /безкоштовн/iu : /бесплатн/iu);
-    },
-  );
+  it.each(buyerDocuments)('distinguishes Free from the paid offers at /$path', ({ language, main, path }) => {
+    const labels = Array.from(main.querySelectorAll('button'), (node) => node.textContent);
+    expect(main.querySelector('table')).toBeNull();
+    if (path.endsWith('pricing')) {
+      expect(main.querySelectorAll('.home__plan')).toHaveLength(2);
+      expect(labels).toContain(freeCheckLinkCopy[language].pricing);
+      expect(main.textContent).toContain(copy[language].pricing.freeNote);
+    } else {
+      expect(labels).toContain(copy[language].home.hero.submit);
+      const note = main.querySelector('.home__site-hint')?.textContent;
+      expect(note).toContain(copy[language].home.hero.scope);
+      expect(note).toContain(copy[language].home.hero.linkNote);
+    }
+  });
 
-  // Every locale must reach the same ten documents: a page that exists in
+  it.each(PUBLIC_LOCALES)('keeps the public operator information limited in %s', (language) => {
+    const url = publicPagePath('about', language);
+    const file = files.find((item) => '/' + item.fileName === url + '/index.html')!;
+    const doc = parser.parseFromString(file.html, 'text/html');
+    expect(doc.querySelector('h1')?.textContent).toBe(aboutCopy[language].title);
+    expect(doc.querySelector('main')?.textContent).toContain(aboutCopy[language].operator);
+    expect(doc.querySelector('main')?.textContent).toContain('3650600237');
+    expect(doc.querySelector('main')?.textContent).toContain('2010350000000049793');
+    expect(doc.querySelector('main a[href="mailto:support@fluxradar.net"]')).not.toBeNull();
+    expect(doc.querySelector('.legal-section a[href="' + publicPagePath('terms', language) + '"]')).not.toBeNull();
+    expect(doc.querySelector('a[href^="tel:"]')).toBeNull();
+    expect(doc.querySelector('main')?.textContent).not.toMatch(/07400|Бровар|Brovary/);
+    expect(file.html.split('<noscript>')[1]).toContain('href="' + url + '"');
+  });
+
+  it.each(PUBLIC_LOCALES)('publishes the two exact USD offers in %s', (language) => {
+    for (const page of ['home', 'pricing', 'geoAudit'] as const) {
+      const path = publicPagePath(page, language);
+      const file = files.find((item) => item.fileName === (path === '/' ? '' : path.slice(1) + '/') + 'index.html')!;
+      const doc = parser.parseFromString(file.html, 'text/html');
+      const script = doc.querySelector('script[data-fluxradar-seo="structured-data"]');
+      const schema = JSON.parse(script?.textContent ?? '{}');
+      const offers = schema.offers ?? schema['@graph'].map((node: { offers: unknown }) => node.offers);
+      expect(offers.map((offer: { price: string | number; priceCurrency: string }) =>
+        [Number(offer.price), offer.priceCurrency],
+      )).toEqual([[39, 'USD'], [87, 'USD']]);
+      if (page !== 'geoAudit') {
+        expect(doc.querySelectorAll('.home__plan')).toHaveLength(2);
+        expect(doc.querySelector('.home__pricing-grid table')).toBeNull();
+      }
+    }
+  });
+
+  // Every locale must reach the same eleven documents: a page that exists in
   // two locales and not the third is a dead link in the third one's footer.
   it('writes the same page set in every locale', () => {
     for (const language of PUBLIC_LOCALES) {

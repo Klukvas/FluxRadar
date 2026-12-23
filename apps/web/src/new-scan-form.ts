@@ -765,12 +765,15 @@ export function useNewScanForm(props: NewScanFormProps): NewScanForm {
   // choose, the server's refusal after Run is still the honest answer.
   const freeCheckSpent =
     props.freeCheckUsed === true && paidPlanOptions.length > 0 && paidAvailable;
-  const firstPaidPlan = paidPlanOptions[0];
   useEffect(() => {
-    if (!freeCheckSpent || plan !== 'Free' || firstPaidPlan === undefined) return;
-    setPlan(firstPaidPlan);
-    setScope((current) => clampScopeToPlan(current, firstPaidPlan));
-  }, [freeCheckSpent, plan, firstPaidPlan]);
+    if (!freeCheckSpent || plan !== 'Free') return;
+    // Checkout can unlock the requested plan in this same render, while plan is still Free.
+    const requested = requestedPlanRef.current;
+    const fallback = paidPlanOptions.find((option) => option === requested) ?? paidPlanOptions[0];
+    if (fallback === undefined) return;
+    setPlan(fallback);
+    setScope((current) => clampScopeToPlan(current, fallback));
+  }, [freeCheckSpent, plan, paidPlanOptions]);
   usePlanSelected(plan, planOptions.includes(plan));
   // Free is the fixed homepage check: the crawl controls below do not reach it,
   // so they are not offered on it. The server enforces the same thing whatever

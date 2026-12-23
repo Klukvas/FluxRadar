@@ -107,22 +107,15 @@ describe('the words on it', () => {
     },
   );
 
-  // "The free check needs no payment and no card" was true and was not the
-  // whole price: the home page's own CTA opens registration, because a free
-  // check needs an account (`HomeRoute`, `visitorHandlers.onStart`).
-  it.each(['en', 'uk'] as const)('says the free check needs an account (%s)', async (language) => {
+  it.each(['en', 'uk', 'ru'] as const)('explains the emailed homepage check (%s)', async (language) => {
     await openExample(language);
     const t = exampleReportCopy[language];
     const cta = document.querySelector('.example-cta') as HTMLElement;
-
-    const account = language === 'en' ? /free account/i : /безкоштовний акаунт/i;
-    expect(t.ctaBody).toMatch(account);
-    expect(t.ctaFree).toMatch(account);
-    expect(cta.textContent).toContain(t.ctaBody);
-    // And the home page's own limit on it, which the example left out.
-    expect(t.ctaBody).toMatch(language === 'en' ? /per account/i : /на акаунт/i);
-    // Still no price and no card: an account is free too.
-    expect(cta.textContent).not.toMatch(/\$\d|\bUSD\b/);
+    expect(cta).toHaveTextContent(t.ctaBody);
+    expect(t.ctaBody).toMatch(/link to start|посилання для початку|ссылку для начала/);
+    expect(t.ctaBody).toMatch(/per account|на акаунт|на аккаунт/);
+    expect(t.ctaFree).not.toMatch(/account|акаунт|аккаунт/);
+    expect(within(cta).getByRole('button', { name: t.ctaFree })).toBeEnabled();
   });
 
   // "Report · Complete — six of its ten sections shown here" left the one word
@@ -140,7 +133,7 @@ describe('the words on it', () => {
       // The home page's pricing section, by the route that scrolls to it.
       expect(link).toHaveAttribute('href', language === 'uk' ? '/uk#pricing' : '/#pricing');
       // What each report includes — not what it costs, and nothing that starts a
-      // purchase. This page may not price anything.
+      // purchase. Prices belong outside the example article.
       for (const text of [t.planNote, t.planLink]) {
         expect(text).not.toMatch(/\$|\bUSD\b|price|pay|buy|card|ціна|оплат|картк|купи/i);
       }

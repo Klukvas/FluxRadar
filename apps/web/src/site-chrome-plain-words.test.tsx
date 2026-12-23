@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MenuBar } from './components';
@@ -44,11 +44,8 @@ function renderHome(language: Language) {
   return render(
     <HomeScreen
       signedIn={false}
-      onStart={vi.fn()}
       onStartSite={vi.fn()}
       onChoosePlan={vi.fn()}
-      onLogin={vi.fn()}
-      onRegister={vi.fn()}
       onOpenWorkspace={vi.fn()}
       language={language}
       onLanguageChange={vi.fn()}
@@ -75,6 +72,10 @@ describe('menu bar without the station label', () => {
       />,
     );
     const nav = view.container.querySelector('nav.menubar') as HTMLElement;
+    expect(within(nav).getByRole('link', { name: copy[language].home.signIn })).toHaveAttribute(
+      'href',
+      '/login?lang=' + language,
+    );
     expect(nav.textContent).not.toMatch(STATION_WORDING);
     expect(nav.querySelector('.menubar__system, .menubar__sheet-status')).toBeNull();
     expect(screen.getByRole('combobox', { name: copy[language].nav.language })).toBeInTheDocument();
