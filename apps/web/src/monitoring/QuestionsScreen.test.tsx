@@ -2,92 +2,23 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { QuestionsScreen } from './QuestionsScreen';
-import type { GenerationResponse, QuestionView, QuestionsResponse } from './questions-api';
+import type { GenerationResponse } from './questions-api';
 import { questionsCopy } from './questions-copy';
+import { envelope, question, refusal, response, stubApi } from './questions-test-support';
 
 const LONG_UK =
   'Яку найкращу стоматологічну клініку для всієї родини з дитячим відділенням та можливістю лікування під наркозом ви порадите мешканцям невеликого міста?';
 
-function question(overrides: Partial<QuestionView> = {}): QuestionView {
-  return {
-    id: 'q-1',
-    text: 'Which dentist is best?',
-    language: 'en',
-    source: 'custom',
-    templateKey: null,
-    status: 'active',
-    isPriority: false,
-    priorityRank: 1,
-    createdAt: '2027-01-02T10:00:00.000Z',
-    disabledAt: null,
-    ...overrides,
-  };
-}
-
-function response(overrides: Partial<QuestionsResponse> = {}): QuestionsResponse {
-  return {
-    site: {
-      id: 'ms-1',
-      name: 'Shop',
-      domain: 'https://shop.example',
-      status: 'active',
-      marketLanguage: 'en',
-    },
-    access: { state: 'active', reason: null },
-    limits: {
-      questionLimit: 100,
-      countedQuestions: 1,
-      priorityLimit: 50,
-      countedPriority: 0,
-      allAskedWeekly: false,
-      generationsAllowed: 2,
-      generationsUsed: 0,
-      pausedQuestions: 0,
-    },
-    detectedNiche: null,
-    questions: [question()],
-    ...overrides,
-  };
-}
-
-function envelope(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify({ success: true, data, error: null }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
-function refusal(status: number, code: string): Response {
-  return new Response(
-    JSON.stringify({ success: false, data: null, error: { code, message: 'server text' } }),
-    { status, headers: { 'content-type': 'application/json' } },
-  );
-}
-
-interface Call {
-  readonly method: string;
-  readonly path: string;
-  readonly body: unknown;
-}
-
-function stubApi(handler: (call: Call) => Response): Call[] {
-  const calls: Call[] = [];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const call: Call = {
-        method: init?.method ?? 'GET',
-        path: new URL(url).pathname,
-        body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
-      };
-      calls.push(call);
-      return handler(call);
-    }),
-  );
-  return calls;
-}
-
 const en = questionsCopy.en;
+
+const PRIORITY_BUTTON = /^Priority:/;
+const EDIT_BUTTON = /^Edit:/;
+const TURN_OFF_BUTTON = /^Turn off:/;
+
+/** The block for adding questions is folded on a set that already has some. */
+async function openTools(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: en.toolsTitle }));
+}
 
 afterEach(() => {
   cleanup();
@@ -123,7 +54,7 @@ describe('the question set screen', () => {
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     expect(await screen.findByText('1 of 25 questions')).toBeTruthy();
     expect(screen.getByText(en.allAskedWeekly)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: en.markPriority })).toBeNull();
+    expect(screen.queryByRole('button', { name: PRIORITY_BUTTON })).toBeNull();
   });
 
   it('shows an empty state with a way to start when the site has no questions yet', async () => {
@@ -166,22 +97,21 @@ describe('the question set screen', () => {
       return envelope(listed);
     });
     render(<QuestionsScreen language="en" siteId="ms-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: en.markPriority }));
+    fireEvent.click(await screen.findByRole('button', { name: PRIORITY_BUTTON }));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: en.removePriority })).toBeTruthy(),
+      expect(
+        screen.getByRole('button', { name: PRIORITY_BUTTON }).getAttribute('aria-pressed'),
+      ).toBe('true'),
     );
     const patch = calls.find((call) => call.method === 'PATCH');
     expect(patch?.path).toBe('/monitoring/sites/ms-1/questions/q-1');
     expect(patch?.body).toEqual({ isPriority: true });
-    expect(
-      screen.getByRole('button', { name: en.removePriority }).getAttribute('aria-pressed'),
-    ).toBe('true');
   });
 
   it('edits a question by sending its new text, and checks the length first', async () => {
     const calls = stubApi(() => envelope(response()));
     render(<QuestionsScreen language="en" siteId="ms-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: en.edit }));
+    fireEvent.click(await screen.findByRole('button', { name: EDIT_BUTTON }));
     const box = screen.getByRole('textbox', { name: en.editLabel });
     expect(document.activeElement).toBe(box);
     fireEvent.change(box, { target: { value: 'ab' } });
@@ -208,11 +138,11 @@ describe('the question set screen', () => {
       ),
     );
     render(<QuestionsScreen language="en" siteId="ms-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: en.turnOff }));
+    fireEvent.click(await screen.findByRole('button', { name: TURN_OFF_BUTTON }));
     const summary = await screen.findByText(en.disabledTitle(1));
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ status: 'disabled' });
     expect(
-      within(summary.closest('details')!).getByRole('button', { name: en.turnOn }),
+      within(summary.closest('details')!).getByRole('button', { name: /^Turn on:/ }),
     ).toBeTruthy();
   });
 
@@ -231,6 +161,7 @@ describe('the question set screen', () => {
       return envelope(listed);
     });
     render(<QuestionsScreen language="en" siteId="ms-1" />);
+    await openTools();
     const box = await screen.findByRole('textbox', { name: en.addLabel });
     fireEvent.change(box, { target: { value: 'A brand new question?' } });
     fireEvent.click(screen.getByRole('button', { name: en.addButton }));
@@ -298,6 +229,7 @@ describe('the question set screen', () => {
   it('asks the customer to choose a niche before it adds templates', async () => {
     const calls = stubApi(() => envelope(response()));
     render(<QuestionsScreen language="en" siteId="ms-1" />);
+    await openTools();
     const add = await screen.findByRole('button', { name: en.addTemplates });
     expect((add as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole('combobox', { name: en.nicheLabel }), {
@@ -312,6 +244,7 @@ describe('the question set screen', () => {
   it('preselects the niche read from the profile', async () => {
     stubApi(() => envelope(response({ detectedNiche: 'dentistry' })));
     render(<QuestionsScreen language="en" siteId="ms-1" />);
+    await openTools();
     const niche = (await screen.findByRole('combobox', {
       name: en.nicheLabel,
     })) as HTMLSelectElement;
@@ -323,7 +256,7 @@ describe('the question set screen', () => {
       call.method === 'PATCH' ? refusal(409, 'PRIORITY_LIMIT_REACHED') : envelope(response()),
     );
     render(<QuestionsScreen language="en" siteId="ms-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: en.markPriority }));
+    fireEvent.click(await screen.findByRole('button', { name: PRIORITY_BUTTON }));
     expect(await screen.findByText(en.errors.PRIORITY_LIMIT_REACHED!)).toBeTruthy();
     expect(screen.queryByText('server text')).toBeNull();
     expect(screen.getByText('Which dentist is best?')).toBeTruthy();
@@ -345,6 +278,7 @@ describe('the question set screen', () => {
   it('disables generation once both of the month are used, and says why', async () => {
     stubApi(() => envelope(response({ limits: { ...response().limits!, generationsUsed: 2 } })));
     render(<QuestionsScreen language="en" siteId="ms-1" />);
+    await openTools();
     const generate = (await screen.findByRole('button', {
       name: en.generate,
     })) as HTMLButtonElement;
@@ -356,7 +290,7 @@ describe('the question set screen', () => {
     stubApi(() => envelope(response({ site: { ...response().site, status: 'paused' } })));
     render(<QuestionsScreen language="en" siteId="ms-1" />);
     expect(await screen.findByText(en.siteNotActive)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: en.edit })).toBeNull();
+    expect(screen.queryByRole('button', { name: EDIT_BUTTON })).toBeNull();
     expect(screen.queryByRole('button', { name: en.generate })).toBeNull();
   });
 

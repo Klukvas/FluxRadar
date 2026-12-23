@@ -45,6 +45,8 @@ export interface SitesCopy {
   readonly tooManyChanges: string;
   readonly openSubscription: string;
   readonly listTitle: string;
+  readonly questionsLink: string;
+  readonly questionsLinkFor: (host: string) => string;
 }
 
 const EN: SitesCopy = {
@@ -109,6 +111,8 @@ const EN: SitesCopy = {
   tooManyChanges: 'Too many changes in a short time. Try again in a few minutes.',
   openSubscription: 'Open subscription',
   listTitle: 'Your sites',
+  questionsLink: 'Questions',
+  questionsLinkFor: (host) => `Questions of ${host}`,
 };
 
 const UK: SitesCopy = {
@@ -173,6 +177,8 @@ const UK: SitesCopy = {
   tooManyChanges: 'Забагато змін за короткий час. Спробуйте за кілька хвилин.',
   openSubscription: 'Відкрити підписку',
   listTitle: 'Ваші сайти',
+  questionsLink: 'Запитання',
+  questionsLinkFor: (host) => `Запитання сайту ${host}`,
 };
 
 const RU: SitesCopy = {
@@ -238,6 +244,8 @@ const RU: SitesCopy = {
   tooManyChanges: 'Слишком много изменений за короткое время. Попробуйте через несколько минут.',
   openSubscription: 'Открыть подписку',
   listTitle: 'Ваши сайты',
+  questionsLink: 'Вопросы',
+  questionsLinkFor: (host) => `Вопросы сайта ${host}`,
 };
 
 export const sitesCopy: Readonly<Record<Language, SitesCopy>> = { en: EN, uk: UK, ru: RU };

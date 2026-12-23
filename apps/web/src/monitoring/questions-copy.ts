@@ -36,11 +36,20 @@ export interface QuestionsCopy {
   readonly addPlaceholder: string;
   readonly addButton: string;
   readonly activeTitle: (count: number) => string;
+  readonly savedTitle: (count: number) => string;
+  readonly toolsTitle: string;
+  readonly backToSites: string;
+  readonly dismiss: string;
+  readonly loadRateLimited: string;
+  readonly loadNotFound: string;
+  readonly announceSaved: string;
+  readonly announceTurnedOff: string;
+  readonly announceTurnedOn: string;
   readonly sourceNames: Readonly<Record<QuestionSource, string>>;
-  readonly priorityChip: string;
   readonly pausedChip: string;
-  readonly markPriority: string;
-  readonly removePriority: string;
+  readonly priority: string;
+  readonly priorityLimitNote: string;
+  readonly noRoom: string;
   readonly edit: string;
   readonly editLabel: string;
   readonly save: string;
@@ -101,11 +110,22 @@ const EN: QuestionsCopy = {
   addPlaceholder: 'For example: Which dentist in Kyiv would you recommend?',
   addButton: 'Add question',
   activeTitle: (count) => `Asked every week (${count})`,
+  savedTitle: (count) => `Saved questions (${count})`,
+  toolsTitle: 'Add questions',
+  backToSites: 'Back to sites',
+  dismiss: 'Dismiss',
+  loadRateLimited:
+    'Too many requests just now, so the questions could not be loaded. Wait a moment and try again.',
+  loadNotFound: 'This site was not found. It may have been removed from monitoring.',
+  announceSaved: 'Saved. The old question is turned off and its results are kept.',
+  announceTurnedOff: 'Turned off. It is now under Turned off.',
+  announceTurnedOn: 'Turned on.',
   sourceNames: { generated: 'Generated', template: 'Template', custom: 'Your own' },
-  priorityChip: 'Priority',
   pausedChip: 'Paused by your plan',
-  markPriority: 'Mark as priority',
-  removePriority: 'Remove priority',
+  priority: 'Priority',
+  priorityLimitNote:
+    'Your plan has as many priority questions as it allows. Remove priority from one to mark another.',
+  noRoom: "Your plan's question limit is full. Turn a question off or free a place to add more.",
   edit: 'Edit',
   editLabel: 'Question text',
   save: 'Save',
@@ -197,11 +217,22 @@ const UK: QuestionsCopy = {
   addPlaceholder: 'Наприклад: Якого стоматолога в Києві ви порадите?',
   addButton: 'Додати запитання',
   activeTitle: (count) => `Ставимо щотижня (${count})`,
+  savedTitle: (count) => `Збережені запитання (${count})`,
+  toolsTitle: 'Додати запитання',
+  backToSites: 'Назад до сайтів',
+  dismiss: 'Закрити',
+  loadRateLimited:
+    'Забагато запитів просто зараз, тому запитання не вдалося завантажити. Зачекайте трохи й спробуйте знову.',
+  loadNotFound: 'Сайт не знайдено. Можливо, його прибрано з моніторингу.',
+  announceSaved: 'Збережено. Старе запитання вимкнено, його результати зберігаються.',
+  announceTurnedOff: 'Вимкнено. Тепер воно серед вимкнених.',
+  announceTurnedOn: 'Увімкнено.',
   sourceNames: { generated: 'Згенероване', template: 'Із шаблону', custom: 'Ваше' },
-  priorityChip: 'Пріоритет',
   pausedChip: 'Призупинено тарифом',
-  markPriority: 'Зробити пріоритетним',
-  removePriority: 'Зняти пріоритет',
+  priority: 'Пріоритет',
+  priorityLimitNote:
+    'Пріоритетних запитань стільки, скільки дозволяє тариф. Зніміть пріоритет з одного, щоб позначити інше.',
+  noRoom: 'Ліміт запитань вашого тарифу заповнений. Вимкніть одне запитання, щоб звільнити місце.',
   edit: 'Редагувати',
   editLabel: 'Текст запитання',
   save: 'Зберегти',
@@ -292,11 +323,22 @@ const RU: QuestionsCopy = {
   addPlaceholder: 'Например: Какого стоматолога в Киеве вы посоветуете?',
   addButton: 'Добавить вопрос',
   activeTitle: (count) => `Задаём каждую неделю (${count})`,
+  savedTitle: (count) => `Сохранённые вопросы (${count})`,
+  toolsTitle: 'Добавить вопросы',
+  backToSites: 'Назад к сайтам',
+  dismiss: 'Закрыть',
+  loadRateLimited:
+    'Слишком много запросов прямо сейчас, поэтому вопросы не удалось загрузить. Подождите немного и попробуйте снова.',
+  loadNotFound: 'Сайт не найден. Возможно, его убрали из мониторинга.',
+  announceSaved: 'Сохранено. Старый вопрос выключен, его результаты сохраняются.',
+  announceTurnedOff: 'Выключено. Теперь он среди выключенных.',
+  announceTurnedOn: 'Включено.',
   sourceNames: { generated: 'Сгенерирован', template: 'Из шаблона', custom: 'Ваш' },
-  priorityChip: 'Приоритет',
   pausedChip: 'Приостановлен тарифом',
-  markPriority: 'Сделать приоритетным',
-  removePriority: 'Снять приоритет',
+  priority: 'Приоритет',
+  priorityLimitNote:
+    'Приоритетных вопросов столько, сколько позволяет тариф. Снимите приоритет с одного, чтобы отметить другой.',
+  noRoom: 'Лимит вопросов вашего тарифа заполнен. Выключите один вопрос, чтобы освободить место.',
   edit: 'Редактировать',
   editLabel: 'Текст вопроса',
   save: 'Сохранить',

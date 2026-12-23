@@ -2,17 +2,70 @@
    what it adds is the question list, touch-sized controls and wrapping for long
    questions (Ukrainian ones run long and must never push the page sideways). */
 
-.questions-screen .button,
-.questions-screen .control {
-  min-height: 44px;
-}
-.questions-screen .button {
-  min-width: 44px;
-}
+/* The 44px touch targets come from monitoring-base.css; this file adds only what
+   is particular to the question set. */
 .questions-screen textarea.control {
-  min-height: 88px;
+  /* The shared control is a one-line field; a question runs to several lines. The
+     height grows with the text (QuestionEditor); this is the least it shows. */
+  min-height: 112px;
+  font: inherit;
   line-height: 20px;
   resize: vertical;
+}
+.questions-back {
+  margin-bottom: var(--sp-3);
+}
+#questions-intro:focus,
+.questions-heading:focus,
+.question:focus,
+#questions-empty:focus,
+#questions-outcome:focus,
+#questions-load-error:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.questions-screen .button[aria-pressed='true'] {
+  background: var(--plat-300);
+  box-shadow:
+    inset 1px 1px 0 var(--plat-400),
+    inset -1px -1px 0 #fff;
+  font-weight: 700;
+}
+.questions-screen .button[aria-pressed='true']::before {
+  content: '\2713\00a0';
+}
+.questions-load-error {
+  margin: var(--sp-3) 0;
+}
+.questions-load-error__body {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.question__error {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.question__error p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.questions-tools {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+}
+.questions-tools > .button {
+  justify-self: start;
+}
+.questions-tools__panel {
+  display: grid;
+  gap: var(--sp-3);
+}
+.questions-screen h3.panel__label {
+  margin-top: 0;
 }
 .questions-site {
   margin: var(--sp-2) 0 var(--sp-3);
@@ -24,19 +77,34 @@
   gap: var(--sp-1);
   margin: var(--sp-3) 0;
 }
-.questions-counters p,
-.questions-outcome {
+.questions-counters p {
   margin: 0;
 }
 .questions-counters .technical {
   font-size: 12px;
 }
 .questions-outcome {
-  margin: var(--sp-3) 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--plat-400);
   background: var(--plat-50);
   overflow-wrap: anywhere;
+}
+/* The status region stays on the page for announcements; with nothing to say it
+   takes no room. */
+.questions-outcome[data-empty='true'] {
+  display: none;
+}
+.questions-outcome__text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.questions-outcome__text p {
+  margin: 0;
 }
 .questions-screen .panel {
   margin-top: var(--sp-3);
