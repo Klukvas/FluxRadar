@@ -87,10 +87,9 @@ const CASES: Record<string, Case> = {
   },
 };
 
-it.each(Object.keys(CASES))(
+it.each(Object.entries(CASES))(
   'closing the sign-in dialog opened from %s leaves no extra entry',
-  async (name) => {
-    const { path, open, pushesOnOpen, afterClose } = CASES[name];
+  async (_name, { path, open, pushesOnOpen, afterClose }) => {
     arriveAt(path);
     const lengthBefore = window.history.length;
     await open();
