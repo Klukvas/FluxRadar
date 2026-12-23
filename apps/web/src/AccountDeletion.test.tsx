@@ -58,3 +58,24 @@ it('keeps the generic path for any other refusal', async () => {
   const { onError } = await deleteWith('en', refusal(500, 'INTERNAL'));
   expect(onError).toHaveBeenCalledWith('server text');
 });
+
+it.each(['en', 'uk', 'ru'] as const)(
+  'warns in %s that deleting ends a subscription at once, only where monitoring is offered',
+  (language) => {
+    const t = accountCopy[language].deletion;
+    const { rerender } = render(
+      <DeletionPanel account={account} language={language} onDeleted={vi.fn()} onError={vi.fn()} />,
+    );
+    expect(screen.queryByText(t.subscriptionNotice)).toBeNull();
+    rerender(
+      <DeletionPanel
+        account={account}
+        language={language}
+        onDeleted={vi.fn()}
+        onError={vi.fn()}
+        showSubscriptionNotice
+      />,
+    );
+    expect(screen.getByText(t.subscriptionNotice)).toBeTruthy();
+  },
+);

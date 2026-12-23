@@ -84,3 +84,115 @@ export const subscriptionOffersSchema = z.object({
   }),
 });
 export type SubscriptionOffers = z.infer<typeof subscriptionOffersSchema>;
+
+// ---------------------------------------------------------------------------
+// The subscription API of the cabinet (GET/POST /monitoring/subscription...).
+// ---------------------------------------------------------------------------
+
+/** The renewal terms the checkout shows; recorded with the customer's consent. */
+export const RENEWAL_TERMS_VERSION = 'monitoring-renewal-terms-v1';
+
+export const SUBSCRIPTION_ACCESS_STATES = ['active', 'grace', 'none'] as const;
+
+/** Which sites and questions stay active when a plan gets smaller. The rest is paused, never deleted. */
+export const subscriptionKeepChoiceSchema = z.object({
+  siteIds: z.array(z.string().min(1)).max(100),
+  questionIds: z.array(z.string().min(1)).max(1000),
+});
+export type SubscriptionKeepChoice = z.infer<typeof subscriptionKeepChoiceSchema>;
+
+export const subscriptionCheckoutInputSchema = z.object({
+  kind: z.enum(SUBSCRIPTION_CHECKOUT_KINDS).default('base'),
+  tier: z.enum(SUBSCRIPTION_TIERS),
+  billingPeriod: z.enum(SUBSCRIPTION_BILLING_PERIODS),
+  /** Extra sites for an `extra-sites` checkout; ignored for a base plan. */
+  units: z.number().int().min(1).max(50).default(1),
+  /** The customer accepted the monitoring processing notice of this version. */
+  noticeVersion: z.string().min(1).max(100),
+  /** The renewal terms shown next to the price (period, automatic renewal, how to cancel). */
+  renewalTermsVersion: z.string().min(1).max(100),
+  /** EU consumers: consent to start the service now, which ends the withdrawal right. */
+  expressStartConsent: z.literal(true),
+  clientKey: z.string().min(8).max(100).optional(),
+});
+export type SubscriptionCheckoutInput = z.infer<typeof subscriptionCheckoutInputSchema>;
+
+export const subscriptionCheckoutResultSchema = z.object({
+  reference: z.string(),
+  checkoutUrl: z.string(),
+  expiresAt: z.string(),
+});
+export type SubscriptionCheckoutResult = z.infer<typeof subscriptionCheckoutResultSchema>;
+
+export const subscriptionPlanChangeInputSchema = z.object({
+  tier: z.enum(SUBSCRIPTION_TIERS),
+  /** Required on a downgrade that leaves more sites or questions than the new plan allows. */
+  keep: subscriptionKeepChoiceSchema.optional(),
+});
+export type SubscriptionPlanChangeInput = z.infer<typeof subscriptionPlanChangeInputSchema>;
+
+export const subscriptionExtraSitesInputSchema = z.object({
+  /** The number of extra sites wanted in total; 0 ends the add-on at the end of its period. */
+  units: z.number().int().min(0).max(50),
+});
+export type SubscriptionExtraSitesInput = z.infer<typeof subscriptionExtraSitesInputSchema>;
+
+export const subscriptionRefundKinds = ['full-14-day', 'annual-prorata'] as const;
+
+export const subscriptionViewSchema = z.object({
+  terms: z.object({ renewalTermsVersion: z.string(), noticeVersion: z.string() }),
+  subscription: z
+    .object({
+      tier: z.enum(SUBSCRIPTION_TIERS),
+      billingPeriod: z.enum(SUBSCRIPTION_BILLING_PERIODS),
+      status: z.enum(SUBSCRIPTION_STATUSES),
+      accessState: z.enum(SUBSCRIPTION_ACCESS_STATES),
+      currentPeriodEnd: z.string(),
+      /** The end of the grace window while a payment is overdue. */
+      graceEndsAt: z.string().nullable(),
+      cancelAtPeriodEnd: z.boolean(),
+      siteLimit: z.number().int(),
+      questionLimit: z.number().int(),
+      extraSiteUnits: z.number().int(),
+      pendingExtraSiteUnits: z.number().int().nullable(),
+      addonStatus: z.string().nullable(),
+      pendingTier: z.enum(SUBSCRIPTION_TIERS).nullable(),
+      pendingChangeAt: z.string().nullable(),
+      /** True from the moment a downgrade was sent to the payment provider until the period ends. */
+      planChangeLocked: z.boolean(),
+      canResume: z.boolean(),
+      refund: z
+        .object({
+          kind: z.enum(subscriptionRefundKinds),
+          /** Monthly plans inside 14 days of the first payment get the money back at once. */
+          automatic: z.boolean(),
+          requested: z.boolean(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+  openCheckout: z
+    .object({
+      reference: z.string(),
+      kind: z.enum(SUBSCRIPTION_CHECKOUT_KINDS),
+      tier: z.enum(SUBSCRIPTION_TIERS),
+      billingPeriod: z.enum(SUBSCRIPTION_BILLING_PERIODS),
+      checkoutUrl: z.string().nullable(),
+      expiresAt: z.string(),
+    })
+    .nullable(),
+});
+export type SubscriptionView = z.infer<typeof subscriptionViewSchema>;
+
+export const subscriptionPortalResultSchema = z.object({
+  url: z.string(),
+  expiresAt: z.string().nullable(),
+});
+export type SubscriptionPortalResult = z.infer<typeof subscriptionPortalResultSchema>;
+
+/** What a downgrade dialog lets the customer choose from: their own active sites and questions. */
+export const subscriptionKeepCandidatesSchema = z.object({
+  sites: z.array(z.object({ id: z.string(), name: z.string(), domain: z.string() })),
+  questions: z.array(z.object({ id: z.string(), monitoredSiteId: z.string(), text: z.string() })),
+});
+export type SubscriptionKeepCandidates = z.infer<typeof subscriptionKeepCandidatesSchema>;

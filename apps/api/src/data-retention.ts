@@ -681,8 +681,10 @@ export async function deleteAccountData(
       }
 
       // Erasing the account would erase its Subscription row while Creem keeps
-      // charging the card. Until the cancel-then-delete flow exists, a customer
-      // with a live subscription must cancel it first.
+      // charging the card. The delete route cancels the subscription at Creem
+      // first (subscriptions/account-deletion-guard.ts); this is the backstop for
+      // a subscription that appeared in between, so the deletion refuses rather
+      // than orphan a paying card.
       const liveSubscriptions = await tx.subscription.count({
         where: { accountId, status: { notIn: [...TERMINAL_SUBSCRIPTION_STATUSES] } },
       });

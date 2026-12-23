@@ -6,12 +6,14 @@ import { aiConsentSchema, type AiConsentInput } from '../checkout-metadata.ts';
 import { CHECKOUT_SESSION_STATUSES } from '../constants.ts';
 import { InvalidSignatureError, WebhookValidationError } from '../errors.ts';
 import { NOTHING, WEBHOOK_OUTCOMES, rejected, type DispatchResult } from '../webhook-outcomes.ts';
+import { isCreationRace } from '../../subscriptions/apply-snapshot.ts';
 import { createPaidScan, type PaidScanRecords } from '../paid-scan.ts';
 import { isPaidPlan } from '../plans.ts';
 import { isDuplicateEventId, isDuplicateTransactionId } from '../prisma-errors.ts';
 import { CREEM_PROVIDER } from './config.ts';
 import {
   CREEM_EVENT_TYPES,
+  CREEM_SUBSCRIPTION_TRIGGER_KIND,
   normalizeCreemEvent,
   creemOrderIdOf,
   parseCreemEnvelope,
@@ -24,6 +26,20 @@ import { resolveCreemOrderAmount } from './order-amount.ts';
 import { applyPendingCreemRefundEvents } from './pending-refunds.ts';
 import { processCreemDispute, processCreemRefund } from './refund-events.ts';
 import { verifyCreemSignature } from './signature.ts';
+import { defaultSubscriptionRuntime } from '../../subscriptions/runtime-default.ts';
+import type { SubscriptionRuntime } from '../../subscriptions/runtime.ts';
+import type { SubscriptionEffect } from '../../subscriptions/effect-types.ts';
+import { runSubscriptionEffects } from '../../subscriptions/subscription-effects.ts';
+import {
+  handleSubscriptionDispute,
+  handleSubscriptionRefund,
+} from '../../subscriptions/refunds.ts';
+import {
+  applyPreparedEvent,
+  isSubscriptionCheckout,
+  prepareSubscriptionEvent,
+  type PreparedSubscriptionEvent,
+} from '../../subscriptions/subscription-webhook.ts';
 
 // Creem webhook processing (§18 idempotency contract).
 //
@@ -67,12 +83,21 @@ export interface CreemWebhookOptions {
   /** true when the API runs against the live Creem environment; test events are ignored. */
   readonly expectLive: boolean;
   readonly now?: Date;
+  /**
+   * The subscription lifecycle. Omitted: built from the environment (null when Creem
+   * subscriptions are not configured, and subscription events are then ignored).
+   */
+  readonly subscriptions?: SubscriptionRuntime | null;
 }
 
 /** Everything one event needs beyond the payload itself. */
 interface ProcessingContext {
   readonly expectLive: boolean;
   readonly now: Date;
+  readonly subscriptions: SubscriptionRuntime | null;
+  /** Subscription work this event left for after its transaction commits. */
+  readonly effects: SubscriptionEffect[];
+  readonly prepared: PreparedSubscriptionEvent | null;
 }
 
 /** What a rolled-back claim still has to record once its transaction is gone. */
@@ -123,13 +148,26 @@ export async function handleCreemWebhook(
     throw new WebhookValidationError('webhook body is not a Creem event');
   }
 
-  const context: ProcessingContext = {
-    expectLive: options.expectLive,
-    now: options.now ?? new Date(),
-  };
+  const now = options.now ?? new Date();
+  const subscriptions =
+    options.subscriptions === undefined
+      ? defaultSubscriptionRuntime(prisma, () => new Date())
+      : options.subscriptions;
   const results: CreemEventResult[] = [];
   for (const raw of events) {
+    const prepared = await prepareForSubscriptions(prisma, subscriptions, raw);
+    const context: ProcessingContext = {
+      expectLive: options.expectLive,
+      now,
+      subscriptions,
+      effects: [],
+      prepared,
+    };
     results.push(await processOne(prisma, raw, text, signature, context));
+    // After the commit, so a slow Creem never holds the webhook's transaction.
+    if (subscriptions !== null && context.effects.length > 0) {
+      await runSubscriptionEffects(subscriptions, context.effects);
+    }
   }
   const granted = results.filter(
     (result) => result.outcome === WEBHOOK_OUTCOMES.processed && result.scanId !== null,
@@ -146,6 +184,30 @@ export async function handleCreemWebhook(
   };
 }
 
+/**
+ * Reads what a subscription event is about from Creem, before any transaction opens.
+ * Null for every event that is not about a subscription.
+ */
+async function prepareForSubscriptions(
+  prisma: PrismaClient,
+  subscriptions: SubscriptionRuntime | null,
+  raw: RawCreemEvent,
+): Promise<PreparedSubscriptionEvent | null> {
+  const normalized = normalizeCreemEvent(raw);
+  if (!normalized.ok) return null;
+  const event = normalized.event;
+  if (event.kind === CREEM_SUBSCRIPTION_TRIGGER_KIND) {
+    return prepareSubscriptionEvent(subscriptions, event);
+  }
+  if (
+    event.kind === CREEM_EVENT_TYPES.checkoutCompleted &&
+    (await isSubscriptionCheckout(prisma, event))
+  ) {
+    return prepareSubscriptionEvent(subscriptions, event);
+  }
+  return null;
+}
+
 async function processOne(
   prisma: PrismaClient,
   raw: RawCreemEvent,
@@ -156,6 +218,7 @@ async function processOne(
   // Attempt 2 only fires after a lost order-id race: the first transaction rolled
   // back fully, so the rerun takes the "already paid" path.
   for (let attempt = 1; ; attempt += 1) {
+    context.effects.length = 0;
     try {
       return await prisma.$transaction(
         (tx) => runInTransaction(tx, raw, rawBody, signature, context),
@@ -168,7 +231,7 @@ async function processOne(
       if (error instanceof ClaimedSessionRollback) {
         return recordRolledBackClaim(prisma, raw, rawBody, signature, context, error.record);
       }
-      if (isDuplicateTransactionId(error) && attempt === 1) {
+      if ((isDuplicateTransactionId(error) || isCreationRace(error)) && attempt === 1) {
         continue;
       }
       throw error;
@@ -303,14 +366,52 @@ async function dispatch(
     };
   }
   switch (normalized.event.kind) {
+    case CREEM_SUBSCRIPTION_TRIGGER_KIND:
+      return dispatchSubscription(tx, raw, context);
     case CREEM_EVENT_TYPES.checkoutCompleted:
+      if (context.prepared !== null) return dispatchSubscription(tx, raw, context);
       return processCheckoutCompleted(tx, normalized.event, context);
-    case CREEM_EVENT_TYPES.refundCreated:
+    case CREEM_EVENT_TYPES.refundCreated: {
+      const subscriptionRefund = await handleSubscriptionRefund(tx, normalized.event, {
+        now: context.now,
+        transactionRefundedCents: normalized.event.transactionRefundedAmount,
+      });
+      if (subscriptionRefund !== null) {
+        context.effects.push(...subscriptionRefund.effects);
+        return subscriptionRefund.result;
+      }
       // The delivery id is the fallback dedup key for a refund that states none.
       return processCreemRefund(tx, normalized.event, context.now, raw.id);
-    case CREEM_EVENT_TYPES.disputeCreated:
+    }
+    case CREEM_EVENT_TYPES.disputeCreated: {
+      const subscriptionDispute = await handleSubscriptionDispute(
+        tx,
+        normalized.event,
+        context.now,
+      );
+      if (subscriptionDispute !== null) {
+        context.effects.push(...subscriptionDispute.effects);
+        return subscriptionDispute.result;
+      }
       return processCreemDispute(tx, normalized.event);
+    }
   }
+}
+
+async function dispatchSubscription(
+  tx: Prisma.TransactionClient,
+  raw: RawCreemEvent,
+  context: ProcessingContext,
+): Promise<DispatchResult> {
+  if (context.prepared === null) return { ...NOTHING, reason: 'not a subscription event' };
+  return applyPreparedEvent(
+    tx,
+    context.subscriptions,
+    context.prepared,
+    raw.eventType,
+    context.now,
+    context.effects,
+  );
 }
 
 async function processCheckoutCompleted(

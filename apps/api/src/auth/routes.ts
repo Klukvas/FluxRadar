@@ -15,6 +15,9 @@ import { conflict, unauthorized, validationError } from '../http/errors.ts';
 import { sendOk } from '../http/envelope.ts';
 import { parseInput } from '../http/validate.ts';
 import { accountDeletionHash, deleteAccountData } from '../data-retention.ts';
+import { cancelSubscriptionsBeforeDeletion } from '../subscriptions/account-deletion-guard.ts';
+import { defaultSubscriptionRuntime } from '../subscriptions/runtime-default.ts';
+import type { SubscriptionRuntime } from '../subscriptions/runtime.ts';
 import { accountIdFrom, requireAuth } from './middleware.ts';
 import { freeCheckLinkRouter } from './free-check-link.ts';
 import { googleAuthRouter } from './google-routes.ts';
@@ -57,6 +60,8 @@ export interface AuthRouterDeps {
   readonly frontendOrigin?: string;
   readonly objectStore?: PrivateObjectStore | null;
   readonly logger?: ApiLogger;
+  /** The subscription lifecycle; built from the environment when omitted. */
+  readonly subscriptionRuntime?: SubscriptionRuntime | null;
 }
 
 function accountDto(
@@ -415,6 +420,14 @@ export function authRouter(deps: AuthRouterDeps): Router {
 
   router.delete('/account', requireAuth(prisma, deps.now), async (_req, res) => {
     const accountId = accountIdFrom(res);
+    // A live subscription is cancelled at Creem first; if that fails nothing is erased.
+    await cancelSubscriptionsBeforeDeletion(
+      deps.subscriptionRuntime === undefined
+        ? defaultSubscriptionRuntime(prisma, deps.now)
+        : deps.subscriptionRuntime,
+      prisma,
+      accountId,
+    );
     const result = await deleteAccountData(prisma, accountId, deps.objectStore);
     if (result.orphanedArtifactCount > 0) {
       deps.logger?.warn('account artifact cleanup incomplete', {

@@ -1244,6 +1244,16 @@ model Subscription {
   snapshotUpdatedAt           DateTime?
   liveMode                    Boolean   @default(true)
   firstPaidAt                 DateTime?
+  /// D-C17: after a mid-period upgrade or added add-on units the per-service-month
+  /// items (monthly runs, grant scans, generation) still follow these until
+  /// `monthlyItemsFrom`, the start of the next service month. Null = they follow
+  /// `tier` and `extraSiteUnits` already.
+  monthlyItemsTier            String?
+  monthlyItemsExtraSiteUnits  Int?
+  monthlyItemsFrom            DateTime?
+  /// The add-on is its own Creem subscription with its own period and ordering.
+  addonCurrentPeriodEnd       DateTime?
+  addonSnapshotUpdatedAt      DateTime?
   /// Equals accountId while the subscription is not terminal, NULL afterwards:
   /// the unique index admits one live subscription per account.
   accountActiveKey            String?   @unique

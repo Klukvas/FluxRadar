@@ -29,6 +29,7 @@ import './styles/account.css';
 import { planName } from './plan-modules';
 import { ReportBrandingPanel } from './ReportBrandingPanel';
 import { INTL_LOCALES } from './i18n';
+import { useMonitoringEnabled } from './monitoring/monitoring-api';
 
 function formatAmount(amount: number, currency: string, language: Language): string {
   try {
@@ -59,6 +60,7 @@ export function AccountScreen(props: {
   onError: (value: string) => void;
 }) {
   const t = accountCopy[props.language];
+  const monitoringEnabled = useMonitoringEnabled();
   return (
     <Window title={t.windowTitle}>
       <div className="account">
@@ -82,7 +84,7 @@ export function AccountScreen(props: {
             ))}
           </ul>
         </Panel>
-        <DeletionPanel {...props} />
+        <DeletionPanel {...props} showSubscriptionNotice={monitoringEnabled} />
       </div>
     </Window>
   );
@@ -336,6 +338,8 @@ export function DeletionPanel(props: {
   language: Language;
   onDeleted: () => void;
   onError: (value: string) => void;
+  /** Monitoring is offered here, so a subscription may exist and deleting ends it. */
+  showSubscriptionNotice?: boolean;
 }) {
   const t = accountCopy[props.language].deletion;
   const [typed, setTyped] = useState('');
@@ -367,6 +371,7 @@ export function DeletionPanel(props: {
       <form className="stack" onSubmit={(event) => void remove(event)}>
         <p>{t.body}</p>
         <p className="muted">{t.provider}</p>
+        {props.showSubscriptionNotice === true ? <p>{t.subscriptionNotice}</p> : null}
         <Field
           label={t.confirmLabel(props.account.email)}
           value={typed}

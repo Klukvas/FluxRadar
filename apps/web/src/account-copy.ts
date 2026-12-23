@@ -88,8 +88,10 @@ export type AccountCopy = {
     readonly submit: string;
     readonly deleting: string;
     readonly deleted: string;
-    /** Shown when a live monitoring subscription blocks the deletion. */
+    /** Shown when the monitoring subscription could not be cancelled, so nothing was deleted. */
     readonly hasSubscription: string;
+    /** Shown beside the delete button while monitoring is offered: deleting ends a subscription at once. */
+    readonly subscriptionNotice: string;
   };
 };
 
@@ -184,7 +186,9 @@ export const accountCopy: Record<Language, AccountCopy> = {
       deleting: 'Deleting…',
       deleted: 'Your account and its data were deleted.',
       hasSubscription:
-        'This account has a monitoring subscription. Cancel the subscription first, then delete the account; otherwise the card would keep being charged.',
+        'Your monitoring subscription could not be cancelled right now, so nothing was deleted. Try again in a moment.',
+      subscriptionNotice:
+        'If you have a monitoring subscription, it is cancelled immediately when the account is deleted. The time you already paid for is lost and is not refunded.',
     },
   },
   uk: {
@@ -272,7 +276,9 @@ export const accountCopy: Record<Language, AccountCopy> = {
       deleting: 'Видаляємо…',
       deleted: 'Ваш акаунт і його дані видалено.',
       hasSubscription:
-        'До акаунта підключено підписку на моніторинг. Спершу скасуйте підписку, а потім видаліть акаунт, інакше з картки й далі списуватимуться кошти.',
+        'Підписку на моніторинг зараз не вдалося скасувати, тому нічого не видалено. Спробуйте за мить.',
+      subscriptionNotice:
+        'Якщо у вас є підписка на моніторинг, її буде одразу скасовано під час видалення акаунта. Уже оплачений час втрачається й не повертається.',
     },
   },
   ru: {
@@ -360,7 +366,9 @@ export const accountCopy: Record<Language, AccountCopy> = {
       deleting: 'Удаляем…',
       deleted: 'Ваш аккаунт и его данные удалены.',
       hasSubscription:
-        'К аккаунту подключена подписка на мониторинг. Сначала отмените подписку, затем удалите аккаунт, иначе с карты продолжат списываться деньги.',
+        'Подписку на мониторинг сейчас не удалось отменить, поэтому ничего не удалено. Попробуйте через минуту.',
+      subscriptionNotice:
+        'Если у вас есть подписка на мониторинг, она будет сразу отменена при удалении аккаунта. Уже оплаченное время теряется и не возвращается.',
     },
   },
 };
