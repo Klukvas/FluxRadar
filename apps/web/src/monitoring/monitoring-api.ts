@@ -71,18 +71,25 @@ export function resetMonitoringEnabledCache(): void {
   enabledRead = null;
 }
 
-export function useMonitoringEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
+/** `checking` until the public prices answer, so a direct visit is not bounced early. */
+export type MonitoringAvailability = 'checking' | 'on' | 'off';
+
+export function useMonitoringAvailability(): MonitoringAvailability {
+  const [availability, setAvailability] = useState<MonitoringAvailability>('checking');
   useEffect(() => {
     let isCurrent = true;
     void readMonitoringEnabled().then((value) => {
-      if (isCurrent) setEnabled(value);
+      if (isCurrent) setAvailability(value ? 'on' : 'off');
     });
     return () => {
       isCurrent = false;
     };
   }, []);
-  return enabled;
+  return availability;
+}
+
+export function useMonitoringEnabled(): boolean {
+  return useMonitoringAvailability() === 'on';
 }
 
 export function loadMonitoredSites(): Promise<MonitoringSitesResponse> {

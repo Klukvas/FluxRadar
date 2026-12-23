@@ -65,8 +65,8 @@ export function WorkspaceHeader({
             type="button"
             className={
               screen === 'monitoring'
-                ? 'desktop__account-link technical is-active'
-                : 'desktop__account-link technical'
+                ? 'desktop__account-link desktop__account-link--monitoring technical is-active'
+                : 'desktop__account-link desktop__account-link--monitoring technical'
             }
             aria-current={screen === 'monitoring' ? 'page' : undefined}
             onClick={() => navigate('monitoring')}

@@ -381,14 +381,14 @@ export const findingsCopy: Readonly<Record<Language, FindingsCopy>> = {
           return `On the homepage of ${domain}, the free check found no problems in the ${checks} things it looks at. ${rest}`;
         return `The free check found ${problems} ${problems === 1 ? 'problem' : 'problems'} on the homepage of ${domain}, in the ${checks} things it looks at. ${rest}`;
       },
-      basic: `Basic — ${BASIC_PRICE}: SEO and AI/GEO for search and AI visibility, plus an AI action plan.`,
+      basic: `With Basic for ${BASIC_PRICE}, we check up to 5,000 public pages, ask ChatGPT and Claude about your market, and show you what to fix first.`,
       basicAction: `Choose Basic for ${BASIC_PRICE}`,
-      difference: `Complete adds security, performance and other checks, exports and history for $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} more than Basic. Both plans include SEO and AI/GEO.`,
+      difference: `For $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} more than Basic, Complete adds security and speed checks, scan history and report export.`,
       listIntro: 'What Basic checks',
       points: [
-        'SEO issues on the pages the crawler can read',
-        'How AI assistants describe your business',
-        'Fixes you can request in an AI action plan',
+        'What makes your pages harder to find on Google',
+        'Whether assistants mention you or competitors you added before the scan',
+        'Which fixes to start with',
       ],
       price: `Basic — ${BASIC_PRICE}, paid once, no subscription.`,
       action: `Run the complete verification for ${COMPLETE_PRICE}`,
@@ -560,14 +560,14 @@ export const findingsCopy: Readonly<Record<Language, FindingsCopy>> = {
           return `На головній сторінці ${domain} у ${checks} речах, які дивиться безкоштовна перевірка, проблем немає. ${rest}`;
         return `Безкоштовна перевірка знайшла на головній сторінці ${domain} ${problems} ${ukProblemsAccusative(problems)} у ${checks} речах, які вона дивиться. ${rest}`;
       },
-      basic: `Basic — ${BASIC_PRICE}: SEO та AI/GEO для пошуку й видимості в ШІ, а також AI-план дій.`,
+      basic: `З Basic за ${BASIC_PRICE} ми перевіримо до 5 000 відкритих сторінок сайту, запитаємо ChatGPT і Claude про вашу сферу та покажемо, що виправити насамперед.`,
       basicAction: `Обрати Basic за ${BASIC_PRICE}`,
-      difference: `Complete додає перевірки безпеки, швидкодії та інших аспектів, експорт та історію за додаткові $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} до Basic. Обидва тарифи включають SEO та AI/GEO.`,
+      difference: `За додаткові $${TARIFF_PRICES_USD.Complete - TARIFF_PRICES_USD.Basic} до вартості Basic тариф Complete додає перевірки безпеки й швидкості, історію перевірок та експорт звіту.`,
       listIntro: 'Що перевіряє Basic',
       points: [
-        'SEO-проблеми на сторінках, доступних сканеру',
-        'Як ШІ-асистенти описують ваш бізнес',
-        'Що виправити — в AI-плані дій за запитом',
+        'Що заважає знайти ваші сторінки в Google',
+        'Чи згадують асистенти вас або конкурентів, яких ви додали перед перевіркою',
+        'З яких виправлень почати',
       ],
       price: `Basic — ${BASIC_PRICE}, оплата один раз, без підписки.`,
       action: `Запустити повну перевірку за ${COMPLETE_PRICE}`,

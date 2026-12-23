@@ -2,6 +2,13 @@
   width: 100%;
 }
 
+.buyer-page .legal-header h1 {
+  font-size: clamp(30px, 5vw, 64px);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 .buyer-page .legal-lede,
 .buyer-page .legal-section {
   margin-top: 24px;
@@ -17,8 +24,32 @@
   color: var(--button-fg);
 }
 
-.buyer-page .home__pricing-explainer h3 {
-  color: var(--plat-50);
+.geo-audit__form {
+  margin-top: 24px;
+  padding: clamp(16px, 4vw, 32px);
+  background: var(--term-bg);
+  border: 1px solid var(--plat-400);
+}
+
+/* The global --selection ring is 1.84:1 on --term-bg; the panel takes the
+   green ring the other dark terminal blocks use. */
+.geo-audit__form input:focus-visible,
+.geo-audit__form button:focus-visible,
+.geo-audit__form select:focus-visible {
+  outline-color: var(--term-green);
+}
+.geo-audit__form a:focus-visible {
+  outline: 2px dotted var(--term-green);
+  outline-offset: 3px;
+}
+
+.geo-audit__form > .legal-lede {
+  margin: 0 0 24px;
+}
+
+.geo-audit__form .home__site-form {
+  margin-top: 0;
+  max-width: 720px;
 }
 
 .buyer-page details {

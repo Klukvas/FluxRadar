@@ -216,6 +216,19 @@ describe('Created by FluxLab attribution', () => {
     expect(link).toHaveAttribute('href', FLUXLAB_URL);
   });
 
+  it.each(['/', '/faq', '/checks', '/bot', '/privacy', '/terms', '/cookies', '/pricing', '/geo-audit', '/example-report', '/about'])(
+    'links the public operator without repeating registration details on %s',
+    async (path) => {
+      renderAt(path, signedOut);
+      const link = await screen.findByRole('link', { name: 'About FluxRadar' });
+      expect(link).toHaveAttribute('href', '/about');
+      const footer = link.closest('footer');
+      expect(footer).toHaveTextContent('Pavlenko Andrii Volodymyrovich');
+      expect(footer).not.toHaveTextContent(/\d{10}/);
+      expect(footer).toHaveTextContent('Created by FluxLab');
+    },
+  );
+
   it('opens the studio site in a new tab without handing it a window reference', async () => {
     renderAt('/', signedOut);
 

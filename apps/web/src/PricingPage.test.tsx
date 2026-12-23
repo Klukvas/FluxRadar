@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { GeoAuditPage } from './GeoAuditPage';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { freeCheckLinkCopy } from './free-check-link';
 import { copy } from './i18n';
 import { PricingPage } from './PricingPage';
 
@@ -32,7 +33,7 @@ it('keeps the guest Basic dialog open when the session becomes signed in', () =>
   expect(props.planActions.onChoosePlan).not.toHaveBeenCalled();
 });
 
-it('opens registration on the localized home and restores pricing on Back', async () => {
+it('keeps localized pricing under registration and dismisses it on Back', async () => {
   window.history.replaceState(null, '', '/uk/pricing');
   vi.stubGlobal(
     'fetch',
@@ -52,8 +53,34 @@ it('opens registration on the localized home and restores pricing on Back', asyn
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
   expect(window.location.pathname).toBe('/uk');
   window.history.back();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await screen.findByRole('heading', { name: 'Ціни на аудит сайту' })).toBeInTheDocument();
   expect(window.location.pathname).toBe('/uk/pricing');
+});
+
+it.each([
+  ['/pricing', freeCheckLinkCopy.en.pricing, 'en'],
+  ['/uk/pricing', freeCheckLinkCopy.uk.pricing, 'uk'],
+  ['/ru/pricing', freeCheckLinkCopy.ru.pricing, 'ru'],
+  ['/geo-audit', 'Check my site for free', 'en'],
+  ['/example-report', 'Check my site for free', 'en'],
+] as const)('restores %s and focus after double activation and Escape', async (path, name, lang) => {
+  window.history.replaceState(null, '', path);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+  render(<App />);
+  const opener = screen.getByRole('button', { name });
+  opener.focus();
+  act(() => {
+    opener.click();
+    opener.click();
+  });
+  (await screen.findByLabelText('Email')).focus();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(window.location.pathname).toBe(path);
+  expect(opener).toHaveFocus();
+  fireEvent.click(opener);
+  expect(screen.getByRole('dialog', { name: freeCheckLinkCopy[lang].send })).toBeVisible();
 });
 
 it.each([PricingPage, GeoAuditPage])(
@@ -76,3 +103,54 @@ it.each([PricingPage, GeoAuditPage])(
     expect(screen.queryByRole('dialog')).toBeNull();
   },
 );
+
+it.each(['/pricing', '/geo-audit', '/example-report', '/about'])(
+  'hydrates %s with guest links until a delayed owner session resolves',
+  async (path) => {
+    window.history.replaceState(null, '', path);
+    let resolve!: (response: Response) => void;
+    const pending = new Promise<Response>((done) => { resolve = done; });
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      new URL(String(input)).pathname === '/auth/me'
+        ? pending
+        : Promise.resolve(new Response(JSON.stringify({ success: true, data: null }))),
+    ));
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<App />);
+    document.body.append(container);
+    const heading = container.querySelector('h1');
+    const onRecoverableError = vi.fn();
+    render(<App />, { container, hydrate: true, onRecoverableError });
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?lang=en');
+    expect(container.querySelector('.menubar')).not.toHaveTextContent('My sites');
+    await act(async () => {
+      resolve(new Response(JSON.stringify({
+        success: true, data: { accountId: 'owner', email: 'owner@example.test' }, error: null,
+      })));
+    });
+    expect(await screen.findByRole('link', { name: 'My sites' })).toHaveAttribute('href', '/profiles?lang=en');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(container.querySelector('h1')).toBe(heading);
+    expect(onRecoverableError).not.toHaveBeenCalled();
+  },
+);
+
+it('clears the previous normalized site on Back followed by a fresh free check', async () => {
+  window.history.replaceState(null, '', '/geo-audit');
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    success: false, error: { code: 'UNAUTHORIZED', message: 'Session required' },
+  }), { status: 401 })));
+  render(<App />);
+  const hero = copy.en.home.hero;
+  fireEvent.change(screen.getByLabelText(hero.formLabel), { target: { value: 'shop.example.com/path' } });
+  fireEvent.click(screen.getByRole('button', { name: hero.submit }));
+  expect(await screen.findByRole('dialog')).toHaveTextContent('https://shop.example.com');
+  window.history.back();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await screen.findByRole('heading', { name: 'Who do ChatGPT and Claude recommend in your market?' });
+  const field = screen.getByLabelText(hero.formLabel);
+  expect(window.location.pathname).toBe('/geo-audit');
+  fireEvent.change(field, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: hero.submit }));
+  expect(await screen.findByLabelText('Website address')).toHaveValue('');
+});

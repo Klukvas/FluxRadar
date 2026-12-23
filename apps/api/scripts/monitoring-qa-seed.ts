@@ -16,7 +16,7 @@ import { PrismaClient } from '@prisma/client';
 
 import { hashPassword } from '../src/auth/passwords.ts';
 import { monitoringTiers } from '../src/monitoring/config.ts';
-import { addUtcMonths } from '../src/monitoring/service-month.ts';
+import { addUtcMonths, serviceMonthIndex } from '../src/monitoring/service-month.ts';
 import { readFlag, requireLocalDatabaseUrl } from './qa-local-database.ts';
 
 const DEFAULT_PASSWORD = 'monitoring-qa-1';
@@ -145,7 +145,7 @@ async function seedSubscriber(
     };
   }
   const subscriptionId = await seedSubscription(prisma, account.id, plan.tier, plan, now);
-  await seedActiveSites(prisma, account.id, subscriptionId, siteProfileIds, now);
+  await seedActiveSites(prisma, account.id, subscriptionId, siteProfileIds, plan, now);
   return {
     accountId: account.id,
     email: plan.email,
@@ -207,18 +207,20 @@ async function seedSubscription(
   return subscription.id;
 }
 
-/** Only for a multi-site account: the single-account mode leaves activation to the screen under test. */
+/** Only for a multi-site account: the single-account mode leaves activation to the screen under test.
+ * Each site gets its activation row, so the swap counter matches the sites switched on. */
 async function seedActiveSites(
   prisma: PrismaClient,
   accountId: string,
   subscriptionId: string,
   siteProfileIds: readonly string[],
+  plan: SubscriberPlan,
   now: Date,
 ): Promise<void> {
   if (siteProfileIds.length < 2) return;
   for (const siteProfileId of siteProfileIds) {
     const profile = await prisma.siteProfile.findUniqueOrThrow({ where: { id: siteProfileId } });
-    await prisma.monitoredSite.upsert({
+    const site = await prisma.monitoredSite.upsert({
       where: { accountId_siteProfileId: { accountId, siteProfileId } },
       create: {
         accountId,
@@ -230,6 +232,19 @@ async function seedActiveSites(
         activatedAt: now,
       },
       update: { subscriptionId, status: 'active', pausedAt: null, pausedReason: null },
+    });
+    // The swap counter reads these rows: without them every seeded site would look
+    // like it never cost an activation, and the limit screen would show 0 used.
+    await prisma.siteActivation.deleteMany({ where: { monitoredSiteId: site.id } });
+    await prisma.siteActivation.create({
+      data: {
+        accountId,
+        subscriptionId,
+        monitoredSiteId: site.id,
+        billingPeriodStart: now,
+        serviceMonth: serviceMonthIndex(plan.billingPeriod, now, now),
+        activatedAt: now,
+      },
     });
   }
 }

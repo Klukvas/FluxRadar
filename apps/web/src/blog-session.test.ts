@@ -10,7 +10,7 @@ import { WORKSPACE_PATHS } from './workspace-paths';
 
 // The static blog reads the session the way the React public pages do
 // (public-header-session.test.tsx): a signed-in reader gets the four workspace
-// tabs as the links MenuBar draws, and a visitor keeps them disabled. These run
+// tabs as the links MenuBar draws, and a visitor sees only public links. These run
 // the shipped blog.js against the shipped markup with only the API stubbed.
 
 // Vitest runs with `apps/web` as its working directory.
@@ -82,14 +82,19 @@ async function expectWorkspaceLinks(language: Language): Promise<void> {
     const link = await within(siteMenu()).findByRole('link', { name: labels[tab] });
     expect(link).toHaveAttribute('href', `${path}?lang=${language}`);
     expect(link).toHaveAttribute('title', labels.descriptions[tab]);
+    expect(siteMenu().querySelector('[data-sign-in]')).toBeNull();
     expect(link).toHaveClass('menubar__item', { exact: true });
   }
 }
 
 function expectVisitorTabs(language: Language = 'en'): void {
+  expect(within(siteMenu()).getByRole('link', { name: copy[language].home.signIn })).toHaveAttribute(
+    'href', '/login?lang=' + language,
+  );
   for (const [tab] of TABS) {
     const name = copy[language].nav[tab];
-    expect(within(siteMenu()).getByRole('button', { name })).toBeDisabled();
+    expect(within(siteMenu()).queryByRole('button', { name })).toBeNull();
+    expect(within(siteMenu()).queryByRole('link', { name })).toBeNull();
   }
 }
 
@@ -137,6 +142,7 @@ describe('the blog header for a signed-in reader', () => {
   it.each([
     ['index.html', '/blog', 'en'],
     ['index.html', '/blog?lang=uk', 'uk'],
+    ['../knowledge-base/index.html', '/knowledge-base', 'uk'],
     ['ai-crawler-readiness/index.html', '/blog/ai-crawler-readiness', 'en'],
     ['uk/tekhnichne-seo-audyt/index.html', '/blog/uk/tekhnichne-seo-audyt', 'uk'],
   ] as const)('offers the workspace from %s at %s in %s', async (page, url, language) => {
@@ -172,7 +178,21 @@ describe('the blog header for a signed-in reader', () => {
 });
 
 describe('the blog header without a signed-in reader', () => {
-  it('keeps the tabs disabled for a visitor and logs nothing', async () => {
+  it.each([
+    ['../knowledge-base/index.html', '/knowledge-base', 'uk'],
+    ['index.html', '/blog?lang=ru', 'ru'],
+  ] as const)('localizes the guest menu and About on %s', async (page, url, language) => {
+    open(page, url, answerJson(401, NO_SESSION));
+    expectVisitorTabs(language);
+    await settle();
+    expectVisitorTabs(language);
+    expect(document.querySelector('.site-footer [data-about]')).toHaveAttribute(
+      'href', '/' + language + '/about',
+    );
+    expect(document.querySelector('.site-footer')).not.toHaveTextContent(/3650600237|2010350000000049793/);
+  });
+
+  it('hides workspace tabs for a visitor and logs nothing', async () => {
     open('index.html', '/blog', answerJson(401, NO_SESSION));
     await settle();
 
@@ -186,7 +206,7 @@ describe('the blog header without a signed-in reader', () => {
     ['the answer is not JSON', () => Promise.resolve(new Response(`${EMAIL} <html>`))],
     ['the answer names no account', answerJson(200, { success: false, data: ACCOUNT })],
     ['the answer is empty', answerJson(200, { success: true, data: null, error: null })],
-  ] as const)('keeps the tabs disabled and logs one line when %s', async (_case, answer) => {
+  ] as const)('hides workspace tabs and logs one line when %s', async (_case, answer) => {
     open('index.html', '/blog', answer);
     await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
     await settle();

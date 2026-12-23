@@ -57,7 +57,7 @@ export const expressBasicCopy: Record<Language, ExpressBasicCopy> = {
     emailLabel: 'Email for the report',
     invalidEmail: 'Enter a valid email address.',
     accountNote:
-      'We create an account for this email so you can come back to your report. After you pay, we email you a link that signs you in.',
+      'No separate registration or password required. We create an account for this email and send you a sign-in link after payment.',
     continue: 'Continue',
     continuing: 'Saving…',
     emailTaken:
@@ -97,7 +97,7 @@ export const expressBasicCopy: Record<Language, ExpressBasicCopy> = {
     emailLabel: 'Email для звіту',
     invalidEmail: 'Введіть правильну адресу email.',
     accountNote:
-      'Ми створимо акаунт на цей email, щоб ви могли повернутися до звіту. Після оплати надішлемо лист із посиланням для входу.',
+      'Окрема реєстрація та пароль не потрібні. Ми створимо акаунт на цей email і після оплати надішлемо посилання для входу.',
     continue: 'Далі',
     continuing: 'Зберігаємо…',
     emailTaken:
@@ -137,7 +137,7 @@ export const expressBasicCopy: Record<Language, ExpressBasicCopy> = {
     emailLabel: 'Email для отчёта',
     invalidEmail: 'Введите правильный адрес email.',
     accountNote:
-      'Мы создадим аккаунт на этот email, чтобы вы могли вернуться к отчёту. После оплаты пришлём письмо со ссылкой для входа.',
+      'Отдельная регистрация и пароль не нужны. Мы создадим аккаунт на этот email и после оплаты пришлём ссылку для входа.',
     continue: 'Далее',
     continuing: 'Сохраняем…',
     emailTaken:

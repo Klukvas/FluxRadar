@@ -29,6 +29,16 @@ function lengthOf(text: string | null): number {
 const pages = sitemapDocuments().map((page) => [page.path, page.html] as const);
 
 describe('public page heads', () => {
+  it('gives each About page its own metadata without any registration numbers', () => {
+    const about = pages.filter(([path]) => path.endsWith('/about'));
+    expect(about).toHaveLength(3);
+    for (const field of [titleOf, (html: string) => metaContent(html, 'description')]) {
+      const values = about.map(([, html]) => field(html));
+      expect(new Set(values).size).toBe(3);
+      expect(values.join(' ')).not.toMatch(/\d{10}/);
+    }
+  });
+
   it.each(pages)('%s has a title of 10 to 70 characters', (_path, html) => {
     const length = lengthOf(titleOf(html));
     expect(length).toBeGreaterThanOrEqual(TITLE_LENGTH.min);

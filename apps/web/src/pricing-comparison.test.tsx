@@ -1,137 +1,41 @@
-// "Which one is right for you?" used to be paragraphs of prose, so a visitor
-// who is not a developer had to hold one product in their head while reading
-// the next. It is a comparison, so it is a table — and a table only helps if it
-// is a real one: a caption that says what is being compared, a column per
-// product, a row header per question, and both languages carrying the same
-// grid. On a phone it stacks instead of scrolling sideways, which is a
-// stylesheet decision and is pinned as one. The rendered geometry is verified
-// in a real browser at 1440–360.
-
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PricingExplainer } from './Pricing';
+import { PricingCards, PricingNotes } from './Pricing';
 import { copy, type Language } from './i18n';
 import { PLAN_CAPABILITIES, PLAN_MODULES } from './plan-modules';
-import { BASIC_PRICE, COMPLETE_PRICE } from './tariff-prices';
+import { BASIC_PRICE_USD, COMPLETE_PRICE_USD } from './tariff-prices';
 
-const BASE_CSS = readFileSync(join(resolve(process.cwd()), 'src', 'styles', 'base.css'), 'utf8');
+afterEach(cleanup);
 
-afterEach(() => {
-  cleanup();
-});
-
-/** The declarations of one at-rule or rule, up to its matching close. */
-function block(opener: string): string {
-  const start = BASE_CSS.indexOf(opener);
-  if (start === -1) throw new Error(`base.css has no ${opener}`);
-  let depth = 0;
-  for (let at = BASE_CSS.indexOf('{', start); at < BASE_CSS.length; at += 1) {
-    if (BASE_CSS[at] === '{') depth += 1;
-    if (BASE_CSS[at] === '}') {
-      depth -= 1;
-      if (depth === 0) return BASE_CSS.slice(start, at + 1);
-    }
-  }
-  throw new Error(`base.css never closes ${opener}`);
-}
-
-function comparisonTable(language: Language): HTMLElement {
-  render(<PricingExplainer language={language} />);
-  return screen.getByRole('table', {
-    name: copy[language].pricing.explainer.tableCaption,
-  });
-}
-
-describe('the plain-language pricing comparison', () => {
-  it.each<Language>(['en', 'uk'])('compares the two products on sale in %s', (language) => {
-    const explainer = copy[language].pricing.explainer;
-    const table = comparisonTable(language);
-
-    // One column per product, named after the product a buyer sees on the card.
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((header) => header.textContent),
-    ).toEqual([explainer.aspect, explainer.basicColumn, explainer.completeColumn]);
-
-    // One row per question, each headed by the question it answers.
-    expect(
-      within(table)
-        .getAllByRole('rowheader')
-        .map((header) => header.textContent),
-    ).toEqual([
-      explainer.rows.question.label,
-      explainer.rows.included.label,
-      explainer.rows.notIncluded.label,
-      explainer.rows.chooseWhen.label,
-      explainer.rows.price.label,
-      explainer.rows.difference.label,
-    ]);
-  });
-
-  it.each<Language>(['en', 'uk'])(
-    'answers every row for every product in %s, from the dictionary',
-    (language) => {
-      const rows = copy[language].pricing.explainer.rows;
-      const table = comparisonTable(language);
-
-      for (const row of Object.values(rows)) {
-        const line = within(table).getByRole('rowheader', { name: row.label }).closest('tr');
-        if (line === null) throw new Error(`${row.label} has no row`);
-        const cells = Array.from(line.querySelectorAll('td'));
-        expect(cells).toHaveLength(2);
-        const [basic, complete] = cells;
-        expect(basic?.textContent).toBe(row.basic);
-        expect(complete?.textContent).toBe(row.complete);
-      }
-    },
-  );
-
-  // Stacked on a phone the columns are gone, so each answer has to say which
-  // product it belongs to; the stylesheet prints it from `data-label`.
-  it.each<Language>(['en', 'uk'])('labels each %s answer with its own product', (language) => {
-    const explainer = copy[language].pricing.explainer;
-    const table = comparisonTable(language);
-    const labels = Array.from(table.querySelectorAll('tbody td')).map((cell) =>
-      cell.getAttribute('data-label'),
+describe('pricing cards and notes', () => {
+  it.each<Language>(['en', 'uk', 'ru'])('shows two paid plans and one set of notes in %s', (language) => {
+    const t = copy[language].pricing;
+    render(
+      <>
+        <PricingCards language={language} onChoose={vi.fn()} />
+        <PricingNotes language={language} onFreeCheck={vi.fn()} />
+      </>,
     );
-    expect(new Set(labels)).toEqual(new Set([explainer.basicColumn, explainer.completeColumn]));
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    for (const [plan, price, limit, days, label] of [
+      ['Basic', BASIC_PRICE_USD, /5[ ,]000/, '30', t.chooseBasic],
+      ['Complete', COMPLETE_PRICE_USD, /50[ ,]000/, '365', t.chooseComplete],
+    ] as const) {
+      const card = screen.getByRole('heading', { name: plan }).closest('article')!;
+      expect(within(card).getByText(price)).toBeVisible();
+      const limits = card.querySelector('.home__plan-limits');
+      expect(limits).toHaveTextContent(limit);
+      expect(limits).toHaveTextContent(days);
+      expect(within(card).getByRole('button', { name: label })).toBeEnabled();
+      expect(within(card).queryByText(t.recommended) !== null).toBe(plan === 'Basic');
+    }
+    expect(screen.getByText(t.paidSummary)).toBeVisible();
+    expect(screen.getByText(t.freeNote)).toBeVisible();
+    expect(screen.getByText(/Creem/)).toBeVisible();
   });
 
-  // The two things a buyer must not have to guess: this is one payment for one
-  // scan, and neither product needs a password to their site.
-  it.each<Language>(['en', 'uk'])(
-    'keeps the pay-per-scan and public-only terms in %s',
-    (language) => {
-      const pricing = copy[language].pricing;
-      const table = comparisonTable(language);
-
-      const price = within(table).getByRole('rowheader', {
-        name: pricing.explainer.rows.price.label,
-      });
-      const row = price.closest('tr') as HTMLElement;
-      expect(
-        within(row).getByText(new RegExp(BASIC_PRICE.replace('$', '\\$'))),
-      ).toBeInTheDocument();
-      expect(
-        within(row).getByText(new RegExp(COMPLETE_PRICE.replace('$', '\\$'))),
-      ).toBeInTheDocument();
-      // Read once per row, and only once: the price is not repeated as prose.
-      expect(screen.getByText(pricing.explainer.footnote)).toBeInTheDocument();
-    },
-  );
-
-  // The answers are read as a commitment, so they are checked against the
-  // tariff matrix the API charges from rather than proof-read by eye. Basic's
-  // "not included" used to list six of the eight modules it does not run,
-  // leaving out UX/Conversion and Analytics. The home page now names each
-  // module in an owner's words, so the check goes through this map: every
-  // module the tariff table has must have a plain name in every interface
-  // language, and that plain name must be in the answer.
   const PLAIN_MODULE_NAMES: Readonly<Record<string, { en: string; uk: string; ru: string }>> = {
     Security: { en: 'security', uk: 'безпека', ru: 'безопасность' },
     Performance: { en: 'speed', uk: 'швидкість', ru: 'скорость' },
@@ -165,22 +69,14 @@ describe('the plain-language pricing comparison', () => {
       const beyondBasic = PLAN_MODULES.Complete.filter(
         (module) => !PLAN_MODULES.Basic.includes(module),
       );
-      const rows = copy[language].pricing.explainer.rows;
       const cards = copy[language].pricing.cards;
 
       expect(beyondBasic).toHaveLength(8);
       for (const module of beyondBasic) {
         const plain = PLAIN_MODULE_NAMES[module]?.[language];
         if (plain === undefined) throw new Error(`${module} has no plain ${language} name`);
-        // What Basic leaves out is exactly what Complete adds, on the table
-        // and on the Complete card's list.
-        for (const answer of [
-          rows.notIncluded.basic,
-          rows.included.complete,
-          cards.complete.checks.join(' '),
-        ]) {
-          expect(answer.toLowerCase()).toContain(plain);
-        }
+        expect(cards.complete.checks.join(' ').toLowerCase()).toContain(plain);
+        expect(cards.basic.checks.join(' ').toLowerCase()).not.toContain(plain);
       }
     },
   );
@@ -206,46 +102,22 @@ describe('the plain-language pricing comparison', () => {
       whiteLabel: true,
     });
 
-    const HISTORY_AND_EXPORT = {
-      en: [/scan history/i, /export to a file/i],
-      uk: [/історі\S+ перевірок/i, /вивантаже\S+ у файл/i],
-    } as const;
-    const ACTION_PLAN = { en: /AI action plan/i, uk: /план\S* дій від ШІ/i } as const;
-    for (const language of ['en', 'uk'] as const) {
-      const rows = copy[language].pricing.explainer.rows;
+    for (const [language, history, file, action] of [
+      ['en', /scan history/i, /export to a file/i, /AI action plan/i],
+      ['uk', /історі\S+ перевірок/i, /вивантаже\S+ у файл/i, /план\S* дій від ШІ/i],
+      ['ru', /истори\S+ проверок/i, /выгрузка в файл/i, /план действий от ИИ/i],
+    ] as const) {
       const cards = copy[language].pricing.cards;
-      for (const answer of [
-        rows.included.complete,
-        cards.complete.checks.join(' '),
-        rows.notIncluded.basic,
-      ]) {
-        for (const promise of HISTORY_AND_EXPORT[language]) expect(answer).toMatch(promise);
+      for (const promise of [history, file, action]) {
+        expect(cards.complete.checks.join(' ')).toMatch(promise);
       }
-      // Both plans sell the Action Plan (2026-10-19), and Basic's "not
-      // included" answer must no longer list it.
-      for (const answer of [
-        rows.included.basic,
-        cards.basic.checks.join(' '),
-        rows.included.complete,
-        cards.complete.checks.join(' '),
-      ]) {
-        expect(answer).toMatch(ACTION_PLAN[language]);
-      }
-      expect(rows.notIncluded.basic).not.toMatch(ACTION_PLAN[language]);
-      // Broader than the promises above on purpose: Basic must not name history
-      // or export, in any wording.
-      const NEVER_ON_BASIC = {
-        en: /scan history|export/i,
-        uk: /історі|вивантаж|експорт/i,
-      } as const;
-      for (const answer of [rows.included.basic, cards.basic.checks.join(' ')]) {
-        expect(answer).not.toMatch(NEVER_ON_BASIC[language]);
-      }
+      expect(cards.basic.checks.join(' ')).toMatch(action);
+      expect(cards.basic.checks.join(' ')).not.toMatch(/history|export|історі|вивантаж|експорт|истори|выгруз|экспорт/i);
     }
   });
 
   it('keeps the links and the notes the section closed with', () => {
-    render(<PricingExplainer language="en" />);
+    render(<PricingNotes language="en" />);
     const pricing = copy.en.pricing;
     expect(screen.getByRole('link', { name: pricing.coverageLink })).toHaveAttribute(
       'href',
@@ -254,50 +126,5 @@ describe('the plain-language pricing comparison', () => {
     expect(screen.getByRole('link', { name: pricing.faqLink })).toHaveAttribute('href', '/faq');
     expect(screen.getByText(pricing.startInWorkspace)).toBeInTheDocument();
     expect(screen.getByText(pricing.freeNote)).toBeInTheDocument();
-  });
-
-  // The prose the table replaced described one product at a time, which is the
-  // reading it was meant to end.
-  it('no longer asks the reader to compare paragraphs', () => {
-    render(<PricingExplainer language="en" />);
-    expect(screen.queryByText(/Take Basic if the question is visibility/)).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/Take Complete if you need the whole picture/),
-    ).not.toBeInTheDocument();
-  });
-});
-
-describe('pricing comparison stylesheet contract', () => {
-  it('sizes the table to its column instead of widening the page', () => {
-    const table = block('.plan-compare {');
-    expect(table).toMatch(/width: 100%;/);
-    expect(table).toMatch(/table-layout: fixed;/);
-    // A long word in a translation moves this frame, never the document.
-    expect(block('.plan-compare-wrap {')).toMatch(/overflow-x: auto;/);
-    expect(block('.plan-compare th,')).toMatch(/overflow-wrap: anywhere;/);
-  });
-
-  // The phone overrides share the one 699px block the rest of the site uses, so
-  // they are read from where the stacking starts to the end of the file — the
-  // base rules above it can no longer answer for them.
-  const stackingStart = BASE_CSS.indexOf('.plan-compare,\n  .plan-compare thead,');
-  if (stackingStart === -1) throw new Error('base.css never stacks the comparison');
-  const phone = BASE_CSS.slice(stackingStart);
-
-  it('stacks the rows on a phone rather than scrolling them sideways', () => {
-    expect(phone).toMatch(/\.plan-compare td \{\s*\n\s*display: block;/);
-    expect(phone).toMatch(/\.plan-compare thead \{\s*\n\s*display: none;/);
-  });
-
-  it('prints the product name on each stacked answer, since the columns are gone', () => {
-    expect(phone).toMatch(/\.plan-compare td::before \{\s*\n\s*content: attr\(data-label\);/);
-  });
-
-  // Regression: the caption was left as a `table-caption` inside a parent that
-  // is no longer a table, so it took an anonymous shrink-to-fit table wrapper
-  // and set the sentence in 60px of a 308px phone — seventeen lines of one or
-  // two words before the reader reached the first row.
-  it('re-boxes the caption with the table, instead of leaving it to shrink-fit', () => {
-    expect(phone).toMatch(/\.plan-compare caption \{\s*\n\s*display: block;/);
   });
 });

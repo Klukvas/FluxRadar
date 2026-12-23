@@ -1,27 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiRequestError } from './api';
 import { Button, Window } from './components';
-import { freeCheckLinkCopy, requestFreeCheckLink } from './free-check-link';
+import { freeCheckLinkCopy, requestFreeCheckLink, submitFreeCheckSite } from './free-check-link';
+import { trackUpgradeClicked } from './funnel-analytics';
 import { copy, type Language } from './i18n';
 import { normalizeSiteAddress } from './site-address-input';
+import { useDialogHandoff } from './use-form-dialog';
 
 export function FreeCheckLinkForm(props: {
   language: Language;
+  signedIn?: boolean;
   site: string | null;
   error: string | null;
-  onRegister: ((site: string | null) => void) | undefined;
   onBasic: () => void;
   onClose: () => void;
 }) {
   const t = freeCheckLinkCopy[props.language];
   const [site, setSite] = useState(props.site ?? '');
+  // A prefilled site was already submitted. Keep retries local to this dialog.
+  const requestedOrigin = useRef(props.site);
   const [email, setEmail] = useState('');
+  const emailInput = useRef<HTMLInputElement>(null);
   const [inbox, setInbox] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (inbox) heading.current?.focus();
   }, [inbox]);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const openBasic = useDialogHandoff(() => {
+    trackUpgradeClicked('Basic', 'free_check_domain_used');
+    props.onBasic();
+  });
   const [sentTo, setSentTo] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState(props.error);
@@ -32,11 +42,17 @@ export function FreeCheckLinkForm(props: {
     return () => window.clearTimeout(timer);
   }, [seconds]);
   async function send() {
-    const parsed = normalizeSiteAddress(site);
+    if (sending.current) return;
+    sending.current = true;
+    const parsed = inbox
+      ? normalizeSiteAddress(site)
+      : submitFreeCheckSite(site, props.signedIn ?? false, requestedOrigin.current);
     if (!parsed.ok) {
+      sending.current = false;
       setError(t.invalid);
       return;
     }
+    if (!inbox) requestedOrigin.current = parsed.origin;
     const address = inbox ? sentTo : email.trim().toLowerCase();
     setBusy(true);
     setError(null);
@@ -50,11 +66,13 @@ export function FreeCheckLinkForm(props: {
       const used = caught instanceof ApiRequestError && caught.code === 'FREE_CHECK_DOMAIN_USED';
       setClaimed(used);
       setError(used ? t.claimed : t.failed);
+      // Disabling the submit button can leave keyboard focus on the document body.
+      emailInput.current?.focus();
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
-  const parsed = normalizeSiteAddress(site);
   return (
     <Window
       title="FluxRadar"
@@ -109,6 +127,7 @@ export function FreeCheckLinkForm(props: {
             <label className="field">
               Email
               <input
+                ref={emailInput}
                 className="control"
                 type="email"
                 autoComplete="email"
@@ -124,17 +143,10 @@ export function FreeCheckLinkForm(props: {
             >
               {busy ? t.sending : t.send}
             </Button>
-            {props.onRegister && (
-              <Button onClick={() => props.onRegister?.(parsed.ok ? parsed.origin : null)}>
-                {copy[props.language].home.createAccount}
-              </Button>
-            )}
           </form>
         )}
         {error && <p role="alert">{error}</p>}
-        {claimed && (
-          <Button onClick={props.onBasic}>{copy[props.language].pricing.chooseBasic}</Button>
-        )}
+        {claimed && <Button onClick={openBasic}>{copy[props.language].pricing.chooseBasic}</Button>}
       </div>
     </Window>
   );

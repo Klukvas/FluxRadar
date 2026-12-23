@@ -116,6 +116,15 @@ describe('workspace deep links survive a reload', () => {
     );
   });
 
+  it('resumes the active scan when an owner opens home', async () => {
+    stubApi((path) => (path === '/scans/active' ? envelope(runningScan) : signedIn(path)));
+    window.history.replaceState(null, '', '/');
+
+    render(<App />);
+
+    await waitFor(() => expect(window.location.pathname).toBe(`/scans/${runningScan.id}`));
+  });
+
   it('does not hijack a workspace URL with whatever scan happens to be running', async () => {
     const fetchMock = stubApi((path) =>
       path === '/scans/active' ? envelope(runningScan) : signedIn(path),
@@ -246,7 +255,7 @@ describe('document language', () => {
     stubApi(signedIn);
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     expect(document.documentElement.lang).toBe('en');
 

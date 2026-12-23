@@ -179,6 +179,67 @@ describe('monitored site limits', () => {
     expect(defaulted.body.data.marketLanguage).not.toBe('ru');
   });
 
+  it.each([
+    ['uk', 'uk'],
+    ['en', 'en'],
+    ['ru', 'en'],
+    [null, 'en'],
+  ] as const)(
+    'defaults a site whose language is %s to %s, never to Russian',
+    async (profileLanguage, expected) => {
+      const app = buildMonitoringApp(db.prisma);
+      const user = await signInWithProfile(app, `default-${profileLanguage}@example.com`);
+      await seedSubscription(db.prisma, { accountId: user.accountId });
+      await db.prisma.siteProfile.update({
+        where: { id: user.profileId },
+        data: { language: profileLanguage },
+      });
+      const activated = await activate(app, user.cookie, user.profileId);
+      expect(activated.status).toBe(201);
+      expect(activated.body.data.marketLanguage).toBe(expected);
+    },
+  );
+
+  it('uses Russian only when the customer picks it', async () => {
+    const app = buildMonitoringApp(db.prisma);
+    const user = await signInWithProfile(app, 'picks-ru@example.com');
+    await seedSubscription(db.prisma, { accountId: user.accountId });
+    const activated = await request(app)
+      .post('/monitoring/sites')
+      .set('Cookie', user.cookie)
+      .send({ siteProfileId: user.profileId, marketLanguage: 'ru' });
+    expect(activated.status).toBe(201);
+    expect(activated.body.data.marketLanguage).toBe('ru');
+  });
+
+  it('never leaves a monitored site on a domain the profile no longer has', async () => {
+    // The domain-freeze check and an activation race for the same account: either
+    // the change is refused, or it lands first and the site takes the new domain.
+    for (let round = 0; round < 5; round += 1) {
+      const app = buildMonitoringApp(db.prisma);
+      const user = await signInWithProfile(app, `race-${round}@example.com`);
+      await seedSubscription(db.prisma, { accountId: user.accountId });
+      const next = `https://renamed-${round}.example.com`;
+
+      await Promise.allSettled([
+        activate(app, user.cookie, user.profileId),
+        request(app)
+          .patch(`/profiles/${user.profileId}`)
+          .set('Cookie', user.cookie)
+          .send({ domain: next }),
+      ]);
+
+      const profile = await db.prisma.siteProfile.findUniqueOrThrow({
+        where: { id: user.profileId },
+      });
+      const site = await db.prisma.monitoredSite.findFirst({
+        where: { siteProfileId: user.profileId },
+      });
+      expect(site).not.toBeNull();
+      expect(site?.domain).toBe(profile.domain);
+    }
+  });
+
   describe('guards on the profile of a monitored site', () => {
     it('freezes the domain and blocks deletion while the site is monitored', async () => {
       const app = buildMonitoringApp(db.prisma);

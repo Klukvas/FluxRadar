@@ -1,3 +1,4 @@
+import { OperatorFooter } from './OperatorFooter';
 import { BuyerPageLinks } from './BuyerPageLinks';
 import { publicPagePath } from './public-page-routing';
 import { useEffect } from 'react';
@@ -131,6 +132,7 @@ export function LegalDocumentScreen(props: LegalDocumentScreenProps): JSX.Elemen
             </a>{' '}
             · <a href="/blog">{copy[props.language].home.footer.fieldNotes}</a>
           </span>
+          <OperatorFooter language={props.language} />
           <CreatedByFluxLab language={props.language} />
         </footer>
       </main>

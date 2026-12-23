@@ -1,3 +1,4 @@
+import { OperatorFooter } from './OperatorFooter';
 import { BuyerPageLinks } from './BuyerPageLinks';
 import { CreatedByFluxLab } from './components';
 import { copy, type Language } from './i18n';
@@ -27,6 +28,7 @@ export function PublicDocumentFooter({
         </a>{' '}
         · <a href="/blog">{copy[language].home.footer.fieldNotes}</a>
       </span>
+      <OperatorFooter language={language} />
       <CreatedByFluxLab language={language} />
     </footer>
   );

@@ -14,7 +14,7 @@ import {
   freeScoreCopy,
   isFreeScale,
 } from './free-score-copy';
-import { trackUpgradeClicked } from './funnel-analytics';
+import { useReportUpgrade } from './use-report-upgrade';
 import type { Language } from './i18n';
 import type { PaidPlan } from './plan-modules';
 import { BASIC_PRICE } from './tariff-prices';
@@ -27,6 +27,7 @@ export function FreeScore(props: {
   onUpgrade?: (plan: PaidPlan) => void;
 }) {
   const { overall, onUpgrade } = props;
+  const upgrade = useReportUpgrade(props.onUpgrade);
   const dial = freeDialProps(overall, props.modules, props.language);
   const seo = props.modules.find((module) => module.module === 'SEO');
   const completion =
@@ -81,19 +82,11 @@ export function FreeScore(props: {
         <div className="free-score__cta">
           <Button
             variant="primary"
-            onClick={() => {
-              trackUpgradeClicked(FREE_SCORE_UPGRADE_PLAN, 'free_score');
-              onUpgrade(FREE_SCORE_UPGRADE_PLAN);
-            }}
+            onClick={() => upgrade(FREE_SCORE_UPGRADE_PLAN, 'free_score')}
           >
             {freeReportCopy[props.language].basicAction(BASIC_PRICE)}
           </Button>
-          <Button
-            onClick={() => {
-              trackUpgradeClicked('Complete', 'free_score');
-              onUpgrade('Complete');
-            }}
-          >
+          <Button onClick={() => upgrade('Complete', 'free_score')}>
             {freeScoreCopy[props.language].upgrade(FULL_SCORE_MAX)}
           </Button>
         </div>

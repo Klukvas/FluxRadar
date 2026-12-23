@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { EXAMPLE_AI_ANSWERS } from './example-offer-fixture';
 import { exampleReportContent } from './example-report-content';
 import { problemTitle } from './finding-explainers';
 import { allLeaves } from './russian-copy-parity-test-support';
@@ -114,4 +115,14 @@ describe('the translated public example', () => {
       20,
     );
   });
+});
+
+it('translates both illustrative excerpts while keeping the salon name', () => {
+  for (const { excerpt } of EXAMPLE_AI_ANSWERS) {
+    expect(excerpt.ru).toContain('Bloom Nails');
+    expect(excerpt.ru).toMatch(/[а-яё]/i);
+    expect(excerpt.ru).not.toMatch(/[іїєґ]|\s[—–]\s/i);
+    expect(excerpt.ru).not.toBe(excerpt.uk);
+    expect(excerpt.ru).not.toBe(excerpt.en);
+  }
 });

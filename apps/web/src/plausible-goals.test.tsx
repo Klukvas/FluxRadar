@@ -20,6 +20,7 @@ import type { CheckoutConfig, CheckoutStatus } from './api';
 import { startFreeCheckForSite } from './auto-free-check';
 import { requestScan } from './new-scan-request';
 import { FREE_FIXED_SCOPE } from './scan-scope';
+import { App } from './App';
 import { AuthScreen } from './AuthScreen';
 import { NECESSARY_ONLY, saveCookieConsent } from './browser-consent';
 import {
@@ -200,16 +201,60 @@ describe('sign_up from the account form', () => {
   });
 });
 
+it.each([
+  { path: '/', cta: null },
+  { path: '/geo-audit', cta: null },
+  { path: '/pricing', cta: 'Email me a free check link' },
+  { path: '/example-report', cta: 'Check my site for free' },
+])('counts one request from $path and one successful send after retry', async ({ path, cta }) => {
+  visit(PRODUCTION + path);
+  let sends = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const endpoint = new URL(String(input)).pathname;
+      if (endpoint === '/auth/me') return new Response(null, { status: 401 });
+      if (endpoint !== '/auth/free-check-link') return envelope(null);
+      if (++sends === 1) return new Response(null, { status: 503 });
+      return envelope({ status: 'accepted' });
+    }),
+  );
+  render(<App />);
+  if (cta === null) {
+    const input = await screen.findByLabelText('Your website address');
+    fireEvent.change(input, { target: { value: 'shop.example.com/pricing' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(counters(calls).map(([name]) => name)).toEqual(['free_check_requested']);
+  } else {
+    fireEvent.click(await screen.findByRole('button', { name: cta }));
+    fireEvent.change(await screen.findByLabelText('Website address'), {
+      target: { value: 'shop.example.com/pricing' },
+    });
+    expect(counters(calls)).toEqual([]);
+  }
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'buyer@example.com' } });
+  const send = screen.getByRole('button', { name: 'Email me the free check' });
+  fireEvent.click(send);
+  await screen.findByText(/Could not request the link/);
+  expect(counters(calls).map(([name]) => name)).toEqual(['free_check_requested']);
+  fireEvent.click(send);
+  await screen.findByRole('heading', { name: 'Check your inbox' });
+  expect(sends).toBe(2);
+  expect(counters(calls).map(([name]) => name)).toEqual([
+    'free_check_requested',
+    'free_check_link_sent',
+  ]);
+  expect(JSON.stringify(calls)).not.toMatch(/shop\.example|buyer@/);
+  expect(gaEvents()).toEqual([]);
+});
+
 describe('free_check_requested from the home hero', () => {
   it('counts a check asked for from the hero form, with cookies refused', () => {
     render(
       <HomeScreen
         signedIn={false}
-        onStart={vi.fn()}
         onStartSite={vi.fn()}
         onChoosePlan={vi.fn()}
-        onLogin={vi.fn()}
-        onRegister={vi.fn()}
         onOpenWorkspace={vi.fn()}
         language="en"
         onLanguageChange={vi.fn()}
@@ -240,11 +285,8 @@ describe('free_check_requested from the home hero', () => {
     render(
       <HomeScreen
         signedIn={false}
-        onStart={vi.fn()}
         onStartSite={vi.fn()}
         onChoosePlan={vi.fn()}
-        onLogin={vi.fn()}
-        onRegister={vi.fn()}
         onOpenWorkspace={vi.fn()}
         language="en"
         onLanguageChange={vi.fn()}
@@ -268,8 +310,7 @@ describe('free_check_requested from the home hero', () => {
     expect(counters(calls)).toEqual([]);
   });
 
-  // The hero is the one counter with no dedupe, exactly as its GA4 event has
-  // none: a visitor who asks twice asked twice.
+  // Separate submissions count independently, even from the same visitor.
   it('counts a second request from the same visitor', () => {
     trackFreeCheckRequested(false);
     trackFreeCheckRequested(true);

@@ -1,6 +1,19 @@
 import { apiRequest } from './api';
+import { trackFreeCheckRequested } from './funnel-analytics';
 import type { Language } from './i18n';
 import { plausibleGoal } from './plausible';
+import { normalizeSiteAddress } from './site-address-input';
+
+/** Count the site where it is first submitted, before any email delivery attempt. */
+export function submitFreeCheckSite(
+  address: string,
+  signedIn: boolean,
+  requestedOrigin: string | null = null,
+) {
+  const parsed = normalizeSiteAddress(address);
+  if (parsed.ok && parsed.origin !== requestedOrigin) trackFreeCheckRequested(signedIn);
+  return parsed;
+}
 
 export async function requestFreeCheckLink(email: string, site: string, language: Language) {
   await apiRequest('/auth/free-check-link', {
@@ -26,7 +39,7 @@ export const freeCheckLinkCopy = {
     close: 'Close',
     failed: 'Could not request the link. Please try again later.',
     claimed:
-      'This site has already used its free check. Basic checks the whole site for a one-time payment, no account needed.',
+      'This site has already used its free check. Basic checks up to 5,000 public pages for a one-time payment. No separate registration or password required.',
   },
   uk: {
     send: 'Надіслати посилання на перевірку',
@@ -44,7 +57,7 @@ export const freeCheckLinkCopy = {
     close: 'Закрити',
     failed: 'Не вдалося надіслати запит. Спробуйте пізніше.',
     claimed:
-      'Цей сайт уже пройшов безкоштовну перевірку. Basic перевіряє весь сайт за разову оплату, акаунт не потрібен.',
+      'Цей сайт уже пройшов безкоштовну перевірку. Basic перевіряє до 5 000 відкритих сторінок за разову оплату. Окрема реєстрація та пароль не потрібні.',
   },
   ru: {
     send: 'Получить ссылку на проверку',
@@ -62,6 +75,6 @@ export const freeCheckLinkCopy = {
     close: 'Закрыть',
     failed: 'Не удалось отправить запрос. Попробуйте позже.',
     claimed:
-      'Этот сайт уже прошёл бесплатную проверку. Basic проверяет весь сайт за разовую оплату, аккаунт не нужен.',
+      'Этот сайт уже прошёл бесплатную проверку. Basic проверяет до 5 000 открытых страниц за разовую оплату. Отдельная регистрация и пароль не нужны.',
   },
 };

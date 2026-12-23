@@ -23,7 +23,7 @@ import { findingsCopy, type FindingsCopy } from './findings-copy';
 import { formatDate } from './format-date';
 import type { Language } from './i18n';
 import { FreeUpsell } from './FreeUpsell';
-import { trackUpgradeClicked } from './funnel-analytics';
+import { useReportUpgrade } from './use-report-upgrade';
 import { planIncludesIssueHistory, type PaidPlan } from './plan-modules';
 import { problemTitle } from './finding-explainers';
 import { ProblemEvidence } from './ProblemEvidence';
@@ -685,6 +685,7 @@ export function ReportNextStepsWithSummary(
   },
 ) {
   const { summary } = props;
+  const upgrade = useReportUpgrade(props.onUpgrade);
   const siteFailure = props.siteFailure ?? null;
   const nothingChecked =
     props.nothingChecked ?? (siteFailure !== null || nothingWasChecked(props.scan));
@@ -726,10 +727,7 @@ export function ReportNextStepsWithSummary(
           language={props.language}
           targetLanguages={props.targetLanguages}
           onOpenProblem={props.onOpenProblem}
-          onUpgrade={() => {
-            trackUpgradeClicked(ACTION_PLAN_UPGRADE_PLAN, 'action_plan');
-            props.onUpgrade(ACTION_PLAN_UPGRADE_PLAN);
-          }}
+          onUpgrade={() => upgrade(ACTION_PLAN_UPGRADE_PLAN, 'action_plan')}
           hasOpenIssues={hasOpenIssues}
           nothingChecked={nothingChecked}
           onPlanReadyChange={setPlanReady}
@@ -754,10 +752,7 @@ export function ReportNextStepsWithSummary(
           language={props.language}
           openProblems={summary === null ? null : openProblemGroups(summary).length}
           checks={props.freeChecks}
-          onUpgrade={(plan) => {
-            trackUpgradeClicked(plan, 'free_report');
-            props.onUpgrade(plan);
-          }}
+          onUpgrade={(plan) => upgrade(plan, 'free_report')}
         />
       ) : null}
       {drawsOwnChanges(props.scan) ? (

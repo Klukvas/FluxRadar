@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ReportUpgradeLock } from './use-report-upgrade';
 
 import { canOneTapBasic, OneTapBasic } from './OneTapBasic';
 import { AlertDialog } from './components';
@@ -100,8 +101,9 @@ export function ResultsRoute({ app }: { readonly app: AppModel }) {
   const { language, navigate, openScanById, profiles, retryScan, selectedScan, setError } = app;
   const { setIssueRuleFilter, setNewScanPlan, setSelectedProfile, updateSelectedScan } = app;
   const [basicProfile, setBasicProfile] = useState<SiteProfile | null>(null);
+  const upgrading = useRef(false);
   return (
-    <>
+    <ReportUpgradeLock.Provider value={upgrading}>
       <ResultsScreen
         scan={selectedScan}
         language={language}
@@ -147,7 +149,10 @@ export function ResultsRoute({ app }: { readonly app: AppModel }) {
           account={app.account}
           profile={basicProfile}
           language={language}
-          onClose={() => setBasicProfile(null)}
+          onClose={() => {
+            upgrading.current = false;
+            setBasicProfile(null);
+          }}
           onOpenScanForm={() => {
             setBasicProfile(null);
             navigate('new-scan');
@@ -155,7 +160,7 @@ export function ResultsRoute({ app }: { readonly app: AppModel }) {
           startCheckout={app.startCheckout}
         />
       )}
-    </>
+    </ReportUpgradeLock.Provider>
   );
 }
 
