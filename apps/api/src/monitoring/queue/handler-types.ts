@@ -1,0 +1,37 @@
+// What a job handler is handed and what it may answer. The worker loop owns the
+// claim, the lease and the heartbeat; a handler owns only its own work.
+
+import type { PrismaClient } from '@prisma/client';
+import type { SpendLedger } from '@fluxradar/ai';
+
+import type { ApiLogger } from '../../http/logger.ts';
+import type { OwnerAlerter } from '../costs/owner-alert.ts';
+import type { ClaimedJob } from './job-store.ts';
+import type { ProviderRateLimiter } from './provider-limiter.ts';
+
+export interface JobContext {
+  readonly prisma: PrismaClient;
+  readonly now: () => Date;
+  /** Aborted when the process stops or the job's lease was lost to another worker. */
+  readonly signal: AbortSignal;
+  readonly logger: ApiLogger;
+  readonly ledger: SpendLedger;
+  readonly limiter: ProviderRateLimiter;
+  readonly alerter: OwnerAlerter;
+}
+
+export type HandlerOutcome =
+  | { readonly outcome: 'done' }
+  | { readonly outcome: 'skipped'; readonly reason: string }
+  /** Wait for `notBefore` and run again within the same period; never a skip. */
+  | { readonly outcome: 'deferred'; readonly notBefore: Date; readonly reason: string };
+
+/**
+ * A handler that returns nothing is done. One that throws is retried (three
+ * attempts); a `SpendLimitReachedError` for the service cap defers the job to
+ * the next UTC day instead of counting as a failure.
+ */
+export type MonitoringJobHandler = (
+  job: ClaimedJob,
+  context: JobContext,
+) => Promise<HandlerOutcome | void>;
