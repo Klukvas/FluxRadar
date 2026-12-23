@@ -43,7 +43,14 @@ export const SUBSCRIPTION_CHECKOUT_STATUSES = [
 ] as const;
 export type SubscriptionCheckoutStatus = (typeof SUBSCRIPTION_CHECKOUT_STATUSES)[number];
 
-export const SUBSCRIPTION_PAYMENT_KINDS = ['initial', 'renewal', 'proration', 'addon'] as const;
+/** `addon-refused`: the payment of an extra-site add-on that could not be attached and is being refunded. */
+export const SUBSCRIPTION_PAYMENT_KINDS = [
+  'initial',
+  'renewal',
+  'proration',
+  'addon',
+  'addon-refused',
+] as const;
 export type SubscriptionPaymentKind = (typeof SUBSCRIPTION_PAYMENT_KINDS)[number];
 
 /** The scan a monthly grant runs: Basic for Monitor, Complete for Pro and Agency. */

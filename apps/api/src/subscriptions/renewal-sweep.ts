@@ -13,9 +13,13 @@ import { describeError } from '../http/logger.ts';
 import { refreshSubscriptionNow } from './access-refresh.ts';
 import { enforceSubscriptionState } from './enforce-limits.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
-import { HOUR_MS } from './subscription-state.ts';
+import { DAY_MS, HOUR_MS } from './subscription-state.ts';
 
 const BATCH = 200;
+/** A renewal that ended within this long is the sweep's first concern. */
+const RECENT_WINDOW_MS = 6 * HOUR_MS;
+/** Older than this is the daily reconciliation's job, not the hourly sweep's. */
+const OVERDUE_FLOOR_MS = 2 * DAY_MS;
 const REFRESHABLE = ['active', 'past_due', 'scheduled_cancel', 'paused'];
 
 export interface RenewalSweepResult {
@@ -26,24 +30,7 @@ export interface RenewalSweepResult {
 export async function runRenewalSweep(runtime: SubscriptionRuntime): Promise<RenewalSweepResult> {
   const now = runtime.now();
   const horizon = new Date(now.getTime() + HOUR_MS);
-  const due = await runtime.prisma.subscription.findMany({
-    where: {
-      OR: [
-        { status: { in: REFRESHABLE }, currentPeriodEnd: { lte: horizon } },
-        { addonStatus: 'active', addonCurrentPeriodEnd: { lte: horizon } },
-      ],
-    },
-    orderBy: { currentPeriodEnd: 'asc' },
-    take: BATCH,
-    select: {
-      providerSubscriptionId: true,
-      addonProviderSubscriptionId: true,
-      addonStatus: true,
-      addonCurrentPeriodEnd: true,
-      currentPeriodEnd: true,
-      status: true,
-    },
-  });
+  const due = await dueRows(runtime, now, horizon);
   let refreshed = 0;
   for (const row of due) {
     const ids: string[] = [];
@@ -67,6 +54,50 @@ export async function runRenewalSweep(runtime: SubscriptionRuntime): Promise<Ren
     }
   }
   return { refreshed, enforced: await enforceEndedAccess(runtime) };
+}
+
+/**
+ * The rows to refresh, nearest renewals first. The window has a floor: a subscription
+ * whose period ended long ago (a paused or past-due one nobody pays) would otherwise sit
+ * at the head of an oldest-first batch for ever and starve the real renewals behind it.
+ * The daily reconciliation still re-reads those.
+ */
+async function dueRows(runtime: SubscriptionRuntime, now: Date, horizon: Date) {
+  const fresh = await dueInWindow(
+    runtime,
+    new Date(now.getTime() - RECENT_WINDOW_MS),
+    horizon,
+    BATCH,
+  );
+  if (fresh.length >= BATCH) return fresh;
+  const older = await dueInWindow(
+    runtime,
+    new Date(now.getTime() - OVERDUE_FLOOR_MS),
+    new Date(now.getTime() - RECENT_WINDOW_MS),
+    BATCH - fresh.length,
+  );
+  return [...fresh, ...older];
+}
+
+function dueInWindow(runtime: SubscriptionRuntime, from: Date, to: Date, take: number) {
+  return runtime.prisma.subscription.findMany({
+    where: {
+      OR: [
+        { status: { in: REFRESHABLE }, currentPeriodEnd: { gte: from, lte: to } },
+        { addonStatus: 'active', addonCurrentPeriodEnd: { gte: from, lte: to } },
+      ],
+    },
+    orderBy: { currentPeriodEnd: 'desc' },
+    take,
+    select: {
+      providerSubscriptionId: true,
+      addonProviderSubscriptionId: true,
+      addonStatus: true,
+      addonCurrentPeriodEnd: true,
+      currentPeriodEnd: true,
+      status: true,
+    },
+  });
 }
 
 /** Pauses what the plan no longer pays for: a grace window that ran out, a period that ended. */

@@ -6,8 +6,8 @@
 //
 // DOWNGRADE: Creem has no scheduled plan change and its default would refund the
 // unused time, so the downgrade is kept HERE with the customer's choice of what
-// stays, and the downgrade sweep sends it with `proration-none` a day before the
-// period ends. From that moment until the period ends the plan cannot be changed
+// stays, and the downgrade sweep sends it with `proration-none` from 72 hours before
+// the period ends. From that moment until the period ends the plan cannot be changed
 // again, and a cancellation clears the pending downgrade.
 
 import type { Subscription } from '@prisma/client';
@@ -24,7 +24,7 @@ import { liveSubscriptionOf } from './cancel.ts';
 import { subscriptionProductId } from './creem-subscription-config.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
-import { HOUR_MS, isUpgrade } from './subscription-state.ts';
+import { EXTRA_SITE_TIER, downgradeSendAt, isUpgrade } from './subscription-state.ts';
 
 export type PlanChangeResult = 'upgraded' | 'downgrade-scheduled' | 'downgrade-withdrawn';
 
@@ -82,6 +82,9 @@ async function validatedKeepChoice(
   return keep;
 }
 
+/** A plan change that has been "being sent" this long is treated as abandoned (the process died mid-call). */
+const PLAN_CHANGE_CLAIM_TTL_MS = 60_000;
+
 export async function changePlan(
   runtime: SubscriptionRuntime,
   accountId: string,
@@ -91,14 +94,7 @@ export async function changePlan(
   const row = await liveSubscriptionOf(runtime, accountId);
   assertChangeable(row, now);
 
-  if (input.tier === row.tier) {
-    if (row.pendingTier === null) throw conflict('SAME_PLAN', 'this is already your plan');
-    await runtime.prisma.subscription.updateMany({
-      where: { id: row.id, pendingChangeSentAt: null },
-      data: { pendingTier: null, pendingKeepJson: null, pendingChangeAt: null },
-    });
-    return 'downgrade-withdrawn';
-  }
+  if (input.tier === row.tier) return withdrawDowngrade(runtime, row);
   const productId = subscriptionProductId(runtime.config, {
     kind: 'base',
     tier: input.tier,
@@ -107,35 +103,142 @@ export async function changePlan(
   if (productId === null) {
     throw conflict('SUBSCRIPTION_NOT_AVAILABLE', 'this plan cannot be bought here yet');
   }
+  if (isUpgrade(row.tier, input.tier)) return upgradePlan(runtime, row, productId, now);
+  return storeDowngrade(runtime, row, input);
+}
 
-  if (isUpgrade(row.tier, input.tier)) {
-    await runtime.client.upgrade({
-      subscriptionId: row.providerSubscriptionId,
-      productId,
-      updateBehavior: 'proration-charge-immediately',
-    });
-    await runtime.prisma.subscription.update({
-      where: { id: row.id },
-      data: { pendingTier: null, pendingKeepJson: null, pendingChangeAt: null },
-    });
-    const outcome = await fetchAndApply(runtime, row.providerSubscriptionId, 'api-upgrade');
-    if (outcome !== null) await runSubscriptionEffects(runtime, outcome.effects);
-    return 'upgraded';
+async function withdrawDowngrade(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+): Promise<PlanChangeResult> {
+  if (row.pendingTier === null) throw conflict('SAME_PLAN', 'this is already your plan');
+  // The add-on's end was only there because of the downgrade: bring it back first, so a
+  // failed call leaves the downgrade stored rather than half withdrawn.
+  const restoresAddon = row.addonEndForDowngrade && row.addonProviderSubscriptionId !== null;
+  if (restoresAddon) await runtime.client.resume(row.addonProviderSubscriptionId as string);
+  const withdrawn = await runtime.prisma.subscription.updateMany({
+    where: { id: row.id, pendingChangeSentAt: null },
+    data: {
+      pendingTier: null,
+      pendingKeepJson: null,
+      pendingChangeAt: null,
+      pendingChangeAlertedAt: null,
+      ...(restoresAddon ? { pendingExtraSiteUnits: null, addonEndForDowngrade: false } : {}),
+    },
+  });
+  if (withdrawn.count !== 1) {
+    if (restoresAddon)
+      await runtime.client.cancel(row.addonProviderSubscriptionId as string, 'scheduled');
+    throw conflict('PLAN_CHANGE_LOCKED', 'the subscription changed; reload and try again');
   }
+  if (restoresAddon)
+    await applyAndRun(
+      runtime,
+      row.addonProviderSubscriptionId as string,
+      'api-downgrade-withdrawn',
+    );
+  return 'downgrade-withdrawn';
+}
 
-  const keep = await validatedKeepChoice(runtime, accountId, input.tier, input.keep);
-  const sendAt = new Date(
-    row.currentPeriodEnd.getTime() - runtime.config.downgradeLeadHours * HOUR_MS,
-  );
+/**
+ * One upgrade at a time per subscription, and none that Creem already shows done: a second
+ * click or tab finds the claim taken (or the product already changed) instead of charging
+ * the proration twice. The new tier is adopted only from the snapshot Creem then returns.
+ */
+async function upgradePlan(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+  productId: string,
+  now: Date,
+): Promise<PlanChangeResult> {
+  const claimed = await runtime.prisma.subscription.updateMany({
+    where: {
+      id: row.id,
+      status: 'active',
+      OR: [
+        { planChangeStartedAt: null },
+        { planChangeStartedAt: { lt: new Date(now.getTime() - PLAN_CHANGE_CLAIM_TTL_MS) } },
+      ],
+    },
+    data: { planChangeStartedAt: now },
+  });
+  if (claimed.count !== 1) {
+    throw conflict(
+      'PLAN_CHANGE_IN_PROGRESS',
+      'a plan change is already being processed; wait a moment',
+    );
+  }
+  try {
+    const current = await runtime.client.getSubscription(row.providerSubscriptionId);
+    if (current?.productId !== productId) {
+      await runtime.client.upgrade({
+        subscriptionId: row.providerSubscriptionId,
+        productId,
+        updateBehavior: 'proration-charge-immediately',
+      });
+    }
+    await applyAndRun(runtime, row.providerSubscriptionId, 'api-upgrade');
+  } finally {
+    await runtime.prisma.subscription.updateMany({
+      where: { id: row.id },
+      data: { planChangeStartedAt: null },
+    });
+  }
+  return 'upgraded';
+}
+
+async function applyAndRun(
+  runtime: SubscriptionRuntime,
+  providerSubscriptionId: string,
+  trigger: string,
+): Promise<void> {
+  const outcome = await fetchAndApply(runtime, providerSubscriptionId, trigger);
+  if (outcome !== null) await runSubscriptionEffects(runtime, outcome.effects);
+}
+
+async function storeDowngrade(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+  input: SubscriptionPlanChangeInput,
+): Promise<PlanChangeResult> {
+  const keep = await validatedKeepChoice(runtime, row.accountId, input.tier, input.keep);
+  const sendAt = downgradeSendAt(row.currentPeriodEnd, runtime.config.downgradeLeadHours);
+  // Below Agency there are no extra sites: the add-on is scheduled to end with the downgrade.
+  const addonId = row.addonProviderSubscriptionId;
+  const endsAddon =
+    row.tier === EXTRA_SITE_TIER &&
+    input.tier !== EXTRA_SITE_TIER &&
+    addonId !== null &&
+    row.addonStatus === 'active';
   const stored = await runtime.prisma.subscription.updateMany({
     where: { id: row.id, status: 'active', pendingChangeSentAt: null },
     data: {
       pendingTier: input.tier,
       pendingKeepJson: keep === null ? null : JSON.stringify(keep),
       pendingChangeAt: sendAt,
+      pendingChangeAlertedAt: null,
+      ...(endsAddon ? { pendingExtraSiteUnits: 0, addonEndForDowngrade: true } : {}),
     },
   });
   if (stored.count !== 1)
     throw conflict('PLAN_CHANGE_LOCKED', 'the subscription changed; reload and try again');
+  if (endsAddon) {
+    try {
+      await runtime.client.cancel(addonId, 'scheduled');
+    } catch (error) {
+      await runtime.prisma.subscription.updateMany({
+        where: { id: row.id },
+        data: {
+          pendingTier: null,
+          pendingKeepJson: null,
+          pendingChangeAt: null,
+          pendingExtraSiteUnits: null,
+          addonEndForDowngrade: false,
+        },
+      });
+      throw error;
+    }
+    await applyAndRun(runtime, addonId, 'api-downgrade-addon-end');
+  }
   return 'downgrade-scheduled';
 }

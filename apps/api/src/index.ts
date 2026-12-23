@@ -58,6 +58,7 @@ import { validateRuntimeConfig } from './integrations/config.ts';
 import {
   logIntegrationStatuses,
   logMonitoringState,
+  logSubscriptionsWhileMonitoringOff,
   logPerformanceAuditMode,
 } from './integrations/diagnostics.ts';
 import { availableOptInAiProviders } from './integrations/opt-in-ai-config.ts';
@@ -77,6 +78,9 @@ import { sweepRetention } from './data-retention.ts';
 import { monitoringRouter } from './monitoring/router.ts';
 import { monitoringRuntimePlan, type MonitoringRuntimePlan } from './monitoring/runtime-plan.ts';
 import { startMonitoring } from './monitoring/timers.ts';
+import { countPayingSubscriptions } from './subscriptions/monitoring-off-report.ts';
+import { defaultSubscriptionRuntime } from './subscriptions/runtime-default.ts';
+import { startSubscriptionSweeps } from './subscriptions/sweeps.ts';
 import type { DomainVerificationDeps } from './profiles/domain-verification.ts';
 import type { WorkerCrawlOptions, WorkerDeps } from './orchestrator/deps.ts';
 import { recoverClaimedJobs } from './orchestrator/claim.ts';
@@ -511,6 +515,24 @@ export function createApp(options: CreateAppOptions): Express {
   return app;
 }
 
+/** The boot line for "customers are subscribed but monitoring is off"; a failed read only logs. */
+async function warnAboutSubscriptionsWhileMonitoringIsOff(
+  prisma: PrismaClient,
+  logger: ApiLogger,
+  plan: MonitoringRuntimePlan,
+): Promise<void> {
+  if (plan.enabled) return;
+  const runtime = defaultSubscriptionRuntime(prisma, () => new Date());
+  if (runtime === null) return;
+  try {
+    logSubscriptionsWhileMonitoringOff(logger, plan, await countPayingSubscriptions(runtime));
+  } catch (error) {
+    logger.warn('could not check for subscriptions while monitoring is off', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 /**
  * Starts the local HTTP server and drains jobs left in the database.
  *
@@ -539,6 +561,7 @@ export async function startServer(
   const freeCheckAllowedOrigins = resolveFreeCheckAllowedOrigins(logger);
   const monitoring = monitoringRuntimePlan(process.env);
   logMonitoringState(logger, monitoring);
+  await warnAboutSubscriptionsWhileMonitoringIsOff(prisma, logger, monitoring);
   const app = createApp({
     prisma,
     logger,
@@ -697,10 +720,19 @@ export async function startServer(
   // After the server is up and the queue is recovered: the emergency stop
   // (MONITORING_SCHEDULER_ENABLED=false) is simply that this starts nothing.
   const monitoringTimers = startMonitoring(monitoring, { prisma, now: () => new Date() });
+  // Whenever Creem subscriptions are configured, whatever the monitoring flag says: a paying
+  // customer is still renewed, cancelled and refunded correctly (and the owner told if the
+  // product they bought is off). Starting them again from the monitoring timers is a no-op.
+  const subscriptionSweeps = startSubscriptionSweeps({
+    prisma,
+    now: () => new Date(),
+    monitoringEnabled: monitoring.enabled,
+  });
   return {
     app,
     server,
     close: async () => {
+      subscriptionSweeps.stop();
       monitoringTimers.stop();
       clearInterval(retentionTimer);
       clearInterval(pendingRefundTimer);

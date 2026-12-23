@@ -3,14 +3,21 @@
 // A payment is recorded once however many events, resends or reconciliation
 // passes mention it, so a manual resend under a new event id can never count
 // money twice. Only transactions that actually took money are recorded.
+//
+// A payment is always inserted as "nothing refunded yet"; when Creem already shows a
+// refund on it, `applyRecordedRefund` runs the refund path on the new row, so a
+// payment first seen already refunded ends access instead of granting it.
 
-import type { Prisma, SubscriptionPayment } from '@prisma/client';
+import type { Prisma, Subscription, SubscriptionPayment } from '@prisma/client';
 import type { SubscriptionPaymentKind } from '@fluxradar/contracts';
 
 import { CREEM_PROVIDER } from '../billing/creem/config.ts';
 import type { CreemTransactionSnapshot } from './creem-subscription-client.ts';
+import type { SubscriptionEffect } from './effect-types.ts';
+import { applyPaymentRefund } from './payment-refund.ts';
 
 const PAID_LIKE_STATUSES = ['paid', 'partialRefund', 'refunded', 'chargedBack', 'chargeback'];
+const FULLY_REVERSED_STATUSES = ['refunded', 'chargedBack', 'chargeback'];
 
 export interface PaymentContext {
   readonly subscriptionId: string;
@@ -19,15 +26,41 @@ export interface PaymentContext {
   readonly periodStart: Date | null;
   readonly periodEnd: Date | null;
   readonly isAddon: boolean;
+  /** Records the payment under this kind instead of working it out (a refused add-on's payment). */
+  readonly kindOverride?: SubscriptionPaymentKind;
 }
 
 export interface RecordedPayment {
   readonly payment: SubscriptionPayment;
   readonly isNew: boolean;
+  /** What Creem says is already refunded on it (cents); the row itself starts at 0. */
+  readonly providerRefundedCents: number;
+  /** False for a transaction that is refunded or charged back: it never buys access. */
+  readonly countsAsPaid: boolean;
 }
 
 export function isPaidLike(transaction: CreemTransactionSnapshot): boolean {
   return PAID_LIKE_STATUSES.includes(transaction.status);
+}
+
+function refundedAtProvider(transaction: CreemTransactionSnapshot, amountCents: number): number {
+  return FULLY_REVERSED_STATUSES.includes(transaction.status)
+    ? Math.max(transaction.refundedCents, amountCents)
+    : transaction.refundedCents;
+}
+
+function describeTransaction(
+  payment: SubscriptionPayment,
+  transaction: CreemTransactionSnapshot,
+  isNew: boolean,
+): RecordedPayment {
+  const providerRefundedCents = refundedAtProvider(transaction, payment.amountCents);
+  return {
+    payment,
+    isNew,
+    providerRefundedCents,
+    countsAsPaid: providerRefundedCents < payment.amountCents || payment.amountCents === 0,
+  };
 }
 
 /** Records the transaction when it took money; returns null for one that did not. */
@@ -47,11 +80,11 @@ export async function recordSubscriptionPayment(
   });
   // A refund is never folded in silently here: it changes what the customer may use, so
   // only the refund handlers (the webhook and the reconciliation) record and act on it.
-  if (existing !== null) return { payment: existing, isNew: false };
+  if (existing !== null) return describeTransaction(existing, transaction, false);
   const periodStart = transaction.periodStart ?? context.periodStart ?? context.now;
-  const kind = context.isAddon
-    ? 'addon'
-    : await paymentKind(tx, context.subscriptionId, periodStart);
+  const kind =
+    context.kindOverride ??
+    (context.isAddon ? 'addon' : await paymentKind(tx, context.subscriptionId, periodStart));
   const payment = await tx.subscriptionPayment.create({
     data: {
       subscriptionId: context.subscriptionId,
@@ -64,10 +97,30 @@ export async function recordSubscriptionPayment(
       periodStart,
       periodEnd: transaction.periodEnd ?? context.periodEnd ?? periodStart,
       paidAt: transaction.createdAt ?? context.now,
-      refundedCents: transaction.refundedCents,
     },
   });
-  return { payment, isNew: true };
+  return describeTransaction(payment, transaction, true);
+}
+
+/**
+ * Runs the refund path for a payment that was first seen already refunded. Returns
+ * the effects to run after the commit; empty when the payment arrived unrefunded.
+ */
+export async function applyRecordedRefund(
+  tx: Prisma.TransactionClient,
+  recorded: RecordedPayment,
+  subscription: Subscription,
+  now: Date,
+): Promise<SubscriptionEffect[]> {
+  if (!recorded.isNew || recorded.providerRefundedCents <= 0) return [];
+  const applied = await applyPaymentRefund(
+    tx,
+    { ...recorded.payment, subscription },
+    recorded.providerRefundedCents,
+    null,
+    now,
+  );
+  return applied.effects;
 }
 
 /** First payment is the initial one; a later period is a renewal; the same period is a proration. */

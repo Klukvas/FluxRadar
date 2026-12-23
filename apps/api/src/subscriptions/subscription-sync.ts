@@ -27,6 +27,7 @@ import {
   type SyncResolution,
 } from './sync-types.ts';
 import { applyAddonSnapshot, attachAddonFromCheckout } from './addon-sync.ts';
+import { queueImmediateCancel } from './cancel-queue.ts';
 import { describeSubscriptionProduct } from './creem-subscription-config.ts';
 import type {
   CreemSubscriptionSnapshot,
@@ -34,11 +35,17 @@ import type {
 } from './creem-subscription-client.ts';
 import { hashCustomerEmail } from './customer-hash.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
-import { recordSubscriptionPayment } from './subscription-payments.ts';
+import { requestRefundOfPayment } from './payment-refund.ts';
+import {
+  applyRecordedRefund,
+  isPaidLike,
+  recordSubscriptionPayment,
+} from './subscription-payments.ts';
 import {
   SUBSCRIPTION_REFERENCE_KEY,
   EXTRA_SITE_TIER,
   isAccessibleStatus,
+  isEndedAtCreem,
   isUpgrade,
   limitsFor,
 } from './subscription-state.ts';
@@ -124,6 +131,15 @@ async function createFromCheckout(
   }
   const checkout = await tx.subscriptionCheckout.findUnique({ where: { reference } });
   if (checkout === null) {
+    // Our own reference key on one of our products, but no checkout row: the account was
+    // deleted after it opened this checkout (D-C30). Whoever paid is not to be kept.
+    if (
+      snapshot.metadata[SUBSCRIPTION_REFERENCE_KEY] !== undefined &&
+      snapshot.productId !== null &&
+      describeSubscriptionProduct(context.config, snapshot.productId) !== null
+    ) {
+      return cancelOrphanSubscription(tx, snapshot);
+    }
     return outcome('unlinked', null, 'checkout reference does not belong to this environment');
   }
   if (checkout.liveMode !== context.config.creem.liveMode) {
@@ -146,6 +162,34 @@ async function createFromCheckout(
     return attachAddonFromCheckout(tx, checkout, snapshot, context);
   }
   return createBaseSubscription(tx, checkout, snapshot, context);
+}
+
+/**
+ * A paid subscription whose checkout, and so whose account, no longer exists: it is
+ * cancelled at once and its payment refunded in full, durably (the request outlives the
+ * account), and the owner is told it was requested.
+ */
+async function cancelOrphanSubscription(
+  tx: Prisma.TransactionClient,
+  snapshot: CreemSubscriptionSnapshot,
+): Promise<SyncOutcome> {
+  const paid = snapshot.lastTransaction;
+  const refundTransactionIds =
+    paid !== null && isPaidLike(paid) && paid.refundedCents < paid.amountCents ? [paid.id] : [];
+  const cancel = await queueImmediateCancel(tx, {
+    providerSubscriptionId: snapshot.id,
+    reason: 'orphan-checkout',
+    refundTransactionIds,
+  });
+  const reason = 'subscription paid for a checkout whose account no longer exists';
+  return outcome('rejected', null, reason, [
+    cancel,
+    {
+      kind: 'owner-alert',
+      subject: 'Payment for a deleted account',
+      detail: `Creem subscription ${snapshot.id} was paid after the account that opened its checkout was deleted. Cancellation and a full refund of its payment have been requested.`,
+    },
+  ]);
 }
 
 async function rejectCheckout(
@@ -180,8 +224,7 @@ async function createBaseSubscription(
     where: { id: checkout.accountId },
     select: { email: true },
   });
-  if (account === null)
-    return outcome('unlinked', null, 'the account of this checkout no longer exists');
+  if (account === null) return cancelOrphanSubscription(tx, snapshot);
 
   // The same account paying twice: the second subscription is cancelled and refunded.
   const live = await tx.subscription.findFirst({
@@ -207,6 +250,7 @@ async function createBaseSubscription(
       questionLimit: limits.questionLimit,
       liveMode: checkout.liveMode,
       accountActiveKey: live === null ? checkout.accountId : null,
+      endReason: live === null ? null : 'duplicate',
     },
   });
   await tx.monitoringConsent.create({
@@ -230,13 +274,28 @@ async function createBaseSubscription(
   return applyBase(tx, row, snapshot, context);
 }
 
-/** Records the duplicate's payments, queues its full refund, and cancels it right away. */
+/**
+ * Records the duplicate's payment, queues its full refund, and cancels it right away.
+ * Both the cancellation and the refund are durable: the payment may only arrive in a
+ * later event, which finds this row ended and queues its refund then (applyBase).
+ */
 async function handleDuplicate(
   tx: Prisma.TransactionClient,
   row: Subscription,
   snapshot: CreemSubscriptionSnapshot,
   context: SyncContext,
 ): Promise<SyncOutcome> {
+  const effects: SubscriptionEffect[] = [
+    await queueImmediateCancel(tx, {
+      providerSubscriptionId: snapshot.id,
+      reason: 'duplicate',
+    }),
+    {
+      kind: 'owner-alert',
+      subject: 'Duplicate subscription cancelled',
+      detail: `Account ${row.accountId} paid for a second subscription (${snapshot.id}). Its cancellation and a full refund have been requested.`,
+    },
+  ];
   const recorded = await recordSubscriptionPayment(tx, snapshot.lastTransaction, {
     subscriptionId: row.id,
     now: context.now,
@@ -244,33 +303,16 @@ async function handleDuplicate(
     periodEnd: snapshot.periodEnd,
     isAddon: false,
   });
-  const effects: SubscriptionEffect[] = [
-    {
-      kind: 'cancel-immediately',
-      providerSubscriptionId: snapshot.id,
-      reason: 'duplicate subscription for the same account',
-    },
-    {
-      kind: 'owner-alert',
-      subject: 'Duplicate subscription cancelled',
-      detail: `Account ${row.accountId} paid for a second subscription (${snapshot.id}); it is being cancelled and refunded in full.`,
-    },
-  ];
   if (recorded !== null) {
-    await tx.subscriptionRefundRequest.create({
-      data: {
-        subscriptionId: row.id,
-        kind: 'full-14-day',
-        paymentIdsJson: JSON.stringify([recorded.payment.id]),
-        amountCents: recorded.payment.amountCents,
-      },
-    });
-    effects.push({ kind: 'refund-requests', subscriptionId: row.id });
+    effects.push(...(await applyRecordedRefund(tx, recorded, row, context.now)));
+    if (await requestRefundOfPayment(tx, row.id, 'full-14-day', recorded.payment)) {
+      effects.push({ kind: 'refund-requests', subscriptionId: row.id });
+    }
   }
   return outcome(
     'applied',
     row,
-    'second subscription for the account: cancelled and refunded',
+    'second subscription for the account: cancellation and refund requested',
     effects,
   );
 }
@@ -293,19 +335,18 @@ async function applyBase(
     periodEnd: snapshot.periodEnd,
     isAddon: false,
   });
-  const hasPaid = row.firstPaidAt !== null || recorded !== null;
-  const firstPaidAt = row.firstPaidAt ?? recorded?.payment.paidAt ?? null;
+  const refundEffects = recorded === null ? [] : await applyRecordedRefund(tx, recorded, row, now);
+  if (refundEffects.length > 0) {
+    // First seen already refunded: access ended with that payment, there is nothing to grant.
+    return outcome('applied', row, 'payment already refunded: subscription ended', refundEffects);
+  }
+  const paidNow = recorded?.countsAsPaid ?? false;
+  const hasPaid = row.firstPaidAt !== null || paidNow;
+  const firstPaidAt = row.firstPaidAt ?? (paidNow ? (recorded?.payment.paidAt ?? null) : null);
 
   // A canceled subscription never comes back; a snapshot older than the applied one is history.
   if (row.status === 'canceled' || isOlderThan(row.snapshotUpdatedAt, snapshot.updatedAt)) {
-    if (firstPaidAt !== null && row.firstPaidAt === null) {
-      await tx.subscription.update({ where: { id: row.id }, data: { firstPaidAt } });
-    }
-    const reason =
-      row.status === 'canceled'
-        ? 'subscription already ended'
-        : 'snapshot is not newer than the applied one';
-    return outcome('unchanged', row, reason);
+    return applyHistory(tx, row, snapshot, recorded, firstPaidAt);
   }
 
   const effects: SubscriptionEffect[] = [];
@@ -313,9 +354,8 @@ async function applyBase(
     ? describeSubscriptionProduct(context.config, snapshot.productId)
     : null;
   const status = mapCreemStatus(snapshot.status, hasPaid);
-  const periodAdvanced =
-    snapshot.periodStart !== null &&
-    snapshot.periodStart.getTime() > row.currentPeriodStart.getTime();
+  const period = await paidPeriod(tx, row, snapshot);
+  const periodAdvanced = period.advanced;
 
   const plan = resolvePlan(row, product, periodAdvanced, hasPaid, now, snapshot);
   if (plan.downgradeLanded) {
@@ -329,22 +369,32 @@ async function applyBase(
   let extraSiteUnits = row.extraSiteUnits;
   let addonStatus = row.addonStatus;
   let pendingExtraSiteUnits = row.pendingExtraSiteUnits;
+  let addonEndForDowngrade = row.addonEndForDowngrade;
   const endsAddon = plan.tier !== EXTRA_SITE_TIER || status === 'canceled';
   if (endsAddon && row.addonProviderSubscriptionId !== null && row.addonStatus !== 'canceled') {
-    effects.push({
-      kind: 'cancel-immediately',
-      providerSubscriptionId: row.addonProviderSubscriptionId,
-      reason: 'the base plan no longer carries extra sites',
-    });
+    effects.push(
+      await queueImmediateCancel(tx, {
+        providerSubscriptionId: row.addonProviderSubscriptionId,
+        reason: 'addon-ended',
+      }),
+    );
     extraSiteUnits = 0;
     addonStatus = 'canceled';
     pendingExtraSiteUnits = null;
+    addonEndForDowngrade = false;
   }
 
   const ended = status === 'canceled' || status === 'scheduled_cancel';
-  const clearsPending = ended || plan.pendingApplied;
+  // A cancellation while a downgrade is in flight keeps the downgrade and the customer's
+  // keep choice: the product at Creem is already the smaller one, and it must still be
+  // held (and, if the customer resumes, enforced with that choice) at the period end.
+  const downgradeInFlight =
+    row.pendingChangeSentAt !== null &&
+    !periodAdvanced &&
+    now.getTime() < row.currentPeriodEnd.getTime();
+  const clearsPending = (ended && !downgradeInFlight) || plan.pendingApplied;
   const canceledAt = status === 'canceled' ? (snapshot.canceledAt ?? now) : null;
-  const periodEnd = shortenedPeriodEnd(snapshot.periodEnd ?? row.currentPeriodEnd, canceledAt);
+  const periodEnd = shortenedPeriodEnd(period.end, canceledAt);
   const limits = limitsFor(plan.tier, extraSiteUnits);
   const monthly = nextMonthlyItems(row, plan, periodAdvanced, snapshot, periodEnd, now);
 
@@ -354,16 +404,19 @@ async function applyBase(
       tier: plan.tier,
       billingPeriod: plan.billingPeriod,
       status,
-      currentPeriodStart: snapshot.periodStart ?? row.currentPeriodStart,
+      currentPeriodStart: period.start,
       currentPeriodEnd: periodEnd,
       cancelAtPeriodEnd: status === 'scheduled_cancel',
       canceledAt: status === 'canceled' ? canceledAt : null,
-      pastDueSince: status === 'past_due' ? (row.pastDueSince ?? now) : null,
+      pastDueSince:
+        status === 'past_due' ? (row.pastDueSince ?? earlier(now, row.currentPeriodEnd)) : null,
       pendingTier: clearsPending ? null : row.pendingTier,
       pendingKeepJson: clearsPending ? null : row.pendingKeepJson,
       pendingChangeAt: clearsPending ? null : row.pendingChangeAt,
       pendingChangeSentAt: clearsPending || periodAdvanced ? null : row.pendingChangeSentAt,
-      pendingExtraSiteUnits: ended ? null : pendingExtraSiteUnits,
+      pendingChangeAlertedAt: clearsPending || periodAdvanced ? null : row.pendingChangeAlertedAt,
+      pendingExtraSiteUnits: ended && !downgradeInFlight ? null : pendingExtraSiteUnits,
+      addonEndForDowngrade: clearsPending ? false : addonEndForDowngrade,
       extraSiteUnits,
       addonStatus,
       siteLimit: limits.siteLimit,
@@ -388,6 +441,90 @@ async function applyBase(
   const resolution =
     (recorded?.isNew ?? false) || changesStoredState(row, updated) ? 'applied' : 'unchanged';
   return outcome(resolution, row, plan.note, effects);
+}
+
+function earlier(a: Date, b: Date): Date {
+  return a.getTime() <= b.getTime() ? a : b;
+}
+
+/**
+ * A snapshot that changes nothing about the row: it is older than the applied one, or the
+ * row ended. An ended row still learns its payment, its refund request when it is a
+ * duplicate, and a new cancellation request when Creem still reports it live.
+ */
+async function applyHistory(
+  tx: Prisma.TransactionClient,
+  row: Subscription,
+  snapshot: CreemSubscriptionSnapshot,
+  recorded: Awaited<ReturnType<typeof recordSubscriptionPayment>>,
+  firstPaidAt: Date | null,
+): Promise<SyncOutcome> {
+  const effects: SubscriptionEffect[] = [];
+  const ended = row.status === 'canceled';
+  const isDuplicate = ended && row.endReason === 'duplicate';
+  if (isDuplicate && recorded !== null) {
+    // Whenever a payment is recorded on a duplicate, it is refunded: it may arrive after the row.
+    if (await requestRefundOfPayment(tx, row.id, 'full-14-day', recorded.payment)) {
+      effects.push({ kind: 'refund-requests', subscriptionId: row.id });
+    }
+  } else if (firstPaidAt !== null && row.firstPaidAt === null) {
+    await tx.subscription.update({ where: { id: row.id }, data: { firstPaidAt } });
+  }
+  if (ended && !isEndedAtCreem(snapshot.status)) {
+    effects.push(
+      await queueImmediateCancel(tx, {
+        providerSubscriptionId: snapshot.id,
+        reason: row.endReason ?? 'ended-locally',
+        reopen: true,
+      }),
+    );
+  }
+  const reason = ended
+    ? 'subscription already ended'
+    : 'snapshot is not newer than the applied one';
+  const changed = effects.length > 0 || (recorded?.isNew ?? false);
+  return outcome(changed ? 'applied' : 'unchanged', row, reason, effects);
+}
+
+interface PaidPeriod {
+  readonly start: Date;
+  readonly end: Date;
+  /** The billing period turned over and a payment covers the new one. */
+  readonly advanced: boolean;
+}
+
+/**
+ * D-C28: the period dates move only when a recorded payment covers the new period. A
+ * past-due snapshot whose dates Creem already moved keeps the last paid period, so the
+ * grace runs from its end and no budget ever opens for unpaid time.
+ */
+async function paidPeriod(
+  tx: Prisma.TransactionClient,
+  row: Subscription,
+  snapshot: CreemSubscriptionSnapshot,
+): Promise<PaidPeriod> {
+  const start = snapshot.periodStart ?? row.currentPeriodStart;
+  const end = snapshot.periodEnd ?? row.currentPeriodEnd;
+  const movesForward =
+    start.getTime() > row.currentPeriodStart.getTime() ||
+    end.getTime() > row.currentPeriodEnd.getTime();
+  if (!movesForward) return { start, end, advanced: false };
+  const covering = await tx.subscriptionPayment.count({
+    where: {
+      subscriptionId: row.id,
+      kind: { in: ['initial', 'renewal', 'proration'] },
+      periodEnd: { gte: end },
+      refundedCents: 0,
+    },
+  });
+  if (covering === 0) {
+    return { start: row.currentPeriodStart, end: row.currentPeriodEnd, advanced: false };
+  }
+  return {
+    start,
+    end,
+    advanced: start.getTime() > row.currentPeriodStart.getTime(),
+  };
 }
 
 /** Whether the update altered anything a customer or a sweep can see. */

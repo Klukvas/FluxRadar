@@ -1,10 +1,18 @@
 // Sends the downgrades and add-on decreases that are due.
 //
-// A pending downgrade is sent to Creem `MONITORING_DOWNGRADE_LEAD_HOURS` before the
-// period ends, with `proration-none` so nothing is refunded. It is skipped for a
-// subscription that is scheduled to cancel, past due or cancelled: those lose the
-// pending change anyway. The row is claimed (`pendingChangeSentAt`) before the call
-// so two sweeps cannot send it twice, and released again if Creem could not be reached.
+// A pending downgrade is sent to Creem from 72 hours before the period ends (or the
+// configured lead, if longer), with `proration-none` so nothing is refunded, and is
+// retried every pass. It is skipped for a subscription that is scheduled to cancel,
+// past due or cancelled: those lose the pending change anyway. The row is claimed
+// (`pendingChangeSentAt`) before the call so two sweeps cannot send it twice, and
+// released again if Creem could not be reached.
+//
+// Two alerts guard the window: the owner hears if the downgrade is still unsent 6 hours
+// before the period ends, and if the period turned over before it was sent (the renewal
+// then charged the old plan's price; the downgrade is sent at once and refunding the
+// difference is the owner's call).
+
+import type { Subscription } from '@prisma/client';
 
 import { CreemApiError } from '../billing/creem/client.ts';
 import { describeError } from '../http/logger.ts';
@@ -12,7 +20,7 @@ import { fetchAndApply } from './apply-snapshot.ts';
 import { subscriptionProductId } from './creem-subscription-config.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
-import { HOUR_MS } from './subscription-state.ts';
+import { DOWNGRADE_UNSENT_ALERT_HOURS, HOUR_MS } from './subscription-state.ts';
 
 export interface DowngradeSweepResult {
   readonly downgradesSent: number;
@@ -28,14 +36,15 @@ export async function runDowngradeSweep(
       pendingTier: { not: null },
       pendingChangeSentAt: null,
       pendingChangeAt: { lte: now },
-      currentPeriodEnd: { gt: now },
       status: 'active',
     },
+    orderBy: { currentPeriodEnd: 'asc' },
     take: 100,
   });
   let downgradesSent = 0;
   for (const row of due) {
     try {
+      await alertIfMissed(runtime, row, now);
       if (await sendDowngrade(runtime, row.id)) downgradesSent += 1;
     } catch (error) {
       runtime.logger.warn('scheduled downgrade could not be sent', {
@@ -44,7 +53,66 @@ export async function runDowngradeSweep(
       });
     }
   }
+  await alertIfUnsentSoon(runtime, now);
   return { downgradesSent, addonDecreasesSent: await sendAddonDecreases(runtime) };
+}
+
+/** The period ended (or turned over) before the downgrade was sent. */
+function missedItsWindow(row: Subscription, now: Date): boolean {
+  const turnedOver = row.pendingChangeAt !== null && row.pendingChangeAt < row.currentPeriodStart;
+  return turnedOver || now.getTime() >= row.currentPeriodEnd.getTime();
+}
+
+async function claimAlert(runtime: SubscriptionRuntime, row: Subscription): Promise<boolean> {
+  const claimed = await runtime.prisma.subscription.updateMany({
+    where: {
+      id: row.id,
+      pendingChangeAlertedAt: row.pendingChangeAlertedAt,
+      pendingChangeSentAt: null,
+    },
+    data: { pendingChangeAlertedAt: runtime.now() },
+  });
+  return claimed.count === 1;
+}
+
+async function alertIfMissed(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+  now: Date,
+): Promise<void> {
+  if (!missedItsWindow(row, now)) return;
+  // Once per missed window: the warning that came before the period end does not count.
+  const alreadyToldAfterEnd =
+    row.pendingChangeAlertedAt !== null &&
+    (now.getTime() < row.currentPeriodEnd.getTime() ||
+      row.pendingChangeAlertedAt.getTime() >= row.currentPeriodEnd.getTime());
+  if (alreadyToldAfterEnd || !(await claimAlert(runtime, row))) return;
+  await runtime.ownerAlert.notify({
+    subject: 'Scheduled downgrade missed its window',
+    detail: `Subscription ${row.providerSubscriptionId} (account ${row.accountId}): the downgrade to ${row.pendingTier ?? '?'} was not sent before the period turned over, so the renewal was charged at the old plan's price. It is being sent now. Refunding the difference is your call.`,
+  });
+}
+
+/** Still unsent shortly before the period ends: the owner can act before the renewal is charged. */
+async function alertIfUnsentSoon(runtime: SubscriptionRuntime, now: Date): Promise<void> {
+  const soon = new Date(now.getTime() + DOWNGRADE_UNSENT_ALERT_HOURS * HOUR_MS);
+  const rows = await runtime.prisma.subscription.findMany({
+    where: {
+      pendingTier: { not: null },
+      pendingChangeSentAt: null,
+      pendingChangeAlertedAt: null,
+      status: 'active',
+      currentPeriodEnd: { gt: now, lte: soon },
+    },
+    take: 100,
+  });
+  for (const row of rows) {
+    if (!(await claimAlert(runtime, row))) continue;
+    await runtime.ownerAlert.notify({
+      subject: 'Scheduled downgrade still unsent',
+      detail: `Subscription ${row.providerSubscriptionId} (account ${row.accountId}): the downgrade to ${row.pendingTier ?? '?'} is still not sent to Creem and the period ends within ${DOWNGRADE_UNSENT_ALERT_HOURS} hours. It keeps being retried every hour.`,
+    });
+  }
 }
 
 async function sendDowngrade(

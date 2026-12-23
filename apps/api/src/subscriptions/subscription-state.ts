@@ -9,6 +9,22 @@ export const SUBSCRIPTION_REFERENCE_KEY = 'fluxradarSubscriptionRef';
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const HOUR_MS = 60 * 60 * 1000;
 
+/**
+ * A pending downgrade starts being sent this long before the period ends (or the
+ * configured lead, if that is longer), and is retried every pass, so one failed call
+ * or a short outage cannot make it miss the period.
+ */
+export const DOWNGRADE_SEND_WINDOW_HOURS = 72;
+
+/** The owner is told when a downgrade is still unsent this long before the period ends. */
+export const DOWNGRADE_UNSENT_ALERT_HOURS = 6;
+
+/** When a downgrade stored now becomes due to be sent. */
+export function downgradeSendAt(periodEnd: Date, configuredLeadHours: number): Date {
+  const leadHours = Math.max(configuredLeadHours, DOWNGRADE_SEND_WINDOW_HOURS);
+  return new Date(periodEnd.getTime() - leadHours * HOUR_MS);
+}
+
 /** The 14-day withdrawal window of a monthly plan, counted from its first payment. */
 export const REFUND_WINDOW_DAYS = 14;
 
@@ -77,4 +93,9 @@ export function addonCarriesUnits(status: string): boolean {
     status === 'past_due' ||
     status === 'trialing'
   );
+}
+
+/** Creem's own terminal subscription statuses: nothing is left to cancel. */
+export function isEndedAtCreem(status: string): boolean {
+  return status === 'canceled' || status === 'expired';
 }

@@ -149,3 +149,20 @@ export function logMonitoringState(logger: ApiLogger, plan: MonitoringRuntimePla
     providers: plan.providers,
   });
 }
+
+/**
+ * Customers hold paying subscriptions while the master flag is off: the monitoring they
+ * bought is not running. Said once at boot (the subscription sweep also tells the owner by
+ * email). Counts only; no customer detail.
+ */
+export function logSubscriptionsWhileMonitoringOff(
+  logger: ApiLogger,
+  plan: MonitoringRuntimePlan,
+  payingSubscriptions: number,
+): void {
+  if (plan.enabled || payingSubscriptions === 0) return;
+  logger.warn('monitoring is switched off while customers hold paying subscriptions', {
+    payingSubscriptions,
+    variable: 'MONITORING_ENABLED',
+  });
+}

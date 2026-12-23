@@ -54,6 +54,19 @@ it.each(['en', 'uk', 'ru'] as const)(
   },
 );
 
+it.each(['en', 'uk', 'ru'] as const)(
+  'explains in %s that an unfinished checkout must be finished or expire first',
+  async (language) => {
+    const { onError, onDeleted } = await deleteWith(
+      language,
+      refusal(409, 'ACCOUNT_HAS_OPEN_CHECKOUT'),
+    );
+    expect(onError).toHaveBeenCalledWith(accountCopy[language].deletion.hasOpenCheckout);
+    expect(accountCopy[language].deletion.hasOpenCheckout.length).toBeGreaterThan(20);
+    expect(onDeleted).not.toHaveBeenCalled();
+  },
+);
+
 it('keeps the generic path for any other refusal', async () => {
   const { onError } = await deleteWith('en', refusal(500, 'INTERNAL'));
   expect(onError).toHaveBeenCalledWith('server text');

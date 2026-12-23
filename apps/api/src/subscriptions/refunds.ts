@@ -24,12 +24,16 @@ import { describeError } from '../http/logger.ts';
 import { fetchAndApply } from './apply-snapshot.ts';
 import { enforceSubscriptionState } from './enforce-limits.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
+import {
+  applyPaymentRefund,
+  endAccessLocally,
+  voidPeriodGrants,
+  type PaymentWithSubscription,
+} from './payment-refund.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { DAY_MS, REFUND_WINDOW_DAYS } from './subscription-state.ts';
 
 export type RefundRequestOutcome = 'refund-requested' | 'owner-notified';
-
-const OPEN_REQUEST_STATUSES = ['requested', 'sent', 'owner-action'];
 
 async function liveSubscription(
   tx: Prisma.TransactionClient,
@@ -38,7 +42,11 @@ async function liveSubscription(
   return tx.subscription.findFirst({ where: { accountId, accountActiveKey: accountId } });
 }
 
-/** Whether this customer had a subscription before: the 14-day refund is for a first one only. */
+/**
+ * Whether this customer had a subscription before: the 14-day refund is for a first one only.
+ * A duplicate (a second payment for the same account, cancelled and refunded at once) is not
+ * a subscription the customer used, so it never counts.
+ */
 async function hadEarlierSubscription(
   tx: Pick<PrismaClient, 'subscription'>,
   row: Subscription,
@@ -47,18 +55,36 @@ async function hadEarlierSubscription(
     where: {
       id: { not: row.id },
       firstPaidAt: { not: null },
-      OR: [
-        { providerCustomerId: row.providerCustomerId },
-        { customerEmailHash: row.customerEmailHash },
+      AND: [
+        { OR: [{ endReason: null }, { endReason: { not: 'duplicate' } }] },
+        {
+          OR: [
+            { providerCustomerId: row.providerCustomerId },
+            { customerEmailHash: row.customerEmailHash },
+          ],
+        },
       ],
     },
   });
   return earlier > 0;
 }
 
-function paymentsOfPeriod(tx: Prisma.TransactionClient, row: Subscription) {
+/**
+ * What a refund request covers. The 14-day refund of a monthly plan is every payment
+ * inside the window that starts at the first payment (the first charge and any upgrade
+ * proration after it, not a renewal); the annual pro-rata estimate is the current period's.
+ */
+function refundablePayments(
+  tx: Prisma.TransactionClient,
+  row: Subscription,
+  automatic: boolean,
+): Promise<SubscriptionPayment[]> {
+  const windowStart = row.firstPaidAt ?? row.currentPeriodStart;
+  const paidAt = automatic
+    ? { gte: windowStart, lte: new Date(windowStart.getTime() + REFUND_WINDOW_DAYS * DAY_MS) }
+    : { gte: row.currentPeriodStart };
   return tx.subscriptionPayment.findMany({
-    where: { subscriptionId: row.id, paidAt: { gte: row.currentPeriodStart } },
+    where: { subscriptionId: row.id, kind: { not: 'addon-refused' }, paidAt },
     orderBy: { paidAt: 'asc' },
   });
 }
@@ -106,7 +132,7 @@ export async function requestRefund(
         'a refund was already requested for this subscription',
       );
     }
-    const payments = await paymentsOfPeriod(tx, row);
+    const payments = await refundablePayments(tx, row, eligibility.automatic);
     const owed = payments.filter((payment) => payment.refundedCents < payment.amountCents);
     if (owed.length === 0) throw conflict('REFUND_NOT_AVAILABLE', 'there is nothing to refund');
     if (eligibility.automatic) {
@@ -121,6 +147,8 @@ export async function requestRefund(
           ),
         },
       });
+      // Access ends now, in this commit; the cancellation and the refund follow and are retried.
+      await endAccessLocally(tx, row, now, 'refunded');
       return { row, automatic: true, amountCents: 0 };
     }
     const amountCents = proRataAmount(row, owed, now);
@@ -139,7 +167,7 @@ export async function requestRefund(
   if (!prepared.automatic) {
     await runtime.ownerAlert.notify({
       subject: 'Annual refund to issue by hand',
-      detail: `Account ${prepared.row.accountId}, subscription ${prepared.row.providerSubscriptionId}: the customer asked for a pro-rata refund of about ${prepared.amountCents} cents. Creem's refund API is full-only; issue it in the Creem dashboard.`,
+      detail: `Account ${prepared.row.accountId}, subscription ${prepared.row.providerSubscriptionId}: the customer asked for a pro-rata refund. FluxRadar's figure of about ${prepared.amountCents} cents is only an estimate by days of the unused year; confirm the amount before refunding. Creem's refund API is full-only; issue it in the Creem dashboard.`,
     });
     return { outcome: 'owner-notified' };
   }
@@ -188,7 +216,9 @@ async function sendRequest(
   request: Prisma.SubscriptionRefundRequestGetPayload<{ include: { subscription: true } }>,
 ): Promise<boolean> {
   const subscription = request.subscription;
-  await ensureCancelled(runtime, subscription.providerSubscriptionId);
+  // A refused add-on's payment is refunded on its own: the account's real plan stays.
+  const refundOnly = request.kind === 'addon-refused';
+  if (!refundOnly) await ensureCancelled(runtime, subscription.providerSubscriptionId);
   const ids = JSON.parse(request.paymentIdsJson) as string[];
   const payments = await runtime.prisma.subscriptionPayment.findMany({
     where: { id: { in: ids } },
@@ -223,12 +253,14 @@ async function sendRequest(
     where: { id: request.id },
     data: { status: 'sent', providerRefundIdsJson: JSON.stringify(refundIds) },
   });
-  await enforceSubscriptionState(runtime.prisma, {
-    subscriptionId: subscription.id,
-    now: runtime.now(),
-    graceDays: runtime.config.graceDays,
-    endedReason: 'refunded',
-  });
+  if (!refundOnly) {
+    await enforceSubscriptionState(runtime.prisma, {
+      subscriptionId: subscription.id,
+      now: runtime.now(),
+      graceDays: runtime.config.graceDays,
+      endedReason: 'refunded',
+    });
+  }
   return true;
 }
 
@@ -297,20 +329,6 @@ function handled(
   };
 }
 
-/** Voids what the period's payment bought: its monthly scan grants. */
-async function voidPeriodGrants(
-  tx: Prisma.TransactionClient,
-  subscriptionId: string,
-  billingPeriodStart: Date,
-  reason: 'refund' | 'dispute',
-  now: Date,
-): Promise<void> {
-  await tx.monthlyScanGrant.updateMany({
-    where: { subscriptionId, billingPeriodStart, status: { not: 'void' } },
-    data: { status: 'void', voidReason: reason, voidedAt: now },
-  });
-}
-
 /** Null when the refund is not for a subscription payment: the one-time path handles it. */
 export async function handleSubscriptionRefund(
   tx: Prisma.TransactionClient,
@@ -319,10 +337,11 @@ export async function handleSubscriptionRefund(
 ): Promise<SubscriptionRefundResult | null> {
   const payment = await findPayment(tx, event.transactionId, event.orderId);
   if (payment === null) return null;
-  const refundedCents = Math.min(
-    payment.amountCents,
-    Math.max(payment.refundedCents, context.transactionRefundedCents ?? event.refundAmount ?? 0),
-  );
+  // Only the transaction's own refunded amount is comparable with what the payment
+  // recorded: the event's `refund_amount` is in the currency the buyer was charged in,
+  // which may not be USD. Without it a refund still happened, so at least one cent is
+  // recorded and the daily reconciliation corrects the figure from the transaction.
+  const refundedCents = Math.max(payment.refundedCents, context.transactionRefundedCents ?? 1);
   const applied = await applyPaymentRefund(tx, payment, refundedCents, event.refundId, context.now);
   return {
     result: handled(payment.subscription, event.orderId, applied.reason),
@@ -330,118 +349,26 @@ export async function handleSubscriptionRefund(
   };
 }
 
-/**
- * Records that a payment has been refunded up to `refundedCents` and does what that
- * means for the subscription. Shared by the refund webhook and the reconciliation
- * pass, so a refund whose event was lost is still acted on.
- */
-export async function applyPaymentRefund(
-  tx: Prisma.TransactionClient,
-  payment: SubscriptionPayment & { subscription: Subscription },
-  refundedCents: number,
-  refundId: string | null,
-  now: Date,
-): Promise<{ effects: SubscriptionEffect[]; reason: string }> {
-  const subscription = payment.subscription;
-  await tx.subscriptionPayment.update({ where: { id: payment.id }, data: { refundedCents } });
-  const full = refundedCents >= payment.amountCents;
-  const effects: SubscriptionEffect[] = [];
-  const matched = await settleRequests(tx, subscription.id, payment.id, refundId, now);
-
-  if (payment.kind === 'addon') {
-    if (
-      full &&
-      subscription.addonProviderSubscriptionId !== null &&
-      subscription.addonStatus !== 'canceled'
-    ) {
-      effects.push({
-        kind: 'cancel-immediately',
-        providerSubscriptionId: subscription.addonProviderSubscriptionId,
-        reason: 'the add-on payment was refunded',
-      });
-    }
-    return { effects, reason: 'add-on payment refunded' };
-  }
-  if (full) await voidPeriodGrants(tx, subscription.id, payment.periodStart, 'refund', now);
-  if (subscription.status !== 'canceled') {
-    effects.push({
-      kind: 'cancel-immediately',
-      providerSubscriptionId: subscription.providerSubscriptionId,
-      reason: 'a payment was refunded',
-    });
-  }
-  effects.push({
-    kind: 'enforce',
-    subscriptionId: subscription.id,
-    keep: null,
-    endedReason: 'refunded',
-  });
-  if (!matched) {
-    effects.push({
-      kind: 'owner-alert',
-      subject: 'Refund nobody requested in FluxRadar',
-      detail: `Subscription ${subscription.providerSubscriptionId} (account ${subscription.accountId}) had a ${full ? 'full' : 'partial'} refund made in Creem; the subscription is being cancelled.`,
-    });
-  }
-  return { effects, reason: full ? 'payment fully refunded' : 'payment partly refunded' };
-}
-
-/** Marks our own requests that this refund answers; false when none was open (an unmatched refund). */
-async function settleRequests(
-  tx: Prisma.TransactionClient,
-  subscriptionId: string,
-  paymentId: string,
-  refundId: string | null,
-  now: Date,
-): Promise<boolean> {
-  const requests = await tx.subscriptionRefundRequest.findMany({
-    where: { subscriptionId, status: { in: OPEN_REQUEST_STATUSES } },
-  });
-  let matched = false;
-  for (const request of requests) {
-    const paymentIds = JSON.parse(request.paymentIdsJson) as string[];
-    if (!paymentIds.includes(paymentId)) continue;
-    matched = true;
-    const refunds = new Set(JSON.parse(request.providerRefundIdsJson ?? '[]') as string[]);
-    if (refundId !== null) refunds.add(refundId);
-    const payments = await tx.subscriptionPayment.findMany({ where: { id: { in: paymentIds } } });
-    const allBack = payments.every((payment) => payment.refundedCents >= payment.amountCents);
-    // An annual request is settled by the owner's refund, whatever its amount.
-    const done = allBack || request.kind === 'annual-prorata';
-    await tx.subscriptionRefundRequest.update({
-      where: { id: request.id },
-      data: {
-        providerRefundIdsJson: JSON.stringify([...refunds]),
-        ...(done ? { status: 'succeeded', resolvedAt: now } : {}),
-      },
-    });
-  }
-  return matched;
-}
-
 export async function handleSubscriptionDispute(
   tx: Prisma.TransactionClient,
   event: CreemDisputeCreatedEvent,
   now: Date,
 ): Promise<SubscriptionRefundResult | null> {
-  const payment = await findPayment(tx, null, event.orderId);
+  const payment: PaymentWithSubscription | null = await findPayment(tx, null, event.orderId);
   if (payment === null) return null;
   const subscription = payment.subscription;
   await voidPeriodGrants(tx, subscription.id, payment.periodStart, 'dispute', now);
-  const effects: SubscriptionEffect[] = [
+  const effects: SubscriptionEffect[] =
+    subscription.status === 'canceled'
+      ? []
+      : await endAccessLocally(tx, subscription, now, 'disputed');
+  effects.push(
     { kind: 'enforce', subscriptionId: subscription.id, keep: null, endedReason: 'refunded' },
     {
       kind: 'owner-alert',
       subject: 'Dispute on a subscription payment',
-      detail: `Subscription ${subscription.providerSubscriptionId} (account ${subscription.accountId}) has a dispute; the subscription is being cancelled.`,
+      detail: `Subscription ${subscription.providerSubscriptionId} (account ${subscription.accountId}) has a dispute; access has ended and the cancellation at Creem has been requested.`,
     },
-  ];
-  if (subscription.status !== 'canceled') {
-    effects.unshift({
-      kind: 'cancel-immediately',
-      providerSubscriptionId: subscription.providerSubscriptionId,
-      reason: 'a payment was disputed',
-    });
-  }
+  );
   return { result: handled(subscription, event.orderId, 'payment disputed'), effects };
 }

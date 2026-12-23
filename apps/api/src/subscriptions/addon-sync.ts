@@ -7,14 +7,21 @@
 
 import type { Prisma, Subscription } from '@prisma/client';
 
+import { queueImmediateCancel } from './cancel-queue.ts';
 import type { CreemSubscriptionSnapshot } from './creem-subscription-client.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
-import { recordSubscriptionPayment } from './subscription-payments.ts';
+import { requestRefundOfPayment } from './payment-refund.ts';
+import {
+  applyRecordedRefund,
+  isPaidLike,
+  recordSubscriptionPayment,
+} from './subscription-payments.ts';
 import { nextServiceMonthStart } from '../monitoring/service-month.ts';
 import {
   EXTRA_SITE_TIER,
   addonCarriesUnits,
   isAccessibleStatus,
+  isEndedAtCreem,
   limitsFor,
 } from './subscription-state.ts';
 import { lockSubscription, type SyncContext, type SyncOutcome } from './sync-types.ts';
@@ -39,22 +46,49 @@ function unitsOf(snapshot: CreemSubscriptionSnapshot): number {
   return snapshot.items.reduce((sum, item) => sum + Math.max(0, item.units), 0);
 }
 
-/** A paid add-on that cannot be attached is cancelled and its payment refunded. */
-function cancelAndRefund(
+/**
+ * A paid add-on that cannot be attached is cancelled and its payment refunded, both
+ * recorded durably. With a base plan to hold it, the payment is recorded there as a
+ * refund request of its own; without one, the cancellation request carries the
+ * transaction to refund.
+ */
+async function cancelAndRefund(
+  tx: Prisma.TransactionClient,
   snapshot: CreemSubscriptionSnapshot,
   accountId: string,
+  base: Subscription | null,
   why: string,
-): SubscriptionEffect[] {
+  now: Date,
+): Promise<SubscriptionEffect[]> {
+  const paid = snapshot.lastTransaction;
+  const hasPayment = paid !== null && isPaidLike(paid);
   const effects: SubscriptionEffect[] = [
-    { kind: 'cancel-immediately', providerSubscriptionId: snapshot.id, reason: why },
+    await queueImmediateCancel(tx, {
+      providerSubscriptionId: snapshot.id,
+      reason: 'addon-refused',
+      refundTransactionIds: base === null && hasPayment ? [paid.id] : [],
+    }),
     {
       kind: 'owner-alert',
       subject: 'Extra-site add-on could not be attached',
-      detail: `Account ${accountId}: add-on ${snapshot.id} was cancelled and is being refunded: ${why}.`,
+      detail: `Account ${accountId}: add-on ${snapshot.id} could not be attached (${why}). Its cancellation and a refund of its payment have been requested.`,
     },
   ];
-  if (snapshot.lastTransaction !== null) {
-    effects.push({ kind: 'refund-transaction', transactionId: snapshot.lastTransaction.id });
+  if (base !== null && hasPayment) {
+    const recorded = await recordSubscriptionPayment(tx, paid, {
+      subscriptionId: base.id,
+      now,
+      periodStart: snapshot.periodStart,
+      periodEnd: snapshot.periodEnd,
+      isAddon: true,
+      kindOverride: 'addon-refused',
+    });
+    if (recorded !== null) {
+      effects.push(...(await applyRecordedRefund(tx, recorded, base, now)));
+      if (await requestRefundOfPayment(tx, base.id, 'addon-refused', recorded.payment)) {
+        effects.push({ kind: 'refund-requests', subscriptionId: base.id });
+      }
+    }
   }
   return effects;
 }
@@ -69,7 +103,7 @@ export async function attachAddonFromCheckout(
     where: { accountId: checkout.accountId, accountActiveKey: checkout.accountId },
     select: { id: true },
   });
-  const refuse = async (why: string): Promise<SyncOutcome> => {
+  const refuse = async (why: string, base: Subscription | null): Promise<SyncOutcome> => {
     await tx.subscriptionCheckout.updateMany({
       where: { id: checkout.id, status: { in: ['created', 'expired'] } },
       data: { status: 'rejected', statusReason: why },
@@ -79,14 +113,14 @@ export async function attachAddonFromCheckout(
       reason: why,
       accountId: checkout.accountId,
       subscriptionId: live?.id ?? null,
-      effects: cancelAndRefund(snapshot, checkout.accountId, why),
+      effects: await cancelAndRefund(tx, snapshot, checkout.accountId, base, why, context.now),
     };
   };
-  if (live === null) return refuse('no live base subscription');
+  if (live === null) return refuse('no live base subscription', null);
   const base = await lockSubscription(tx, live.id);
-  if (base.tier !== EXTRA_SITE_TIER) return refuse('extra sites belong to the Agency plan');
+  if (base.tier !== EXTRA_SITE_TIER) return refuse('extra sites belong to the Agency plan', base);
   if (base.addonProviderSubscriptionId !== null && base.addonStatus !== 'canceled') {
-    return refuse('the account already has an extra-site add-on');
+    return refuse('the account already has an extra-site add-on', base);
   }
   await tx.subscriptionCheckout.update({
     where: { id: checkout.id },
@@ -111,24 +145,36 @@ export async function applyAddonSnapshot(
   context: SyncContext,
 ): Promise<SyncOutcome> {
   const now = context.now;
-  await recordSubscriptionPayment(tx, snapshot.lastTransaction, {
+  const recorded = await recordSubscriptionPayment(tx, snapshot.lastTransaction, {
     subscriptionId: base.id,
     now,
     periodStart: snapshot.periodStart,
     periodEnd: snapshot.periodEnd,
     isAddon: true,
   });
+  const refundEffects = recorded === null ? [] : await applyRecordedRefund(tx, recorded, base, now);
+  if (refundEffects.length > 0) {
+    return result('applied', base, 'add-on payment already refunded: add-on ended', refundEffects);
+  }
   const olderThanApplied =
     base.addonSnapshotUpdatedAt !== null &&
     snapshot.updatedAt !== null &&
     snapshot.updatedAt.getTime() < base.addonSnapshotUpdatedAt.getTime();
   if (olderThanApplied || base.addonStatus === 'canceled') {
+    // An add-on that ended here but that Creem still reports live is cancelled again.
+    if (base.addonStatus === 'canceled' && !isEndedAtCreem(snapshot.status)) {
+      const cancel = await queueImmediateCancel(tx, {
+        providerSubscriptionId: snapshot.id,
+        reason: 'addon-ended',
+        reopen: true,
+      });
+      return result('applied', base, 'add-on ended here but still live at Creem', [cancel]);
+    }
     return result('unchanged', base, 'add-on snapshot is not newer than the applied one');
   }
 
   const effects: SubscriptionEffect[] = [];
   const carries = addonCarriesUnits(snapshot.status);
-  const baseTerminal = base.status === 'canceled';
   const baseCanCarry = isAccessibleStatus(base.status) && base.tier === EXTRA_SITE_TIER;
   let addonStatus: string = snapshot.status === 'trialing' ? 'active' : snapshot.status;
   let target = 0;
@@ -138,22 +184,18 @@ export async function applyAddonSnapshot(
     addonStatus = 'held'; // paid before the base plan: waits until the base is active
   } else if (carries) {
     addonStatus = 'canceled';
-    effects.push({
-      kind: 'cancel-immediately',
-      providerSubscriptionId: snapshot.id,
-      reason: baseTerminal ? 'the base plan ended' : 'the base plan does not carry extra sites',
-    });
+    effects.push(
+      await queueImmediateCancel(tx, {
+        providerSubscriptionId: snapshot.id,
+        reason: 'addon-ended',
+      }),
+    );
   }
   if (!carries && snapshot.status !== 'canceled') addonStatus = snapshot.status;
   if (snapshot.status === 'canceled' || snapshot.status === 'expired') addonStatus = 'canceled';
 
   const periodEnd = snapshot.periodEnd ?? base.addonCurrentPeriodEnd;
-  const decreaseInFlight =
-    base.pendingExtraSiteUnits === target &&
-    target < base.extraSiteUnits &&
-    periodEnd !== null &&
-    now.getTime() < periodEnd.getTime();
-  const units = decreaseInFlight ? base.extraSiteUnits : target;
+  const units = holdsDecrease(base, snapshot, target, now) ? base.extraSiteUnits : target;
   const pending = units === base.pendingExtraSiteUnits ? null : base.pendingExtraSiteUnits;
   const clearedPending = addonStatus === 'canceled' || addonStatus === 'held' ? null : pending;
 
@@ -177,6 +219,26 @@ export async function applyAddonSnapshot(
     effects.push({ kind: 'enforce', subscriptionId: base.id, keep: null });
   }
   return result('applied', base, null, effects);
+}
+
+/**
+ * Creem lowers the units when we send the decrease, a day before the add-on's period
+ * ends, but the customer paid for the old count until then. The old count is held only
+ * until the period END STORED WHEN THE DECREASE WAS SENT: once that moment has passed, or
+ * the snapshot's period has started a new one, the lower count is what the add-on is.
+ */
+function holdsDecrease(
+  base: Subscription,
+  snapshot: CreemSubscriptionSnapshot,
+  target: number,
+  now: Date,
+): boolean {
+  if (base.pendingExtraSiteUnits !== target || target >= base.extraSiteUnits) return false;
+  const sentPeriodEnd = base.addonCurrentPeriodEnd ?? snapshot.periodEnd;
+  if (sentPeriodEnd === null || now.getTime() >= sentPeriodEnd.getTime()) return false;
+  const renewed =
+    snapshot.periodStart !== null && snapshot.periodStart.getTime() >= sentPeriodEnd.getTime();
+  return !renewed;
 }
 
 /** D-C17 for units: more sites switch on at once, their monthly items wait for the next service month. */

@@ -90,6 +90,8 @@ export type AccountCopy = {
     readonly deleted: string;
     /** Shown when the monitoring subscription could not be cancelled, so nothing was deleted. */
     readonly hasSubscription: string;
+    /** Shown when an unfinished checkout refuses the deletion: finish it, or wait until it expires. */
+    readonly hasOpenCheckout: string;
     /** Shown beside the delete button while monitoring is offered: deleting ends a subscription at once. */
     readonly subscriptionNotice: string;
   };
@@ -187,6 +189,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
       deleted: 'Your account and its data were deleted.',
       hasSubscription:
         'Your monitoring subscription could not be cancelled right now, so nothing was deleted. Try again in a moment.',
+      hasOpenCheckout:
+        'You have an unfinished checkout, so nothing was deleted. Finish it or wait for it to expire (up to 24 hours), then delete the account.',
       subscriptionNotice:
         'If you have a monitoring subscription, it is cancelled immediately when the account is deleted. The time you already paid for is lost and is not refunded.',
     },
@@ -277,6 +281,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
       deleted: 'Ваш акаунт і його дані видалено.',
       hasSubscription:
         'Підписку на моніторинг зараз не вдалося скасувати, тому нічого не видалено. Спробуйте за мить.',
+      hasOpenCheckout:
+        'У вас є незавершена оплата, тому нічого не видалено. Завершіть її або зачекайте, поки вона спливе (до 24 годин), а потім видаліть акаунт.',
       subscriptionNotice:
         'Якщо у вас є підписка на моніторинг, її буде одразу скасовано під час видалення акаунта. Уже оплачений час втрачається й не повертається.',
     },
@@ -367,6 +373,8 @@ export const accountCopy: Record<Language, AccountCopy> = {
       deleted: 'Ваш аккаунт и его данные удалены.',
       hasSubscription:
         'Подписку на мониторинг сейчас не удалось отменить, поэтому ничего не удалено. Попробуйте через минуту.',
+      hasOpenCheckout:
+        'У вас есть незавершённая оплата, поэтому ничего не удалено. Завершите её или дождитесь, пока она истечёт (до 24 часов), а затем удалите аккаунт.',
       subscriptionNotice:
         'Если у вас есть подписка на мониторинг, она будет сразу отменена при удалении аккаунта. Уже оплаченное время теряется и не возвращается.',
     },

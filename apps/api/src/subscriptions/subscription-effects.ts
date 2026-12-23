@@ -2,24 +2,16 @@
 //
 // Each effect is attempted once, in order; a failure is logged and the next one
 // still runs, because every effect is also repaired by a sweep (reconciliation
-// re-reads Creem, the refund sweep resends requests, the hourly pass re-enforces
-// limits). Nothing here throws.
+// re-reads Creem, the refund and cancel sweeps resend their durable requests, the
+// hourly pass re-enforces limits). Nothing here throws.
 
 import { fetchAndApply } from './apply-snapshot.ts';
+import { settleCancelRequest } from './cancel-requests.ts';
 import { describeError } from '../http/logger.ts';
 import type { SubscriptionEffect } from './effect-types.ts';
 import { enforceSubscriptionState } from './enforce-limits.ts';
 import { runRefundRequests } from './refunds.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
-
-/** Cancels at Creem right away and records what Creem then reports. */
-export async function cancelAtCreemNow(
-  runtime: SubscriptionRuntime,
-  providerSubscriptionId: string,
-): Promise<void> {
-  await runtime.client.cancel(providerSubscriptionId, 'immediate');
-  await fetchAndApply(runtime, providerSubscriptionId, 'cancel-immediately');
-}
 
 export async function runSubscriptionEffects(
   runtime: SubscriptionRuntime,
@@ -40,7 +32,9 @@ export async function runSubscriptionEffects(
 async function runEffect(runtime: SubscriptionRuntime, effect: SubscriptionEffect): Promise<void> {
   switch (effect.kind) {
     case 'cancel-immediately':
-      await cancelAtCreemNow(runtime, effect.providerSubscriptionId);
+      // The request was recorded with the state change (cancel-queue.ts); a failure here
+      // leaves it pending for the hourly pass.
+      await settleCancelRequest(runtime, effect.providerSubscriptionId, runSubscriptionEffects);
       return;
     case 'refund-requests':
       await runRefundRequests(runtime, effect.subscriptionId);

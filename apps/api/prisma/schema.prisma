@@ -1254,6 +1254,15 @@ model Subscription {
   /// The add-on is its own Creem subscription with its own period and ordering.
   addonCurrentPeriodEnd       DateTime?
   addonSnapshotUpdatedAt      DateTime?
+  /// Why the subscription ended locally when it did not simply run out
+  /// (`duplicate`, `refunded`, `disputed`, `creem-unknown`, `creem-other-mode`).
+  endReason                   String?
+  /// The owner was told this downgrade is still unsent shortly before the period ends.
+  pendingChangeAlertedAt      DateTime?
+  /// A plan change is being sent to Creem right now (stale after a minute): one at a time per subscription.
+  planChangeStartedAt         DateTime?
+  /// The add-on's scheduled end was set by a stored downgrade, so withdrawing it restores the add-on.
+  addonEndForDowngrade        Boolean   @default(false)
   /// Equals accountId while the subscription is not terminal, NULL afterwards:
   /// the unique index admits one live subscription per account.
   accountActiveKey            String?   @unique
@@ -1352,6 +1361,28 @@ model SubscriptionRefundRequest {
 
   @@unique([subscriptionId, kind])
   @@index([status])
+}
+
+/// Every cancellation of a Creem subscription that must happen however many
+/// calls fail (decision D-C29): a duplicate, a refunded or disputed payment, an
+/// add-on that ended with its base plan, a checkout paid after its account was
+/// deleted. It has no foreign key on purpose: the last case outlives the account.
+/// `refundTransactionIdsJson` lists the Creem transactions still to be refunded
+/// once the cancellation is confirmed.
+model SubscriptionCancelRequest {
+  id                       String    @id @default(cuid())
+  providerSubscriptionId   String    @unique
+  reason                   String
+  refundTransactionIdsJson String    @default("[]")
+  status                   String    @default("pending")
+  attemptCount             Int       @default(0)
+  lastError                String?
+  alertedAt                DateTime?
+  resolvedAt               DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  @@index([status, createdAt])
 }
 
 model MonitoringConsent {

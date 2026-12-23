@@ -61,6 +61,34 @@ describe('Creem subscription client', () => {
     expect((error as CreemApiError).status).toBe(500);
   });
 
+  it('refuses an answer for another subscription than the one asked for', async () => {
+    const { api } = setup();
+    const client = createCreemSubscriptionClient({
+      apiBaseUrl: 'https://test-api.creem.io',
+      apiKey: 'secret-key',
+      fetchImpl: (url, init) =>
+        // Whatever is asked, Creem (or whatever answers) returns sub_1.
+        api.fetch(url.replace(/subscription_id=[^&]+/, 'subscription_id=sub_1'), init),
+    });
+    const error = await client.getSubscription('sub_2').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CreemApiError);
+    expect((error as CreemApiError).status).toBe(502);
+  });
+
+  it('asks fetch to fail on a redirect instead of following it with the API key', async () => {
+    const seen: unknown[] = [];
+    const client = createCreemSubscriptionClient({
+      apiBaseUrl: 'https://test-api.creem.io',
+      apiKey: 'secret-key',
+      fetchImpl: async (_url, init) => {
+        seen.push(init.redirect);
+        return new Response('{}', { status: 404 });
+      },
+    });
+    await client.getSubscription('sub_1');
+    expect(seen).toEqual(['error']);
+  });
+
   it('never puts the API key in an error', async () => {
     const failing = createCreemSubscriptionClient({
       apiBaseUrl: 'https://test-api.creem.io',
@@ -116,7 +144,7 @@ describe('Creem subscription client', () => {
     expect(await client.refundTransaction('txn_1')).toMatchObject({ status: 'succeeded' });
     expect(api.transactions[0]?.refundedCents).toBe(7900);
     const link = await client.createPortalLink('cust_1');
-    expect(link.url).toBe('https://billing.example.test/portal/cust_1');
+    expect(link.url).toBe('https://billing.creem.io/portal/cust_1');
     expect(link.expiresAt).not.toBeNull();
   });
 

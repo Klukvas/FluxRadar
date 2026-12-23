@@ -297,6 +297,8 @@ export function createCreemSubscriptionClient(deps: CreemSubscriptionClientDeps)
         },
         body: body === undefined ? '' : JSON.stringify(body),
         signal: controller.signal,
+        // The API key travels in a header: an answer that redirects elsewhere must fail, not follow.
+        redirect: 'error',
       });
     } catch {
       // The caught error may embed the request and its x-api-key header.
@@ -361,12 +363,17 @@ export function createCreemSubscriptionClient(deps: CreemSubscriptionClientDeps)
     /** GET /v1/subscriptions?subscription_id=; null when Creem does not know it (HTTP 404). */
     async getSubscription(subscriptionId: string): Promise<CreemSubscriptionSnapshot | null> {
       try {
-        return requireSnapshot(
+        const snapshot = requireSnapshot(
           await call(
             'GET',
             `/v1/subscriptions?subscription_id=${encodeURIComponent(subscriptionId)}`,
           ),
         );
+        // An answer for another subscription must never be applied as this one.
+        if (snapshot.id !== subscriptionId) {
+          throw new CreemApiError(502, 'Creem returned a different subscription than requested');
+        }
+        return snapshot;
       } catch (error) {
         if (error instanceof CreemApiError && error.status === 404) return null;
         throw error;

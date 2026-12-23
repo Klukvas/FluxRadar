@@ -257,7 +257,7 @@ export class FakeCreemApi {
     if (method === 'POST' && path === '/v1/refunds') return this.refund(body);
     if (method === 'POST' && path === '/v1/customers/billing') {
       return json(200, {
-        customer_portal_link: `https://billing.example.test/portal/${String(body?.['customer_id'])}`,
+        customer_portal_link: `https://billing.creem.io/portal/${String(body?.['customer_id'])}`,
         expires_at: new Date(this.config.now().getTime() + 3_600_000).toISOString(),
       });
     }

@@ -4,7 +4,9 @@
 // is re-read and applied, the payments Creem lists for those customers are compared
 // with ours (a payment we never heard of is recorded; a refund we never heard of is
 // acted on), checkouts whose events never arrived are claimed from Creem's own list,
-// and refund requests that could not be sent are sent again.
+// and cancellations and refunds that could not be sent are sent again. Subscriptions
+// that ended locally in the last 30 days are re-read too: if Creem still reports one
+// live (a cancel that failed once), its cancellation is queued again.
 
 import type { Prisma } from '@prisma/client';
 
@@ -13,7 +15,9 @@ import { describeError } from '../http/logger.ts';
 import { refreshSubscriptionNow } from './access-refresh.ts';
 import { applySnapshot } from './apply-snapshot.ts';
 import type { CreemTransactionSnapshot } from './creem-subscription-client.ts';
-import { applyPaymentRefund, runRefundRequests } from './refunds.ts';
+import { applyPaymentRefund } from './payment-refund.ts';
+import { runCancelRequests } from './cancel-requests.ts';
+import { runRefundRequests } from './refunds.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
 import { isPaidLike, recordSubscriptionPayment } from './subscription-payments.ts';
@@ -30,6 +34,8 @@ const CLAIMABLE_PROVIDER_STATUSES = [
   'scheduled_cancel',
 ];
 const LOST_CHECKOUT_LOOKBACK_DAYS = 3;
+/** How long after ending locally a subscription is still checked against Creem. */
+const ENDED_RECHECK_DAYS = 30;
 
 export interface ReconciliationResult {
   readonly subscriptionsRefreshed: number;
@@ -37,13 +43,17 @@ export interface ReconciliationResult {
   readonly refundsApplied: number;
   readonly checkoutsClaimed: number;
   readonly refundRequestsSent: number;
+  readonly cancelRequestsSettled: number;
 }
 
 export async function runReconciliation(
   runtime: SubscriptionRuntime,
 ): Promise<ReconciliationResult> {
-  const live = await runtime.prisma.subscription.findMany({
-    where: { status: { in: LIVE_STATUSES } },
+  const since = new Date(runtime.now().getTime() - ENDED_RECHECK_DAYS * DAY_MS);
+  const tracked = await runtime.prisma.subscription.findMany({
+    where: {
+      OR: [{ status: { in: LIVE_STATUSES } }, { status: 'canceled', updatedAt: { gte: since } }],
+    },
     select: {
       providerSubscriptionId: true,
       addonProviderSubscriptionId: true,
@@ -51,8 +61,16 @@ export async function runReconciliation(
     },
     take: 1000,
   });
+  // Payments first: a renewal recorded here is what lets the refresh below move the period.
+  let paymentsRecorded = 0;
+  let refundsApplied = 0;
+  for (const customerId of new Set(tracked.map((row) => row.providerCustomerId))) {
+    const counts = await guarded(runtime, () => reconcileTransactions(runtime, customerId));
+    paymentsRecorded += counts?.recorded ?? 0;
+    refundsApplied += counts?.refunds ?? 0;
+  }
   let subscriptionsRefreshed = 0;
-  for (const row of live) {
+  for (const row of tracked) {
     for (const id of [row.providerSubscriptionId, row.addonProviderSubscriptionId]) {
       if (id === null) continue;
       if (await guarded(runtime, () => refreshSubscriptionNow(runtime, id, 'reconciliation'))) {
@@ -60,14 +78,8 @@ export async function runReconciliation(
       }
     }
   }
-  let paymentsRecorded = 0;
-  let refundsApplied = 0;
-  for (const customerId of new Set(live.map((row) => row.providerCustomerId))) {
-    const counts = await guarded(runtime, () => reconcileTransactions(runtime, customerId));
-    paymentsRecorded += counts?.recorded ?? 0;
-    refundsApplied += counts?.refunds ?? 0;
-  }
   const checkoutsClaimed = await claimLostCheckouts(runtime);
+  const cancelRequestsSettled = await runCancelRequests(runtime, runSubscriptionEffects);
   const refundRequestsSent = await runRefundRequests(runtime);
   return {
     subscriptionsRefreshed,
@@ -75,6 +87,7 @@ export async function runReconciliation(
     refundsApplied,
     checkoutsClaimed,
     refundRequestsSent,
+    cancelRequestsSettled,
   };
 }
 

@@ -15,7 +15,11 @@ import { conflict, unauthorized, validationError } from '../http/errors.ts';
 import { sendOk } from '../http/envelope.ts';
 import { parseInput } from '../http/validate.ts';
 import { accountDeletionHash, deleteAccountData } from '../data-retention.ts';
-import { cancelSubscriptionsBeforeDeletion } from '../subscriptions/account-deletion-guard.ts';
+import {
+  cancelSubscriptionsBeforeDeletion,
+  hasLiveSubscription,
+  hasOpenCheckout,
+} from '../subscriptions/account-deletion-guard.ts';
 import { defaultSubscriptionRuntime } from '../subscriptions/runtime-default.ts';
 import type { SubscriptionRuntime } from '../subscriptions/runtime.ts';
 import { accountIdFrom, requireAuth } from './middleware.ts';
@@ -418,15 +422,27 @@ export function authRouter(deps: AuthRouterDeps): Router {
     sendOk(res, accountDto(account, deps.internalFreeEmails));
   });
 
+  // What deleting would end, so the account screen warns about a subscription even while
+  // monitoring is switched off (the subscription routes are not mounted then).
+  router.get('/account/deletion-guard', requireAuth(prisma, deps.now), async (_req, res) => {
+    const accountId = accountIdFrom(res);
+    sendOk(res, {
+      hasSubscription: await hasLiveSubscription(prisma, accountId),
+      hasOpenCheckout: await hasOpenCheckout(prisma, accountId, deps.now()),
+    });
+  });
+
   router.delete('/account', requireAuth(prisma, deps.now), async (_req, res) => {
     const accountId = accountIdFrom(res);
     // A live subscription is cancelled at Creem first; if that fails nothing is erased.
+    // An unfinished checkout refuses the deletion: its payment would land on nothing.
     await cancelSubscriptionsBeforeDeletion(
       deps.subscriptionRuntime === undefined
         ? defaultSubscriptionRuntime(prisma, deps.now)
         : deps.subscriptionRuntime,
       prisma,
       accountId,
+      deps.now(),
     );
     const result = await deleteAccountData(prisma, accountId, deps.objectStore);
     if (result.orphanedArtifactCount > 0) {

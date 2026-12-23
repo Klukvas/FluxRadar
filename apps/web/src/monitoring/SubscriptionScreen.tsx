@@ -11,6 +11,7 @@ import { Button, EmptyState, LoadingState, Notice, Panel, Window } from '../comp
 import type { Language } from '../i18n';
 import { DowngradeKeepDialog, type KeepLimits } from './DowngradeKeepDialog';
 import { CurrentSubscription, type CurrentActions } from './SubscriptionCurrent';
+import { isSafeNavigationTarget } from './SubscriptionNavigation';
 import { PlanPicker } from './SubscriptionPlanPicker';
 import {
   SUBSCRIPTION_TIER_ORDER,
@@ -60,6 +61,7 @@ function isReturnFromPayment(): boolean {
 }
 
 function defaultOpenUrl(url: string): void {
+  if (!isSafeNavigationTarget(url)) return;
   window.location.assign(url);
 }
 
