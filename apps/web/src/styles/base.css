@@ -2956,8 +2956,9 @@ code,
 .tour-overlay {
   position: fixed;
   inset: 0;
-  /* Above the mobile navigation sheet (z-index 50): the tour is the modal in
-     play, so opening the burger mid-tour must not bury the dialog. */
+  /* Above the mobile navigation sheet (59), which sits one level above the
+     offline banner (58): the tour is the modal in play, so opening the burger
+     mid-tour must not bury the dialog. */
   z-index: 60;
   pointer-events: none;
 }
@@ -3852,7 +3853,12 @@ code,
     align-items: stretch;
     position: fixed;
     inset: 0;
-    z-index: 50;
+    /* One level above the offline banner (58, account.css), so the open sheet
+       paints and takes taps above it on every page. With the banner on top it
+       sat over the sheet's rows and swallowed taps on them for anyone whose
+       connection had dropped. Still below the floating notices and the
+       tour (60). */
+    z-index: 59;
     background: var(--plat-100);
     /* The last link must clear the home indicator on notched devices. */
     padding: 0 0 max(var(--sp-4), var(--safe-bottom));

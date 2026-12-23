@@ -77,7 +77,7 @@
    error readable above the banner rather than buried under it. */
 .offline-banner {
   position: fixed;
-  z-index: 59;
+  z-index: 58;
   top: max(128px, calc(var(--safe-top) + 88px));
   left: 50%;
   width: min(560px, calc(100vw - 32px));
