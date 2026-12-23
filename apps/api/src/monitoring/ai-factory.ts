@@ -8,23 +8,58 @@
 
 import type { PrismaClient } from '@prisma/client';
 import {
+  AnthropicProvider,
   FailClosedSpendLedger,
+  GeminiProvider,
   OpenAiProvider,
+  PerplexityAgentProvider,
   RoutingAiProvider,
   UnconfiguredProvider,
   mockRoutingProvider,
   withSpendGuard,
   type AiProvider,
+  type AiProviderName,
   type SpendEstimator,
   type SpendGuardEvent,
   type SpendLedger,
 } from '@fluxradar/ai';
+import type { MonitoringEngine } from '@fluxradar/contracts';
 
-import { readIntegrationConfig } from '../integrations/config.ts';
-import type { MonitoringEnv, MonitoringProviderMode } from './config.ts';
+import { stdoutLogger, type ApiLogger } from '../http/logger.ts';
+import { readIntegrationConfig, type IntegrationConfig } from '../integrations/config.ts';
+import {
+  monitoringPrices,
+  monitoringTiers,
+  type MonitoringEnv,
+  type MonitoringProviderMode,
+} from './config.ts';
+import { createPriceTable } from './costs/pricing.ts';
 import { createSpendEstimator } from './costs/request-bound.ts';
 import { fakeGenerationFixtures } from './fake-generation-answers.ts';
 import { RateLimitedProvider, type ProviderRateLimiter } from './queue/provider-limiter.ts';
+import {
+  ENGINE_MODEL_KEY,
+  ENGINE_PROVIDER,
+  MonitoringBoundsError,
+  checkEngineBounds,
+} from './runs/engine-requests.ts';
+import {
+  createEngines,
+  type EngineAskInput,
+  type EngineProviderSource,
+  type EnginesDeps,
+  type VisibilityEngines,
+} from './runs/engines.ts';
+import {
+  FakeAnswerProvider,
+  FakeExtractionProvider,
+  fakeScript,
+  lazyFakeFixtures,
+  type FakeBrand,
+  type FakeEngineScript,
+} from './runs/fake-engines.ts';
+
+export { MonitoringBoundsError };
 
 export interface GrantSpendDeps {
   readonly ledger: SpendLedger;
@@ -128,4 +163,210 @@ function openAiOrRefusal(modelId: string, environment: NodeJS.ProcessEnv): AiPro
     return new UnconfiguredProvider('openai', modelId, 'v1', 'OpenAI');
   }
   return new OpenAiProvider({ apiKey: openAiApiKey, modelId });
+}
+
+// ---------------------------------------------------------------------------
+// The engines a visibility run asks
+// ---------------------------------------------------------------------------
+
+export interface VisibilityEnginesOptions {
+  readonly prisma: PrismaClient;
+  readonly mode: MonitoringProviderMode;
+  readonly models: MonitoringEnv['models'];
+  /** Every call, answer or extraction, waits its turn here before it reserves money. */
+  readonly limiter: ProviderRateLimiter;
+  /** The database ledger every call is reserved against and settled on. */
+  readonly ledger: SpendLedger;
+  readonly estimator?: SpendEstimator;
+  readonly onSpendEvent?: (event: SpendGuardEvent) => void;
+  /** Test seam: see EnginesDeps.requestFor. */
+  readonly requestFor?: EnginesDeps['requestFor'];
+  /** Where the provider keys come from; the process environment when omitted. */
+  readonly environment?: NodeJS.ProcessEnv;
+  /** 'fake' mode only; the `steady` script when omitted. */
+  readonly fakeScript?: FakeEngineScript;
+  /** Where a startup warning goes; the process's stdout/stderr logger when omitted. */
+  readonly logger?: ApiLogger;
+}
+
+const DISPLAY_NAME: Readonly<Record<AiProviderName, string>> = {
+  openai: 'OpenAI',
+  perplexity: 'Perplexity',
+  google: 'Google',
+  anthropic: 'Anthropic',
+};
+
+/**
+ * The real adapter for an engine, or a refusal when its key is absent. A test
+ * process never builds a real transport, whatever its environment holds.
+ */
+function realProvider(
+  name: AiProviderName,
+  modelId: string,
+  keys: IntegrationConfig,
+  testProcess: boolean,
+): AiProvider {
+  const apiKey =
+    name === 'openai'
+      ? keys.openAiApiKey
+      : name === 'perplexity'
+        ? keys.perplexityApiKey
+        : name === 'google'
+          ? keys.googleAiApiKey
+          : keys.anthropicApiKey;
+  if (apiKey === null || testProcess) {
+    return new UnconfiguredProvider(name, modelId, 'v1', DISPLAY_NAME[name]);
+  }
+  switch (name) {
+    case 'openai':
+      return new OpenAiProvider({ apiKey, modelId });
+    case 'perplexity':
+      // The Agent API adapter, not the retired Sonar one; no endpoint setting is read.
+      return new PerplexityAgentProvider({ apiKey, modelId });
+    case 'google':
+      return new GeminiProvider({ apiKey, modelId });
+    case 'anthropic':
+      return new AnthropicProvider({ apiKey, modelId });
+  }
+}
+
+function hasAnyProviderKey(keys: IntegrationConfig): boolean {
+  return [keys.openAiApiKey, keys.perplexityApiKey, keys.googleAiApiKey, keys.anthropicApiKey].some(
+    (key) => key !== null,
+  );
+}
+
+function realProviderSource(
+  models: MonitoringEnv['models'],
+  environment: NodeJS.ProcessEnv,
+  logger: ApiLogger,
+): EngineProviderSource {
+  const keys = readIntegrationConfig(environment);
+  // An explicit environment cannot switch a test process into building real
+  // transports: the process's own environment counts too.
+  const testProcess = isTestProcess(environment) || isTestProcess(process.env);
+  // Every engine then refuses without a word. When the cause is a stray test
+  // flag outside a test build (NODE_ENV is not `test`), say so once, so a
+  // production start that never answers is not a mystery. No value is logged.
+  const nodeEnv = environment.NODE_ENV ?? process.env.NODE_ENV;
+  if (testProcess && nodeEnv !== 'test' && hasAnyProviderKey(keys)) {
+    logger.warn('monitoring.real-providers-refused-in-test-process', {
+      nodeEnv: nodeEnv ?? null,
+      vitestFlag: environment.VITEST === 'true' || process.env.VITEST === 'true',
+    });
+  }
+  const answers = new Map<MonitoringEngine, AiProvider>();
+  const extraction = realProvider('openai', models.extraction, keys, testProcess);
+  return {
+    async forAnswer(engine: MonitoringEngine): Promise<AiProvider> {
+      let provider = answers.get(engine);
+      if (provider === undefined) {
+        provider = realProvider(
+          ENGINE_PROVIDER[engine],
+          models[ENGINE_MODEL_KEY[engine]],
+          keys,
+          testProcess,
+        );
+        answers.set(engine, provider);
+      }
+      return provider;
+    },
+    async forExtraction(): Promise<AiProvider> {
+      return extraction;
+    },
+  };
+}
+
+const BRAND_CACHE_LIMIT = 500;
+
+/**
+ * Fake mode: scripted answers rendered with the real site's name and domain, so
+ * QA dashboards read like a customer's. The fixture file is read on the first
+ * answer, never here.
+ */
+function fakeProviderSource(
+  prisma: PrismaClient,
+  models: MonitoringEnv['models'],
+  script: FakeEngineScript,
+): EngineProviderSource {
+  const fixtures = lazyFakeFixtures();
+  const brands = new Map<string, FakeBrand>();
+  async function brandOf(runId: string): Promise<FakeBrand> {
+    const known = brands.get(runId);
+    if (known !== undefined) return known;
+    const run = await prisma.visibilityRun.findUnique({
+      where: { id: runId },
+      select: {
+        monitoredSite: { select: { domain: true, siteProfile: { select: { name: true } } } },
+      },
+    });
+    const site = run?.monitoredSite;
+    const brand: FakeBrand = {
+      name: site?.siteProfile.name ?? 'Example Brand',
+      domain: site?.domain ?? 'example.test',
+    };
+    if (brands.size >= BRAND_CACHE_LIMIT) brands.clear();
+    brands.set(runId, brand);
+    return brand;
+  }
+  return {
+    async forAnswer(engine: MonitoringEngine, input: EngineAskInput): Promise<AiProvider> {
+      return new FakeAnswerProvider({
+        script,
+        provider: ENGINE_PROVIDER[engine],
+        modelId: models[ENGINE_MODEL_KEY[engine]],
+        fixtures,
+        context: {
+          engine,
+          cadence: input.cadence,
+          periodKey: input.periodKey,
+          questionId: input.questionId,
+          attempt: input.attempt,
+          language: input.language,
+          brand: await brandOf(input.runId),
+        },
+      });
+    },
+    async forExtraction(): Promise<AiProvider> {
+      return new FakeExtractionProvider({ script, modelId: models.extraction, fixtures });
+    },
+  };
+}
+
+/**
+ * Builds the engines a visibility run asks. Refuses to build (throws
+ * {@link MonitoringBoundsError}) when the configured models cannot be priced or
+ * their worst case no longer fits the tier budgets (D-C55); the caller starts
+ * no scheduler or worker then.
+ */
+export function createVisibilityEngines(options: VisibilityEnginesOptions): VisibilityEngines {
+  checkEngineBounds({
+    models: options.models,
+    tiers: monitoringTiers(),
+    prices: createPriceTable(monitoringPrices().models),
+  });
+  const environment = options.environment ?? process.env;
+  const providers =
+    options.mode === 'fake'
+      ? fakeProviderSource(
+          options.prisma,
+          options.models,
+          options.fakeScript ?? fakeScript('steady'),
+        )
+      : realProviderSource(options.models, environment, options.logger ?? stdoutLogger);
+  return createEngines({
+    prisma: options.prisma,
+    limiter: options.limiter,
+    ledger: options.ledger,
+    estimator: options.estimator ?? createSpendEstimator(),
+    providers,
+    ...(options.onSpendEvent === undefined ? {} : { onSpendEvent: options.onSpendEvent }),
+    // The seam exists to prove the guards hold when the builder is wrong; a
+    // process that is not a test never takes a replacement request builder.
+    ...(options.requestFor === undefined ||
+    (!isTestProcess(environment) && !isTestProcess(process.env))
+      ? {}
+      : { requestFor: options.requestFor }),
+    ...(options.logger === undefined ? {} : { logger: options.logger }),
+  });
 }

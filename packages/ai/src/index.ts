@@ -18,6 +18,7 @@ export * from './anthropic-provider.js';
 export * from './openai-provider.js';
 export * from './gemini-provider.js';
 export * from './perplexity-provider.js';
+export * from './perplexity-agent-provider.js';
 export * from './run-request.js';
 export * from './competitor-matcher.js';
 export * from './geo-findings.js';
