@@ -34,21 +34,21 @@ describe('the pricing page free-check note', () => {
 
   it('states the quick check, its scale of 40 and the full scale of 100', () => {
     expect(copy.en.pricing.freeNote).toContain(
-      `It is a quick check with a homepage score out of ${FREE_SCORE_MAX}; not everything is checked. The full audit checks the whole site and scores it out of ${FULL_SCORE_MAX}.`,
+      `The homepage score is out of ${FREE_SCORE_MAX}. Paid audits score the pages checked out of ${FULL_SCORE_MAX}.`,
     );
     expect(copy.uk.pricing.freeNote).toContain(
-      `Це швидка перевірка з оцінкою головної сторінки з ${FREE_SCORE_MAX}; перевірено не все. Повний аудит перевіряє весь сайт і оцінює його за шкалою зі ${FULL_SCORE_MAX}.`,
+      `Оцінка головної сторінки з ${FREE_SCORE_MAX} балів, у платних звітах оцінка перевірених сторінок зі ${FULL_SCORE_MAX}.`,
     );
     expect(copy.ru.pricing.freeNote).toContain('шесть проверок');
     expect(copy.ru.pricing.freeNote).toContain(
-      `Это быстрая проверка с оценкой главной страницы из ${FREE_SCORE_MAX}; проверено не всё. Полный аудит проверяет весь сайт и оценивает его по шкале из ${FULL_SCORE_MAX}.`,
+      `Оценка главной страницы из ${FREE_SCORE_MAX} баллов, в платных отчётах оценка проверенных страниц из ${FULL_SCORE_MAX}.`,
     );
     for (const note of [
       copy.en.pricing.freeNote,
       copy.uk.pricing.freeNote,
       copy.ru.pricing.freeNote,
     ]) {
-      expect(note).not.toMatch(/by design|за задумом|up to 40|до 40|\b80\b/);
+      expect(note).not.toMatch(/whole site|весь сайт|увесь сайт|by design|за задумом|up to 40|до 40|\b80\b/);
     }
   });
 });

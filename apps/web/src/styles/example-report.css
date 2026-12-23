@@ -331,6 +331,27 @@
 .example-report__help dd {
   margin: 2px 0 var(--sp-2);
 }
+.example-ai__answer {
+  margin-block: 16px;
+  padding: 16px;
+  border-left: 3px solid var(--plat-600);
+  background: var(--plat-100);
+  color: var(--plat-900);
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.example-ai__answer blockquote {
+  margin: 8px 0;
+}
+.example-report-shell .example-cta {
+  margin-top: 24px;
+  padding: 20px;
+  background: var(--plat-100);
+  color: var(--plat-900);
+}
+.example-cta__links .button {
+  white-space: normal;
+}
 .example-cta__links {
   display: flex;
   flex-wrap: wrap;
@@ -422,6 +443,9 @@
    looks like a report must still say it is an example, in black and white, on
    the first page. */
 @media print {
+  .example-cta {
+    display: none;
+  }
   .example-banner {
     border: 2px solid #000;
     background: #fff;

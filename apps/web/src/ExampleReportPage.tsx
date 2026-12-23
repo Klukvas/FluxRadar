@@ -1,3 +1,9 @@
+import { BuyerBasicDialog } from './BuyerPage';
+import { EXAMPLE_AI_ANSWERS, EXAMPLE_AI_QUESTION, EXAMPLE_COMPETITORS } from './example-offer-fixture';
+import { geoProviderLabel } from './geo-provider-label';
+import { usePublicNavigation, type PlanActions } from './plan-actions';
+import { BASIC_PRICE } from './tariff-prices';
+import { OperatorFooter } from './OperatorFooter';
 import { BuyerPageLinks } from './BuyerPageLinks';
 import { publicPagePath } from './public-page-routing';
 // The public example report (/example-report).
@@ -38,7 +44,7 @@ import { publicPagePath } from './public-page-routing';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { CreatedByFluxLab, MenuBar, ProgressBar, ScoreDial, StatusChip } from './components';
+import { Button, CreatedByFluxLab, MenuBar, ProgressBar, ScoreDial, StatusChip } from './components';
 import { exampleReportCopy } from './example-report-copy';
 import {
   exampleProblemTitles,
@@ -118,9 +124,8 @@ function useProblemFromHash(
   return [asked, ask];
 }
 
-/** Where the page's own pricing link goes: the home page's pricing section. */
-
 export function ExampleReportScreen(props: {
+  planActions: PlanActions;
   language: Language;
   onLanguageChange: (language: Language) => void;
   /** Whether the reader has a session; false until the app knows. See `MenuBar`. */
@@ -143,6 +148,7 @@ export function ExampleReportScreen(props: {
         <ExampleBanner language={language} />
         <HowToRead language={language} />
         <ExampleDocument language={language} />
+        <CallToActionBlock language={language} actions={props.planActions} signedIn={props.signedIn} />
         <PageFooter language={language} />
       </main>
     </div>
@@ -182,6 +188,7 @@ function PageFooter({ language }: { language: Language }) {
         · <a href="/knowledge-base/prochytaty-zvit">{siteChromeCopy[language].readYourReport}</a> ·{' '}
         <a href="/blog">{copy[language].home.footer.fieldNotes}</a>
       </span>
+      <OperatorFooter language={language} />
       <CreatedByFluxLab language={language} />
     </footer>
   );
@@ -201,12 +208,12 @@ function ExampleDocument({ language }: { language: Language }) {
         <ScoreBlock language={language} />
         <CoverageBlock language={language} />
         <SectionsBlock language={language} />
+        <AssistantAnswers language={language} />
         <FixFirstBlock language={language} onProblemJump={askForProblem} />
         <FindingsBlock language={language} openProblem={openProblem} />
         <DeveloperMessageBlock language={language} />
         <GlossaryBlock language={language} />
         <NextStepsBlock language={language} />
-        <CallToActionBlock language={language} />
         <TechnicalDetails language={language} />
         <HelpBlock language={language} />
       </article>
@@ -363,6 +370,29 @@ function SectionsBlock({ language }: { language: Language }) {
           <SectionCard key={module.module} module={module} language={language} />
         ))}
       </ul>
+    </section>
+  );
+}
+
+function AssistantAnswers({ language }: { language: Language }) {
+  const t = exampleReportCopy[language];
+  return (
+    <section className="legal-section example-ai" aria-labelledby="example-ai-heading">
+      <h2 id="example-ai-heading">{t.aiHeading}</h2>
+      <p>{t.aiIntro}</p>
+      <p><strong>{t.aiQuestion}</strong> · {EXAMPLE_AI_QUESTION[language]}</p>
+      {EXAMPLE_AI_ANSWERS.map((answer) => (
+        <div className="example-ai__answer" key={answer.provider}>
+          <h3>{geoProviderLabel(answer.provider, language)}</h3>
+          <blockquote>{answer.excerpt[language]}</blockquote>
+          <small>{t.aiCited} · <span className="technical">{answer.citedPage}</span></small>
+        </div>
+      ))}
+      <h3>{t.aiCompetitors}</h3>
+      <ul>
+        {EXAMPLE_COMPETITORS.map((name) => <li key={name}>{name}</li>)}
+      </ul>
+      <Callout>{t.aiFix}</Callout>
     </section>
   );
 }
@@ -688,29 +718,47 @@ function NextStepsBlock({ language }: { language: Language }) {
   );
 }
 
-/**
- * The way on: the free home-page check, the coverage page and the questions.
- *
- * No purchase button. A page whose whole job is to make a report
- * understandable must not end by starting a payment. It does say what the free
- * check costs the reader first — an account, which the home page's own flow
- * opens registration for; "needs no payment and no card" was true and was not
- * the whole price.
- */
-function CallToActionBlock({ language }: { language: Language }) {
+/** Keep real actions and prices outside the fictional report, including in print. */
+function CallToActionBlock({
+  language,
+  actions,
+  signedIn,
+}: {
+  language: Language;
+  actions: PlanActions;
+  signedIn?: boolean;
+}) {
   const t = exampleReportCopy[language];
+  const { guard, onChoosePlan, onStartSite, authDialog, dialogOpen, openBasic, closeBasic } =
+    usePublicNavigation(signedIn ?? false, actions);
   return (
     <section className="legal-section example-cta" aria-labelledby="example-cta-heading">
       <h2 id="example-cta-heading">{t.ctaHeading}</h2>
-      <p>{t.ctaBody}</p>
-      <p className="example-cta__links">
-        <a className="button button--primary" href={publicPagePath('home', language)}>
-          {t.ctaFree}
-        </a>
+      {!signedIn && <p>{t.ctaBody}</p>}
+      <div className="example-cta__links">
+        <Button
+          variant="primary"
+          disabled={guard.disabled}
+          onClick={() => (signedIn ? onChoosePlan('Basic') : openBasic())}
+        >
+          {t.ctaBasic} · {BASIC_PRICE}
+        </Button>
+        <Button disabled={guard.disabled} onClick={() => onStartSite(null)}>
+          {signedIn ? copy[language].home.openWorkspace : t.ctaFree}
+        </Button>
         <BuyerPageLinks language={language} />
         <a href={publicPagePath('checks', language)}>{t.ctaCoverage}</a>
         <a href={publicPagePath('faq', language)}>{t.ctaFaq}</a>
-      </p>
+      </div>
+      {guard.disabled && <p role="status">{copy[language].home.openingWorkspace}</p>}
+      {authDialog}
+      {dialogOpen && (
+        <BuyerBasicDialog
+          language={language}
+          actions={{ ...actions, onChoosePlan }}
+          close={closeBasic}
+        />
+      )}
     </section>
   );
 }

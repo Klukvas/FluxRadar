@@ -8,7 +8,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Account, CurrentPlan, Scan, SiteProfile } from './api';
-import { readInitialRoute, type InitialRoute, type Screen } from './app-routes';
+import {
+  readInitialRoute,
+  type InitialRoute,
+  type PublicDocumentScreen,
+  type Screen,
+} from './app-routes';
 import { googleRetryIntent, rememberGoogleIntent } from './google-auth-return';
 import type { ChosenPlan } from './Pricing';
 
@@ -24,6 +29,14 @@ function useRouteState(initialRoute?: InitialRoute) {
   const [screen, setScreen] = useState<Screen>(entryRoute.screen);
   const [emailAction, setEmailAction] = useState(entryRoute.emailAction);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'free-check'>('login');
+  const [authOrigin, setAuthOrigin] = useState<{
+    screen: PublicDocumentScreen;
+    href: string;
+  } | null>(null);
+  // Back and successful sign-in leave auth without calling the close handler.
+  useEffect(() => {
+    if (screen !== 'auth') setAuthOrigin(null);
+  }, [screen]);
   const [intent, setIntent] = useState<VisitorIntent | null>(googleRetryIntent);
   useEffect(() => rememberGoogleIntent(intent), [intent]);
   return {
@@ -34,6 +47,8 @@ function useRouteState(initialRoute?: InitialRoute) {
     setEmailAction,
     authMode,
     setAuthMode,
+    authOrigin,
+    setAuthOrigin,
     intent,
     setIntent,
   };

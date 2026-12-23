@@ -110,10 +110,17 @@ function calledMethod(fetchMock: ReturnType<typeof vi.fn>, path: string, method:
 }
 
 function openAuth(): void {
-  fireEvent.click(screen.getByRole('button', { name: 'Check my site' }));
-  fireEvent.click(
-    within(screen.getByRole('dialog')).getByRole('button', { name: 'Create account' }),
-  );
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create an account' }));
+}
+
+async function renderLogin(
+  handler: (path: string, init?: RequestInit) => Response,
+): Promise<ReturnType<typeof vi.fn>> {
+  window.history.replaceState(null, '', '/login?lang=en');
+  const fetchMock = stubApi(handler);
+  render(<App />);
+  await screen.findByRole('dialog');
+  return fetchMock;
 }
 
 async function renderUnauthenticated(
@@ -122,7 +129,7 @@ async function renderUnauthenticated(
   const fetchMock = stubApi(handler);
   render(<App />);
   await screen.findByRole('heading', {
-    name: 'Online website audit: SEO, AI visibility and what to fix first',
+    name: 'Does ChatGPT recommend your business or your competitors?',
   });
   return fetchMock;
 }
@@ -158,7 +165,7 @@ describe('authentication UI', () => {
   // sets when nothing else is asked for, and the form states that lifetime
   // rather than making it a decision.
   it('asks for a browser-session cookie with no lifetime question to answer', async () => {
-    const fetchMock = await renderUnauthenticated((path) => {
+    const fetchMock = await renderLogin((path) => {
       if (path === '/auth/me') return failure(401, 'session required');
       if (path === '/auth/register') return envelope(account, 201);
       if (path === '/profiles') return envelope([]);
@@ -203,7 +210,7 @@ describe('authentication UI', () => {
       emailVerified: false,
       emailVerification: { status: 'provider-error' as const },
     };
-    await renderUnauthenticated((path) => {
+    await renderLogin((path) => {
       if (path === '/auth/me') return failure(401, 'session required');
       if (path === '/auth/register') return envelope(registered, 201);
       if (path === '/profiles') return envelope([]);
@@ -248,13 +255,12 @@ describe('authentication UI', () => {
     );
   });
 
-  it('opens the free-check CTA as a registration modal, switches to sign in, and closes without leaving home', async () => {
-    await renderUnauthenticated((path) =>
+  it('allows explicit registration and sign-in from login and closes back to home', async () => {
+    await renderLogin((path) =>
       path === '/auth/me' ? failure(401, 'session required') : envelope([]),
     );
 
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?lang=en');
     expect(
       within(document.querySelector('footer') as HTMLElement).getByRole('link', {
         name: 'Field notes',
@@ -264,7 +270,6 @@ describe('authentication UI', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeInTheDocument();
-    // A new owner running a free check lands on registration, not sign in.
     expect(screen.getByText('FluxRadar — Create account')).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Email' })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Password')).toBeInTheDocument();
@@ -285,13 +290,13 @@ describe('authentication UI', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(
       screen.getByRole('heading', {
-        name: 'Online website audit: SEO, AI visibility and what to fix first',
+        name: 'Does ChatGPT recommend your business or your competitors?',
       }),
     ).toBeInTheDocument();
   });
 
   it('shows a product error for a failed sign-in without leaking the HTTP error', async () => {
-    await renderUnauthenticated((path) => {
+    await renderLogin((path) => {
       if (path === '/auth/me') return failure(401, 'session required');
       if (path === '/auth/login')
         return new Response('<h1>Not found</h1>', {
@@ -303,7 +308,6 @@ describe('authentication UI', () => {
 
     openAuth();
     const dialog = screen.getByRole('dialog');
-    // The CTA opens registration; switch to sign in to exercise the login path.
     fireEvent.click(within(dialog).getByRole('button', { name: 'I already have an account' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
       target: { value: 'operator@example.com' },
@@ -317,7 +321,7 @@ describe('authentication UI', () => {
   });
 
   it('registers successfully and moves the user into the signed-in workspace', async () => {
-    const fetchMock = await renderUnauthenticated((path) => {
+    const fetchMock = await renderLogin((path) => {
       if (path === '/auth/me') return failure(401, 'session required');
       if (path === '/auth/register') return envelope(account, 201);
       if (path === '/profiles') return envelope([]);
@@ -326,7 +330,6 @@ describe('authentication UI', () => {
 
     openAuth();
     const dialog = screen.getByRole('dialog');
-    // The CTA already opens the registration form — fill it in directly.
     fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
       target: { value: account.email },
     });
@@ -357,7 +360,7 @@ describe('authentication UI', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Online website audit: SEO, AI visibility and what to fix first',
+        name: 'Does ChatGPT recommend your business or your competitors?',
       }),
     ).toBeInTheDocument();
     expect(screen.getByText(account.email)).toBeInTheDocument();
@@ -370,7 +373,7 @@ describe('authentication UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     expect(
       screen.getByRole('heading', {
-        name: 'Online website audit: SEO, AI visibility and what to fix first',
+        name: 'Does ChatGPT recommend your business or your competitors?',
       }),
     ).toBeInTheDocument();
   });
@@ -849,7 +852,7 @@ describe('public /checks — audit coverage page', () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'session required') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     expect(screen.getByRole('link', { name: 'Audit coverage' })).toHaveAttribute('href', '/checks');
   });
@@ -859,7 +862,7 @@ describe('public /checks — audit coverage page', () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'session required') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     expect(
       screen.getByRole('heading', { name: 'The full list of checks is public.' }),
@@ -904,7 +907,7 @@ describe('public /checks — audit coverage page', () => {
     render(<App />);
     const title = await screen.findByRole('heading', {
       level: 1,
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     expect(title).toHaveAttribute('id', 'home-title');
     expect(screen.queryByText('FLUXRADAR / PUBLIC WEB AUDIT STATION')).not.toBeInTheDocument();
@@ -916,7 +919,7 @@ describe('public /checks — audit coverage page', () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'session required') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     const capabilities = screen.getByRole('heading', {
       name: 'Three questions the report answers.',
@@ -944,7 +947,7 @@ describe('public /checks — audit coverage page', () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'session required') : envelope(null)));
     const view = render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     const footer = view.container.querySelector('footer');
     const launcher = view.container.querySelector('.cookie-consent-dock--launcher-only');
@@ -1217,7 +1220,7 @@ describe('home pricing and workspace onboarding', () => {
   it('describes every one-time product on the home page with its price', async () => {
     renderHome();
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     const pricing = screen.getByRole('region', {
@@ -1255,71 +1258,30 @@ describe('home pricing and workspace onboarding', () => {
   it('presents Complete as one price with every module and no add-on', async () => {
     renderHome();
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
-    const comparison = screen.getByRole('table', { name: /The two packages side by side/ });
-    expect(
-      within(comparison).getByText(/everything FluxRadar checks is already in this price/i),
-    ).toBeInTheDocument();
-    expect(within(comparison).getByText(/nothing extra to pay at checkout/i)).toBeInTheDocument();
-    // The old "unified audit" line item must not read as a separate purchase.
+    const complete = document.querySelector('.home__plan--complete') as HTMLElement;
+    expect(complete).toHaveTextContent('Everything in Basic');
+    expect(complete).toHaveTextContent('$87 USD');
+    expect(within(complete).getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByText(/unified audit/i)).not.toBeInTheDocument();
   });
 
-  it('explains in plain language which product to choose and what stays free', async () => {
+  it('offers two cards with one set of payment and Free notes', async () => {
     renderHome();
-    await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
-    });
-
-    expect(
-      screen.getByRole('heading', { name: 'Which one is right for you?' }),
-    ).toBeInTheDocument();
-    // The choice is a comparison, and it is laid out as one — the structure of
-    // the table is pinned in pricing-comparison.test.tsx.
-    const comparison = screen.getByRole('table', { name: /The two packages side by side/ });
-    expect(
-      within(comparison).getByRole('rowheader', { name: 'The question it answers' }),
-    ).toBeInTheDocument();
-    expect(
-      within(comparison).getByText('Why do people not find me on Google or in AI assistants?'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/It is a first look at the report format, not a product of its own/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/the check starts as soon as the payment goes through/i),
-    ).toBeInTheDocument();
-  });
-
-  // "Which one is right for you?" is the question a visitor reaches the pricing
-  // block with, so it is answered before the cards they would otherwise have to
-  // choose between first and understand afterwards.
-  it('puts the plain-language comparison above the two cards', async () => {
-    renderHome();
-    await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
-    });
-
-    const pricing = screen.getByRole('region', {
-      name: 'Two one-time reports. No subscription.',
-    });
-    const comparison = within(pricing).getByRole('table', {
-      name: /The two packages side by side/,
-    });
-    const card = within(pricing).getByRole('heading', { name: 'Basic' }).closest('article');
-    if (card === null) throw new Error('expected the Basic card');
-    const blocks = Array.from(pricing.children);
-    expect(blocks.findIndex((block) => block.contains(comparison))).toBeLessThan(
-      blocks.findIndex((block) => block.contains(card)),
-    );
+    const pricing = within(await screen.findByRole('region', { name: copy.en.home.pricingTitle }));
+    expect(pricing.queryByRole('table')).toBeNull();
+    expect(pricing.getAllByRole('article')).toHaveLength(2);
+    expect(pricing.getByText(copy.en.pricing.freeNote)).toBeInTheDocument();
+    expect(pricing.getByText(/No separate registration or password required/)).toBeVisible();
+    expect(pricing.getByText(/One-time payment via Creem/)).toBeVisible();
   });
 
   it('describes every product in Ukrainian after switching language', async () => {
     renderHome();
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     switchLanguageToUkrainian();
@@ -1332,9 +1294,7 @@ describe('home pricing and workspace onboarding', () => {
     expect(screen.getByText(/до 5 000 сторінок/)).toBeInTheDocument();
     expect(screen.getAllByText(/до 50 000 сторінок/)).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Website Audit' })).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/усе, що перевіряє FluxRadar, уже входить у цю ціну/),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Усе, що є в Basic')).toBeInTheDocument();
     expect(screen.queryByText(/Єдиний аудит/i)).not.toBeInTheDocument();
   });
 
@@ -1343,7 +1303,7 @@ describe('home pricing and workspace onboarding', () => {
     renderHome();
 
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     expect(
       screen.getByRole('region', { name: 'Two one-time reports. No subscription.' }),
@@ -1361,7 +1321,7 @@ describe('home pricing and workspace onboarding', () => {
   it('opens registration from a product CTA for a signed-out visitor', async () => {
     renderHome();
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Start with Complete' }));
@@ -1375,12 +1335,12 @@ describe('home pricing and workspace onboarding', () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'unauthenticated') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     switchLanguageToUkrainian();
-    expect(screen.getByRole('button', { name: 'Увійти' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Перевірте свій сайт' }).length).toBeGreaterThan(
+    expect(screen.getByRole('link', { name: 'Увійти' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Перевірити сайт безкоштовно' }).length).toBeGreaterThan(
       0,
     );
     expect(window.localStorage.getItem('fluxradar.language')).toBe('uk');
@@ -1389,17 +1349,17 @@ describe('home pricing and workspace onboarding', () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'unauthenticated') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Онлайн-аудит сайту: SEO, видимість для ШІ та що виправити першим',
+      name: 'Кого радить ChatGPT — вас чи конкурентів?',
     });
     expect(screen.getByRole('combobox', { name: 'Мова' })).toHaveTextContent('Українська');
-    expect(screen.getByRole('button', { name: 'Увійти' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Увійти' })).toBeInTheDocument();
   });
 
   it('keeps the language listbox outside the scrollable menubar strip', async () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'unauthenticated') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Language' }));
@@ -1414,7 +1374,7 @@ describe('home pricing and workspace onboarding', () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'unauthenticated') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Language' }));
@@ -1429,14 +1389,14 @@ describe('home pricing and workspace onboarding', () => {
     stubApi((path) => (path === '/auth/me' ? failure(401, 'unauthenticated') : envelope(null)));
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
 
     switchLanguageToUkrainian();
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Онлайн-аудит сайту: SEO, видимість для ШІ та що виправити першим',
+        name: 'Кого радить ChatGPT — вас чи конкурентів?',
       }),
     ).toBeInTheDocument();
     expect(
@@ -1452,14 +1412,15 @@ describe('home pricing and workspace onboarding', () => {
       screen.getByRole('heading', { name: 'Від адреси сайту до списку, що треба виправити.' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Почніть із сайту/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Перевірте свій сайт' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: copy.uk.home.hero.submit })).toBeVisible();
+    expect(screen.getByRole('button', { name: copy.uk.home.lastCall.cta })).toBeVisible();
     expect(screen.getByText('FLUXRADAR / ВІД FLUXLAB')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Політика приватності' })).toBeInTheDocument();
     expect(screen.queryByText('Three questions the report answers.')).not.toBeInTheDocument();
   });
 
   it('routes a newly registered owner into workspace tour without creating a profile or scan', async () => {
-    const fetchMock = await renderUnauthenticated((path) => {
+    const fetchMock = await renderLogin((path) => {
       if (path === '/auth/me') return failure(401, 'session required');
       if (path === '/auth/register') return envelope(pendingAccount, 201);
       if (path === '/profiles') return envelope([]);
@@ -1680,15 +1641,15 @@ describe('self-explanatory workflow copy', () => {
   };
 
   it('describes each main navigation tab in plain language (English)', async () => {
-    await renderUnauthenticated((path) =>
-      path === '/auth/me' ? failure(401, 'session required') : envelope([]),
-    );
+    stubApi(emptyWorkspace);
+    render(<App />);
+    await screen.findByRole('button', { name: 'My sites' });
 
     expect(screen.getByRole('button', { name: 'My sites' })).toHaveAttribute(
       'title',
       'Your saved sites and their check history.',
     );
-    expect(screen.getByRole('button', { name: 'My sites' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'My sites' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Scan' })).toHaveAttribute(
       'title',
       'Set up and start a new audit.',
@@ -1709,9 +1670,9 @@ describe('self-explanatory workflow copy', () => {
   });
 
   it('never calls the saved-websites tab "Files" in either locale', async () => {
-    await renderUnauthenticated((path) =>
-      path === '/auth/me' ? failure(401, 'session required') : envelope([]),
-    );
+    stubApi(emptyWorkspace);
+    render(<App />);
+    await screen.findByRole('button', { name: 'My sites' });
 
     expect(screen.queryByRole('button', { name: 'Files' })).not.toBeInTheDocument();
     expect(JSON.stringify(copy)).not.toContain('Files');
@@ -1754,9 +1715,9 @@ describe('self-explanatory workflow copy', () => {
   });
 
   it('describes the navigation tabs in Ukrainian after switching language', async () => {
-    await renderUnauthenticated((path) =>
-      path === '/auth/me' ? failure(401, 'session required') : envelope([]),
-    );
+    stubApi(emptyWorkspace);
+    render(<App />);
+    await screen.findByRole('button', { name: 'My sites' });
 
     switchLanguageToUkrainian();
 
@@ -1877,7 +1838,7 @@ describe('MenuBar navigation (signed in)', () => {
     render(<App />);
 
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     expect(screen.getByRole('button', { name: 'My sites' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'My sites' }));
@@ -1890,7 +1851,7 @@ describe('MenuBar navigation (signed in)', () => {
     render(<App />);
 
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     fireEvent.click(screen.getByRole('button', { name: 'Integrations' }));
 

@@ -23,11 +23,8 @@ function renderHome(language: Language, onStartSite = vi.fn()) {
   render(
     <HomeScreen
       signedIn={false}
-      onStart={vi.fn()}
       onStartSite={onStartSite}
       onChoosePlan={vi.fn()}
-      onLogin={vi.fn()}
-      onRegister={vi.fn()}
       onOpenWorkspace={vi.fn()}
       language={language}
       onLanguageChange={vi.fn()}
@@ -50,8 +47,9 @@ function hero(): HTMLElement {
 
 describe('home hero', () => {
   it.each<[Language, string]>([
-    ['en', 'Online website audit: SEO, AI visibility and what to fix first'],
-    ['uk', 'Онлайн-аудит сайту: SEO, видимість для ШІ та що виправити першим'],
+    ['ru', 'Кого рекомендует ChatGPT — вас или конкурентов?'],
+    ['en', 'Does ChatGPT recommend your business or your competitors?'],
+    ['uk', 'Кого радить ChatGPT — вас чи конкурентів?'],
   ])('titles the page in plain words (%s)', (language, title) => {
     renderHome(language);
     const heading = screen.getByRole('heading', { level: 1, name: title });
@@ -78,16 +76,26 @@ describe('home hero', () => {
     expect(page.querySelector('.home__instrument, .terminal, .home__ticker')).toBeNull();
     expect(page.querySelector('.home__proof, .home__account-label')).toBeNull();
     expect(page.querySelector('.home__type-char')).toBeNull();
-    // The menu bar keeps the product's name; the first screen under it is the
-    // account bar and the hero, and neither speaks in station labels.
+    // The guest hero starts directly below the menu.
     const firstScreen = `${page.querySelector('.home__account-bar')?.textContent ?? ''} ${hero().textContent ?? ''}`;
     expect(firstScreen).not.toMatch(/AUDIT STATION|СТАНЦІЯ АУДИТУ|FLUXLAB|One URL|Одна адреса/);
   });
 
-  it('keeps the account buttons in the bar above the hero', () => {
+  it.each(['en', 'uk', 'ru'] as const)('starts a fresh check from both lower CTAs (%s)', (language) => {
+    const start = renderHome(language);
+    const home = copy[language].home;
+    for (const name of [home.startPublicSite, home.lastCall.cta]) {
+      fireEvent.click(screen.getByRole('button', { name }));
+    }
+    expect(start.mock.calls).toEqual([[null], [null]]);
+  });
+
+  it('keeps sign-in in the menu and the hero first for guests', () => {
     renderHome('en');
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?lang=en');
+    expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull();
+    expect(document.querySelector('.home__account-bar')).toBeNull();
+    expect(screen.getByRole('main').firstElementChild).toBe(hero());
   });
 
   it.each<[Language, readonly string[]]>([
@@ -165,7 +173,7 @@ describe('home hero', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Your website address' }), {
       target: { value: 'mysalon.com' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Check my site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check my site for free' }));
     expect(onStartSite).toHaveBeenCalledWith('https://mysalon.com');
   });
 
@@ -175,7 +183,7 @@ describe('home hero', () => {
       'placeholder',
       'наприклад, mysalon.com.ua',
     );
-    fireEvent.click(within(hero()).getByRole('button', { name: 'Перевірте свій сайт' }));
+    fireEvent.click(within(hero()).getByRole('button', { name: 'Перевірити сайт безкоштовно' }));
     expect(onStartSite).toHaveBeenCalledWith(null);
   });
 
@@ -184,7 +192,7 @@ describe('home hero', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Your website address' }), {
       target: { value: 'not a site' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Check my site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check my site for free' }));
     expect(onStartSite).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a public website address');
   });

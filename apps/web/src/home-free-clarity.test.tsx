@@ -48,13 +48,14 @@ const overall: Dashboard['overall'] = {
 
 describe('HOME states the offer before a click', () => {
   it.each(languages)(
-    'shows Free scope, registration, no card and optional one-time prices (%s)',
+    'shows Free scope, email access, no card and optional one-time prices (%s)',
     (language) => {
       const start = vi.fn();
       render(<HomeHero language={language} onStartSite={start} onSeePricing={vi.fn()} />);
       const input = screen.getByRole('textbox');
       const note = document.getElementById(input.getAttribute('aria-describedby') ?? '');
-      expect(note).toHaveTextContent(/Free: 6/);
+      expect(note).toHaveTextContent(/Free.*(six|шість|шесть)/);
+      expect(note).toHaveTextContent(/Basic.*AI visibility|ШІ входить у Basic|ИИ входит в Basic/);
       expect(note).toHaveTextContent(/homepage|головної сторінки|главной страницы/);
       expect(note).toHaveTextContent(/just your email|лише email|только email/);
       expect(note).toHaveTextContent(/No card needed|Картка не потрібна|Карта не нужна/);

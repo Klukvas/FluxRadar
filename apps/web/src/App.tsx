@@ -13,8 +13,9 @@ import { isPublicDocument, type InitialRoute } from './app-routes';
 import { accountCopy } from './account-copy';
 import { CookieConsent } from './CookieConsent';
 import { DesktopRoute, IntegrationsRoute, ReportsRoute } from './SiteRoutes';
-import { publicPlanActions } from './plan-actions';
+import { publicPlanActions, visitorHandlers } from './plan-actions';
 import { HomeRoute } from './HomeRoute';
+import { AuthDialog } from './HomeScreen';
 import { copy, readInitialLanguage, storeLanguage, type Language } from './i18n';
 import { NotFoundScreen } from './NotFoundScreen';
 import { OnboardingTour } from './OnboardingTour';
@@ -93,11 +94,34 @@ function AppContent(props: AppModelProps) {
     );
   }
   if (screen === 'not-found') return <NotFoundScreen app={app} />;
-  if (isPublicDocument(screen)) {
+  // Keep the invoking control, form values and navigation guard mounted under auth.
+  const documentScreen = screen === 'auth' && app.authOrigin ? app.authOrigin.screen : screen;
+  if (isPublicDocument(documentScreen)) {
+    const planActions = publicPlanActions(app);
+    if (screen === 'auth') {
+      const { onCloseAuth } = visitorHandlers(app);
+      planActions.renderAuth = (openBasic) => (
+        <AuthDialog
+          language={language}
+          signedIn={account !== null}
+          pendingSite={app.intent?.site ?? null}
+          authAction={app.emailAction}
+          authMode={app.authMode}
+          authError={app.error}
+          onAuthError={app.setError}
+          onAuthed={app.onAuthed}
+          onCloseAuth={onCloseAuth}
+          onBasic={() => {
+            onCloseAuth();
+            openBasic();
+          }}
+        />
+      );
+    }
     return (
       <PublicDocument
-        planActions={publicPlanActions(app)}
-        screen={screen}
+        planActions={planActions}
+        screen={documentScreen}
         language={language}
         onLanguageChange={changeLanguage}
         signedIn={account !== null}
@@ -124,6 +148,9 @@ function SessionScreen({ app }: { readonly app: AppModel }) {
     selectedScan,
     sessionError,
   } = app;
+  // Auth and home have different numbers of banners. Keep the same HomeRoute
+  // when closing auth and opening its locally owned Basic dialog in one click.
+  const home = <HomeRoute key="home" app={app} />;
   if (screen === 'home' && entryRoute.emailAction === null && entryRoute.checkoutReturn === null) {
     return (
       <>
@@ -142,7 +169,7 @@ function SessionScreen({ app }: { readonly app: AppModel }) {
             closeLabel={siteChromeCopy[language].retry}
           />
         ) : null}
-        <HomeRoute app={app} />
+        {home}
         <StartingFreeCheck site={app.startingCheckFor} language={language} />
       </>
     );
@@ -182,7 +209,7 @@ function SessionScreen({ app }: { readonly app: AppModel }) {
       <>
         <OfflineBanner language={language} />
         {noticeElement}
-        <HomeRoute app={app} />
+        {home}
       </>
     );
   }
@@ -195,7 +222,7 @@ function SessionScreen({ app }: { readonly app: AppModel }) {
     return (
       <>
         <OfflineBanner language={language} />
-        <HomeRoute app={app} />
+        {home}
         <StartingFreeCheck site={app.startingCheckFor} language={language} />
       </>
     );

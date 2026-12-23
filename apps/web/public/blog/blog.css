@@ -128,11 +128,8 @@ button:focus-visible,
   background: var(--selection);
   color: #fff;
 }
-/* A visitor's workspace tabs are inert until blog.js finds a session, so they
-   render here the way the product renders them for a reader with no session. */
-.menubar button:disabled {
-  color: var(--plat-400);
-  cursor: not-allowed;
+.menubar button.menubar__item:disabled {
+  display: none;
 }
 .menubar__apple {
   display: inline-flex;

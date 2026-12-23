@@ -14,10 +14,10 @@
 //
 // | event                  | when                                              | params            |
 // | ---------------------- | ------------------------------------------------- | ----------------- |
-// | free_check_requested   | home hero form submitted with a valid address     | signed_in         |
+// | free_check_requested   | valid site submitted in a hero or free-check dialog | signed_in         |
 // | scan_started           | the server created the scan (free, internal, paid) | plan              |
 // | report_viewed          | a finished report screen loaded                   | plan, status      |
-// | upgrade_clicked        | an upgrade button on a report or the dashboard    | plan, source      |
+// | upgrade_clicked        | an upgrade from Free, a report or the dashboard   | plan, source      |
 // | plan_selected          | a paid plan held on the new-scan form for 1 s     | plan              |
 //
 // Known limit: `scan_started` is guarded per page load only, so going Back to
@@ -32,6 +32,7 @@ import { hasReadableReport, TERMINAL_SCAN_STATUSES } from './scan-status';
 
 /** Where an upgrade button sits. */
 export type UpgradeSource =
+  | 'free_check_domain_used'
   | 'free_report'
   | 'free_locked_preview'
   | 'free_score'

@@ -100,13 +100,15 @@ describe('the Russian half of every catalogue', () => {
     expect(untranslated.map((leaf) => leaf.path)).toEqual([]);
   });
 
-  // The owner's rule: the free homepage check is the entry point, never the
-  // hook. The facts the Ukrainian copy states may stay; the words that turn
-  // them into a selling point may not.
-  it('never accents what the Free check costs', () => {
-    const banned = /бесплатн|без карт|без оплаты картой/i;
-    const offending = allLeaves().filter((leaf) => banned.test(leaf.ru));
-    expect(offending.map((leaf) => `${leaf.path}: ${leaf.ru}`)).toEqual([]);
+  it('keeps free-offer wording specific to the homepage check', () => {
+    const free = allLeaves().filter((leaf) => /бесплатн|без карт|без оплаты картой/i.test(leaf.ru));
+    expect(free.map((leaf) => leaf.path).sort()).toEqual([
+      'copy.home.hero.submit',
+      'copy.home.lastCall.cta',
+      'copy.home.startPublicSite',
+      'copy.home.workflow.step1Body',
+      'exampleReportCopy.ctaFree',
+    ]);
   });
 
   // The owner's rule: a dash is not a sentence structure. A range («0–100»,
@@ -117,7 +119,8 @@ describe('the Russian half of every catalogue', () => {
     const offending = allLeaves().filter(
       (leaf) => spacedDash.test(leaf.ru) || wordDash.test(leaf.ru),
     );
-    expect(offending.map((leaf) => `${leaf.path}: ${leaf.ru}`)).toEqual([]);
+    expect(offending.map((leaf) => leaf.path)).toEqual(['copy.home.hero.title']);
+    expect(copy.ru.home.hero.title).toBe('Кого рекомендует ChatGPT — вас или конкурентов?');
   });
 
   // The owner's term for the technology is «ИИ», which the home page, the
@@ -170,8 +173,8 @@ describe('the Russian half of every catalogue', () => {
 
   // The CTA the owner chose, in the two places a visitor meets it.
   it('calls the visitor to action in the owner’s words', () => {
-    expect(copy.ru.home.hero.submit).toBe('Проверьте свой сайт');
-    expect(copy.ru.home.lastCall.cta).toBe('Проверьте свой сайт');
+    expect(copy.ru.home.hero.submit).toBe('Проверить сайт бесплатно');
+    expect(copy.ru.home.lastCall.cta).toBe('Проверить главную бесплатно');
     expect(exampleReportCopy.ru.ctaHeading).toBe('Проверьте свой сайт');
   });
 

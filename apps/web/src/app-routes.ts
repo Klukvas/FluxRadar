@@ -36,6 +36,7 @@ export type Screen =
   | 'checks'
   | 'bot'
   | 'pricing'
+  | 'about'
   | 'geo-audit'
   | 'example-report'
   | 'account'
@@ -101,6 +102,7 @@ const PUBLIC_DOCUMENTS = [
   'faq',
   'bot',
   'pricing',
+  'about',
   'geo-audit',
   'example-report',
 ] as const;
@@ -134,6 +136,8 @@ export function pathForScreen(screen: Screen, scanId: string | null): string {
       return EXAMPLE_REPORT_PATH;
     case 'pricing':
       return PUBLIC_PAGE_PATHS.pricing;
+    case 'about':
+      return PUBLIC_PAGE_PATHS.about;
     case 'geo-audit':
       return PUBLIC_PAGE_PATHS.geoAudit;
     case 'faq':
@@ -309,6 +313,7 @@ export function readInitialRoute(): InitialRoute {
   if (path === '/bot') return plainRoute('bot');
   if (path === EXAMPLE_REPORT_PATH) return plainRoute('example-report');
   if (path === '/pricing') return plainRoute('pricing');
+  if (path === '/about') return plainRoute('about');
   if (path === '/geo-audit') return plainRoute('geo-audit');
   if (path === '/faq') return plainRoute('faq');
   if (path === ACCOUNT_PATH) return plainRoute('account');
@@ -373,6 +378,8 @@ export function seoPageForScreen(screen: Screen): SeoPageId {
       return 'home';
     case 'pricing':
       return 'pricing';
+    case 'about':
+      return 'about';
     case 'geo-audit':
       return 'geoAudit';
     case 'faq':

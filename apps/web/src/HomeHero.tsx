@@ -8,11 +8,14 @@
 import { HeroOfferSlider } from './HeroOfferSlider';
 import { HeroSiteForm } from './HeroSiteForm';
 import { copy, fillCopy, type Language } from './i18n';
+import type { PublicNavigationGuard } from './plan-actions';
 import { BASIC_PRICE, COMPLETE_PRICE } from './tariff-prices';
 import './styles/home-hero.css';
 
 export function HomeHero(props: {
   language: Language;
+  signedIn?: boolean;
+  navigation?: PublicNavigationGuard;
   /** The site the visitor typed, or null for an empty field. */
   onStartSite: (site: string | null) => void;
   onSeePricing: () => void;
@@ -25,10 +28,20 @@ export function HomeHero(props: {
         <p className="home__lede">{t.lede}</p>
         <HeroSiteForm
           language={props.language}
+          signedIn={props.signedIn}
+          navigation={props.navigation}
           label={t.formLabel}
           placeholder={t.formPlaceholder}
           submitLabel={t.submit}
-          note={fillCopy(t.note, { price: BASIC_PRICE, completePrice: COMPLETE_PRICE })}
+          note={
+            props.signedIn
+              ? t.scope
+              : [
+                  t.scope,
+                  t.linkNote,
+                  fillCopy(t.note, { price: BASIC_PRICE, completePrice: COMPLETE_PRICE }),
+                ].join(' ')
+          }
           onStart={props.onStartSite}
         />
         {/* role="list": Safari drops list semantics from a list styled with

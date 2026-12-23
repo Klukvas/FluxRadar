@@ -1,3 +1,4 @@
+import { aboutCopy } from './about-copy';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -129,6 +130,7 @@ describe('public page metadata', () => {
           'bot',
           'exampleReport',
           'pricing',
+          'about',
           'geoAudit',
           'privacy',
           'terms',
@@ -160,6 +162,7 @@ describe('public page metadata', () => {
       'bot',
       'exampleReport',
       'pricing',
+      'about',
       'geoAudit',
       'privacy',
       'terms',
@@ -279,6 +282,7 @@ describe('public page metadata in the rendered app', () => {
   });
 
   it.each([
+    ['/about', aboutCopy, 'uk', 'Українська'],
     ['/pricing', pricingPageCopy, 'uk', 'Українська'],
     ['/geo-audit', geoAuditCopy, 'ru', 'Русский'],
   ] as const)('keeps %s open when switching languages', async (path, titles, language, label) => {
@@ -298,7 +302,7 @@ describe('public page metadata in the rendered app', () => {
     stubApi(signedOut);
     render(<App />);
     await screen.findByRole('heading', {
-      name: 'Online website audit: SEO, AI visibility and what to fix first',
+      name: 'Does ChatGPT recommend your business or your competitors?',
     });
     expect(canonical()).toBe('https://fluxradar.net/');
 
