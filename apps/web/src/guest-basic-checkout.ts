@@ -20,6 +20,7 @@ import type { Language } from './i18n';
 import { codedLaunchRefusal } from './launch-errors';
 import { OFFERINGS_MAX_LENGTH } from './market-context-gate';
 import { requestScan, type ScanRequest } from './new-scan-request';
+import { readPricesForPurchase } from './public-prices';
 import { reportLanguage } from './report-language';
 import type { AiLanguage } from './site-language';
 import { clampScopeToPlan, DEFAULT_SCOPE_FORM, scanScopeFrom } from './scan-scope';
@@ -30,17 +31,9 @@ export interface BasicOffer {
   readonly available: boolean;
 }
 
-interface PricesResponse {
-  readonly plans: readonly {
-    readonly plan: string;
-    readonly priceUsd: number;
-    readonly available: boolean;
-  }[];
-}
-
 export async function readBasicOffer(): Promise<BasicOffer | null> {
   try {
-    const { plans } = await apiRequest<PricesResponse>('/billing/prices');
+    const { plans } = await readPricesForPurchase();
     const basic = plans.find((entry) => entry.plan === 'Basic');
     return basic === undefined ? null : { priceUsd: basic.priceUsd, available: basic.available };
   } catch (caught) {
