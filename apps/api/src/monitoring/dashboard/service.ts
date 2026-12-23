@@ -31,7 +31,7 @@ import { monitoringTiers, type MonitoringTierConfig } from '../config.ts';
 import { latestMonitoringConsent } from '../consent.ts';
 import { detectModelChanges } from '../metrics/model-changes.ts';
 import { buildShareOfVoice } from '../metrics/share-of-voice.ts';
-import { buildTrend, missingWeeksOf, trendSpan, TREND_MAX_WEEKS } from '../metrics/trend.ts';
+import { buildTrend, missingWeeksOf, TREND_MAX_WEEKS } from '../metrics/trend.ts';
 import {
   ROLLING_WEEKS,
   SEARCH_MODE_BY_ENGINE,
@@ -48,7 +48,6 @@ import {
   readModelIds,
   readSourceDomains,
   rollingWeekKeys,
-  shiftWeek,
   weeklyResultsIn,
   type EngineEligibility,
   type SettledResult,
@@ -60,10 +59,20 @@ import {
   type SiteWithProfile,
 } from '../questions/store.ts';
 import { detectNiche } from '../questions/templates.ts';
-import { isoWeekKey, latestWeeklySlot } from '../scheduler/periods.ts';
+import { isoWeekKey } from '../scheduler/periods.ts';
 import { countCountedQuestions } from '../sites/limits.ts';
 import { buildLocalDirectories, catalogFor } from '../sources/local-directories.ts';
 import { buildSources, competitorHostsOf } from '../sources/sources.ts';
+import {
+  FINISHED_RUN_STATUSES,
+  isFinished,
+  stateOf,
+  summariseRun,
+  windowOf,
+  type DashboardWindow,
+  type ResultRow,
+  type RunRow,
+} from './run-window.ts';
 
 export interface DashboardServiceDeps {
   readonly prisma: PrismaClient;
@@ -71,13 +80,6 @@ export interface DashboardServiceDeps {
   readonly graceDays: number;
 }
 
-const FINISHED_RUN_STATUSES: readonly VisibilityRunStatus[] = [
-  'completed',
-  'partial',
-  'budget-stopped',
-  'failed',
-];
-const OPEN_RUN_STATUSES: readonly VisibilityRunStatus[] = ['pending', 'running', 'deferred'];
 /**
  * Weekly periods read: the trend weeks, the weeks the first window reaches back over,
  * and one more because the trend can end on last week while this week's slot is not
@@ -99,31 +101,6 @@ const ENGINE_PROVIDER: Readonly<Record<MonitoringEngine, string>> = {
   claude: 'anthropic',
 };
 
-interface RunRow {
-  readonly id: string;
-  readonly cadence: VisibilityRunCadence;
-  readonly periodKey: string;
-  readonly status: VisibilityRunStatus;
-  readonly scheduledFor: Date;
-  readonly finishedAt: Date | null;
-  readonly modelIdsJson: string;
-  readonly plannedAnswers: number;
-}
-
-/** A result row with the status of the answer that settled it, as the light query returns it. */
-interface ResultRow {
-  readonly runId: string;
-  readonly questionId: string;
-  readonly engine: MonitoringEngine;
-  readonly cadence: VisibilityRunCadence;
-  readonly periodKey: string;
-  readonly mentioned: boolean | null;
-  readonly position: number | null;
-  readonly confirmation: VisibilityConfirmation;
-  readonly answerStatus: VisibilityAnswerStatus | null;
-  readonly scheduledFor: Date;
-}
-
 interface EvidenceRow {
   readonly runId: string;
   readonly questionId: string;
@@ -134,10 +111,6 @@ interface EvidenceRow {
 }
 
 type Db = PrismaClient | Prisma.TransactionClient;
-
-function isFinished(status: string): boolean {
-  return (FINISHED_RUN_STATUSES as readonly string[]).includes(status);
-}
 
 // ---------------------------------------------------------------------------
 // Reads
@@ -283,47 +256,6 @@ function eligibilityOf(
 }
 
 // ---------------------------------------------------------------------------
-// Run summaries
-// ---------------------------------------------------------------------------
-
-/**
- * The questions a run planned. The run's plan counts items (one per question and
- * engine), so it gives the questions as that count over the engines the run's rows
- * show. A run that stopped early has fewer rows than planned items, and the plan
- * is then the only record of what was never reached. A run with no stored plan
- * (0) falls back to the rows.
- */
-function plannedQuestionCount(
-  plannedAnswers: number,
-  questionsWithRows: number,
-  enginesWithRows: number,
-): number {
-  if (plannedAnswers <= 0 || enginesWithRows === 0) return questionsWithRows;
-  return Math.max(questionsWithRows, Math.ceil(plannedAnswers / enginesWithRows));
-}
-
-/** "N of M questions were asked" (D-C48): M = planned questions, N = those answered with no budget-skipped item. */
-function summariseRun(run: RunRow, rows: readonly ResultRow[]): RunSummaryView {
-  const withRows = new Set<string>();
-  const engines = new Set<MonitoringEngine>();
-  const skipped = new Set<string>();
-  for (const row of rows) {
-    if (row.runId !== run.id) continue;
-    withRows.add(row.questionId);
-    engines.add(row.engine);
-    if (row.answerStatus === 'budget-skipped') skipped.add(row.questionId);
-  }
-  return {
-    cadence: run.cadence,
-    periodKey: run.periodKey,
-    status: run.status,
-    plannedQuestions: plannedQuestionCount(run.plannedAnswers, withRows.size, engines.size),
-    askedQuestions: withRows.size - skipped.size,
-    finishedAt: run.finishedAt === null ? null : run.finishedAt.toISOString(),
-  };
-}
-
-// ---------------------------------------------------------------------------
 // Question rows
 // ---------------------------------------------------------------------------
 
@@ -442,47 +374,13 @@ async function hasAnyFinishedRun(db: Db, siteId: string): Promise<boolean> {
 // The site dashboard
 // ---------------------------------------------------------------------------
 
-interface Window {
-  readonly weeks: readonly string[];
-  readonly span: readonly string[];
-  readonly finishedWeeks: ReadonlySet<string>;
-}
-
-function windowOf(runs: readonly RunRow[], siteId: string, now: Date, isBeingRun: boolean): Window {
-  const weekly = runs.filter((run) => run.cadence === 'weekly');
-  const finishedWeeks = new Set(
-    weekly.filter((run) => isFinished(run.status)).map((run) => run.periodKey),
-  );
-  const openWeeks = new Set(
-    weekly.filter((run) => OPEN_RUN_STATUSES.includes(run.status)).map((run) => run.periodKey),
-  );
-  const span = trendSpan({
-    finishedWeeks,
-    openWeeks,
-    // A site that is not being run has no due weeks: its trend ends at its last finished week.
-    dueWeek: isBeingRun ? latestWeeklySlot(siteId, now).periodKey : null,
-  });
-  const end = span[span.length - 1];
-  return { weeks: end === undefined ? [] : rollingWeekKeys(end), span, finishedWeeks };
-}
-
-/** Empty until a run finished, "collecting" until the history covers a whole rolling window. */
-function stateOf(window: Window, hasFinishedRun: boolean): SiteDashboardResponse['state'] {
-  if (!hasFinishedRun) return 'empty';
-  const first = [...window.finishedWeeks].sort()[0];
-  const end = window.span[window.span.length - 1];
-  const covered =
-    first !== undefined && end !== undefined && shiftWeek(first, ROLLING_WEEKS - 1) <= end;
-  return covered ? 'ready' : 'collecting';
-}
-
 async function settledResultsOf(
   db: Db,
   accountId: string,
   siteId: string,
   runs: readonly RunRow[],
   rows: readonly ResultRow[],
-  window: Window,
+  window: DashboardWindow,
 ): Promise<SettledResult[]> {
   const windowRunIds = runs
     .filter(
@@ -551,12 +449,13 @@ async function buildSiteDashboard(
           plan.subscription.tier as keyof ReturnType<typeof monitoringTiers>['tiers']
         ] ?? null);
   const isBeingRun = site.status === 'active' && plan.access.state !== 'none';
-  const [consent, displayTimeZone, readAnchor] = await Promise.all([
+  const [consent, displayTimeZone, runs] = await Promise.all([
     latestMonitoringConsent(db as PrismaClient, accountId),
     displayTimeZoneOf(db, accountId),
-    readAnchorWeek(db, site.id, isoWeekKey(now), isBeingRun),
+    readAnchorWeek(db, site.id, isoWeekKey(now), isBeingRun).then((week) =>
+      loadRuns(db, site.id, week),
+    ),
   ]);
-  const runs = await loadRuns(db, site.id, readAnchor);
   const consented = consent === null ? null : new Set(consent.providers);
   const eligibility = Object.fromEntries(
     ENGINE_ORDER.map((engine) => [engine, eligibilityOf(engine, consented, tier)]),

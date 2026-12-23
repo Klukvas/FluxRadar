@@ -408,23 +408,89 @@ describe('dashboard service', () => {
     });
   });
 
-  it('takes M of "N of M" from the run plan, so a run that stopped early still counts what it never reached', async () => {
-    const f = await fixture();
-    const [first, second, third] = await questions(f);
-    const failed = await seedRun(db.prisma, {
-      site: f.ids,
-      periodKey: f.dueWeek,
-      status: 'failed',
-      plannedAnswers: 4,
+  describe('"N of M" on a failed run', () => {
+    const weeklyModels = {
+      chatgpt: 'gpt-6-luna',
+      perplexity: 'perplexity/sonar',
+      gemini: 'gemini-3.8-flash',
+    };
+
+    it('counts the planned questions of a failed weekly run that wrote no rows: 0 of 3', async () => {
+      const f = await fixture();
+      await questions(f);
+      await seedRun(db.prisma, {
+        site: f.ids,
+        periodKey: f.dueWeek,
+        status: 'failed',
+        modelIds: weeklyModels,
+        plannedAnswers: 9,
+      });
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(dashboard.usage.latestRun).toMatchObject({
+        status: 'failed',
+        plannedQuestions: 3,
+        askedQuestions: 0,
+      });
     });
-    for (const question of [first, second, third] as MonitoredQuestion[]) {
-      await seedResult(db.prisma, { run: failed, question, engine: 'chatgpt', mentioned: false });
-    }
-    const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
-    expect(dashboard.usage.latestRun).toMatchObject({
-      status: 'failed',
-      plannedQuestions: 4,
-      askedQuestions: 3,
+
+    it('divides the plan by the planned engines, not the engines that have rows: 1 of 3', async () => {
+      const f = await fixture();
+      const [first] = await questions(f);
+      const failed = await seedRun(db.prisma, {
+        site: f.ids,
+        periodKey: f.dueWeek,
+        status: 'failed',
+        modelIds: weeklyModels,
+        plannedAnswers: 9,
+      });
+      await seedResult(db.prisma, {
+        run: failed,
+        question: first as MonitoredQuestion,
+        engine: 'chatgpt',
+        mentioned: false,
+      });
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(dashboard.usage.latestRun).toMatchObject({
+        status: 'failed',
+        plannedQuestions: 3,
+        askedQuestions: 1,
+      });
+    });
+
+    it('falls back to the rows when the plan does not split over the planned engines', async () => {
+      const f = await fixture();
+      const qs = await questions(f);
+      const failed = await seedRun(db.prisma, {
+        site: f.ids,
+        periodKey: f.dueWeek,
+        status: 'failed',
+        modelIds: weeklyModels,
+        plannedAnswers: 8,
+      });
+      for (const question of qs.slice(0, 2) as MonitoredQuestion[]) {
+        await seedResult(db.prisma, { run: failed, question, engine: 'chatgpt', mentioned: false });
+      }
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(dashboard.usage.latestRun).toMatchObject({ plannedQuestions: 2, askedQuestions: 2 });
+    });
+
+    it('falls back to the rows for a failed monthly run, whose rotation does not split by engine', async () => {
+      const f = await fixture();
+      const qs = await questions(f);
+      const failed = await seedRun(db.prisma, {
+        site: f.ids,
+        periodKey: SERVICE_MONTH_KEY,
+        cadence: 'monthly',
+        status: 'failed',
+        modelIds: { ...weeklyModels, claude: 'claude-sonnet-5' },
+        plannedAnswers: 16,
+      });
+      for (const question of qs.slice(0, 2) as MonitoredQuestion[]) {
+        await seedResult(db.prisma, { run: failed, question, engine: 'chatgpt', mentioned: false });
+      }
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      const monthly = dashboard.runs.find((run) => run.cadence === 'monthly');
+      expect(monthly).toMatchObject({ status: 'failed', plannedQuestions: 2, askedQuestions: 2 });
     });
   });
 

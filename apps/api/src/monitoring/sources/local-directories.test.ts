@@ -197,6 +197,26 @@ describe('buildLocalDirectories', () => {
       expect(presenceOf(url, 'Smile Clinic')).toBe('found-in-answers');
     });
 
+    it.each([
+      'https://google.attacker.com/maps/place/Smile+Clinic',
+      'https://www.google.attacker.com/maps/place/Smile+Clinic',
+      'https://google.com.attacker.com/maps/place/Smile+Clinic',
+      'https://maps.google.attacker.com/?cid=1',
+      'https://attacker.com/google.com/maps/place/Smile+Clinic',
+      'https://notgoogle.com/maps/place/Smile+Clinic',
+    ])('does not count the look-alike host of %s', (url) => {
+      expect(presenceOf(url, 'Smile Clinic')).toBe('not-found-in-answers');
+    });
+
+    it.each([
+      'https://www.google.com/maps/search/smile+clinic+kyiv',
+      'https://www.google.com/maps/search/?api=1&query=Smile+Clinic',
+      'https://maps.google.com/maps/search/smile-clinic',
+      'https://www.google.com/maps/@50.4,30.5,14z',
+    ])('does not count the Maps search or viewport page %s', (url) => {
+      expect(presenceOf(url, 'Smile Clinic')).toBe('not-found-in-answers');
+    });
+
     it('does not offer a Google profile host as a "found in answers" suggestion', () => {
       const views = buildLocalDirectories({
         catalog: GOOGLE_BUSINESS,
@@ -208,6 +228,42 @@ describe('buildLocalDirectories', () => {
         competitorHosts: new Set(),
       });
       expect(views.map((view) => view.key)).toEqual(['google-business']);
+    });
+  });
+
+  describe('Bing Places', () => {
+    const BING_PLACES: readonly DirectoryEntry[] = [
+      { key: 'bing-places', name: 'Bing Places', domain: 'bing.com' },
+    ];
+    const presenceOf = (url: string, title: string | null = null) =>
+      buildLocalDirectories({
+        catalog: BING_PLACES,
+        results: [answer([{ url, title }])],
+        brand: BRAND,
+        competitorHosts: new Set(),
+      })[0]?.presence;
+
+    it('does not count a Bing web search or another Bing page that carries the brand', () => {
+      expect(presenceOf('https://www.bing.com/search?q=smile+clinic+kyiv')).toBe(
+        'not-found-in-answers',
+      );
+      expect(presenceOf('https://www.bing.com/news/smile-clinic', 'Smile Clinic')).toBe(
+        'not-found-in-answers',
+      );
+      expect(presenceOf('https://www.bing.com/maps-help/smile-clinic')).toBe(
+        'not-found-in-answers',
+      );
+      expect(presenceOf('https://bing.attacker.com/maps?q=smile-clinic')).toBe(
+        'not-found-in-answers',
+      );
+    });
+
+    it.each([
+      'https://www.bing.com/maps?q=smile+clinic+kyiv',
+      'https://www.bing.com/maps/place/smile-clinic',
+      'https://bing.com/maps/?cp=50.4~30.5&q=Smile+Clinic',
+    ])('counts %s as a profile page', (url) => {
+      expect(presenceOf(url, 'Smile Clinic')).toBe('found-in-answers');
     });
   });
 

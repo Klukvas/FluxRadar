@@ -96,21 +96,37 @@ function onDomain(urlHost: string, domain: string): boolean {
   return urlHost === domain || urlHost.endsWith(`.${domain}`);
 }
 
+/** `google.com`, `google.pl`, `google.co.uk`, `google.com.ua`: Google's own domains, never `google.attacker.com`. */
+const GOOGLE_HOST = /^(?:(?:www|maps)\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/;
+const GOOGLE_PLACE_PATH = /^\/maps\/place(?:\/|$)/;
+const GOOGLE_MAPS_ENTRY_PATH = /^\/(?:maps\/?)?$/;
+
+function normalisedHost(url: URL): string {
+  return url.hostname.toLowerCase().replace(/^www\./, '');
+}
+
 /**
  * Where a business profile lives on directories whose domain also serves pages
  * that are no profile at all. A Google search or news URL on google.com says
- * nothing about the business, so only Maps, a g.page short link, a Maps share
- * link and the Business Profile manager count as a profile page.
+ * nothing about the business, and neither does a Maps search or a Bing web
+ * search: only a Maps place page or place (`cid`) link, a g.page short link, a
+ * Maps share link and the Business Profile manager count for Google, and only
+ * Bing Maps for Bing Places.
  */
 const PROFILE_PAGE_RULES: Readonly<Record<string, (url: URL) => boolean>> = {
   'google-business': (url) => {
-    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    const host = normalisedHost(url);
     if (host === 'g.page' || host === 'maps.app.goo.gl' || host === 'business.google.com') {
       return true;
     }
-    if (/^maps\.google\.[a-z.]+$/.test(host)) return true;
-    return /^google\.[a-z.]+$/.test(host) && /^\/maps(\/|$)/.test(url.pathname);
+    if (!GOOGLE_HOST.test(url.hostname.toLowerCase())) return false;
+    return (
+      GOOGLE_PLACE_PATH.test(url.pathname) ||
+      (GOOGLE_MAPS_ENTRY_PATH.test(url.pathname) && url.searchParams.has('cid'))
+    );
   },
+  'bing-places': (url) =>
+    normalisedHost(url) === 'bing.com' && /^\/maps(?:\/|$)/.test(url.pathname),
 };
 
 function isProfilePage(entry: DirectoryEntry, page: CitedPage): boolean {
