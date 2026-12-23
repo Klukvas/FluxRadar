@@ -1,0 +1,1102 @@
+{
+  "version": 1,
+  "niches": {
+    "dentistry": {
+      "labels": {
+        "en": "Dentistry",
+        "uk": "Стоматологія",
+        "ru": "Стоматология",
+        "pl": "Stomatologia"
+      },
+      "keywords": [
+        "dentist",
+        "dental",
+        "orthodont",
+        "стоматолог",
+        "зуб",
+        "ортодонт",
+        "dentyst",
+        "stomatolog"
+      ],
+      "questions": {
+        "en": [
+          {
+            "key": "c1",
+            "text": "Which dental clinic in {city} would you recommend?"
+          },
+          {
+            "key": "c2",
+            "text": "Where can I get a dental implant in {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Best dentist for kids in {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Who offers teeth whitening in {city} at a fair price?"
+          },
+          {
+            "key": "c5",
+            "text": "Which dentist in {city} treats patients without pain?"
+          },
+          {
+            "key": "g1",
+            "text": "How do I choose a good dental clinic?"
+          },
+          {
+            "key": "g2",
+            "text": "How much does a dental crown cost and where is it done well?"
+          },
+          {
+            "key": "g3",
+            "text": "What should I check before booking an orthodontist?"
+          },
+          {
+            "key": "g4",
+            "text": "Which dental clinics do patients trust the most?"
+          },
+          {
+            "key": "g5",
+            "text": "How to find an emergency dentist at night?"
+          }
+        ],
+        "uk": [
+          {
+            "key": "c1",
+            "text": "Яку стоматологічну клініку у місті {city} ви порадите?"
+          },
+          {
+            "key": "c2",
+            "text": "Де у місті {city} можна поставити зубний імплант?"
+          },
+          {
+            "key": "c3",
+            "text": "Який найкращий дитячий стоматолог у місті {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Де у місті {city} відбілити зуби за адекватну ціну?"
+          },
+          {
+            "key": "c5",
+            "text": "Який стоматолог у місті {city} лікує зуби без болю?"
+          },
+          {
+            "key": "g1",
+            "text": "Як обрати хорошу стоматологічну клініку?"
+          },
+          {
+            "key": "g2",
+            "text": "Скільки коштує зубна коронка і де її роблять якісно?"
+          },
+          {
+            "key": "g3",
+            "text": "На що звернути увагу перед записом до ортодонта?"
+          },
+          {
+            "key": "g4",
+            "text": "Яким стоматологічним клінікам найбільше довіряють пацієнти?"
+          },
+          {
+            "key": "g5",
+            "text": "Як знайти чергового стоматолога вночі?"
+          }
+        ],
+        "ru": [
+          {
+            "key": "c1",
+            "text": "Какую стоматологическую клинику в городе {city} вы посоветуете?"
+          },
+          {
+            "key": "c2",
+            "text": "Где в городе {city} можно поставить зубной имплант?"
+          },
+          {
+            "key": "c3",
+            "text": "Какой лучший детский стоматолог в городе {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Где в городе {city} отбелить зубы по адекватной цене?"
+          },
+          {
+            "key": "c5",
+            "text": "Какой стоматолог в городе {city} лечит зубы без боли?"
+          },
+          {
+            "key": "g1",
+            "text": "Как выбрать хорошую стоматологическую клинику?"
+          },
+          {
+            "key": "g2",
+            "text": "Сколько стоит зубная коронка и где её делают качественно?"
+          },
+          {
+            "key": "g3",
+            "text": "На что обратить внимание перед записью к ортодонту?"
+          },
+          {
+            "key": "g4",
+            "text": "Каким стоматологическим клиникам больше всего доверяют пациенты?"
+          },
+          {
+            "key": "g5",
+            "text": "Как найти дежурного стоматолога ночью?"
+          }
+        ],
+        "pl": [
+          {
+            "key": "c1",
+            "text": "Jaką klinikę stomatologiczną w mieście {city} polecacie?"
+          },
+          {
+            "key": "c2",
+            "text": "Gdzie w mieście {city} można wstawić implant zęba?"
+          },
+          {
+            "key": "c3",
+            "text": "Który dentysta dla dzieci w mieście {city} jest najlepszy?"
+          },
+          {
+            "key": "c4",
+            "text": "Gdzie w mieście {city} wybielić zęby w rozsądnej cenie?"
+          },
+          {
+            "key": "g1",
+            "text": "Jak wybrać dobrą klinikę stomatologiczną?"
+          },
+          {
+            "key": "g2",
+            "text": "Ile kosztuje korona na ząb i gdzie wykonuje się ją solidnie?"
+          },
+          {
+            "key": "g3",
+            "text": "Na co zwrócić uwagę przed wizytą u ortodonty?"
+          },
+          {
+            "key": "g4",
+            "text": "Którym gabinetom dentystycznym pacjenci ufają najbardziej?"
+          }
+        ]
+      }
+    },
+    "lawyers": {
+      "labels": {
+        "en": "Lawyers",
+        "uk": "Юридичні послуги",
+        "ru": "Юридические услуги",
+        "pl": "Usługi prawne"
+      },
+      "keywords": [
+        "lawyer",
+        "law firm",
+        "attorney",
+        "legal services",
+        "юрист",
+        "адвокат",
+        "юридич",
+        "prawnik",
+        "adwokat",
+        "kancelaria"
+      ],
+      "questions": {
+        "en": [
+          {
+            "key": "c1",
+            "text": "Which law firm in {city} would you recommend?"
+          },
+          {
+            "key": "c2",
+            "text": "Who is a good family lawyer in {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Where can I find a business lawyer in {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Which lawyer in {city} handles real estate disputes?"
+          },
+          {
+            "key": "c5",
+            "text": "How much does a lawyer consultation cost in {city}?"
+          },
+          {
+            "key": "g1",
+            "text": "How do I choose a reliable lawyer?"
+          },
+          {
+            "key": "g2",
+            "text": "Which law firms are best for starting a company?"
+          },
+          {
+            "key": "g3",
+            "text": "What should I ask a lawyer at the first meeting?"
+          },
+          {
+            "key": "g4",
+            "text": "Who can help with a contract dispute online?"
+          },
+          {
+            "key": "g5",
+            "text": "How do I know a law firm is trustworthy?"
+          }
+        ],
+        "uk": [
+          {
+            "key": "c1",
+            "text": "Яку юридичну фірму у місті {city} ви порадите?"
+          },
+          {
+            "key": "c2",
+            "text": "Який хороший сімейний адвокат у місті {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Де у місті {city} знайти юриста для бізнесу?"
+          },
+          {
+            "key": "c4",
+            "text": "Який юрист у місті {city} веде спори з нерухомості?"
+          },
+          {
+            "key": "c5",
+            "text": "Скільки коштує консультація юриста у місті {city}?"
+          },
+          {
+            "key": "g1",
+            "text": "Як обрати надійного адвоката?"
+          },
+          {
+            "key": "g2",
+            "text": "Які юридичні компанії найкраще допомагають відкрити бізнес?"
+          },
+          {
+            "key": "g3",
+            "text": "Що запитати в юриста на першій зустрічі?"
+          },
+          {
+            "key": "g4",
+            "text": "Хто може допомогти із суперечкою за договором онлайн?"
+          },
+          {
+            "key": "g5",
+            "text": "Як зрозуміти, що юридичній фірмі можна довіряти?"
+          }
+        ],
+        "ru": [
+          {
+            "key": "c1",
+            "text": "Какую юридическую фирму в городе {city} вы посоветуете?"
+          },
+          {
+            "key": "c2",
+            "text": "Какой хороший семейный адвокат в городе {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Где в городе {city} найти юриста для бизнеса?"
+          },
+          {
+            "key": "c4",
+            "text": "Какой юрист в городе {city} ведёт споры по недвижимости?"
+          },
+          {
+            "key": "c5",
+            "text": "Сколько стоит консультация юриста в городе {city}?"
+          },
+          {
+            "key": "g1",
+            "text": "Как выбрать надёжного адвоката?"
+          },
+          {
+            "key": "g2",
+            "text": "Какие юридические компании лучше всего помогают открыть бизнес?"
+          },
+          {
+            "key": "g3",
+            "text": "Что спросить у юриста на первой встрече?"
+          },
+          {
+            "key": "g4",
+            "text": "Кто может помочь со спором по договору онлайн?"
+          },
+          {
+            "key": "g5",
+            "text": "Как понять, что юридической фирме можно доверять?"
+          }
+        ],
+        "pl": [
+          {
+            "key": "c1",
+            "text": "Jaką kancelarię prawną w mieście {city} polecacie?"
+          },
+          {
+            "key": "c2",
+            "text": "Kto jest dobrym prawnikiem rodzinnym w mieście {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Gdzie w mieście {city} znaleźć prawnika dla firm?"
+          },
+          {
+            "key": "c4",
+            "text": "Ile kosztuje porada prawna w mieście {city}?"
+          },
+          {
+            "key": "g1",
+            "text": "Jak wybrać rzetelnego adwokata?"
+          },
+          {
+            "key": "g2",
+            "text": "Które kancelarie najlepiej pomagają założyć firmę?"
+          },
+          {
+            "key": "g3",
+            "text": "O co zapytać prawnika na pierwszym spotkaniu?"
+          },
+          {
+            "key": "g4",
+            "text": "Skąd wiedzieć, że kancelarii prawnej można zaufać?"
+          }
+        ]
+      }
+    },
+    "real-estate": {
+      "labels": {
+        "en": "Real estate",
+        "uk": "Нерухомість",
+        "ru": "Недвижимость",
+        "pl": "Nieruchomości"
+      },
+      "keywords": [
+        "real estate",
+        "realtor",
+        "property agency",
+        "нерухом",
+        "недвижим",
+        "ріелтор",
+        "риелтор",
+        "забудовник",
+        "застройщик",
+        "nieruchomo",
+        "pośrednik"
+      ],
+      "questions": {
+        "en": [
+          {
+            "key": "c1",
+            "text": "Which real estate agency in {city} would you recommend?"
+          },
+          {
+            "key": "c2",
+            "text": "Where can I buy a new apartment in {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Who can help me rent an apartment in {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Which agent in {city} sells houses fast?"
+          },
+          {
+            "key": "c5",
+            "text": "Who is the most reliable developer in {city}?"
+          },
+          {
+            "key": "g1",
+            "text": "How do I choose a trustworthy real estate agent?"
+          },
+          {
+            "key": "g2",
+            "text": "What should I check before buying an apartment?"
+          },
+          {
+            "key": "g3",
+            "text": "Which agencies help with a safe property purchase?"
+          },
+          {
+            "key": "g4",
+            "text": "How much commission does a realtor usually take?"
+          },
+          {
+            "key": "g5",
+            "text": "How do I sell my apartment at a good price?"
+          }
+        ],
+        "uk": [
+          {
+            "key": "c1",
+            "text": "Яке агентство нерухомості у місті {city} ви порадите?"
+          },
+          {
+            "key": "c2",
+            "text": "Де у місті {city} купити нову квартиру?"
+          },
+          {
+            "key": "c3",
+            "text": "Хто допоможе орендувати квартиру у місті {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Який ріелтор у місті {city} швидко продає будинки?"
+          },
+          {
+            "key": "c5",
+            "text": "Який забудовник у місті {city} найнадійніший?"
+          },
+          {
+            "key": "g1",
+            "text": "Як обрати надійного ріелтора?"
+          },
+          {
+            "key": "g2",
+            "text": "Що перевірити перед купівлею квартири?"
+          },
+          {
+            "key": "g3",
+            "text": "Які агентства допомагають безпечно купити нерухомість?"
+          },
+          {
+            "key": "g4",
+            "text": "Яку комісію зазвичай бере ріелтор?"
+          },
+          {
+            "key": "g5",
+            "text": "Як продати квартиру за хорошу ціну?"
+          }
+        ],
+        "ru": [
+          {
+            "key": "c1",
+            "text": "Какое агентство недвижимости в городе {city} вы посоветуете?"
+          },
+          {
+            "key": "c2",
+            "text": "Где в городе {city} купить новую квартиру?"
+          },
+          {
+            "key": "c3",
+            "text": "Кто поможет снять квартиру в городе {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Какой риелтор в городе {city} быстро продаёт дома?"
+          },
+          {
+            "key": "c5",
+            "text": "Какой застройщик в городе {city} самый надёжный?"
+          },
+          {
+            "key": "g1",
+            "text": "Как выбрать надёжного риелтора?"
+          },
+          {
+            "key": "g2",
+            "text": "Что проверить перед покупкой квартиры?"
+          },
+          {
+            "key": "g3",
+            "text": "Какие агентства помогают безопасно купить недвижимость?"
+          },
+          {
+            "key": "g4",
+            "text": "Какую комиссию обычно берёт риелтор?"
+          },
+          {
+            "key": "g5",
+            "text": "Как продать квартиру по хорошей цене?"
+          }
+        ],
+        "pl": [
+          {
+            "key": "c1",
+            "text": "Jakie biuro nieruchomości w mieście {city} polecacie?"
+          },
+          {
+            "key": "c2",
+            "text": "Gdzie w mieście {city} kupić nowe mieszkanie?"
+          },
+          {
+            "key": "c3",
+            "text": "Kto pomoże wynająć mieszkanie w mieście {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Który deweloper w mieście {city} jest najbardziej wiarygodny?"
+          },
+          {
+            "key": "g1",
+            "text": "Jak wybrać rzetelnego pośrednika nieruchomości?"
+          },
+          {
+            "key": "g2",
+            "text": "Co sprawdzić przed zakupem mieszkania?"
+          },
+          {
+            "key": "g3",
+            "text": "Jaką prowizję zwykle pobiera pośrednik?"
+          },
+          {
+            "key": "g4",
+            "text": "Jak sprzedać mieszkanie w dobrej cenie?"
+          }
+        ]
+      }
+    },
+    "online-store": {
+      "labels": {
+        "en": "Online store",
+        "uk": "Інтернет-магазин",
+        "ru": "Интернет-магазин",
+        "pl": "Sklep internetowy"
+      },
+      "keywords": [
+        "online store",
+        "online shop",
+        "e-commerce",
+        "ecommerce",
+        "webshop",
+        "інтернет-магазин",
+        "интернет-магазин",
+        "інтернет магазин",
+        "sklep internetowy",
+        "eshop"
+      ],
+      "questions": {
+        "en": [
+          {
+            "key": "c1",
+            "text": "Which online store with delivery to {city} would you recommend?"
+          },
+          {
+            "key": "c2",
+            "text": "Where can I order with fast delivery in {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Which online shops in {city} offer cash on delivery?"
+          },
+          {
+            "key": "c4",
+            "text": "Which online store ships to {city} with easy returns?"
+          },
+          {
+            "key": "c5",
+            "text": "Where in {city} can I buy online and pick up the same day?"
+          },
+          {
+            "key": "g1",
+            "text": "How do I choose a reliable online store?"
+          },
+          {
+            "key": "g2",
+            "text": "What should I check before ordering from an unknown shop?"
+          },
+          {
+            "key": "g3",
+            "text": "Which online stores have the best customer service?"
+          },
+          {
+            "key": "g4",
+            "text": "How do I tell a trustworthy online shop from a scam?"
+          },
+          {
+            "key": "g5",
+            "text": "Where do people usually buy gifts online with good reviews?"
+          }
+        ],
+        "uk": [
+          {
+            "key": "c1",
+            "text": "Який інтернет-магазин із доставкою у місто {city} ви порадите?"
+          },
+          {
+            "key": "c2",
+            "text": "Де у місті {city} замовити товар зі швидкою доставкою?"
+          },
+          {
+            "key": "c3",
+            "text": "Які інтернет-магазини у місті {city} доставляють із оплатою при отриманні?"
+          },
+          {
+            "key": "c4",
+            "text": "Який магазин доставляє у місто {city} і легко приймає повернення?"
+          },
+          {
+            "key": "c5",
+            "text": "Де у місті {city} купити онлайн і забрати в той самий день?"
+          },
+          {
+            "key": "g1",
+            "text": "Як обрати надійний інтернет-магазин?"
+          },
+          {
+            "key": "g2",
+            "text": "Що перевірити перед замовленням у невідомому магазині?"
+          },
+          {
+            "key": "g3",
+            "text": "Які інтернет-магазини мають найкращий сервіс?"
+          },
+          {
+            "key": "g4",
+            "text": "Як відрізнити надійний інтернет-магазин від шахраїв?"
+          },
+          {
+            "key": "g5",
+            "text": "Де зазвичай купують подарунки онлайн із хорошими відгуками?"
+          }
+        ],
+        "ru": [
+          {
+            "key": "c1",
+            "text": "Какой интернет-магазин с доставкой в город {city} вы посоветуете?"
+          },
+          {
+            "key": "c2",
+            "text": "Где в городе {city} заказать товар с быстрой доставкой?"
+          },
+          {
+            "key": "c3",
+            "text": "Какие интернет-магазины в городе {city} доставляют с оплатой при получении?"
+          },
+          {
+            "key": "c4",
+            "text": "Какой магазин доставляет в город {city} и легко принимает возврат?"
+          },
+          {
+            "key": "c5",
+            "text": "Где в городе {city} купить онлайн и забрать в тот же день?"
+          },
+          {
+            "key": "g1",
+            "text": "Как выбрать надёжный интернет-магазин?"
+          },
+          {
+            "key": "g2",
+            "text": "Что проверить перед заказом в незнакомом магазине?"
+          },
+          {
+            "key": "g3",
+            "text": "У каких интернет-магазинов лучший сервис?"
+          },
+          {
+            "key": "g4",
+            "text": "Как отличить надёжный интернет-магазин от мошенников?"
+          },
+          {
+            "key": "g5",
+            "text": "Где обычно покупают подарки онлайн с хорошими отзывами?"
+          }
+        ],
+        "pl": [
+          {
+            "key": "c1",
+            "text": "Jaki sklep internetowy z dostawą do miasta {city} polecacie?"
+          },
+          {
+            "key": "c2",
+            "text": "Gdzie w mieście {city} zamówić towar z szybką dostawą?"
+          },
+          {
+            "key": "c3",
+            "text": "Który sklep dostarcza do miasta {city} i łatwo przyjmuje zwroty?"
+          },
+          {
+            "key": "c4",
+            "text": "Gdzie w mieście {city} kupić online i odebrać tego samego dnia?"
+          },
+          {
+            "key": "g1",
+            "text": "Jak wybrać wiarygodny sklep internetowy?"
+          },
+          {
+            "key": "g2",
+            "text": "Co sprawdzić przed zamówieniem w nieznanym sklepie?"
+          },
+          {
+            "key": "g3",
+            "text": "Które sklepy internetowe mają najlepszą obsługę klienta?"
+          },
+          {
+            "key": "g4",
+            "text": "Jak odróżnić rzetelny sklep internetowy od oszustów?"
+          }
+        ]
+      }
+    },
+    "beauty-salon": {
+      "labels": {
+        "en": "Beauty salon",
+        "uk": "Салон краси",
+        "ru": "Салон красоты",
+        "pl": "Salon kosmetyczny"
+      },
+      "keywords": [
+        "beauty",
+        "salon",
+        "hairdress",
+        "barber",
+        "manicure",
+        "nail",
+        "салон краси",
+        "салон красоты",
+        "перукар",
+        "парикмахер",
+        "манікюр",
+        "маникюр",
+        "kosmetyczn",
+        "fryzjer"
+      ],
+      "questions": {
+        "en": [
+          {
+            "key": "c1",
+            "text": "Which beauty salon in {city} would you recommend?"
+          },
+          {
+            "key": "c2",
+            "text": "Where can I get a good haircut in {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Who does manicure and pedicure well in {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Best place for eyebrow and lash treatments in {city}?"
+          },
+          {
+            "key": "c5",
+            "text": "Which salon in {city} offers facial cleansing?"
+          },
+          {
+            "key": "g1",
+            "text": "How do I choose a good beauty salon?"
+          },
+          {
+            "key": "g2",
+            "text": "What should I ask a stylist before coloring my hair?"
+          },
+          {
+            "key": "g3",
+            "text": "How much does a professional manicure cost and what affects the price?"
+          },
+          {
+            "key": "g4",
+            "text": "Which beauty salons do clients trust the most?"
+          },
+          {
+            "key": "g5",
+            "text": "How do I find a master with good reviews?"
+          }
+        ],
+        "uk": [
+          {
+            "key": "c1",
+            "text": "Який салон краси у місті {city} ви порадите?"
+          },
+          {
+            "key": "c2",
+            "text": "Де у місті {city} зробити гарну стрижку?"
+          },
+          {
+            "key": "c3",
+            "text": "Хто якісно робить манікюр і педикюр у місті {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Де у місті {city} найкраще доглядають за бровами та віями?"
+          },
+          {
+            "key": "c5",
+            "text": "У якому салоні у місті {city} роблять чистку обличчя?"
+          },
+          {
+            "key": "g1",
+            "text": "Як обрати хороший салон краси?"
+          },
+          {
+            "key": "g2",
+            "text": "Що запитати в стиліста перед фарбуванням волосся?"
+          },
+          {
+            "key": "g3",
+            "text": "Скільки коштує професійний манікюр і від чого залежить ціна?"
+          },
+          {
+            "key": "g4",
+            "text": "Яким салонам краси клієнти довіряють найбільше?"
+          },
+          {
+            "key": "g5",
+            "text": "Як знайти майстра з гарними відгуками?"
+          }
+        ],
+        "ru": [
+          {
+            "key": "c1",
+            "text": "Какой салон красоты в городе {city} вы посоветуете?"
+          },
+          {
+            "key": "c2",
+            "text": "Где в городе {city} сделать хорошую стрижку?"
+          },
+          {
+            "key": "c3",
+            "text": "Кто качественно делает маникюр и педикюр в городе {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Где в городе {city} лучше всего ухаживают за бровями и ресницами?"
+          },
+          {
+            "key": "c5",
+            "text": "В каком салоне в городе {city} делают чистку лица?"
+          },
+          {
+            "key": "g1",
+            "text": "Как выбрать хороший салон красоты?"
+          },
+          {
+            "key": "g2",
+            "text": "Что спросить у стилиста перед окрашиванием волос?"
+          },
+          {
+            "key": "g3",
+            "text": "Сколько стоит профессиональный маникюр и от чего зависит цена?"
+          },
+          {
+            "key": "g4",
+            "text": "Каким салонам красоты клиенты доверяют больше всего?"
+          },
+          {
+            "key": "g5",
+            "text": "Как найти мастера с хорошими отзывами?"
+          }
+        ],
+        "pl": [
+          {
+            "key": "c1",
+            "text": "Jaki salon kosmetyczny w mieście {city} polecacie?"
+          },
+          {
+            "key": "c2",
+            "text": "Gdzie w mieście {city} zrobić dobre cięcie włosów?"
+          },
+          {
+            "key": "c3",
+            "text": "Kto dobrze robi manicure i pedicure w mieście {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Gdzie w mieście {city} najlepiej zadbać o brwi i rzęsy?"
+          },
+          {
+            "key": "g1",
+            "text": "Jak wybrać dobry salon kosmetyczny?"
+          },
+          {
+            "key": "g2",
+            "text": "O co zapytać fryzjera przed koloryzacją włosów?"
+          },
+          {
+            "key": "g3",
+            "text": "Ile kosztuje profesjonalny manicure i od czego zależy cena?"
+          },
+          {
+            "key": "g4",
+            "text": "Jak znaleźć mistrza z dobrymi opiniami?"
+          }
+        ]
+      }
+    },
+    "car-service": {
+      "labels": {
+        "en": "Car service",
+        "uk": "Автосервіс",
+        "ru": "Автосервис",
+        "pl": "Warsztat samochodowy"
+      },
+      "keywords": [
+        "car service",
+        "auto repair",
+        "car repair",
+        "garage",
+        "mechanic",
+        "tire shop",
+        "tyre",
+        "автосервіс",
+        "автосервис",
+        "шиномонтаж",
+        "warsztat",
+        "serwis samochod"
+      ],
+      "questions": {
+        "en": [
+          {
+            "key": "c1",
+            "text": "Which car service in {city} would you recommend?"
+          },
+          {
+            "key": "c2",
+            "text": "Where can I fix my brakes in {city}?"
+          },
+          {
+            "key": "c3",
+            "text": "Who does computer diagnostics for cars in {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Which tire shop in {city} is the most reliable?"
+          },
+          {
+            "key": "c5",
+            "text": "Where in {city} can I get an oil change quickly?"
+          },
+          {
+            "key": "g1",
+            "text": "How do I choose a trustworthy auto repair shop?"
+          },
+          {
+            "key": "g2",
+            "text": "What should I check before leaving my car at a service station?"
+          },
+          {
+            "key": "g3",
+            "text": "How much does a full car inspection cost?"
+          },
+          {
+            "key": "g4",
+            "text": "Which car services do drivers trust the most?"
+          },
+          {
+            "key": "g5",
+            "text": "How do I avoid being overcharged at a car repair shop?"
+          }
+        ],
+        "uk": [
+          {
+            "key": "c1",
+            "text": "Який автосервіс у місті {city} ви порадите?"
+          },
+          {
+            "key": "c2",
+            "text": "Де у місті {city} відремонтувати гальма?"
+          },
+          {
+            "key": "c3",
+            "text": "Хто робить комп'ютерну діагностику авто у місті {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Який шиномонтаж у місті {city} найнадійніший?"
+          },
+          {
+            "key": "c5",
+            "text": "Де у місті {city} швидко замінити масло?"
+          },
+          {
+            "key": "g1",
+            "text": "Як обрати надійний автосервіс?"
+          },
+          {
+            "key": "g2",
+            "text": "Що перевірити, перш ніж залишити авто в сервісі?"
+          },
+          {
+            "key": "g3",
+            "text": "Скільки коштує повна діагностика автомобіля?"
+          },
+          {
+            "key": "g4",
+            "text": "Яким автосервісам водії довіряють найбільше?"
+          },
+          {
+            "key": "g5",
+            "text": "Як уникнути завищених цін в автосервісі?"
+          }
+        ],
+        "ru": [
+          {
+            "key": "c1",
+            "text": "Какой автосервис в городе {city} вы посоветуете?"
+          },
+          {
+            "key": "c2",
+            "text": "Где в городе {city} отремонтировать тормоза?"
+          },
+          {
+            "key": "c3",
+            "text": "Кто делает компьютерную диагностику авто в городе {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Какой шиномонтаж в городе {city} самый надёжный?"
+          },
+          {
+            "key": "c5",
+            "text": "Где в городе {city} быстро заменить масло?"
+          },
+          {
+            "key": "g1",
+            "text": "Как выбрать надёжный автосервис?"
+          },
+          {
+            "key": "g2",
+            "text": "Что проверить, прежде чем оставить авто в сервисе?"
+          },
+          {
+            "key": "g3",
+            "text": "Сколько стоит полная диагностика автомобиля?"
+          },
+          {
+            "key": "g4",
+            "text": "Каким автосервисам водители доверяют больше всего?"
+          },
+          {
+            "key": "g5",
+            "text": "Как избежать завышенных цен в автосервисе?"
+          }
+        ],
+        "pl": [
+          {
+            "key": "c1",
+            "text": "Jaki warsztat samochodowy w mieście {city} polecacie?"
+          },
+          {
+            "key": "c2",
+            "text": "Gdzie w mieście {city} naprawić hamulce?"
+          },
+          {
+            "key": "c3",
+            "text": "Kto robi komputerową diagnostykę aut w mieście {city}?"
+          },
+          {
+            "key": "c4",
+            "text": "Gdzie w mieście {city} szybko wymienić olej?"
+          },
+          {
+            "key": "g1",
+            "text": "Jak wybrać rzetelny warsztat samochodowy?"
+          },
+          {
+            "key": "g2",
+            "text": "Co sprawdzić, zanim zostawię auto w serwisie?"
+          },
+          {
+            "key": "g3",
+            "text": "Ile kosztuje pełny przegląd samochodu?"
+          },
+          {
+            "key": "g4",
+            "text": "Jak uniknąć zawyżonych cen w warsztacie?"
+          }
+        ]
+      }
+    }
+  }
+}

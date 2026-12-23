@@ -1,0 +1,376 @@
+// The question set of a monitored site: read it, add to it, change it, and fill
+// it from the site profile or from a niche template.
+//
+// Ownership is checked on every call and a foreign id answers 404. Writes that
+// count against a limit run in one transaction that first locks the account row.
+// Generation is the one call that leaves the product: it is limited to two per
+// site and service month, reserves its cost before it goes out, and falls back
+// to templates whenever the model cannot be used.
+
+import type { Prisma, PrismaClient } from '@prisma/client';
+import type {
+  ApplyTemplatesInput,
+  MonitoringNicheKey,
+  MonitoringQuestionsResponse,
+  QuestionGenerationNotice,
+  QuestionGenerationResponse,
+  UpdateQuestionInput,
+} from '@fluxradar/contracts';
+import { QUESTION_GENERATIONS_PER_SERVICE_MONTH } from '@fluxradar/contracts';
+
+import { conflict, forbidden } from '../../http/errors.ts';
+import { stdoutLogger, type ApiLogger } from '../../http/logger.ts';
+import { allowsMonthlyWork } from '../../subscriptions/access.ts';
+import { monitoringTiers } from '../config.ts';
+import { latestMonitoringConsent } from '../consent.ts';
+import { countCountedQuestions } from '../sites/limits.ts';
+import {
+  GENERATION_TARGET_MAX,
+  runQuestionGeneration,
+  type GenerationSite,
+  type QuestionGenerationDeps,
+} from './generate.ts';
+import { effectiveQuestionLanguage } from './language.ts';
+import {
+  GENERATION_JOB_KIND,
+  buildResponse,
+  findOwnQuestion,
+  findOwnSite,
+  generationDedupKey,
+  loadPlan,
+  lockAccount,
+  monthKeyOf,
+  requireAccess,
+  serviceMonthEnd,
+  type PlanContext,
+  type SiteWithProfile,
+  type SubscriptionRow,
+} from './store.ts';
+import { cityFromRegion, detectNiche, templateQuestions } from './templates.ts';
+import {
+  insertCustomQuestion,
+  insertQuestions,
+  replaceQuestion,
+  setPriority,
+  setStatus,
+  type NewQuestion,
+  type WriteLimits,
+} from './write.ts';
+
+export interface QuestionsServiceDeps {
+  readonly prisma: PrismaClient;
+  readonly now: () => Date;
+  readonly graceDays: number;
+  /** Absent until the deployment wires a provider and a ledger: generation then uses templates. */
+  readonly generation?: QuestionGenerationDeps;
+  readonly logger?: ApiLogger;
+}
+
+type ActivePlan = PlanContext & {
+  readonly subscription: SubscriptionRow;
+};
+
+function writeLimits(plan: PlanContext): WriteLimits {
+  if (plan.access.state === 'none') {
+    throw forbidden('MONITORING_NOT_AVAILABLE', 'an active monitoring subscription is required');
+  }
+  return {
+    questionLimit: plan.access.questionLimit,
+    priorityLimit: monitoringTiers().tiers[plan.access.tier].weeklyQuestions,
+  };
+}
+
+function requireActiveSite(site: SiteWithProfile): void {
+  if (site.status !== 'active') {
+    throw conflict(
+      'SITE_NOT_ACTIVE',
+      'questions can be changed only on a monitored site that is on',
+    );
+  }
+}
+
+function generationSite(site: SiteWithProfile): GenerationSite {
+  const profile = site.siteProfile;
+  return {
+    industry: profile.industry,
+    region: profile.region,
+    offerings: profile.offerings,
+    targetAudience: profile.targetAudience,
+    businessDescription: profile.businessDescription,
+    language: effectiveQuestionLanguage(site),
+  };
+}
+
+export function createQuestionsService(deps: QuestionsServiceDeps) {
+  const { prisma } = deps;
+  const logger = deps.logger ?? stdoutLogger;
+
+  async function respond(accountId: string, siteId: string): Promise<MonitoringQuestionsResponse> {
+    const now = deps.now();
+    const site = await findOwnSite(prisma, accountId, siteId);
+    const plan = await loadPlan(prisma, accountId, now, deps.graceDays);
+    return buildResponse(prisma, accountId, site, plan, now);
+  }
+
+  /**
+   * Runs one write under the account lock and returns the refreshed set. The
+   * site and the plan are read again inside the lock: what was true a moment ago
+   * is not a limit.
+   */
+  async function writeLocked(
+    accountId: string,
+    siteId: string,
+    work: (context: {
+      readonly tx: Prisma.TransactionClient;
+      readonly site: SiteWithProfile;
+      readonly limits: WriteLimits;
+      readonly now: Date;
+    }) => Promise<void>,
+  ): Promise<MonitoringQuestionsResponse> {
+    const now = deps.now();
+    return prisma.$transaction(async (tx) => {
+      await lockAccount(tx, accountId);
+      const site = await findOwnSite(tx, accountId, siteId);
+      requireActiveSite(site);
+      const plan = await loadPlan(tx, accountId, now, deps.graceDays);
+      const limits = writeLimits(plan);
+      await work({ tx, site, limits, now });
+      return buildResponse(tx, accountId, site, plan, now);
+    });
+  }
+
+  async function add(accountId: string, siteId: string, text: string) {
+    return writeLocked(accountId, siteId, ({ tx, site, limits }) =>
+      insertCustomQuestion(tx, site, effectiveQuestionLanguage(site), text, limits),
+    );
+  }
+
+  async function update(
+    accountId: string,
+    siteId: string,
+    questionId: string,
+    input: UpdateQuestionInput,
+  ) {
+    return writeLocked(accountId, siteId, async ({ tx, site, limits, now }) => {
+      const question = await findOwnQuestion(tx, accountId, siteId, questionId);
+      if (input.text !== undefined) {
+        await replaceQuestion(tx, site, effectiveQuestionLanguage(site), question, input.text, now);
+      } else if (input.isPriority !== undefined) {
+        await setPriority(tx, question, input.isPriority, limits);
+      } else if (input.status !== undefined) {
+        await setStatus(tx, question, input.status, now, limits);
+      }
+    });
+  }
+
+  async function addTemplates(
+    accountId: string,
+    siteId: string,
+    input: ApplyTemplatesInput,
+  ): Promise<QuestionGenerationResponse> {
+    const outcome = await fillFromTemplates(accountId, siteId, input.nicheKey ?? null);
+    if (outcome.noNiche) throw conflict('NICHE_REQUIRED', 'choose a niche to take templates from');
+    return {
+      ...(await respond(accountId, siteId)),
+      generation: {
+        source: 'templates',
+        added: outcome.added,
+        notice: outcome.added === 0 ? 'nothing-new' : null,
+      },
+    };
+  }
+
+  async function fillFromTemplates(
+    accountId: string,
+    siteId: string,
+    chosen: MonitoringNicheKey | null,
+  ): Promise<{ readonly added: number; readonly noNiche: boolean }> {
+    let added = 0;
+    let noNiche = false;
+    await writeLocked(accountId, siteId, async ({ tx, site, limits }) => {
+      const niche = chosen ?? detectNiche(site.siteProfile);
+      if (niche === null) {
+        noNiche = true;
+        return;
+      }
+      const language = effectiveQuestionLanguage(site);
+      const items: NewQuestion[] = templateQuestions(
+        niche,
+        language,
+        cityFromRegion(site.siteProfile.region),
+      ).map((template) => ({
+        text: template.text,
+        source: 'template',
+        templateKey: template.templateKey,
+        priorityIfRoom: true,
+      }));
+      const result = await insertQuestions(tx, site, language, items, limits);
+      if (result.stoppedAtLimit && result.added + result.reEnabled === 0) {
+        throw conflict('QUESTION_LIMIT_REACHED', 'the question limit of this plan is reached');
+      }
+      added = result.added + result.reEnabled;
+    });
+    return { added, noNiche };
+  }
+
+  /**
+   * Claims one of the site's generations of this service month, or null when both are used.
+   *
+   * Decision (D-C17): generation for a newly activated site is allowed at once,
+   * even right after an upgrade. This is an explicit exception to the "new tier
+   * items start at the next service month" rule. It stays bounded by two
+   * generations per site and service month and by the account's period budget
+   * (about $0.07 per site), and a site without questions has no value, so making
+   * it wait a month would only be a penalty.
+   */
+  async function claimGenerationSlot(
+    site: SiteWithProfile,
+    subscription: SubscriptionRow,
+    now: Date,
+  ): Promise<string | null> {
+    const monthKey = monthKeyOf(subscription, now);
+    for (let slot = 1; slot <= QUESTION_GENERATIONS_PER_SERVICE_MONTH; slot += 1) {
+      const dedupKey = generationDedupKey(site.id, monthKey, slot);
+      try {
+        await prisma.monitoringJob.create({
+          data: {
+            kind: GENERATION_JOB_KIND,
+            dedupKey,
+            accountId: site.accountId,
+            monitoredSiteId: site.id,
+            status: 'done',
+            // Retention clears finished jobs 30 days after this; set to the end of the
+            // service month so a slot is never forgotten while its month is still running.
+            finishedAt: serviceMonthEnd(subscription, now),
+          },
+        });
+        return dedupKey;
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+      }
+    }
+    return null;
+  }
+
+  async function generate(accountId: string, siteId: string): Promise<QuestionGenerationResponse> {
+    const now = deps.now();
+    const site = await findOwnSite(prisma, accountId, siteId);
+    requireActiveSite(site);
+    const plan = await loadPlan(prisma, accountId, now, deps.graceDays);
+    const limits = writeLimits(plan);
+    requireAccess(plan);
+    if (!allowsMonthlyWork(plan.access)) {
+      // Generation spends money; unpaid time never creates spend.
+      throw conflict('MONITORING_IN_GRACE', 'the last payment did not go through yet');
+    }
+    const room = limits.questionLimit - (await countCountedQuestions(prisma, accountId));
+    if (room <= 0) {
+      throw conflict('QUESTION_LIMIT_REACHED', 'the question limit of this plan is reached');
+    }
+    const ai = await generateWithModel(site, plan, Math.min(room, GENERATION_TARGET_MAX), now);
+    if (ai.kind === 'limit') {
+      throw conflict('GENERATION_LIMIT_REACHED', 'both generations of this month are used');
+    }
+    if (ai.kind === 'questions') {
+      let added = 0;
+      await writeLocked(
+        accountId,
+        siteId,
+        async ({ tx, site: lockedSite, limits: lockedLimits }) => {
+          const result = await insertQuestions(
+            tx,
+            lockedSite,
+            effectiveQuestionLanguage(lockedSite),
+            ai.questions.map((text) => ({ text, source: 'generated', priorityIfRoom: true })),
+            lockedLimits,
+          );
+          added = result.added + result.reEnabled;
+        },
+      );
+      return {
+        ...(await respond(accountId, siteId)),
+        generation: {
+          source: 'ai',
+          added,
+          notice: added === 0 ? 'nothing-new' : null,
+        },
+      };
+    }
+    return generateFromTemplates(accountId, siteId);
+  }
+
+  async function generateFromTemplates(
+    accountId: string,
+    siteId: string,
+  ): Promise<QuestionGenerationResponse> {
+    const outcome = await fillFromTemplates(accountId, siteId, null);
+    const notice: QuestionGenerationNotice | null = outcome.noNiche ? 'no-niche' : 'ai-unavailable';
+    return {
+      ...(await respond(accountId, siteId)),
+      generation: {
+        source: outcome.noNiche || outcome.added === 0 ? 'none' : 'templates',
+        added: outcome.added,
+        notice,
+      },
+    };
+  }
+
+  type ModelOutcome =
+    | { readonly kind: 'questions'; readonly questions: readonly string[] }
+    | { readonly kind: 'unavailable' }
+    | { readonly kind: 'limit' };
+
+  async function generateWithModel(
+    site: SiteWithProfile,
+    plan: ActivePlan,
+    count: number,
+    now: Date,
+  ): Promise<ModelOutcome> {
+    if (deps.generation === undefined) return { kind: 'unavailable' };
+    const consent = await latestMonitoringConsent(prisma, site.accountId, logger);
+    if (consent === null) return { kind: 'unavailable' };
+    const slot = await claimGenerationSlot(site, plan.subscription, now);
+    if (slot === null) return { kind: 'limit' };
+    const outcome = await runQuestionGeneration(
+      {
+        site: generationSite(site),
+        count,
+        requestId: slot,
+        consent,
+        budget: {
+          accountId: site.accountId,
+          subscriptionId: plan.subscription.id,
+          billingPeriodStart: plan.subscription.currentPeriodStart,
+        },
+      },
+      deps.generation,
+    );
+    if (outcome.kind === 'unavailable') {
+      // Nothing usable came back, so the customer keeps the generation; what the
+      // provider may have billed is bounded by the budget's own reservation.
+      await prisma.monitoringJob.deleteMany({ where: { dedupKey: slot } });
+      logger.warn('question generation was not used', {
+        siteId: site.id,
+        reason: outcome.reason,
+      });
+      return { kind: 'unavailable' };
+    }
+    if (outcome.questions.length === 0) {
+      // The model answered with nothing usable: same as no answer, the slot is kept for later.
+      await prisma.monitoringJob.deleteMany({ where: { dedupKey: slot } });
+      logger.warn('question generation returned no usable question', { siteId: site.id });
+      return { kind: 'unavailable' };
+    }
+    return { kind: 'questions', questions: outcome.questions };
+  }
+
+  return { list: respond, add, update, generate, addTemplates };
+}
+
+export type QuestionsService = ReturnType<typeof createQuestionsService>;
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
+  );
+}

@@ -40,7 +40,15 @@ export function monitoringRouter(deps: MonitoringRouterDeps): Router {
         : { requestRateLimiter: deps.requestRateLimiter }),
     }),
   );
-  router.use(monitoringQuestionsRouter(base));
+  router.use(
+    monitoringQuestionsRouter({
+      ...base,
+      graceDays,
+      ...(deps.requestRateLimiter === undefined
+        ? {}
+        : { requestRateLimiter: deps.requestRateLimiter }),
+    }),
+  );
   router.use(monitoringDashboardRouter(base));
   router.use(monitoringAlertsRouter(base));
   router.use(monitoringTelegramRouter(base));

@@ -1,0 +1,103 @@
+/* The question set screen. Builds on monitoring-base.css and base.css tokens;
+   what it adds is the question list, touch-sized controls and wrapping for long
+   questions (Ukrainian ones run long and must never push the page sideways). */
+
+.questions-screen .button,
+.questions-screen .control {
+  min-height: 44px;
+}
+.questions-screen .button {
+  min-width: 44px;
+}
+.questions-screen textarea.control {
+  min-height: 88px;
+  line-height: 20px;
+  resize: vertical;
+}
+.questions-site {
+  margin: var(--sp-2) 0 var(--sp-3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.questions-counters {
+  display: grid;
+  gap: var(--sp-1);
+  margin: var(--sp-3) 0;
+}
+.questions-counters p,
+.questions-outcome {
+  margin: 0;
+}
+.questions-counters .technical {
+  font-size: 12px;
+}
+.questions-outcome {
+  margin: var(--sp-3) 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+  overflow-wrap: anywhere;
+}
+.questions-screen .panel {
+  margin-top: var(--sp-3);
+}
+.questions-templates {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+}
+@media (min-width: 720px) {
+  .questions-templates {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.question-editor {
+  display: grid;
+  gap: var(--sp-2);
+}
+.questions-heading {
+  margin: var(--sp-4) 0 var(--sp-2);
+  font-size: 13px;
+}
+.questions-list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+  padding: 0;
+  list-style: none;
+}
+.question {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+}
+.question[data-status='disabled'],
+.question[data-status='paused'] {
+  background: var(--plat-100);
+}
+.question__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.question__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: 12px;
+}
+.questions-disabled {
+  margin-top: var(--sp-4);
+}
+.questions-disabled > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}
