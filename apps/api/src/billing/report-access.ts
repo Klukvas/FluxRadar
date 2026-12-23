@@ -16,7 +16,12 @@
 // delivered stays readable afterwards. The retry route asks the stricter
 // question, and says so by asking for `now`.
 
-import { forbidden } from '../http/errors.ts';
+import { conflict, forbidden } from '../http/errors.ts';
+import {
+  grantReadDenial,
+  grantWorkDenial,
+  type GrantAccessInput,
+} from '../monitoring/grants/grant-access.ts';
 import { PURCHASE_STATUSES } from './constants.ts';
 
 /**
@@ -30,6 +35,29 @@ export const PAID_ACCESS_INCLUDE = {
     select: {
       status: true,
       entitlement: { select: { suspended: true, expiresAt: true } },
+    },
+  },
+  // A scan with no purchase is either an internal free scan or a monthly grant
+  // scan of the monitoring subscription; the grant is what tells them apart, so
+  // it is loaded with the scan rather than looked up by whoever remembers to.
+  monthlyScanGrant: {
+    select: {
+      status: true,
+      periodKey: true,
+      budgetMicroUsd: true,
+      committedMicroUsd: true,
+      subscription: {
+        select: {
+          status: true,
+          tier: true,
+          billingPeriod: true,
+          currentPeriodStart: true,
+          currentPeriodEnd: true,
+          pastDueSince: true,
+          siteLimit: true,
+          questionLimit: true,
+        },
+      },
     },
   },
 } as const;
@@ -48,10 +76,20 @@ export interface PaidAccessPurchase {
 export interface PaidAccessScan {
   readonly purchaseId: string | null;
   readonly purchase: PaidAccessPurchase | null;
+  /** Present on scans loaded with the include; null for every scan that has no grant. */
+  readonly monthlyScanGrant?: GrantAccessInput | null;
 }
 
 /** Why paid access is gone, or null when it is intact. */
-export type PaidAccessDenial = 'refunded' | 'suspended' | 'missing' | 'expired';
+export type PaidAccessDenial =
+  | 'refunded'
+  | 'suspended'
+  | 'missing'
+  | 'expired'
+  /** A monthly grant scan whose grant was voided (full refund or dispute). */
+  | 'grant-void'
+  /** A monthly grant scan that may not do more work: wrong month, no access, no budget. */
+  | 'grant-inactive';
 
 /**
  * The single decision. `null` means the scan may be read.
@@ -71,7 +109,7 @@ export function paidAccessDenial(
   scan: PaidAccessScan,
   options: { readonly now?: Date } = {},
 ): PaidAccessDenial | null {
-  if (scan.purchaseId === null) return null;
+  if (scan.purchaseId === null) return grantDenial(scan.monthlyScanGrant ?? null, options.now);
   const purchase = scan.purchase;
   if (purchase === null || purchase === undefined) return 'missing';
   if (purchase.status !== PURCHASE_STATUSES.paid) return 'refunded';
@@ -82,6 +120,21 @@ export function paidAccessDenial(
     return 'expired';
   }
   return null;
+}
+
+/**
+ * A scan with no purchase is free unless a monitoring grant owns it, in which
+ * case the grant decides (see monitoring/grants/grant-access.ts).
+ */
+function grantDenial(
+  grant: GrantAccessInput | null,
+  now: Date | undefined,
+): PaidAccessDenial | null {
+  if (grant === null) return null;
+  if (now === undefined) return grantReadDenial(grant) === null ? null : 'grant-void';
+  const denial = grantWorkDenial(grant, now);
+  if (denial === null) return null;
+  return denial === 'void' ? 'grant-void' : 'grant-inactive';
 }
 
 export function isPaidAccessActive(scan: PaidAccessScan): boolean {
@@ -111,7 +164,16 @@ export function assertPaidReportAccess(scan: PaidAccessScan): void {
  * counts here, and the code stays `ENTITLEMENT_INACTIVE` (D-194).
  */
 export function assertPaidWorkAllowed(scan: PaidAccessScan, now: Date): void {
-  if (paidAccessDenial(scan, { now }) === null) return;
+  const denial = paidAccessDenial(scan, { now });
+  if (denial === null) return;
+  // A grant scan that may not do more work is a conflict with the state of the
+  // subscription, not a missing right: the same request is fine next service month.
+  if (denial === 'grant-inactive') {
+    throw conflict(
+      'MONITORING_GRANT_UNAVAILABLE',
+      'this monthly scan can no longer be run: its month, its budget or the subscription has ended',
+    );
+  }
   throw forbidden(
     'ENTITLEMENT_INACTIVE',
     'this scan is unavailable after entitlement expiry or suspension',

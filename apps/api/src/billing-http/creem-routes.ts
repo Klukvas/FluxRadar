@@ -68,6 +68,8 @@ import type { EgressLocationMonitor } from '../integrations/crawl-egress-monitor
 import { availableOptInAiProviders } from '../integrations/opt-in-ai-config.ts';
 import { findOwnProfile } from '../profiles/routes.ts';
 import { chosenOrSuggestedEgress, resolveLaunchEgressLocation } from '../scans/launch-egress.ts';
+import { subscriptionOffers } from '../monitoring/offers.ts';
+import type { MonitoringRuntimePlan } from '../monitoring/runtime-plan.ts';
 
 export const CREEM_SIGNATURE_HEADER_NAME = CREEM_SIGNATURE_HEADER;
 
@@ -119,6 +121,8 @@ export interface CreemRouterDeps {
    * for, so it is not kept.
    */
   readonly keepOpenAiOppref?: boolean;
+  /** Whether the monitoring subscription is on; absent means it is not. */
+  readonly monitoring?: MonitoringRuntimePlan;
 }
 
 export interface CreemWebhookDeps {
@@ -196,7 +200,14 @@ export function creemRouter(deps: CreemRouterDeps): Router {
   // email. Only what the catalogue already advertises plus one yes/no per plan:
   // no mode, no reason and no AI recipients — those wait for a session.
   router.get('/billing/prices', (_req, res) => {
-    sendOk(res, { plans: planOffers(deps.creem) });
+    // `monitoringEnabled` is the navigation signal: the entry stays hidden until
+    // the server says the feature exists. `subscriptions` is the offer itself.
+    const monitoring = deps.monitoring;
+    sendOk(res, {
+      plans: planOffers(deps.creem),
+      monitoringEnabled: monitoring?.enabled === true,
+      subscriptions: monitoring === undefined ? null : subscriptionOffers(monitoring),
+    });
   });
 
   router.post('/billing/checkout-session', auth, async (req, res) => {

@@ -3,6 +3,7 @@ import type { collectSiteSecurityFacts } from './site-security-facts.ts';
 // crawl-параметры (loopback-режим и подмена origin — только для тестов на
 // fixture-сайте) и часы. Продовые дефолты собирает main.ts.
 
+import type { GrantSpendDeps } from '../monitoring/ai-factory.ts';
 import type { PrismaClient, Scan, SiteProfile } from '@prisma/client';
 import type { AiProvider } from '@fluxradar/ai';
 import type { EgressProxy, HostLimiter } from '@fluxradar/safe-fetch';
@@ -41,6 +42,12 @@ export interface WorkerDeps {
   readonly logger: ApiLogger;
   /** Фабрика AI-провайдера скана: мок собирается под brand/домен профиля. */
   readonly createAiProvider: (scan: Scan, profile: SiteProfile) => AiProvider;
+  /**
+   * Where a monthly grant scan's provider calls are accounted. Absent means the
+   * fail-closed default: a grant scan can spend nothing until a ledger is wired.
+   * Scans without a grant never read it.
+   */
+  readonly grantSpend?: GrantSpendDeps;
   readonly createPerformanceRunner?: () => PerformanceRunner | undefined;
   /**
    * Reads Search Console/GA4 for the scan's account. Absent means the Google

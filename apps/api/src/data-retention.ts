@@ -14,6 +14,8 @@ import { sweepExpiredCheckpoints } from './orchestrator/checkpoint.ts';
 import { sweepExpiredCrawlEvidence } from './orchestrator/crawl-store.ts';
 import { createConfiguredObjectStore, type PrivateObjectStore } from './integrations/s3.ts';
 import { lockScanRow, lockScanRows } from './scans/scan-row-lock.ts';
+import { deleteMonitoringData } from './monitoring/data-deletion.ts';
+import { MONITORING_RETENTION_DAYS, purgeMonitoringData } from './monitoring/retention.ts';
 
 const TERMINAL_SCAN_STATUSES = ['Partial', 'Completed', 'Failed', 'Cancelled'];
 
@@ -140,12 +142,17 @@ export async function purgeExpiredScans(
 ): Promise<ScanPurgeResult> {
   const candidates = await prisma.scan.findMany({
     where: { status: { in: TERMINAL_SCAN_STATUSES } },
-    select: { id: true, plan: true, createdAt: true },
+    select: { id: true, plan: true, createdAt: true, monthlyScanGrant: { select: { id: true } } },
   });
   let deletedScanCount = 0;
   const objectKeys: string[] = [];
   for (const scan of candidates) {
-    const retentionDays = storedPlanRetentionDays(readStoredPlan(scan.plan));
+    // A monthly grant scan is a report a subscriber is paying for: it keeps the
+    // subscription's own lifetime instead of the Basic scan's 30 days.
+    const retentionDays =
+      scan.monthlyScanGrant === null
+        ? storedPlanRetentionDays(readStoredPlan(scan.plan))
+        : MONITORING_RETENTION_DAYS.grantScan;
     const expiresAt = scan.createdAt.getTime() + retentionDays * DAY_MS;
     if (expiresAt <= now.getTime()) {
       objectKeys.push(...(await deleteScanResult(prisma, scan.id)));
@@ -362,6 +369,10 @@ export function unpaidGuestWhere(now: Date): Prisma.AccountWhereInput {
     purchases: { none: {} },
     checkoutSessions: { none: openCheckoutSessionWhere(now) },
     sessions: { none: { expiresAt: { gt: now } } },
+    // A subscriber is never a guest: neither a subscription (of any state) nor a
+    // checkout that can still be paid keeps the account safe from this purge.
+    subscriptions: { none: {} },
+    subscriptionCheckouts: { none: { status: 'created', expiresAt: { gt: now } } },
   };
 }
 
@@ -413,6 +424,8 @@ export interface RetentionSweepResult {
   readonly deletedActionPlanAttemptCount: number;
   /** Guest accounts that bought nothing and never proved their address. */
   readonly deletedGuestAccountCount: number;
+  /** Monitoring rows removed or emptied by age; see monitoring/retention.ts. */
+  readonly monitoring: Awaited<ReturnType<typeof purgeMonitoringData>>;
 }
 
 /**
@@ -436,6 +449,7 @@ export async function runRetentionSweep(
   // checkpoint never existed.
   const expiredCrawlPageCount = await sweepExpiredCrawlEvidence(prisma, now);
   const deletedActionPlanAttemptCount = await purgeDetachedActionPlanAttempts(prisma, now);
+  const monitoring = await purgeMonitoringData(prisma, now);
   // Last: it erases whole accounts, one transaction each, and a failure here
   // must not hold back the cheaper rules above.
   const guests = await purgeUnpaidGuests(prisma, now, objectStore);
@@ -449,6 +463,7 @@ export async function runRetentionSweep(
     expiredCrawlPageCount,
     deletedActionPlanAttemptCount,
     deletedGuestAccountCount: guests.deletedGuestAccountCount,
+    monitoring,
   };
 }
 
@@ -679,6 +694,7 @@ export async function deleteAccountData(
       const purchaseIds = purchases.map(({ id }) => id);
       const scans = await tx.scan.findMany({ where: { accountId }, select: { id: true } });
       await tx.exportArtifact.deleteMany({ where: { accountId } });
+      await deleteMonitoringData(tx, accountId);
       await deleteScanRows(
         tx,
         scans.map(({ id }) => id),

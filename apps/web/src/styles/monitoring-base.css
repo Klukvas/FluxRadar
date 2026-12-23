@@ -1,0 +1,63 @@
+/* Monitoring screens. Same Platinum language as base.css: bevelled panels, 1px
+   rules, mono for figures. Shared by every monitoring screen; a screen with
+   styles of its own adds its own file beside this one. */
+
+.monitoring-window .panel + .panel,
+.monitoring-window .monitoring-sites + .panel {
+  margin-top: var(--sp-3);
+}
+.monitoring-limits {
+  margin: var(--sp-3) 0;
+  font-size: 12px;
+}
+.monitoring-sites {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.monitoring-site {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+}
+.monitoring-site[data-status='paused'] {
+  background: var(--plat-100);
+}
+.monitoring-site__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.monitoring-site__domain {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.monitoring-site__meta {
+  margin: 0;
+  font-size: 12px;
+}
+.monitoring-site__confirm p {
+  margin: 0 0 var(--sp-2);
+}
+.monitoring-add {
+  display: grid;
+  gap: var(--sp-3);
+  /* One column on a phone; the fields are full width and the button follows. */
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 720px) {
+  .monitoring-add {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .monitoring-add > .button {
+    justify-self: start;
+  }
+}

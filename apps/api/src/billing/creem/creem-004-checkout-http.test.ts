@@ -646,6 +646,9 @@ describe('CREEM-004 checkout HTTP surface', () => {
         { plan: 'Basic', priceUsd: 39, currency: 'USD', available: true },
         { plan: 'Complete', priceUsd: 87, currency: 'USD', available: true },
       ],
+      // Monitoring is off unless MONITORING_ENABLED says otherwise.
+      monitoringEnabled: false,
+      subscriptions: null,
     });
     expect(prices.headers['set-cookie']).toBeUndefined();
     expect(JSON.stringify(prices.body)).not.toContain('prod_basic');

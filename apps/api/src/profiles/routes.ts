@@ -71,6 +71,8 @@ const PROFILE_DELETION_BLOCKED_MESSAGES: Readonly<Record<ProfileDeletionBlocker,
   PROFILE_HAS_ACTIVE_SCAN: 'profile has a scan in progress and cannot be deleted',
   PROFILE_HAS_OPEN_CHECKOUT: 'profile has a checkout in progress and cannot be deleted',
   PROFILE_HAS_OPEN_REFUND: 'profile has a refund in progress and cannot be deleted',
+  PROFILE_IS_MONITORED:
+    'this site is monitored; remove it from monitoring before deleting the profile',
 };
 
 const siteProfilePatchSchema = siteProfilePatchInputSchema;
@@ -508,6 +510,17 @@ async function assertDomainChangeAllowed(
     throw conflict(
       'PROFILE_HAS_OPEN_CHECKOUT',
       'profile has a checkout in progress; its domain cannot be changed until the checkout completes or expires',
+    );
+  }
+  // The monitored domain is frozen at activation: questions, history and the
+  // grant scans all belong to it, and a changed domain would make them a lie.
+  const monitoredSiteCount = await prisma.monitoredSite.count({
+    where: { siteProfileId, status: { in: ['active', 'paused'] } },
+  });
+  if (monitoredSiteCount > 0) {
+    throw conflict(
+      'PROFILE_IS_MONITORED',
+      'this site is monitored; remove it from monitoring before changing its domain',
     );
   }
 }

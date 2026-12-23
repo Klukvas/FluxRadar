@@ -28,6 +28,7 @@ import {
   ScanRoute,
 } from './ScanRoutes';
 import { CheckoutRecovery } from './Checkout';
+import { MonitoringRoutes } from './monitoring/MonitoringRoutes';
 import { OfflineBanner } from './OfflineBanner';
 import { Styleguide } from './Styleguide';
 import { StartingFreeCheck } from './StartingFreeCheck';
@@ -292,6 +293,7 @@ function Workspace({ app, account, noticeElement }: WorkspaceProps) {
         />
       ) : null}
       {screen === 'integrations' ? <IntegrationsRoute app={app} /> : null}
+      {screen === 'monitoring' ? <MonitoringRoutes app={app} /> : null}
       {tourOpen && screen === 'desktop' ? (
         <OnboardingTour language={language} onFinish={finishOnboarding} onSkip={skipOnboarding} />
       ) : null}

@@ -40,6 +40,7 @@ const SCREENS_WITH_PATHS: readonly Screen[] = [
   'issues',
   'print',
   'account',
+  'monitoring',
   'admin-stats',
 ];
 
@@ -53,6 +54,10 @@ const APP_ADDRESSES: readonly string[] = [
   '/plans',
   '/account',
   '/checkout/return',
+  '/monitoring',
+  '/monitoring/subscription',
+  '/monitoring/sites/abc',
+  '/monitoring/sites/abc/questions',
   ADMIN_STATS_PATH,
   ...Object.values(WORKSPACE_PATHS),
   ...SCREENS_WITH_PATHS.map((screen) => pathForScreen(screen, 'abc')),
@@ -64,11 +69,17 @@ describe('deploy/nginx.conf and the routes of the app', () => {
     expect(nginxServesShell(path)).toBe(true);
   });
 
-  it.each(['/nope-404', '/uk/nope', '/scans', '/scans/a/b/c', '/profiles/extra', '/blog/missing'])(
-    'answers %s with a 404 in both places',
-    (path) => {
-      expect(clientScreenAt(path)).toBe('not-found');
-      expect(nginxServesShell(path)).toBe(false);
-    },
-  );
+  it.each([
+    '/nope-404',
+    '/uk/nope',
+    '/scans',
+    '/scans/a/b/c',
+    '/profiles/extra',
+    '/blog/missing',
+    '/monitor',
+    '/monitoringx',
+  ])('answers %s with a 404 in both places', (path) => {
+    expect(clientScreenAt(path)).toBe('not-found');
+    expect(nginxServesShell(path)).toBe(false);
+  });
 });

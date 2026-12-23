@@ -3,6 +3,7 @@
 // перезаписывает результат предыдущей (module retry / external retry, D-024).
 // Терминализацию выполняет process-scan через resolveScanOutcome.
 
+import { guardGrantScanProvider } from '../monitoring/ai-factory.ts';
 import type { ModuleName, Plan, ScanScopeInput } from '@fluxradar/contracts';
 import { isSiteRead, TARIFFS } from '@fluxradar/contracts';
 import {
@@ -713,7 +714,12 @@ export async function runScanAttempt(
     throwIfCancelled(scanId, signal);
     await setModule(prisma, scanId, 'AI SEO / GEO', { runtimeStatus: 'Running' });
     const siteHostname = new URL(ctx.domain).hostname;
-    const provider = deps.createAiProvider(scan, profile);
+    const provider = await guardGrantScanProvider(
+      prisma,
+      deps.createAiProvider(scan, profile),
+      scanId,
+      deps.grantSpend,
+    );
     const aiLanguage = storedExecutionConfig(scan.executionConfigJson)?.aiLanguage;
     const runPaidGeo = async (): Promise<{
       readonly geo: GeoModuleResult;
@@ -860,7 +866,12 @@ export async function runScanAttempt(
         ctx,
         profile,
         loadConsent(scan),
-        deps.createAiProvider(scan, profile),
+        await guardGrantScanProvider(
+          prisma,
+          deps.createAiProvider(scan, profile),
+          scanId,
+          deps.grantSpend,
+        ),
         aiQuota,
         observedAt,
         signal,

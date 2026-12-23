@@ -16,7 +16,7 @@ import { ADMIN_STATS_PATH } from './admin-stats';
 import { isReportReady, type Scan } from './api';
 import { isTerminalScanStatus } from './scan-status';
 import type { SeoPageId } from './seo';
-import { WORKSPACE_PATHS, type WorkspaceTabScreen } from './workspace-paths';
+import { MONITORING_PATH, WORKSPACE_PATHS, type WorkspaceTabScreen } from './workspace-paths';
 
 export type Screen =
   | 'home'
@@ -39,6 +39,7 @@ export type Screen =
   | 'geo-audit'
   | 'example-report'
   | 'account'
+  | 'monitoring'
   | 'admin-stats'
   | 'print'
   | 'styleguide';
@@ -59,6 +60,7 @@ const WORKSPACE_SCREENS: readonly Screen[] = [
   'issues',
   'integrations',
   'account',
+  'monitoring',
   'admin-stats',
   'print',
 ];
@@ -154,6 +156,8 @@ export function pathForScreen(screen: Screen, scanId: string | null): string {
       return scanId === null ? '/reports' : `/scans/${encodeURIComponent(scanId)}/report`;
     case 'account':
       return ACCOUNT_PATH;
+    case 'monitoring':
+      return MONITORING_PATH;
     case 'admin-stats':
       return ADMIN_STATS_PATH;
     default:
@@ -312,6 +316,10 @@ export function readInitialRoute(): InitialRoute {
   if (path === '/geo-audit') return plainRoute('geo-audit');
   if (path === '/faq') return plainRoute('faq');
   if (path === ACCOUNT_PATH) return plainRoute('account');
+  // The monitoring area keeps its own sub-addresses; the screen reads the rest.
+  if (path === MONITORING_PATH || path.startsWith(`${MONITORING_PATH}/`)) {
+    return plainRoute('monitoring');
+  }
   if (path === LOGIN_PATH) return plainRoute('auth');
   // Owner-only and linked from no menu; the API decides who sees numbers.
   if (path === ADMIN_STATS_PATH) return plainRoute('admin-stats');
