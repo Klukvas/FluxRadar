@@ -5,7 +5,9 @@ import type { MonitoringAccessDenialReason } from './monitoring-api';
 
 export interface SitesCopy {
   readonly navLabel: string;
+  /** The title bar: the area ("Monitoring"), so it does not repeat the page heading. */
   readonly windowTitle: string;
+  readonly pageTitle: string;
   readonly intro: string;
   readonly loading: string;
   readonly loadFailed: string;
@@ -20,9 +22,16 @@ export interface SitesCopy {
   readonly statusActive: string;
   readonly statusPaused: string;
   readonly pausedBy: Readonly<Record<string, string>>;
+  /** Why a site that is switched on is not being checked: the subscription gives no access. */
+  readonly pausedNoAccess: Readonly<Record<MonitoringAccessDenialReason, string>>;
   readonly activeSince: (date: string) => string;
   readonly pause: string;
   readonly resume: string;
+  /** The row buttons' accessible names: the visible word plus the site they act on. */
+  readonly pauseFor: (host: string) => string;
+  readonly resumeFor: (host: string) => string;
+  readonly removeFor: (host: string) => string;
+  readonly keepFor: (host: string) => string;
   readonly graceSwitchingHint: string;
   readonly remove: string;
   readonly removeConfirm: (domain: string) => string;
@@ -49,11 +58,14 @@ export interface SitesCopy {
   readonly listTitle: string;
   readonly questionsLink: string;
   readonly questionsLinkFor: (host: string) => string;
+  readonly dashboardLink: string;
+  readonly dashboardLinkFor: (host: string) => string;
 }
 
 const EN: SitesCopy = {
   navLabel: 'Monitoring',
-  windowTitle: 'Monitored sites',
+  windowTitle: 'Monitoring',
+  pageTitle: 'Monitored sites',
   intro:
     'Sites FluxRadar re-checks on a schedule and asks the AI assistants about every week. Each site takes one place on your plan.',
   loading: 'Loading your monitored sites…',
@@ -70,9 +82,21 @@ const EN: SitesCopy = {
     ended: 'Paused: subscription ended',
     refunded: 'Paused: refunded',
   },
+  pausedNoAccess: {
+    'no-subscription': 'Paused: no subscription',
+    'not-started': 'Paused: subscription not started yet',
+    'period-ended': 'Paused: paid period ended',
+    unpaid: 'Paused: payment problem',
+    canceled: 'Paused: subscription cancelled',
+    paused: 'Paused: subscription paused',
+  },
   activeSince: (date) => `Monitored since ${date}`,
   pause: 'Pause',
   resume: 'Resume',
+  pauseFor: (host) => `Pause ${host}`,
+  resumeFor: (host) => `Resume ${host}`,
+  removeFor: (host) => `Stop monitoring ${host}`,
+  keepFor: (host) => `Keep monitoring ${host}`,
   graceSwitchingHint: 'Sites cannot be switched on or resumed until the payment goes through.',
   remove: 'Stop monitoring',
   removeConfirm: (domain) =>
@@ -116,11 +140,14 @@ const EN: SitesCopy = {
   listTitle: 'Your sites',
   questionsLink: 'Questions',
   questionsLinkFor: (host) => `Questions of ${host}`,
+  dashboardLink: 'Results',
+  dashboardLinkFor: (host) => `Results of ${host}`,
 };
 
 const UK: SitesCopy = {
   navLabel: 'Моніторинг',
-  windowTitle: 'Сайти під моніторингом',
+  windowTitle: 'Моніторинг',
+  pageTitle: 'Сайти під моніторингом',
   intro:
     'Сайти, які FluxRadar регулярно перевіряє й щотижня питає про них AI-асистентів. Кожен сайт займає одне місце у вашому тарифі.',
   loading: 'Завантажуємо сайти під моніторингом…',
@@ -137,9 +164,21 @@ const UK: SitesCopy = {
     ended: 'Призупинено: підписка закінчилась',
     refunded: 'Призупинено: повернення коштів',
   },
+  pausedNoAccess: {
+    'no-subscription': 'Призупинено: немає підписки',
+    'not-started': 'Призупинено: підписка ще не почалась',
+    'period-ended': 'Призупинено: оплачений період закінчився',
+    unpaid: 'Призупинено: проблема з оплатою',
+    canceled: 'Призупинено: підписку скасовано',
+    paused: 'Призупинено: підписку призупинено',
+  },
   activeSince: (date) => `Під моніторингом з ${date}`,
   pause: 'Призупинити',
   resume: 'Відновити',
+  pauseFor: (host) => `Призупинити ${host}`,
+  resumeFor: (host) => `Відновити ${host}`,
+  removeFor: (host) => `Зупинити моніторинг ${host}`,
+  keepFor: (host) => `Залишити моніторинг ${host}`,
   graceSwitchingHint: 'Поки платіж не пройде, сайти не можна вмикати чи відновлювати.',
   remove: 'Зупинити моніторинг',
   removeConfirm: (domain) =>
@@ -183,11 +222,14 @@ const UK: SitesCopy = {
   listTitle: 'Ваші сайти',
   questionsLink: 'Запитання',
   questionsLinkFor: (host) => `Запитання сайту ${host}`,
+  dashboardLink: 'Результати',
+  dashboardLinkFor: (host) => `Результати сайту ${host}`,
 };
 
 const RU: SitesCopy = {
   navLabel: 'Мониторинг',
-  windowTitle: 'Сайты на мониторинге',
+  windowTitle: 'Мониторинг',
+  pageTitle: 'Сайты на мониторинге',
   intro:
     'Сайты, которые FluxRadar регулярно проверяет и каждую неделю спрашивает о них AI-ассистентов. Каждый сайт занимает одно место в вашем тарифе.',
   loading: 'Загружаем сайты на мониторинге…',
@@ -204,9 +246,21 @@ const RU: SitesCopy = {
     ended: 'Приостановлен: подписка закончилась',
     refunded: 'Приостановлен: возврат средств',
   },
+  pausedNoAccess: {
+    'no-subscription': 'Приостановлен: нет подписки',
+    'not-started': 'Приостановлен: подписка ещё не началась',
+    'period-ended': 'Приостановлен: оплаченный период закончился',
+    unpaid: 'Приостановлен: проблема с оплатой',
+    canceled: 'Приостановлен: подписка отменена',
+    paused: 'Приостановлен: подписка приостановлена',
+  },
   activeSince: (date) => `На мониторинге с ${date}`,
   pause: 'Приостановить',
   resume: 'Возобновить',
+  pauseFor: (host) => `Приостановить ${host}`,
+  resumeFor: (host) => `Возобновить ${host}`,
+  removeFor: (host) => `Остановить мониторинг ${host}`,
+  keepFor: (host) => `Оставить мониторинг ${host}`,
   graceSwitchingHint: 'Пока платёж не пройдёт, сайты нельзя включать или возобновлять.',
   remove: 'Остановить мониторинг',
   removeConfirm: (domain) =>
@@ -251,6 +305,8 @@ const RU: SitesCopy = {
   listTitle: 'Ваши сайты',
   questionsLink: 'Вопросы',
   questionsLinkFor: (host) => `Вопросы сайта ${host}`,
+  dashboardLink: 'Результаты',
+  dashboardLinkFor: (host) => `Результаты сайта ${host}`,
 };
 
 export const sitesCopy: Readonly<Record<Language, SitesCopy>> = { en: EN, uk: UK, ru: RU };
