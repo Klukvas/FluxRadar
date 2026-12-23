@@ -212,6 +212,15 @@ test.describe('monitoring subscription journey', () => {
 
     await page.getByRole('combobox', { name: 'New plan' }).selectOption('Agency');
     await page.getByRole('button', { name: 'Change plan' }).click();
+    // A bigger plan is charged at once, so nothing is sent until the price is confirmed.
+    await expect(page.getByText('Switch to Agency now? It costs $199 per month.')).toBeVisible();
+    await expect(
+      page.getByText('You pay the difference for the rest of this period right now', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    expect(fixture.requests).not.toContain('POST /monitoring/subscription/plan');
+    await page.getByRole('button', { name: 'Switch to Agency and pay' }).click();
     await expect(page.getByText('Agency, Monthly')).toBeVisible();
     await expect(page.getByText('Up to 10 sites and 100 questions.')).toBeVisible();
 
