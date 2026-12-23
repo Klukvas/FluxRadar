@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 
 import { apiRequest } from '../api';
+import { readPageLoadPrices, resetPublicPrices } from '../public-prices';
 
 export const MONITORING_MARKET_LANGUAGES = ['uk', 'en', 'ru', 'pl'] as const;
 export type MonitoringMarketLanguage = (typeof MONITORING_MARKET_LANGUAGES)[number];
@@ -48,10 +49,6 @@ export interface ActivateMonitoredSiteInput {
   readonly marketLanguage?: MonitoringMarketLanguage;
 }
 
-interface PricesResponse {
-  readonly monitoringEnabled?: boolean;
-}
-
 let enabledRead: Promise<boolean> | null = null;
 
 /**
@@ -60,7 +57,7 @@ let enabledRead: Promise<boolean> | null = null;
  * rather than leading to a screen that would 404.
  */
 export function readMonitoringEnabled(): Promise<boolean> {
-  enabledRead ??= apiRequest<PricesResponse>('/billing/prices')
+  enabledRead ??= readPageLoadPrices()
     .then((prices) => prices.monitoringEnabled === true)
     .catch(() => false);
   return enabledRead;
@@ -69,6 +66,7 @@ export function readMonitoringEnabled(): Promise<boolean> {
 /** Forgets the cached answer; tests and a sign-in switch use it. */
 export function resetMonitoringEnabledCache(): void {
   enabledRead = null;
+  resetPublicPrices();
 }
 
 /** `checking` until the public prices answer, so a direct visit is not bounced early. */
