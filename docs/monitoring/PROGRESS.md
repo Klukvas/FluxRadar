@@ -11,7 +11,7 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | merged; design FAIL after 3 rounds, open items moved to package 5 (D-C26) | feat/monitoring-2a | 1f53bd46 (working branch 71aac677) | green (71aac677) |
 | 2b | Creem subscription lifecycle | L | built 0deafacc; verify FAIL (flag-off warning missing); reviews: money request-changes (6 proven defects), security approve-with-changes → fix round 1 running (decisions D-C27…D-C30) | feat/monitoring-2b | 0deafacc | — |
 | 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | green (151ff653) |
-| 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | pending |
+| 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | green (86fa6bb1) |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | pending | — | — | — |
 | 6 | Site health, alerts, digest, Telegram bot | M | pending | — | — | — |
 | 7 | What to fix and draft generator | M | pending | — | — | — |
