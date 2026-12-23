@@ -20,6 +20,7 @@ import { DowngradeKeepDialog, type KeepLimits } from './DowngradeKeepDialog';
 import { MonitoringLink } from './MonitoringLink';
 import type { CurrentActions } from './subscription-actions';
 import { CurrentSubscription } from './SubscriptionCurrent';
+import { endingText, pendingText } from './subscription-addon-text';
 import { focusFirstPresent } from './subscription-focus';
 import {
   CURRENT_HEADING_ID,
@@ -418,9 +419,9 @@ export function SubscriptionScreen(props: {
     (after: SubscriptionView): string | null => {
       const details = after.subscription;
       if (details === null) return null;
-      if (details.pendingExtraSiteUnits === 0) return copy.extraSitesEnding;
+      if (details.pendingExtraSiteUnits === 0) return endingText(copy, details, language);
       if (details.pendingExtraSiteUnits !== null) {
-        return copy.extraSitesPending(details.pendingExtraSiteUnits);
+        return pendingText(copy, details, language, details.pendingExtraSiteUnits);
       }
       if (requested > previous) {
         // An increase is charged at once; the number is claimed only when the view shows it.

@@ -1,14 +1,25 @@
 // The extra-site add-on, from the customer's side: more sites now, fewer at the
 // end of the add-on's period, none by cancelling it.
 
+import type { Subscription } from '@prisma/client';
+
 import { conflict } from '../http/errors.ts';
 import { fetchAndApply } from './apply-snapshot.ts';
 import { liveSubscriptionOf } from './cancel.ts';
+import type { CreemSubscriptionSnapshot } from './creem-subscription-client.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
 import { EXTRA_SITE_TIER } from './subscription-state.ts';
 
 export type ExtraSitesResult = 'added' | 'decrease-scheduled' | 'ending' | 'unchanged';
+
+function isAddonEnding(row: Pick<Subscription, 'addonStatus' | 'pendingExtraSiteUnits'>): boolean {
+  return row.addonStatus === 'scheduled_cancel' || row.pendingExtraSiteUnits === 0;
+}
+
+function unitsAtCreem(snapshot: CreemSubscriptionSnapshot | null): number {
+  return (snapshot?.items ?? []).reduce((sum, item) => sum + Math.max(0, item.units), 0);
+}
 
 export async function changeExtraSites(
   runtime: SubscriptionRuntime,
@@ -23,6 +34,14 @@ export async function changeExtraSites(
   if (addonId === null || row.addonStatus === 'canceled' || row.addonStatus === 'held') {
     throw conflict('ADDON_MISSING', 'there are no extra sites to change; add them first');
   }
+  // An add-on that is ending keeps its units to the period end: raising it would charge for
+  // sites that still end, and a set-back to the current number would be silently lost (D-C33).
+  if (isAddonEnding(row)) {
+    if (units !== 0) {
+      throw conflict('ADDON_ENDING', 'the extra sites are ending; they cannot be changed now');
+    }
+    if (row.addonStatus === 'scheduled_cancel') return 'ending';
+  }
   if (units === row.extraSiteUnits && row.pendingExtraSiteUnits === null) return 'unchanged';
 
   const run = async (trigger: string): Promise<void> => {
@@ -35,6 +54,14 @@ export async function changeExtraSites(
     const itemId = snapshot?.items[0]?.id ?? null;
     if (itemId === null)
       throw conflict('ADDON_UNREADABLE', 'the extra sites could not be read; try again shortly');
+    // Creem already holds a smaller count (a decrease sent for the period end): the charge
+    // would be computed from it, not from the count the customer was shown (D-C33).
+    if (unitsAtCreem(snapshot) < row.extraSiteUnits) {
+      throw conflict(
+        'ADDON_CHANGE_PENDING',
+        'a decrease of the extra sites is waiting for the end of their period; raise them after it',
+      );
+    }
     await runtime.client.updateUnits({
       subscriptionId: addonId,
       itemId,
@@ -57,7 +84,7 @@ export async function changeExtraSites(
     await run('api-addon-end');
     return 'ending';
   }
-  // Fewer, not none: stored here, sent to Creem a day before the add-on's period ends.
+  // Fewer, not none: stored here, sent to Creem 72 hours (D-C32) before the add-on's period ends.
   await runtime.prisma.subscription.update({
     where: { id: row.id },
     data: { pendingExtraSiteUnits: units },

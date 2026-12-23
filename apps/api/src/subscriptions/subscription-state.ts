@@ -19,10 +19,14 @@ export const DOWNGRADE_SEND_WINDOW_HOURS = 72;
 /** The owner is told when a downgrade is still unsent this long before the period ends. */
 export const DOWNGRADE_UNSENT_ALERT_HOURS = 6;
 
+/** How long before a period end a downgrade or an add-on decrease is sent: never under the 72 h floor (D-C32). */
+export function downgradeLeadMs(configuredLeadHours: number): number {
+  return Math.max(configuredLeadHours, DOWNGRADE_SEND_WINDOW_HOURS) * HOUR_MS;
+}
+
 /** When a downgrade stored now becomes due to be sent. */
 export function downgradeSendAt(periodEnd: Date, configuredLeadHours: number): Date {
-  const leadHours = Math.max(configuredLeadHours, DOWNGRADE_SEND_WINDOW_HOURS);
-  return new Date(periodEnd.getTime() - leadHours * HOUR_MS);
+  return new Date(periodEnd.getTime() - downgradeLeadMs(configuredLeadHours));
 }
 
 /**

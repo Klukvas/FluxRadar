@@ -96,7 +96,13 @@ export interface SubscriptionCopy {
   readonly upgradeConfirm: (tier: string, price: string) => string;
   readonly confirmUpgrade: (tier: string) => string;
   /** Moving down from Agency while extra sites exist: they end with the period. */
-  readonly downgradeExtraSitesConfirm: (tier: string, date: string, units: number) => string;
+  readonly downgradeExtraSitesConfirm: (
+    tier: string,
+    date: string,
+    units: number,
+    /** When the extra sites' own billing period ends, if that is before the plan date. */
+    extraSitesEndDate?: string | null,
+  ) => string;
   readonly confirmDowngrade: (tier: string) => string;
   readonly planChanged: (tier: string) => string;
   readonly downgradeScheduled: (tier: string, date: string) => string;
@@ -125,6 +131,11 @@ export interface SubscriptionCopy {
   readonly extraSitesPending: (units: number) => string;
   readonly extraSitesUpdated: (units: number) => string;
   readonly extraSitesEnding: string;
+  /** The same with the date the extra sites' own billing period ends. */
+  readonly extraSitesEndingOn: (date: string) => string;
+  readonly extraSitesDecreaseNoteOn: (date: string) => string;
+  readonly extraSitesPendingOn: (units: number, date: string) => string;
+  readonly extraSitesRemoveConfirmOn: (date: string) => string;
   readonly extraSitesHeld: string;
   readonly cancelAction: string;
   readonly cancelConfirm: (date: string) => string;

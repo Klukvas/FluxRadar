@@ -1,18 +1,21 @@
 // Cancel and resume, from the customer's side. Resume also takes a paused subscription.
 //
-// Cancelling always asks Creem for `mode: scheduled` explicitly (its default is a
-// store setting): access stays until the end of the paid period and the customer
-// may resume until then. A cancellation also clears any pending downgrade, and the
-// extra-site add-on follows the base plan out.
+// Cancelling always names the mode to Creem explicitly (its default is a store setting).
+// `scheduled`: access stays until the end of the paid period and the customer may resume
+// until then. `immediate` (D-C33): only for a past-due subscription whose paid period has
+// already ended, so an overdue invoice is not collected after the customer cancelled.
+// A cancellation also clears any pending downgrade, and the extra-site add-on follows the
+// base plan out.
 
 import type { Subscription } from '@prisma/client';
 
+import { CreemApiError } from '../billing/creem/client.ts';
 import { conflict, notFound } from '../http/errors.ts';
 import { describeError } from '../http/logger.ts';
 import { fetchAndApply } from './apply-snapshot.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
-import { isAccessibleStatus } from './subscription-state.ts';
+import { isAccessibleStatus, isEndedAtCreem } from './subscription-state.ts';
 
 export async function liveSubscriptionOf(
   runtime: SubscriptionRuntime,
@@ -34,6 +37,38 @@ async function applyAndRun(
   if (outcome !== null) await runSubscriptionEffects(runtime, outcome.effects);
 }
 
+/**
+ * A `past_due` subscription whose paid period has already ended has no access left to
+ * keep (D-C28: its period stays the last paid one). A scheduled cancel would leave Creem
+ * free to collect the overdue invoice after the customer said stop, so it ends at once.
+ * Inside the paid period, and for every other state, access runs to the period end.
+ */
+export function cancelModeFor(
+  row: Pick<Subscription, 'status' | 'currentPeriodEnd'>,
+  now: Date,
+): 'immediate' | 'scheduled' {
+  const paidPeriodEnded = now.getTime() >= row.currentPeriodEnd.getTime();
+  return row.status === 'past_due' && paidPeriodEnded ? 'immediate' : 'scheduled';
+}
+
+/** Creem refuses a cancel it has already carried out: the caller then reads the subscription as it is. */
+async function cancelAtCreem(
+  runtime: SubscriptionRuntime,
+  providerSubscriptionId: string,
+  mode: 'immediate' | 'scheduled',
+): Promise<void> {
+  try {
+    await runtime.client.cancel(providerSubscriptionId, mode);
+  } catch (error) {
+    if (mode !== 'immediate' || !(error instanceof CreemApiError) || error.status >= 500) {
+      throw error;
+    }
+    // A retry after a call whose answer was lost: fine when Creem already shows it ended.
+    const snapshot = await runtime.client.getSubscription(providerSubscriptionId);
+    if (snapshot === null || !isEndedAtCreem(snapshot.status)) throw error;
+  }
+}
+
 export async function scheduleCancellation(
   runtime: SubscriptionRuntime,
   accountId: string,
@@ -43,7 +78,14 @@ export async function scheduleCancellation(
   if (row.status !== 'active' && row.status !== 'past_due') {
     throw conflict('SUBSCRIPTION_NOT_CANCELLABLE', 'this subscription cannot be cancelled now');
   }
-  await runtime.client.cancel(row.providerSubscriptionId, 'scheduled');
+  const mode = cancelModeFor(row, runtime.now());
+  await cancelAtCreem(runtime, row.providerSubscriptionId, mode);
+  if (mode === 'immediate') {
+    // The snapshot below ends the row, and ending the base plan queues the add-on's own
+    // immediate cancel in the same transaction, so nothing is sent for it here.
+    await applyAndRun(runtime, row.providerSubscriptionId, 'api-cancel');
+    return;
+  }
   if (row.addonProviderSubscriptionId !== null && row.addonStatus === 'active') {
     await runtime.client.cancel(row.addonProviderSubscriptionId, 'scheduled');
   }

@@ -69,6 +69,7 @@ export async function buildSubscriptionView(
       extraSiteUnits: row.extraSiteUnits,
       pendingExtraSiteUnits: row.pendingExtraSiteUnits,
       addonStatus: row.addonStatus,
+      addonCurrentPeriodEnd: row.addonCurrentPeriodEnd?.toISOString() ?? null,
       pendingTier: row.pendingTier as SubscriptionTier | null,
       pendingChangeAt: row.pendingChangeAt?.toISOString() ?? null,
       planChangeLocked: row.pendingChangeSentAt !== null && periodRunning,

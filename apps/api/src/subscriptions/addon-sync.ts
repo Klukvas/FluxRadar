@@ -264,7 +264,7 @@ function addonPastDueSince(base: Subscription, status: string, now: Date): Date 
 }
 
 /**
- * Creem lowers the units when we send the decrease, a day before the add-on's period
+ * Creem lowers the units when we send the decrease, 72 hours before the add-on's period
  * ends, but the customer paid for the old count until then. The old count is held only
  * until the period END STORED WHEN THE DECREASE WAS SENT: once that moment has passed, or
  * the snapshot's period has started a new one, the lower count is what the add-on is.

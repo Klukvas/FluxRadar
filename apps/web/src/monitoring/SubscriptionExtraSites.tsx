@@ -23,6 +23,12 @@ import { formatUsd } from './subscription-money';
 import { SubscriptionAlert } from './SubscriptionAlert';
 import { SubscriptionButton } from './SubscriptionButton';
 import { SubscriptionPanel } from './SubscriptionPanel';
+import {
+  decreaseNoteText,
+  endingText,
+  pendingText,
+  removeConfirmText,
+} from './subscription-addon-text';
 import { outcomeFor, problemFor, type Feedback } from './subscription-problems';
 
 const MAX_EXTRA_SITES = 50;
@@ -57,6 +63,7 @@ function clampUnits(raw: string, minimum: number): number {
 
 function EndingExtraSites(props: {
   readonly copy: SubscriptionCopy;
+  readonly language: Language;
   readonly details: SubscriptionDetails;
   readonly result: string | null;
 }) {
@@ -64,7 +71,9 @@ function EndingExtraSites(props: {
   return (
     <>
       <p>{copy.extraSitesCurrent(details.extraSiteUnits)}</p>
-      {props.result === null ? <p role="status">{copy.extraSitesEnding}</p> : null}
+      {props.result === null ? (
+        <p role="status">{endingText(copy, details, props.language)}</p>
+      ) : null}
     </>
   );
 }
@@ -102,7 +111,7 @@ function ChangeUnits(props: {
     <>
       <p>{copy.extraSitesCurrent(details.extraSiteUnits)}</p>
       {props.result === null && details.pendingExtraSiteUnits !== null ? (
-        <p role="status">{copy.extraSitesPending(details.pendingExtraSiteUnits)}</p>
+        <p role="status">{pendingText(copy, details, language, details.pendingExtraSiteUnits)}</p>
       ) : null}
       <form
         className="subscription-change"
@@ -131,7 +140,7 @@ function ChangeUnits(props: {
         </SubscriptionButton>
       </form>
       {units < details.extraSiteUnits ? (
-        <p className="muted">{copy.extraSitesDecreaseNote}</p>
+        <p className="muted">{decreaseNoteText(copy, details, language)}</p>
       ) : null}
       {unitCents === null ? <p className="muted">{copy.extraSitesPriceUnavailable}</p> : null}
       {isConfirming && (isRemoval || unitCents !== null) ? (
@@ -144,7 +153,7 @@ function ChangeUnits(props: {
         >
           <p id={`${regionId('extra-confirm-group')}-text`}>
             {isRemoval || unitCents === null
-              ? copy.extraSitesRemoveConfirm
+              ? removeConfirmText(copy, details, language)
               : copy.extraSitesIncreaseConfirm(
                   added,
                   formatUsd(unitCents, language),
@@ -266,7 +275,7 @@ export function ExtraSites(props: {
         </p>
       )}
       {isEnding ? (
-        <EndingExtraSites copy={copy} details={details} result={result} />
+        <EndingExtraSites copy={copy} language={language} details={details} result={result} />
       ) : hasAddon ? (
         <ChangeUnits
           key={`${details.extraSiteUnits}:${details.pendingExtraSiteUnits ?? ''}`}

@@ -20,7 +20,7 @@ import { fetchAndApply } from './apply-snapshot.ts';
 import { subscriptionProductId } from './creem-subscription-config.ts';
 import type { SubscriptionRuntime } from './runtime.ts';
 import { runSubscriptionEffects } from './subscription-effects.ts';
-import { DOWNGRADE_UNSENT_ALERT_HOURS, HOUR_MS } from './subscription-state.ts';
+import { DOWNGRADE_UNSENT_ALERT_HOURS, HOUR_MS, downgradeLeadMs } from './subscription-state.ts';
 
 export interface DowngradeSweepResult {
   readonly downgradesSent: number;
@@ -200,10 +200,10 @@ async function sendDowngrade(
   return true;
 }
 
-/** A decrease (not an end) of the add-on units, due a lead before the add-on's own period ends. */
+/** A decrease (not an end) of the add-on units, due the base's lead (72 h floor) before the add-on's own period ends. */
 async function sendAddonDecreases(runtime: SubscriptionRuntime): Promise<number> {
   const now = runtime.now();
-  const leadMs = runtime.config.downgradeLeadHours * HOUR_MS;
+  const leadMs = downgradeLeadMs(runtime.config.downgradeLeadHours);
   const rows = await runtime.prisma.subscription.findMany({
     where: {
       pendingExtraSiteUnits: { gt: 0 },
