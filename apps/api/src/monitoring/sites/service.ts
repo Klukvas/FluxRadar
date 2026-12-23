@@ -23,6 +23,7 @@ import {
   type AccessSubscription,
 } from '../../subscriptions/access.ts';
 import { monitoringTiers } from '../config.ts';
+import { fitQuestionsToLimits } from '../questions/resume.ts';
 import { serviceMonthIndex, serviceMonthStart } from '../service-month.ts';
 import {
   activationRefusal,
@@ -41,6 +42,9 @@ export interface SitesServiceDeps {
 const DEFAULT_MARKET_LANGUAGE: MonitoringMarketLanguage = 'en';
 /** Russian is never a default (it is an option the customer picks); Polish only on request for .pl. */
 const DEFAULT_ELIGIBLE_LANGUAGES: readonly string[] = ['uk', 'en'];
+
+/** A site that was just switched on, and how many of its questions had to be left off. */
+export type SwitchedOnSite = MonitoredSiteView & { readonly questionsLeftOff: number };
 
 type SubscriptionRow = AccessSubscription & {
   readonly id: string;
@@ -174,7 +178,7 @@ export function createSitesService(deps: SitesServiceDeps) {
    * Switches a site on: a new one, or a paused or removed one coming back. One
    * transaction, with the account locked, decides everything.
    */
-  async function switchOn(accountId: string, target: ActivationTarget): Promise<MonitoredSiteView> {
+  async function switchOn(accountId: string, target: ActivationTarget): Promise<SwitchedOnSite> {
     const now = deps.now();
     return prisma.$transaction(async (tx) => {
       // Serialises concurrent activations of one account: the limits below are
@@ -198,7 +202,7 @@ export function createSitesService(deps: SitesServiceDeps) {
         );
       }
       if (existing !== null && existing.status === 'active') {
-        if (target.kind === 'site') return toView(existing);
+        if (target.kind === 'site') return { ...toView(existing), questionsLeftOff: 0 };
         throw conflict('SITE_ALREADY_MONITORED', 'this site is already monitored');
       }
       const window = activationWindow(subscription, now);
@@ -220,6 +224,7 @@ export function createSitesService(deps: SitesServiceDeps) {
       if (refusal === 'swap-limit') {
         throw conflict('SITE_SWAP_LIMIT_REACHED', 'too many sites were switched this period');
       }
+      const tierConfig = monitoringTiers().tiers[access.tier];
       const requested = target.kind === 'profile' ? target.marketLanguage : undefined;
       const marketLanguage =
         existing !== null && requested === undefined
@@ -254,7 +259,16 @@ export function createSitesService(deps: SitesServiceDeps) {
           data: { accountId, monitoredSiteId: site.id, activatedAt: now, ...window },
         });
       }
-      return toView(site);
+      // Switching a site on never fails for its questions: whatever does not fit
+      // the account's limits stays in the set, paused, and the customer is told.
+      const questionsLeftOff =
+        existing === null
+          ? 0
+          : await fitQuestionsToLimits(tx, accountId, site.id, {
+              questionLimit: access.questionLimit,
+              priorityLimit: tierConfig.weeklyQuestions,
+            });
+      return { ...toView(site), questionsLeftOff };
     });
   }
 
@@ -302,14 +316,14 @@ export function createSitesService(deps: SitesServiceDeps) {
   const activate = (
     accountId: string,
     input: { siteProfileId: string; marketLanguage?: MonitoringMarketLanguage },
-  ): Promise<MonitoredSiteView> =>
+  ): Promise<SwitchedOnSite> =>
     switchOn(accountId, {
       kind: 'profile',
       siteProfileId: input.siteProfileId,
       ...(input.marketLanguage === undefined ? {} : { marketLanguage: input.marketLanguage }),
     });
 
-  const resume = (accountId: string, siteId: string): Promise<MonitoredSiteView> =>
+  const resume = (accountId: string, siteId: string): Promise<SwitchedOnSite> =>
     switchOn(accountId, { kind: 'site', siteId });
 
   async function findOwnSite(accountId: string, siteId: string): Promise<SiteRow> {

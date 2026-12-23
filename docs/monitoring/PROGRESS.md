@@ -11,7 +11,7 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | merged; design FAIL after 3 rounds, open items moved to package 5 (D-C26) | feat/monitoring-2a | 1f53bd46 (working branch 71aac677) | green (71aac677) |
 | 2b | Creem subscription lifecycle | L | built 0deafacc; verify FAIL (flag-off warning missing); reviews: money request-changes (6 proven defects), security approve-with-changes → fix round 1 running (decisions D-C27…D-C30) | feat/monitoring-2b | 0deafacc | — |
 | 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | green (151ff653) |
-| 4 | Question set: generation, niche templates, editor | M | verify PASS; review request-changes (generation slot returned after billed call, downgrade fit) → fix round 1 running | feat/monitoring-4 | 107ff29e | — |
+| 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | pending |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | pending | — | — | — |
 | 6 | Site health, alerts, digest, Telegram bot | M | pending | — | — | — |
 | 7 | What to fix and draft generator | M | pending | — | — | — |
@@ -29,4 +29,4 @@ Status notes (2026-12-23):
 
 - Working branch: after the 2a merge a frontend test from main failed because the header flag read made a second prices request; fixed by sharing one page-load prices read (verified), CI green on 71aac677.
 
-Next step: CI on the working branch after the package 3 merge; 2b fix round 2 (tombstones, late renewal pause); package 4 design fix round 2 then design recheck and live QA; then merge 2b and 4, schema checkpoint, integration step.
+Next step: CI after the package 4 merge; 2b fix round 3 (last) → re-verify, re-review, design of subscription screens, live QA → merge 2b; schema checkpoint; integration step.

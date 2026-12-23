@@ -30,6 +30,7 @@ import {
   type MonitoringMarketLanguage,
   type MonitoringSitesResponse,
 } from './monitoring-api';
+import { MonitoringLink } from './MonitoringLink';
 import { sitesCopy, type SitesCopy } from './sites-copy';
 import '../styles/monitoring-base.css';
 
@@ -79,7 +80,7 @@ const LIST_HEADING_ID = 'monitoring-sites-heading';
 const rowId = (siteId: string): string => `monitoring-site-${siteId}`;
 
 /** Where keyboard focus goes after an action: the first of these that is still on the page. */
-function focusFirstPresent(ids: readonly string[]): void {
+export function focusFirstPresent(ids: readonly string[]): void {
   for (const id of ids) {
     const element = document.getElementById(id);
     if (element !== null) {
@@ -114,6 +115,14 @@ function SiteRow(props: {
     wasConfirming.current = confirming;
   }, [confirming]);
   const isActive = site.status === 'active';
+  const questionsLink = (
+    <MonitoringLink
+      to={`/monitoring/sites/${encodeURIComponent(site.id)}/questions`}
+      label={copy.questionsLinkFor(safeHostname(site.domain))}
+    >
+      {copy.questionsLink}
+    </MonitoringLink>
+  );
   return (
     <li className="monitoring-site" data-status={site.status} id={rowId(site.id)} tabIndex={-1}>
       <div className="monitoring-site__head">
@@ -133,7 +142,9 @@ function SiteRow(props: {
         {' · '}
         {copy.languageNames[site.marketLanguage] ?? site.marketLanguage}
       </p>
-      {props.readOnly ? null : confirming ? (
+      {props.readOnly ? (
+        <div className="button-row">{questionsLink}</div>
+      ) : confirming ? (
         <div className="monitoring-site__confirm" role="group" aria-label={copy.remove}>
           <p>{copy.removeConfirm(safeHostname(site.domain))}</p>
           <div className="button-row">
@@ -153,6 +164,7 @@ function SiteRow(props: {
         </div>
       ) : (
         <div className="button-row">
+          {questionsLink}
           {isActive ? (
             <Button disabled={busy} onClick={props.onPause}>
               {copy.pause}
