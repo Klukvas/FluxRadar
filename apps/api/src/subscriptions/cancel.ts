@@ -52,7 +52,7 @@ export function cancelModeFor(
 }
 
 /** Creem refuses a cancel it has already carried out: the caller then reads the subscription as it is. */
-async function cancelAtCreem(
+export async function cancelAtCreem(
   runtime: SubscriptionRuntime,
   providerSubscriptionId: string,
   mode: 'immediate' | 'scheduled',
@@ -69,12 +69,30 @@ async function cancelAtCreem(
   }
 }
 
+/**
+ * The row as Creem has it now. The mode of a cancel depends on the status and the paid
+ * period, and a stale local row (a renewal Creem already collected whose webhook is not
+ * applied yet) would end a period the customer just paid for with no refund, so the
+ * snapshot is applied first and the row is read again under the usual lock order.
+ */
+async function liveSubscriptionFreshFromCreem(
+  runtime: SubscriptionRuntime,
+  accountId: string,
+): Promise<Subscription | null> {
+  const stale = await liveSubscriptionOf(runtime, accountId);
+  await applyAndRun(runtime, stale.providerSubscriptionId, 'api-cancel-refresh');
+  // Null when Creem shows it ended already (a retry after a lost answer): nothing is left to cancel.
+  return runtime.prisma.subscription.findFirst({
+    where: { accountId, accountActiveKey: accountId },
+  });
+}
+
 export async function scheduleCancellation(
   runtime: SubscriptionRuntime,
   accountId: string,
 ): Promise<void> {
-  const row = await liveSubscriptionOf(runtime, accountId);
-  if (row.status === 'scheduled_cancel') return;
+  const row = await liveSubscriptionFreshFromCreem(runtime, accountId);
+  if (row === null || row.status === 'scheduled_cancel') return;
   if (row.status !== 'active' && row.status !== 'past_due') {
     throw conflict('SUBSCRIPTION_NOT_CANCELLABLE', 'this subscription cannot be cancelled now');
   }

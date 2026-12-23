@@ -141,6 +141,24 @@ describe('subscription server follow-up (package 2d)', () => {
       expect(reread.snapshotUpdatedAt).toEqual(snapshotBefore);
     });
 
+    it('reads Creem first: a retry that already paid a new period is not ended with no refund', async () => {
+      await pastDueAfter(33);
+      // Creem's retry succeeded: a new paid period, active again. Its webhook is not applied yet.
+      const start = kit.clock.now();
+      kit.api.renew(BASE, 'txn_retry', start, new Date(start.getTime() + 30 * DAY));
+      kit.api.setStatus(BASE, 'active');
+      expect((await readBase()).status).toBe('past_due');
+
+      await scheduleCancellation(kit.runtime, accountId);
+
+      expect(cancelCalls()).toEqual(['scheduled']);
+      expect(kit.api.statusOf(BASE)).toBe('scheduled_cancel');
+      const row = await readBase();
+      expect(row.status).toBe('scheduled_cancel');
+      expect(row.accountActiveKey).not.toBeNull();
+      expect(row.currentPeriodEnd.getTime()).toBe(start.getTime() + 30 * DAY);
+    });
+
     it('keeps the scheduled cancel while the past-due subscription is still inside its paid period', async () => {
       await pastDueAfter(5);
 
@@ -268,6 +286,137 @@ describe('subscription server follow-up (package 2d)', () => {
       await changeExtraSites(kit.runtime, accountId, 1);
       expect(await changeExtraSites(kit.runtime, accountId, 5)).toBe('added');
       expect(await readBase()).toMatchObject({ extraSiteUnits: 5, pendingExtraSiteUnits: null });
+    });
+  });
+
+  describe('D-C33: a sent decrease holds the paid units to the period end', () => {
+    async function sendDecreaseOf(from: number, to: number) {
+      await startAgency();
+      await buyAddon(from);
+      expect(await changeExtraSites(kit.runtime, accountId, to)).toBe('decrease-scheduled');
+      kit.clock.advanceDays(28);
+      expect((await runDowngradeSweep(kit.runtime)).addonDecreasesSent).toBe(1);
+    }
+    const unitCalls = () =>
+      kit.api.callsTo(`/v1/subscriptions/${ADDON}`).filter((call) => call.body?.['items']);
+
+    it('keeps the paid count when none is asked for after a decrease 5 to 2 was sent', async () => {
+      await sendDecreaseOf(5, 2);
+
+      expect(await changeExtraSites(kit.runtime, accountId, 0)).toBe('ending');
+
+      // Creem holds 2 and the add-on ends at its period end; the paid 5 stay until then.
+      expect(await readBase()).toMatchObject({
+        extraSiteUnits: 5,
+        pendingExtraSiteUnits: 0,
+        siteLimit: 15,
+        addonStatus: 'scheduled_cancel',
+      });
+      await refreshSubscriptionNow(kit.runtime, ADDON, 'test');
+      expect(await readBase()).toMatchObject({ extraSiteUnits: 5, siteLimit: 15 });
+
+      kit.clock.advanceDays(3);
+      kit.api.setStatus(ADDON, 'canceled');
+      await refreshSubscriptionNow(kit.runtime, ADDON, 'test');
+      expect(await readBase()).toMatchObject({ extraSiteUnits: 0, addonStatus: 'canceled' });
+    });
+
+    it.each([1, 3, 4, 5])(
+      'refuses a change to %i while Creem holds fewer units, and pauses nothing early',
+      async (units) => {
+        await sendDecreaseOf(5, 2);
+        const before = unitCalls().length;
+
+        await expect(changeExtraSites(kit.runtime, accountId, units)).rejects.toMatchObject({
+          status: 409,
+          code: 'ADDON_CHANGE_PENDING',
+        });
+
+        expect(unitCalls()).toHaveLength(before);
+        expect(await readBase()).toMatchObject({
+          extraSiteUnits: 5,
+          pendingExtraSiteUnits: 2,
+          siteLimit: 15,
+        });
+      },
+    );
+
+    it('does not let a raise made during the sweep be overwritten by the stale decrease', async () => {
+      await startAgency();
+      await buyAddon(3);
+      await changeExtraSites(kit.runtime, accountId, 1);
+      kit.clock.advanceDays(28);
+      let raced = false;
+      const racing = {
+        ...kit.runtime,
+        client: {
+          ...kit.runtime.client,
+          getSubscription: async (id: string) => {
+            const snapshot = await kit.runtime.client.getSubscription(id);
+            if (id === ADDON && !raced) {
+              raced = true;
+              // The customer raises to 5 after the sweep loaded its row and read Creem.
+              expect(await changeExtraSites(kit.runtime, accountId, 5)).toBe('added');
+            }
+            return snapshot;
+          },
+        },
+      };
+
+      expect((await runDowngradeSweep(racing)).addonDecreasesSent).toBe(0);
+
+      expect(
+        unitCalls().map((call) => (call.body?.['items'] as Array<{ units: number }>)[0]?.units),
+      ).toEqual([5]);
+      expect(await readBase()).toMatchObject({ extraSiteUnits: 5, pendingExtraSiteUnits: null });
+    });
+  });
+
+  describe('D-C33: removing an add-on that is past due', () => {
+    async function addonPastDueAfter(days: number) {
+      await startAgency();
+      await buyAddon(2);
+      kit.clock.advanceDays(days);
+      kit.api.setStatus(ADDON, 'past_due');
+      await refreshSubscriptionNow(kit.runtime, ADDON, 'test');
+      expect((await readBase()).addonStatus).toBe('past_due');
+    }
+    const addonCancelModes = () =>
+      kit.api.callsTo(`/v1/subscriptions/${ADDON}/cancel`).map((call) => call.body?.['mode']);
+
+    it('cancels at once when its own paid period has ended', async () => {
+      await addonPastDueAfter(31);
+
+      expect(await changeExtraSites(kit.runtime, accountId, 0)).toBe('ending');
+
+      expect(addonCancelModes()).toEqual(['immediate']);
+      expect(kit.api.statusOf(ADDON)).toBe('canceled');
+      expect(await readBase()).toMatchObject({
+        extraSiteUnits: 0,
+        pendingExtraSiteUnits: null,
+        addonStatus: 'canceled',
+      });
+    });
+
+    it('keeps the scheduled cancel inside the paid period', async () => {
+      await addonPastDueAfter(20);
+
+      expect(await changeExtraSites(kit.runtime, accountId, 0)).toBe('ending');
+
+      expect(addonCancelModes()).toEqual(['scheduled']);
+    });
+
+    it('reads Creem first: a retry that already paid the add-on is not ended', async () => {
+      await addonPastDueAfter(31);
+      const start = kit.clock.now();
+      kit.api.renew(ADDON, 'txn_addon_retry', start, new Date(start.getTime() + 30 * DAY));
+      kit.api.setStatus(ADDON, 'active');
+      expect((await readBase()).addonStatus).toBe('past_due');
+
+      expect(await changeExtraSites(kit.runtime, accountId, 0)).toBe('ending');
+
+      expect(addonCancelModes()).toEqual(['scheduled']);
+      expect(await readBase()).toMatchObject({ extraSiteUnits: 2, pendingExtraSiteUnits: 0 });
     });
   });
 

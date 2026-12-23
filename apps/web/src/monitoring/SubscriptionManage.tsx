@@ -16,6 +16,11 @@ import { SubscriptionButton } from './SubscriptionButton';
 import { PortalButton } from './SubscriptionStateNotice';
 import { SubscriptionPanel } from './SubscriptionPanel';
 
+/** A past-due plan inside its paid period keeps access to its end, so only an ended one stops at once. */
+function hasPaidPeriodEnded(details: SubscriptionDetails): boolean {
+  return new Date(details.currentPeriodEnd).getTime() <= Date.now();
+}
+
 export function ManageSubscription(props: {
   readonly copy: SubscriptionCopy;
   readonly language: Language;
@@ -46,7 +51,7 @@ export function ManageSubscription(props: {
             className="subscription-confirm"
           >
             <p id={`${groupId}-text`}>
-              {details.status === 'past_due'
+              {details.status === 'past_due' && hasPaidPeriodEnded(details)
                 ? copy.cancelConfirmPastDue
                 : copy.cancelConfirm(formatDate(details.currentPeriodEnd, props.language))}
             </p>

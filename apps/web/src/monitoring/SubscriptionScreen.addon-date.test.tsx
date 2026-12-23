@@ -3,7 +3,7 @@
 // wording. Also the two refusals the server gives for a change that would mislead.
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { formatDate } from '../format-date';
 import { SubscriptionScreen } from './SubscriptionScreen';
@@ -24,7 +24,14 @@ const agency = (overrides = {}) =>
   });
 const isExtraSitesCall = (call: Call): boolean => call.path.endsWith('/extra-sites');
 
+beforeEach(() => {
+  // Only the date is faked, so waiting for the screen still runs on the real timers.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-01-10T12:00:00.000Z'));
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
@@ -46,6 +53,27 @@ describe('extra sites that are ending', () => {
     stubApi(() => view(agency({ addonStatus: 'scheduled_cancel', addonCurrentPeriodEnd: null })));
     render(<SubscriptionScreen language="en" />);
     expect(await screen.findByText(subscriptionCopy.en.extraSitesEnding)).toBeTruthy();
+  });
+});
+
+describe('extra sites that are not paid', () => {
+  it.each(['past_due', 'paused', 'held'])(
+    'keep the general wording for a %s add-on, not its period date',
+    async (addonStatus) => {
+      const words = subscriptionCopy.en;
+      stubApi(() => view(agency({ addonStatus, pendingExtraSiteUnits: 3 })));
+      render(<SubscriptionScreen language="en" />);
+      await screen.findByText(words.extraSitesTitle);
+      expect(document.body.textContent).not.toContain(formatDate(ADDON_END, 'en'));
+    },
+  );
+
+  it('keep the general wording once the add-on period date is in the past', async () => {
+    vi.setSystemTime(new Date('2027-01-26T12:00:00.000Z'));
+    stubApi(() => view(agency({ addonStatus: 'scheduled_cancel' })));
+    render(<SubscriptionScreen language="en" />);
+    expect(await screen.findByText(subscriptionCopy.en.extraSitesEnding)).toBeTruthy();
+    expect(document.body.textContent).not.toContain(formatDate(ADDON_END, 'en'));
   });
 });
 

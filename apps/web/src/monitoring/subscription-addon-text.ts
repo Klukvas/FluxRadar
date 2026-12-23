@@ -7,10 +7,20 @@ import type { Language } from '../i18n';
 import type { SubscriptionDetails } from './subscription-api';
 import type { SubscriptionCopy } from './subscription-copy';
 
-/** The add-on's period end, formatted; null when the server did not state one. */
-export function addonEndDate(details: SubscriptionDetails, language: Language): string | null {
+/**
+ * The add-on's period end, formatted. Named only while the add-on is paid and the date is
+ * still ahead: a past-due or lapsed add-on has no such date to promise, so the words stay
+ * general. Null when the server did not state one either.
+ */
+export function addonEndDate(
+  details: SubscriptionDetails,
+  language: Language,
+  now: number = Date.now(),
+): string | null {
   const end = details.addonCurrentPeriodEnd ?? null;
-  return end === null ? null : formatDate(end, language);
+  if (end === null) return null;
+  const isPaid = details.addonStatus === 'active' || details.addonStatus === 'scheduled_cancel';
+  return isPaid && new Date(end).getTime() > now ? formatDate(end, language) : null;
 }
 
 /**
@@ -22,7 +32,7 @@ export function addonEndBeforePlan(
   language: Language,
 ): string | null {
   const end = details.addonCurrentPeriodEnd ?? null;
-  if (end === null) return null;
+  if (end === null || addonEndDate(details, language) === null) return null;
   const isBeforePlan = new Date(end).getTime() < new Date(details.currentPeriodEnd).getTime();
   return isBeforePlan ? formatDate(end, language) : null;
 }

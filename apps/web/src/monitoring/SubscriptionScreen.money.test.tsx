@@ -2,7 +2,7 @@
 // payment that is being confirmed tells the customer, and what the screen offers then.
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { formatDate } from '../format-date';
 import { SubscriptionScreen } from './SubscriptionScreen';
@@ -12,8 +12,21 @@ import { details, envelope, refusal, stubApi, view, type Call } from './subscrip
 
 const copy = subscriptionCopy.en;
 const PERIOD_END = formatDate('2027-02-09T12:00:00.000Z', 'en');
+const INSIDE_PAID_PERIOD = new Date('2027-01-20T12:00:00.000Z');
+const AFTER_PAID_PERIOD = new Date('2027-02-12T12:00:00.000Z');
+
+// Only the date is faked, so waiting for the screen still runs on the real timers.
+function setNow(now: Date): void {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now);
+}
+
+beforeEach(() => {
+  setNow(INSIDE_PAID_PERIOD);
+});
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
@@ -33,7 +46,8 @@ async function chooseAndConfirmUpgrade(): Promise<void> {
 }
 
 describe('cancelling', () => {
-  it('says monitoring stops now and the subscription will not renew when a payment is failing, with no date', async () => {
+  it('says monitoring stops now and the subscription will not renew when the paid period is over, with no date', async () => {
+    setNow(AFTER_PAID_PERIOD);
     stubApi(() =>
       view(
         details({
@@ -54,6 +68,21 @@ describe('cancelling', () => {
     expect(group.textContent).not.toMatch(/\d{4}/);
   });
 
+  it.each(['en', 'uk', 'ru'] as const)(
+    'names the end of the paid period, not a stop now, while a failing payment is still inside it, in %s',
+    async (language) => {
+      const words = subscriptionCopy[language];
+      stubApi(() => view(details({ status: 'past_due', accessState: 'grace' })));
+      render(<SubscriptionScreen language={language} />);
+      fireEvent.click(await screen.findByRole('button', { name: words.cancelAction }));
+      const group = await screen.findByRole('group');
+      expect(group.textContent).toContain(
+        words.cancelConfirm(formatDate('2027-02-09T12:00:00.000Z', language)),
+      );
+      expect(group.textContent).not.toContain(words.cancelConfirmPastDue);
+    },
+  );
+
   it('still names the end of the paid period for an active subscription', async () => {
     stubApi(() => view(details()));
     render(<SubscriptionScreen language="en" />);
@@ -61,21 +90,25 @@ describe('cancelling', () => {
     expect((await screen.findByRole('group')).textContent).toContain(PERIOD_END);
   });
 
-  it.each(['uk', 'ru'] as const)('has the past-due wording in %s', async (language) => {
-    stubApi(() =>
-      view(
-        details({
-          status: 'past_due',
-          accessState: 'grace',
-          graceEndsAt: '2027-02-16T12:00:00.000Z',
-        }),
-      ),
-    );
-    render(<SubscriptionScreen language={language} />);
-    const words = subscriptionCopy[language];
-    fireEvent.click(await screen.findByRole('button', { name: words.cancelAction }));
-    expect((await screen.findByRole('group')).textContent).toContain(words.cancelConfirmPastDue);
-  });
+  it.each(['uk', 'ru'] as const)(
+    'has the past-due wording once the paid period is over, in %s',
+    async (language) => {
+      setNow(AFTER_PAID_PERIOD);
+      stubApi(() =>
+        view(
+          details({
+            status: 'past_due',
+            accessState: 'grace',
+            graceEndsAt: '2027-02-16T12:00:00.000Z',
+          }),
+        ),
+      );
+      render(<SubscriptionScreen language={language} />);
+      const words = subscriptionCopy[language];
+      fireEvent.click(await screen.findByRole('button', { name: words.cancelAction }));
+      expect((await screen.findByRole('group')).textContent).toContain(words.cancelConfirmPastDue);
+    },
+  );
 
   it('names neither a date nor a resume when the cancelled period is over', async () => {
     stubApi(() =>
