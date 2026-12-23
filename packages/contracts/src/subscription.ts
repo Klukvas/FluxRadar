@@ -188,6 +188,11 @@ export const subscriptionViewSchema = z.object({
       expiresAt: z.string(),
     })
     .nullable(),
+  /**
+   * Set only by a resume that brought the base plan back while the extra-site add-on's
+   * own resume failed: the view is the updated one, and the customer can ask again.
+   */
+  addonResumeFailed: z.boolean().optional(),
 });
 export type SubscriptionView = z.infer<typeof subscriptionViewSchema>;
 

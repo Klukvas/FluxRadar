@@ -127,8 +127,9 @@ export function subscriptionsRouter(deps: SubscriptionsRouterDeps): Router {
 
   write('/monitoring/subscription/resume', async (_req, res) => {
     const accountId = accountIdFrom(res);
-    await resumeSubscription(requireRuntime(), accountId);
-    sendOk(res, await view(accountId));
+    const outcome = await resumeSubscription(requireRuntime(), accountId);
+    const resumed = await view(accountId);
+    sendOk(res, outcome.addonResumeFailed ? { ...resumed, addonResumeFailed: true } : resumed);
   });
 
   write('/monitoring/subscription/extra-sites', async (req, res) => {

@@ -559,6 +559,36 @@ describe('DbSpendLedger', () => {
       expect(await committed(f, 'grant-scans')).toBe(2_500);
     });
 
+    it('a spend racing the erasure of the account waits for it instead of deadlocking with it', async () => {
+      const { f, grant } = await grantFixture(10_000n);
+      let locked!: () => void;
+      const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+      // The erasure's own order: the account row first, then the grants, then the budgets.
+      const erasure = db.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${f.accountId} FOR UPDATE`;
+          await tx.monthlyScanGrant.deleteMany({ where: { accountId: f.accountId } });
+          locked();
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          await tx.monitoringBudget.deleteMany({ where: { accountId: f.accountId } });
+        },
+        { timeout: 20_000, maxWait: 10_000 },
+      );
+      await lockTaken;
+      const spend = ledgerOf().reserve({
+        amountMicroUsd: 4_000,
+        scope: { kind: 'grant-scans', grantId: grant.id },
+        label: 'scan',
+      });
+
+      const [erased, spent] = await Promise.allSettled([erasure, spend]);
+
+      expect(erased.status).toBe('fulfilled');
+      // The grant is gone by the time the spend gets its turn: refused as a spend, not a deadlock.
+      expect(spent.status).toBe('rejected');
+      expect((spent as PromiseRejectedResult).reason).toBeInstanceOf(SpendLimitReachedError);
+    });
+
     it("refuses what does not fit the grant's own budget even if the account has room", async () => {
       const { f, grant } = await grantFixture(5_000n);
       const ledger = ledgerOf();

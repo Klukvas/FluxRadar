@@ -262,11 +262,13 @@ describe('integration fix round 1', () => {
       (await buildSubscriptionView(db.prisma, accountId, kit.clock.now(), GRACE_DAYS)).subscription
         ?.canResume;
 
-    it('applies the base anyway, keeps canResume true, tells the owner, and a second resume touches the add-on only', async () => {
+    it('applies the base anyway, reports a partial result, keeps canResume true, tells the owner, and a second resume touches the add-on only', async () => {
       await pauseBaseAndAddon();
       kit.api.failNext('/v1/subscriptions/sub_addon/resume', 503);
 
-      await expect(resumeSubscription(kit.runtime, accountId)).rejects.toBeDefined();
+      await expect(resumeSubscription(kit.runtime, accountId)).resolves.toEqual({
+        addonResumeFailed: true,
+      });
 
       expect(await readRow()).toMatchObject({ status: 'active', addonStatus: 'paused' });
       expect(await canResume()).toBe(true);
@@ -275,7 +277,9 @@ describe('integration fix round 1', () => {
       ]);
       const baseResumes = kit.api.callsTo('/v1/subscriptions/sub_pro/resume').length;
 
-      await resumeSubscription(kit.runtime, accountId);
+      await expect(resumeSubscription(kit.runtime, accountId)).resolves.toEqual({
+        addonResumeFailed: false,
+      });
 
       expect(kit.api.callsTo('/v1/subscriptions/sub_pro/resume')).toHaveLength(baseResumes);
       expect(kit.api.callsTo('/v1/subscriptions/sub_addon/resume')).toHaveLength(2);
@@ -288,6 +292,37 @@ describe('integration fix round 1', () => {
       await expect(resumeSubscription(kit.runtime, accountId)).rejects.toMatchObject({
         code: 'SUBSCRIPTION_NOT_RESUMABLE',
       });
+    });
+
+    it('tells the owner once per add-on, however many times the customer asks again', async () => {
+      await pauseBaseAndAddon();
+      kit.api.failNext('/v1/subscriptions/sub_addon/resume', 503);
+      await resumeSubscription(kit.runtime, accountId);
+      // The base is live now, so the next two asks are for the add-on alone: nothing comes
+      // back in those calls, so they fail as calls, and the owner is not told again.
+      kit.api.failNext('/v1/subscriptions/sub_addon/resume', 503);
+      await expect(resumeSubscription(kit.runtime, accountId)).rejects.toBeDefined();
+      kit.api.failNext('/v1/subscriptions/sub_addon/resume', 503);
+      await expect(resumeSubscription(kit.runtime, accountId)).rejects.toBeDefined();
+
+      expect(kit.api.callsTo('/v1/subscriptions/sub_addon/resume')).toHaveLength(3);
+      expect(kit.alerts.messages).toHaveLength(1);
+      expect(await canResume()).toBe(true);
+    });
+
+    it('tells the owner again when the add-on has resumed in between and then fails afresh', async () => {
+      await pauseBaseAndAddon();
+      kit.api.failNext('/v1/subscriptions/sub_addon/resume', 503);
+      await resumeSubscription(kit.runtime, accountId);
+      await resumeSubscription(kit.runtime, accountId);
+      expect(await readRow()).toMatchObject({ addonStatus: 'active' });
+
+      kit.api.setStatus('sub_addon', 'paused');
+      await refreshSubscriptionNow(kit.runtime, 'sub_addon', 'test');
+      kit.api.failNext('/v1/subscriptions/sub_addon/resume', 503);
+      await expect(resumeSubscription(kit.runtime, accountId)).rejects.toBeDefined();
+
+      expect(kit.alerts.messages).toHaveLength(2);
     });
   });
 

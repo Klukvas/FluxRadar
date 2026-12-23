@@ -94,19 +94,28 @@ export function isResumable(
   );
 }
 
+export interface ResumeOutcome {
+  /**
+   * The base plan came back but the add-on's own resume failed: the customer is told,
+   * the add-on stays paused and `canResume` stays true so they can ask again.
+   */
+  readonly addonResumeFailed: boolean;
+}
+
 export async function resumeSubscription(
   runtime: SubscriptionRuntime,
   accountId: string,
-): Promise<void> {
+): Promise<ResumeOutcome> {
   const row = await liveSubscriptionOf(runtime, accountId);
   const now = runtime.now();
   if (!isResumable(row, now)) {
     throw conflict('SUBSCRIPTION_NOT_RESUMABLE', 'this subscription cannot be resumed');
   }
-  if (isBaseResumable(row, now)) await runtime.client.resume(row.providerSubscriptionId);
+  const baseResumed = isBaseResumable(row, now);
+  if (baseResumed) await runtime.client.resume(row.providerSubscriptionId);
   // The add-on is a second Creem call that can fail on its own. The base plan is applied
   // anyway (it was resumed), the add-on stays paused and `canResume` stays true, so the
-  // customer asks again; the call that failed is reported after the base is settled.
+  // customer asks again.
   const addonFailure = await resumeAddon(runtime, row);
   // Access comes back only through the snapshot below: it is applied when Creem reports the
   // subscription active with a payment on record, not because the call returned.
@@ -114,23 +123,63 @@ export async function resumeSubscription(
   if (row.addonProviderSubscriptionId !== null && addonFailure === null) {
     await applyAndRun(runtime, row.addonProviderSubscriptionId, 'api-resume-addon');
   }
-  if (addonFailure !== null) throw addonFailure.error;
+  if (addonFailure === null) return { addonResumeFailed: false };
+  // Nothing came back in this call (only the add-on was asked for): that is a failure
+  // of the call, not a partial success.
+  if (!baseResumed) throw addonFailure.error;
+  return { addonResumeFailed: true };
 }
 
 async function resumeAddon(
   runtime: SubscriptionRuntime,
   row: Subscription,
 ): Promise<{ readonly error: unknown } | null> {
-  if (!isAddonResumable(row) || row.addonProviderSubscriptionId === null) return null;
+  const addonId = row.addonProviderSubscriptionId;
+  if (!isAddonResumable(row) || addonId === null) return null;
   try {
-    await runtime.client.resume(row.addonProviderSubscriptionId);
-    return null;
+    await runtime.client.resume(addonId);
   } catch (error) {
     runtime.logger.warn('add-on resume failed', { error: describeError(error) });
-    await runtime.ownerAlert.notify({
-      subject: 'Extra-site add-on could not be resumed',
-      detail: `Account ${row.accountId}: the customer resumed subscription ${row.providerSubscriptionId}, but resuming add-on ${row.addonProviderSubscriptionId} at Creem failed. The add-on stays paused and the customer can ask again.`,
-    });
+    await alertAddonResumeOnce(runtime, row, addonId);
     return { error };
   }
+  await runtime.prisma.monitoringJob.deleteMany({ where: { dedupKey: addonAlertKey(addonId) } });
+  return null;
+}
+
+const ADDON_RESUME_ALERT_KIND = 'addon-resume-alert';
+
+function addonAlertKey(addonProviderSubscriptionId: string): string {
+  return `${ADDON_RESUME_ALERT_KIND}:${addonProviderSubscriptionId}`;
+}
+
+/**
+ * Once per add-on until it resumes: the customer can press resume again and again, and
+ * the owner needs to hear about the add-on, not about every press. The marker row is a
+ * finished job with no finish time (the sweep of finished jobs never matches it); a
+ * successful resume removes it.
+ */
+async function alertAddonResumeOnce(
+  runtime: SubscriptionRuntime,
+  row: Subscription,
+  addonProviderSubscriptionId: string,
+): Promise<void> {
+  const { count } = await runtime.prisma.monitoringJob.createMany({
+    data: [
+      {
+        kind: ADDON_RESUME_ALERT_KIND,
+        dedupKey: addonAlertKey(addonProviderSubscriptionId),
+        accountId: row.accountId,
+        status: 'done',
+        statusReason: 'marker',
+        notBefore: runtime.now(),
+      },
+    ],
+    skipDuplicates: true,
+  });
+  if (count === 0) return;
+  await runtime.ownerAlert.notify({
+    subject: 'Extra-site add-on could not be resumed',
+    detail: `Account ${row.accountId}: the customer resumed subscription ${row.providerSubscriptionId}, but resuming add-on ${addonProviderSubscriptionId} at Creem failed. The add-on stays paused and the customer can ask again.`,
+  });
 }

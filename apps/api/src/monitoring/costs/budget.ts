@@ -44,6 +44,7 @@ import {
 } from '../../subscriptions/access.ts';
 import { monitoringTiers, type MonitoringTiersConfig } from '../config.ts';
 import { nextUtcDayStart, utcDayKey } from '../scheduler/periods.ts';
+import { lockAccountRow } from '../../subscriptions/sync-types.ts';
 import { openGenerationMoney } from './generation-money.ts';
 import type { OwnerAlerter } from './owner-alert.ts';
 import type { AccountBudgetKind } from './period-budget-rows.ts';
@@ -138,6 +139,7 @@ export class DbSpendLedger implements SpendLedger {
     const day = utcDayKey(now);
     try {
       await this.options.prisma.$transaction(async (tx) => {
+        await this.lockOwner(tx, target.scope);
         await this.takeFromDays(tx, day, now, target.scope.kind, request.amountMicroUsd);
         await this.takeFromAccountBudget(tx, target.scope, now, request.amountMicroUsd);
         await this.takeFromGrant(tx, target.scope, request.amountMicroUsd);
@@ -163,6 +165,7 @@ export class DbSpendLedger implements SpendLedger {
     const boundViolation = actualMicroUsd > reservation.amountMicroUsd;
     const delta = actualMicroUsd - reservation.amountMicroUsd;
     const firstViolation = await this.options.prisma.$transaction(async (tx) => {
+      await this.lockOwner(tx, reservation.scope);
       await this.applyDelta(tx, reservation.scope, day, now, delta);
       return boundViolation ? this.blockAfterViolation(tx, reservation.scope, day, now) : false;
     });
@@ -173,6 +176,7 @@ export class DbSpendLedger implements SpendLedger {
   async release(reservation: SpendReservation): Promise<void> {
     const day = reservationDay(reservation);
     await this.options.prisma.$transaction(async (tx) => {
+      await this.lockOwner(tx, reservation.scope);
       await this.applyDelta(
         tx,
         reservation.scope,
@@ -181,6 +185,16 @@ export class DbSpendLedger implements SpendLedger {
         -reservation.amountMicroUsd,
       );
     });
+  }
+
+  /**
+   * The owning account's row, before any budget, grant or run row is touched. Account
+   * deletion takes it first and then deletes those rows (grants before budgets), so a
+   * spend that held the budget row and then reached for a grant row could wait on the
+   * deletion while the deletion waited on it. A snapshot spend has no account.
+   */
+  private async lockOwner(tx: Db, scope: SpendScope): Promise<void> {
+    if (scope.accountId !== undefined) await lockAccountRow(tx, scope.accountId);
   }
 
   // -- reserve ---------------------------------------------------------------

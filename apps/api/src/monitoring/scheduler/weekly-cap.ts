@@ -15,6 +15,7 @@
 import type { PrismaClient, Subscription } from '@prisma/client';
 import type { SubscriptionTier } from '@fluxradar/contracts';
 
+import { lockAccountRow } from '../../subscriptions/sync-types.ts';
 import { addToBudgetCap, ensureBudget, type PeriodBudgetKey } from '../costs/period-budget-rows.ts';
 import type { MonitoringTiersConfig } from '../config.ts';
 import { DAY_MS } from './periods.ts';
@@ -58,7 +59,11 @@ export async function provisionWeeklyCap(
 
   await prisma.$transaction(async (tx) => {
     const bound = BigInt(tiers.tiers[tier].weeklyRunBoundMicroUsd);
-    // The budget row comes first and is locked for the rest of the transaction: two
+    // The account row comes before everything else: account deletion takes it first and
+    // then deletes the budget rows, so a transaction that held the budget row and then
+    // needed the account (the marker below references it) would deadlock with it.
+    await lockAccountRow(tx, subscription.accountId);
+    // The budget row is locked for the rest of the transaction: two
     // schedulers that see two different tiers on the first tick take turns, so the
     // second one reads the first one's marker below and raises the cap to the higher
     // bound, instead of both believing they are first.
