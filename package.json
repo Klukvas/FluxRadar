@@ -26,7 +26,8 @@
       "@prisma/engines"
     ],
     "overrides": {
-      "@prisma/config>effect": "^3.22.1"
+      "@prisma/config>effect": "^3.22.1",
+      "css-select>domutils": "^4.1.0"
     },
     "auditConfig": {
       "ignoreGhsas": [
