@@ -567,7 +567,17 @@ describe('Basic from a signed-in Free report', () => {
       if (path.endsWith('/issues/summary')) return envelope({ totalOpen: 0, groups: [] });
       if (path.endsWith('/issues') || path.endsWith('/scans')) return envelope([]);
       if (path === '/billing/checkout-config') return envelope({ available: true, plans: [] });
-      if (path.startsWith('/billing/checkout-session/')) return envelope({ status: 'pending' });
+      if (path.startsWith('/billing/checkout-session/')) return envelope({
+          reference: 'frcs_old',
+          plan: 'Basic',
+          status: 'pending',
+          reasonCode: null,
+          // The API holds the scan back until the signed webhook lands. A fixture
+          // that leaves it undefined sends the poll to /scans/undefined.
+          scanId: null,
+          purchaseId: null,
+          expiresAt: null,
+        });
       return working(path, init) ?? envelope(null);
     });
     window.history.replaceState(null, '', '/scans/scan-free');
