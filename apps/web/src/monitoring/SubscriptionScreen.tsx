@@ -124,17 +124,31 @@ function hasEnded(view: SubscriptionView): boolean {
   return status === 'canceled' || status === 'paused';
 }
 
+/** A paused subscription the server lets the customer resume: it is resumed, not bought again. */
+function isResumablePause(view: SubscriptionView): boolean {
+  return view.subscription?.status === 'paused' && view.subscription.canResume;
+}
+
+/** The plans are offered to someone with nothing to resume or manage, and next to a payment that waits. */
+function showsPlans(view: SubscriptionView): boolean {
+  if (view.subscription === null) return true;
+  return hasEnded(view) && !isResumablePause(view);
+}
+
 /** True while keyboard focus is on the page itself or the screen's heading, i.e. nowhere the customer chose. */
 function isFocusFree(): boolean {
   const active = document.activeElement;
   return active === null || active === document.body || active.id === TITLE_ID;
 }
 
-function introFor(copy: SubscriptionCopy, view: SubscriptionView): string {
-  if (view.subscription === null || hasEnded(view)) {
-    return view.subscription === null ? copy.introNew : copy.introEnded;
-  }
-  return copy.introManage;
+/** The lead text says what this screen can do right now, not what it does for a new customer. */
+function introFor(copy: SubscriptionCopy, view: SubscriptionView | null): string {
+  if (view === null) return copy.introUnknown;
+  const isPlanOffered = showsPlans(view);
+  if (isPlanOffered && view.openCheckout?.kind === 'base') return copy.introOpenCheckout;
+  if (view.subscription === null) return copy.introNew;
+  if (isResumablePause(view)) return copy.introPaused;
+  return hasEnded(view) ? copy.introEnded : copy.introManage;
 }
 
 export function SubscriptionScreen(props: {
@@ -441,7 +455,7 @@ export function SubscriptionScreen(props: {
           {copy.pageTitle}
         </h2>
         <p id={INTRO_ID} tabIndex={-1}>
-          {view === null ? copy.introNew : introFor(copy, view)}
+          {introFor(copy, view)}
         </p>
         {state.kind === 'loading' ? (
           <div role="status" aria-label={copy.loading}>
@@ -474,7 +488,7 @@ export function SubscriptionScreen(props: {
             actions={actions}
           />
         ) : null}
-        {view !== null && (current === null || hasEnded(view)) ? (
+        {view !== null && showsPlans(view) ? (
           <StartSubscription
             copy={copy}
             language={language}

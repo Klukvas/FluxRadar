@@ -15,6 +15,10 @@ export const UK: SubscriptionCopy = {
   introManage:
     'Ваш тариф, його ліміти та що буде далі: змінити тариф, скасувати підписку або оновити картку.',
   introEnded: 'Підписку завершено. Оберіть тариф, щоб знову запустити моніторинг.',
+  introPaused: 'Підписку призупинено. Поновіть її, щоб знову запустити моніторинг.',
+  introOpenCheckout:
+    'Оплата очікує на вас. Продовжте її, щоб завершити, або скасуйте, щоб обрати інший тариф.',
+  introUnknown: 'Ваш тариф, його ліміти та оплата зібрані на цій сторінці.',
   loading: 'Завантажуємо вашу підписку…',
   loadFailed: 'Не вдалося завантажити вашу підписку.',
   loadRateLimited: 'Забагато запитів. Зачекайте хвилину й спробуйте знову.',
@@ -53,7 +57,7 @@ export const UK: SubscriptionCopy = {
   periodLabel: 'Період оплати',
   periodNames: { month: 'Щомісяця', year: 'Щороку' },
   price: (amount, period) => `${amount} за ${period === 'month' ? 'місяць' : 'рік'}`,
-  approximateLocal: (amount) => `≈ ${amount} (орієнтовно, оплата в USD)`,
+  approximateLocal: (amount) => `≈ ${amount}, орієнтовно; оплата в USD`,
   tierLimits: ({ sites, questions, weekly }) =>
     `Сайтів: ${sites}, запитань: ${questions}, щотижня ставимо ${weekly}`,
   choosePlan: 'Обрати',

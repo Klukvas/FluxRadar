@@ -19,6 +19,10 @@ export const RU: SubscriptionCopy = {
   introManage:
     'Ваш тариф, его лимиты и что будет дальше: сменить тариф, отменить подписку или обновить карту.',
   introEnded: 'Подписка завершена. Выберите тариф, чтобы снова запустить мониторинг.',
+  introPaused: 'Подписка приостановлена. Возобновите её, чтобы снова запустить мониторинг.',
+  introOpenCheckout:
+    'Оплата ждёт вас. Продолжите её, чтобы завершить, или отмените, чтобы выбрать другой тариф.',
+  introUnknown: 'Ваш тариф, его лимиты и оплата собраны на этой странице.',
   loading: 'Загружаем вашу подписку…',
   loadFailed: 'Не удалось загрузить вашу подписку.',
   loadRateLimited: 'Слишком много запросов. Подождите минуту и попробуйте снова.',
@@ -57,7 +61,7 @@ export const RU: SubscriptionCopy = {
   periodLabel: 'Период оплаты',
   periodNames: { month: 'Ежемесячно', year: 'Ежегодно' },
   price: (amount, period) => `${amount} за ${period === 'month' ? 'месяц' : 'год'}`,
-  approximateLocal: (amount) => `≈ ${amount} (ориентировочно, оплата в USD)`,
+  approximateLocal: (amount) => `≈ ${amount}, ориентировочно; оплата в USD`,
   tierLimits: ({ sites, questions, weekly }) =>
     `Сайтов: ${sites}, вопросов: ${questions}, каждую неделю задаём ${weekly}`,
   choosePlan: 'Выбрать',

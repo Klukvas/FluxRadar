@@ -14,6 +14,10 @@ export const EN: SubscriptionCopy = {
   introManage:
     'Your plan, its limits and what happens next: change it, cancel it or update the card.',
   introEnded: 'Your subscription has ended. Pick a plan to start monitoring again.',
+  introPaused: 'Your subscription is paused. Resume it to start monitoring again.',
+  introOpenCheckout:
+    'A payment is waiting. Continue to finish it, or cancel it to choose a different plan.',
+  introUnknown: 'Your plan, its limits and billing are on this page.',
   loading: 'Loading your subscription…',
   loadFailed: 'Your subscription could not be loaded.',
   loadRateLimited: 'Too many requests just now. Wait a minute and try again.',

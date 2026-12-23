@@ -44,6 +44,38 @@ export function PortalButton(props: {
   );
 }
 
+/** Resuming a subscription that will end or is paused: one flow, one place for its refusal. */
+function ResumeButton(props: {
+  readonly copy: SubscriptionCopy;
+  readonly busy: boolean;
+  readonly feedback: Feedback;
+  readonly actions: CurrentActions;
+}) {
+  const { copy, feedback } = props;
+  const problem = problemFor(feedback, 'resume');
+  return (
+    <>
+      {problem === null ? null : (
+        <SubscriptionAlert
+          message={problem}
+          dismissLabel={copy.dismiss}
+          onDismiss={feedback.onDismissProblem}
+        />
+      )}
+      <div className="button-row">
+        <SubscriptionButton
+          id={controlId('resume')}
+          variant="primary"
+          disabled={props.busy}
+          onClick={props.actions.resume}
+        >
+          {copy.resume}
+        </SubscriptionButton>
+      </div>
+    </>
+  );
+}
+
 export function StateNotice(props: {
   readonly copy: SubscriptionCopy;
   readonly language: Language;
@@ -54,30 +86,13 @@ export function StateNotice(props: {
 }) {
   const { copy, language, details, feedback, actions } = props;
   if (details.status === 'scheduled_cancel') {
-    const resumeProblem = problemFor(feedback, 'resume');
     return (
       <SubscriptionPanel title={copy.scheduledCancelTitle} headingId={NOTICE_ID}>
         <p role="status">
           {copy.scheduledCancelBody(formatDate(details.currentPeriodEnd, language))}
         </p>
-        {resumeProblem === null ? null : (
-          <SubscriptionAlert
-            message={resumeProblem}
-            dismissLabel={copy.dismiss}
-            onDismiss={feedback.onDismissProblem}
-          />
-        )}
         {details.canResume ? (
-          <div className="button-row">
-            <SubscriptionButton
-              id={controlId('resume')}
-              variant="primary"
-              disabled={props.busy}
-              onClick={actions.resume}
-            >
-              {copy.resume}
-            </SubscriptionButton>
-          </div>
+          <ResumeButton copy={copy} busy={props.busy} feedback={feedback} actions={actions} />
         ) : null}
       </SubscriptionPanel>
     );
@@ -102,6 +117,9 @@ export function StateNotice(props: {
     return (
       <SubscriptionPanel title={copy.pausedTitle} headingId={NOTICE_ID}>
         <p role="status">{copy.pausedBody}</p>
+        {details.canResume ? (
+          <ResumeButton copy={copy} busy={props.busy} feedback={feedback} actions={actions} />
+        ) : null}
         <PortalButton copy={copy} busy={props.busy} feedback={feedback} actions={actions} />
       </SubscriptionPanel>
     );

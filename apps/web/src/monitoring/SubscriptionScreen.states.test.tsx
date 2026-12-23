@@ -100,12 +100,12 @@ describe('the plan picker', () => {
   it('shows approximate hryvnias next to the dollar price, labelled, for a Ukrainian reader only', async () => {
     stubApi(() => view(null));
     const { unmount } = render(<SubscriptionScreen language="uk" />);
-    const approximate = await screen.findAllByText(/^≈ [\d ]+ грн \(орієнтовно, оплата в USD\)$/);
+    const approximate = await screen.findAllByText(/^≈ [\d ]+ грн, орієнтовно; оплата в USD$/);
     // One per plan, rounded to ten: $29, $79 and $199 at the reference rate.
     expect(approximate.map((node) => node.textContent?.replace(/\u00a0/g, ' '))).toEqual([
-      '≈ 1 310 грн (орієнтовно, оплата в USD)',
-      '≈ 3 570 грн (орієнтовно, оплата в USD)',
-      '≈ 8 980 грн (орієнтовно, оплата в USD)',
+      '≈ 1 310 грн, орієнтовно; оплата в USD',
+      '≈ 3 570 грн, орієнтовно; оплата в USD',
+      '≈ 8 980 грн, орієнтовно; оплата в USD',
     ]);
     unmount();
     render(<SubscriptionScreen language="en" />);

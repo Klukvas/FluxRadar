@@ -14,6 +14,12 @@ export interface SubscriptionCopy {
   readonly introNew: string;
   readonly introManage: string;
   readonly introEnded: string;
+  /** A paused subscription the server lets the customer resume: no plan to pick. */
+  readonly introPaused: string;
+  /** A payment was started and not finished. */
+  readonly introOpenCheckout: string;
+  /** Before the subscription is known (loading) or when it could not be read. */
+  readonly introUnknown: string;
   readonly loading: string;
   readonly loadFailed: string;
   readonly loadRateLimited: string;

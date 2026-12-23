@@ -63,7 +63,15 @@ export function DowngradeKeepDialog(props: {
     questionIds.length <= limits.questionLimit;
 
   return (
-    <div className="modal-backdrop" onMouseDown={props.onCancel}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        // Without this the browser moves focus to the page after the dialog is gone,
+        // undoing the return of focus to the plan button.
+        event.preventDefault();
+        props.onCancel();
+      }}
+    >
       <section
         ref={dialogRef}
         className="window window--dialog subscription-keep"
