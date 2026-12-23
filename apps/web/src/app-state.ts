@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { Account, CurrentPlan, Scan, SiteProfile } from './api';
+import { apiRequest, type Account, type CurrentPlan, type Scan, type SiteProfile } from './api';
 import {
   readInitialRoute,
   type InitialRoute,
@@ -61,6 +61,32 @@ function useSessionState() {
   // A failed load is not an empty account: without this the workspace said
   // "no sites yet" and invited the owner to add a duplicate.
   const [profilesFailed, setProfilesFailed] = useState(false);
+  // Only the newest read may write: a late reply from an older one (a retry
+  // racing the boot, or a read still running at sign-out) would otherwise put
+  // back a list or a failure that is no longer true.
+  const profilesRequest = useRef(0);
+  /** Reads the sites again. Never throws: a failure keeps the list, raises the flag and returns null. */
+  const reloadProfiles = useCallback(async (): Promise<SiteProfile[] | null> => {
+    const request = ++profilesRequest.current;
+    try {
+      const loaded = await apiRequest<SiteProfile[]>('/profiles');
+      if (request !== profilesRequest.current) return null;
+      setProfiles(loaded);
+      setProfilesFailed(false);
+      return loaded;
+    } catch (caught: unknown) {
+      if (request !== profilesRequest.current) return null;
+      console.error('FluxRadar sites could not be loaded', caught);
+      setProfilesFailed(true);
+      return null;
+    }
+  }, []);
+  /** Forgets the sites, and any read still running, when the session ends. */
+  const resetProfiles = useCallback(() => {
+    profilesRequest.current += 1;
+    setProfiles([]);
+    setProfilesFailed(false);
+  }, []);
   const [booting, setBooting] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [sessionAttempt, setSessionAttempt] = useState(0);
@@ -78,6 +104,8 @@ function useSessionState() {
     setProfiles,
     profilesFailed,
     setProfilesFailed,
+    reloadProfiles,
+    resetProfiles,
     booting,
     setBooting,
     sessionError,

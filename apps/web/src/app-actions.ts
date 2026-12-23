@@ -17,7 +17,6 @@ import {
   newScanPath,
   scanRoutePreference,
 } from './app-routes';
-import { loadProfiles } from './app-session';
 import type { AppState, VisitorIntent } from './app-state';
 import { startFreeCheckForSite } from './auto-free-check';
 import type { Language } from './i18n';
@@ -122,7 +121,7 @@ const ACCOUNT_REREAD_TIMEOUT_MS = 10_000;
 
 function followIntentFor(context: ActionContext, onScanCreated: (scan: Scan) => void) {
   const { freeCheckStarting, language, navigate, setError, setFreeAiAskScanId } = context;
-  const { setAccount, setNewScanPlan, setProfiles, setSelectedProfile } = context;
+  const { reloadProfiles, setAccount, setNewScanPlan, setSelectedProfile } = context;
   const { setStartingCheckFor } = context;
   /** The add-a-site form with the address already in it: nothing was created. */
   const openAddSite = (site: string): void => {
@@ -163,9 +162,7 @@ function followIntentFor(context: ActionContext, onScanCreated: (scan: Scan) => 
     setSelectedProfile(outcome.profile);
     // The workspace lists the new site whether or not its check started; a
     // failed re-read leaves the list as it was and the next screen still opens.
-    await loadProfiles(setProfiles).catch((caught: unknown) => {
-      console.error('FluxRadar sites could not be re-read after a site was saved', caught);
-    });
+    await reloadProfiles();
     if (outcome.kind !== 'started') {
       openScanForm(outcome.profile, outcome.message);
       return;
@@ -233,13 +230,15 @@ function onAuthedFor(
   followIntent: (pending: VisitorIntent, account: Account) => Promise<boolean>,
 ) {
   const { entryRoute, intent, navigate, openScanById, setTourOpen } = context;
-  const { setAccount, setEmailAction, setError, setIntent, setProfiles } = context;
+  const { reloadProfiles, setAccount, setEmailAction, setError, setIntent } = context;
   const { setSelectedProfile } = context;
   return async (value: Account) => {
     setEmailAction(null);
     setAccount(value);
     setError(null);
-    const profiles = await loadProfiles(setProfiles);
+    // The sign-in itself worked: a list that could not be read is shown as
+    // such in the workspace, not as a failed sign-in.
+    const profiles = (await reloadProfiles()) ?? [];
     if (entryRoute.scanId !== null) {
       await openScanById(entryRoute.scanId, scanRoutePreference(entryRoute.screen));
       return;
@@ -269,11 +268,11 @@ function onAuthedFor(
 
 /** Ending the session in this tab, and the banner that asks for the address to be confirmed. */
 function sessionActions(context: ActionContext) {
-  const { account, language, navigate, setAccount, setError, setNotice, setProfiles } = context;
+  const { account, language, navigate, resetProfiles, setAccount, setError, setNotice } = context;
   const { setReportsProfile, setSelectedProfile, setSelectedScan, setVerifyBannerHidden } = context;
   const signOutLocally = (): void => {
     setAccount(null);
-    setProfiles([]);
+    resetProfiles();
     setSelectedScan(null);
     setReportsProfile(null);
     setSelectedProfile(null);

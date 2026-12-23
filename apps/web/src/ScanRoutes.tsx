@@ -6,7 +6,6 @@ import { AlertDialog } from './components';
 import type { Account, SiteProfile } from './api';
 import { planLanguageFromSearch } from './plan-language';
 import type { AppModel } from './app-model';
-import { loadProfiles } from './app-session';
 import { CheckoutPending, type PendingCheckout } from './Checkout';
 import { copy } from './i18n';
 import { NewScanScreen } from './NewScanScreen';
@@ -54,7 +53,11 @@ export function NewScanRoute({
   readonly account: Account;
 }) {
   const { language, navigate, newScanPlan, onScanCreated, setError, startCheckout } = app;
-  const { openProfileCreation, profiles, rememberScanProfile, selectedProfile, setProfiles } = app;
+  const { openProfileCreation, profiles, rememberScanProfile, selectedProfile } = app;
+  const { profilesFailed, reloadProfiles } = app;
+  const refreshProfiles = async (): Promise<void> => {
+    await reloadProfiles();
+  };
   return (
     <NewScanScreen
       profiles={profiles}
@@ -71,9 +74,11 @@ export function NewScanRoute({
       // picked on a pricing card is not lost to a page load.
       onTargetChange={rememberScanProfile}
       onCreateProfile={openProfileCreation}
-      onProfilesChanged={async () => {
-        await loadProfiles(setProfiles);
-      }}
+      onProfilesChanged={refreshProfiles}
+      // A list that could not be read is not an account with no sites: the form
+      // says so and offers a retry instead of "create your first site".
+      profilesFailed={profilesFailed}
+      onRetryProfiles={refreshProfiles}
       onClose={() => navigate('desktop')}
       onError={setError}
     />

@@ -22,7 +22,13 @@ import './styles/new-scan.css';
  * it is one type with one owner, and threading its fields separately is how a
  * column ends up quietly deciding something the form already decided.
  */
-export function NewScanScreen(props: NewScanFormProps & { onCreateProfile: () => void }) {
+export function NewScanScreen(
+  props: NewScanFormProps & {
+    onCreateProfile: () => void;
+    profilesFailed?: boolean;
+    onRetryProfiles?: () => Promise<void>;
+  },
+) {
   const t = copy[props.language];
   const c = newScanCopy[props.language];
   const form = useNewScanForm(props);
@@ -74,6 +80,8 @@ export function NewScanScreen(props: NewScanFormProps & { onCreateProfile: () =>
             profiles={props.profiles}
             internalFreeAccess={props.internalFreeAccess}
             onCreateProfile={props.onCreateProfile}
+            profilesFailed={props.profilesFailed}
+            onRetryProfiles={props.onRetryProfiles}
             claimAutoCheck={claimAutoCheck}
           />
           <OrderSummary
@@ -152,6 +160,8 @@ function ScanStepsColumn(props: {
   profiles: readonly SiteProfile[];
   internalFreeAccess: boolean;
   onCreateProfile: () => void;
+  profilesFailed?: boolean;
+  onRetryProfiles?: () => Promise<void>;
   claimAutoCheck: (profileId: string) => boolean;
 }) {
   return (
@@ -161,6 +171,8 @@ function ScanStepsColumn(props: {
         language={props.language}
         profiles={props.profiles}
         onCreateProfile={props.onCreateProfile}
+        profilesFailed={props.profilesFailed}
+        onRetryProfiles={props.onRetryProfiles}
       />
       <PlanStep
         form={props.form}

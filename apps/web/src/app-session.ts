@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
-import { apiRequest, ApiRequestError, type Account, type Scan, type SiteProfile } from './api';
+import { apiRequest, ApiRequestError, type Account, type Scan } from './api';
 import type { OpenScanById } from './app-navigation';
 import {
   isPublicDocument,
@@ -39,8 +39,7 @@ type SessionBoot = Pick<
   | 'setBooting'
   | 'setSessionError'
   | 'sessionAttempt'
-  | 'setProfiles'
-  | 'setProfilesFailed'
+  | 'reloadProfiles'
   | 'setScreen'
   | 'setSelectedProfile'
   | 'setSelectedScan'
@@ -55,14 +54,6 @@ type SessionBoot = Pick<
   readonly openScanById: OpenScanById;
   readonly confirmEmailSignedIn: ConfirmEmailSignedIn;
 };
-
-export async function loadProfiles(
-  setter: (profiles: SiteProfile[]) => void,
-): Promise<SiteProfile[]> {
-  const profiles = await apiRequest<SiteProfile[]>('/profiles');
-  setter(profiles);
-  return profiles;
-}
 
 /**
  * Confirms the address in a verification link opened in a browser that is
@@ -261,7 +252,7 @@ async function finishReturnedStart(
   boot: SessionBoot,
   routes: { readonly openAddSite: () => void; readonly withLanguage: (path: string) => string },
 ): Promise<void> {
-  const { setAccount, setError, setFreeAiAskScanId, setNewScanPlan, setProfiles } = boot;
+  const { reloadProfiles, setAccount, setError, setFreeAiAskScanId, setNewScanPlan } = boot;
   const { setScreen, setSelectedProfile, setSelectedScan } = boot;
   const outcome = await startFreeCheckForSite(
     site,
@@ -278,9 +269,8 @@ async function finishReturnedStart(
     return;
   }
   setSelectedProfile(outcome.profile);
-  await loadProfiles(setProfiles).catch((caught: unknown) => {
-    console.error('FluxRadar sites could not be re-read after a site was saved', caught);
-  });
+  // A failed re-read keeps the list and says so; the next screen still opens.
+  await reloadProfiles();
   if (outcome.kind !== 'started') {
     setError(outcome.message);
     setNewScanPlan(null);
@@ -308,16 +298,14 @@ async function restoreSignedInSession(
   freeSite: string | null,
   hasRequestedPlan: boolean,
 ): Promise<void> {
-  const { entryRoute, confirmEmailSignedIn, openScanById, setProfiles } = boot;
+  const { entryRoute, confirmEmailSignedIn, openScanById, reloadProfiles } = boot;
   const { setAccount, setScreen, setSelectedProfile, setSelectedScan, setTourOpen } = boot;
-  const { setProfilesFailed } = boot;
   setAccount(value);
   try {
-    const profiles = await loadProfiles(setProfiles).catch((caught: unknown) => {
-      setProfilesFailed(true);
-      throw caught;
-    });
-    setProfilesFailed(false);
+    // The loader has already logged a failure and raised the flag the
+    // workspace shows; the rest of the restore waits for a list it can trust.
+    const profiles = await reloadProfiles();
+    if (profiles === null) return;
     // The site a new-scan address names. Matched against the owner's own
     // profiles, so an id that was edited, deleted or simply made up selects
     // nothing and the form falls back to its first site as before.

@@ -32,7 +32,17 @@ const WORKSPACE_TABS = [
   ['Integrations', '/integrations'],
 ] as const;
 
-const PUBLIC_PAGES = ['/terms', '/privacy', '/cookies', '/checks', '/faq', '/about', '/pricing', '/geo-audit', '/example-report'] as const;
+const PUBLIC_PAGES = [
+  '/terms',
+  '/privacy',
+  '/cookies',
+  '/checks',
+  '/faq',
+  '/about',
+  '/pricing',
+  '/geo-audit',
+  '/example-report',
+] as const;
 
 function respond(data: unknown, status = 200): Response {
   return new Response(
@@ -167,30 +177,33 @@ describe('public offers', () => {
     ['/geo-audit', 'en'],
     ['/uk/geo-audit', 'uk'],
     ['/ru/geo-audit', 'ru'],
-  ] as const)('opens the add-site form by full navigation for an owner on %s', async (path, lang) => {
-    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
-    const fetchMock = openAs(path, true);
-    await within(siteMenu()).findByRole('link', { name: copy[lang].nav.profiles });
-    fetchMock.mockClear();
-    const hero = copy[lang].home.hero;
-    fireEvent.change(screen.getByLabelText(hero.formLabel), {
-      target: { value: 'Shop.Example.com/pricing?from=hero' },
-    });
-    const submit = screen.getByRole('button', { name: hero.submit });
-    fireEvent.click(submit);
-    expect(submit).toBeDisabled();
-    expect(screen.getByText(copy[lang].home.openingWorkspace)).toHaveAttribute('role', 'status');
-    for (const label of [copy[lang].pricing.chooseBasic, copy[lang].pricing.chooseComplete]) {
-      const paid = screen.getByRole('button', { name: new RegExp(label) });
-      expect(paid).toBeDisabled();
-      fireEvent.click(paid);
-    }
+  ] as const)(
+    'opens the add-site form by full navigation for an owner on %s',
+    async (path, lang) => {
+      const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+      const fetchMock = openAs(path, true);
+      await within(siteMenu()).findByRole('link', { name: copy[lang].nav.profiles });
+      fetchMock.mockClear();
+      const hero = copy[lang].home.hero;
+      fireEvent.change(screen.getByLabelText(hero.formLabel), {
+        target: { value: 'Shop.Example.com/pricing?from=hero' },
+      });
+      const submit = screen.getByRole('button', { name: hero.submit });
+      fireEvent.click(submit);
+      expect(submit).toBeDisabled();
+      expect(screen.getByText(copy[lang].home.openingWorkspace)).toHaveAttribute('role', 'status');
+      for (const label of [copy[lang].pricing.chooseBasic, copy[lang].pricing.chooseComplete]) {
+        const paid = screen.getByRole('button', { name: new RegExp(label) });
+        expect(paid).toBeDisabled();
+        fireEvent.click(paid);
+      }
 
-    expect(assign).toHaveBeenCalledExactlyOnceWith(
-      `/profiles?add=https%3A%2F%2Fshop.example.com&lang=${lang}`,
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+      expect(assign).toHaveBeenCalledExactlyOnceWith(
+        `/profiles?add=https%3A%2F%2Fshop.example.com&lang=${lang}`,
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ['/pricing', 'Basic', 'en'],
@@ -238,9 +251,9 @@ describe('public offers', () => {
     expect(assign).toHaveBeenCalledExactlyOnceWith(`/scan?plan=${plan}&lang=${lang}`);
     expect(window.location.pathname).toBe(path);
     if (path !== '/') {
-      expect(fetchMock.mock.calls.some(([url]) => new URL(String(url)).pathname === '/profiles')).toBe(
-        false,
-      );
+      expect(
+        fetchMock.mock.calls.some(([url]) => new URL(String(url)).pathname === '/profiles'),
+      ).toBe(false);
     }
   });
 
@@ -275,7 +288,7 @@ describe('public offers', () => {
     openAs('/scan?plan=Complete&lang=en', true, 503);
     expect(window.location.search).toBe('?lang=en');
     await screen.findByRole('radio', { name: /^Complete/ });
-    expect(error).toHaveBeenCalledWith('FluxRadar boot data unavailable', expect.any(Error));
+    expect(error).toHaveBeenCalledWith('FluxRadar sites could not be loaded', expect.any(Error));
     await waitFor(() => expect(checkedPlan()).toBe('Complete'));
   });
 
@@ -305,7 +318,12 @@ describe('public offers', () => {
     const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
     const setNewScanPlan = vi.fn();
     const navigate = vi.fn();
-    const actions = ownerPlanHandlers({ screen: 'desktop', language: 'en', setNewScanPlan, navigate });
+    const actions = ownerPlanHandlers({
+      screen: 'desktop',
+      language: 'en',
+      setNewScanPlan,
+      navigate,
+    });
     actions.onChoosePlan('Complete');
     expect(setNewScanPlan).toHaveBeenCalledExactlyOnceWith('Complete');
     expect(navigate).toHaveBeenCalledExactlyOnceWith('new-scan');

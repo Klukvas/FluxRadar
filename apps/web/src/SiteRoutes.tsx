@@ -1,5 +1,4 @@
 import type { AppModel } from './app-model';
-import { loadProfiles } from './app-session';
 import { DesktopScreen } from './DesktopScreen';
 import { IntegrationsScreen } from './Integrations';
 import { ReportsScreen } from './Reports';
@@ -8,21 +7,17 @@ import { ReportsScreen } from './Reports';
 export function DesktopRoute({ app }: { readonly app: AppModel }) {
   const { account, language, navigate, openScanById, retryScan, setError, setNotice } = app;
   const { profiles, setProfiles, setNewScanPlan, setReportsProfile, setSelectedProfile } = app;
-  const { profilesFailed, setProfilesFailed, tourOpen, setTourOpen } = app;
-  const reloadProfiles = async () => {
-    try {
-      await loadProfiles(setProfiles);
-      setProfilesFailed(false);
-    } catch (caught: unknown) {
-      console.error('FluxRadar profiles unavailable', caught);
-      setProfilesFailed(true);
-    }
+  const { profilesFailed, reloadProfiles, tourOpen, setTourOpen } = app;
+  // A failed read is shown by the list itself (kept, with a retry), so the
+  // screen's own save and delete flows carry on rather than report an error.
+  const refreshProfiles = async (): Promise<void> => {
+    await reloadProfiles();
   };
   return (
     <DesktopScreen
       profiles={profiles}
       profilesFailed={profilesFailed}
-      onRetryProfiles={reloadProfiles}
+      onRetryProfiles={refreshProfiles}
       initialDomain={new URLSearchParams(window.location.search).get('add')}
       // Null until the session has been read: the half-written profile the
       // browser kept belongs to one account and is restored for no other.
@@ -32,10 +27,10 @@ export function DesktopRoute({ app }: { readonly app: AppModel }) {
       onRetryScan={retryScan}
       onNotice={setNotice}
       tourActive={tourOpen}
-      onRefresh={async () => {
-        await loadProfiles(setProfiles);
-      }}
+      onRefresh={refreshProfiles}
       onProfileDeleted={(deleted) => {
+        // Gone at once, so a refresh that then fails cannot show it again.
+        setProfiles((current) => current.filter((profile) => profile.id !== deleted.id));
         // A deleted site must not stay the target of a new scan or the open report list.
         setSelectedProfile((current) => (current?.id === deleted.id ? null : current));
         setReportsProfile((current) => (current?.id === deleted.id ? null : current));
@@ -46,6 +41,11 @@ export function DesktopRoute({ app }: { readonly app: AppModel }) {
         navigate('reports');
       }}
       onNewScan={(profile, plan) => {
+        // A site just saved may be missing from a list whose refresh failed;
+        // without it the scan form would fall back to the first site.
+        setProfiles((current) =>
+          current.some((listed) => listed.id === profile.id) ? current : [...current, profile],
+        );
         setSelectedProfile(profile);
         // A row that names a plan chooses it; a row that does not leaves the
         // plan the owner has already chosen standing. Clearing it here was the
@@ -91,7 +91,7 @@ export function ReportsRoute({ app }: { readonly app: AppModel }) {
 
 /** The connections to Google data for each saved site. */
 export function IntegrationsRoute({ app }: { readonly app: AppModel }) {
-  const { language, navigate, profiles, setError, setProfiles } = app;
+  const { language, navigate, profiles, reloadProfiles, setError } = app;
   return (
     <IntegrationsScreen
       profiles={profiles}
@@ -99,7 +99,8 @@ export function IntegrationsRoute({ app }: { readonly app: AppModel }) {
       onClose={() => navigate('desktop')}
       onAddProfile={() => navigate('desktop')}
       onProfilesChanged={async () => {
-        await loadProfiles(setProfiles);
+        // The Google panels catch a rejection to show their own error.
+        if ((await reloadProfiles()) === null) throw new Error('Sites could not be refreshed');
       }}
       onError={setError}
     />
