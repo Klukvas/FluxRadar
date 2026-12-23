@@ -10,7 +10,7 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 0 | Gemini without search in one-time scans | S | done (verify PASS, review approve-with-changes → fixed, re-verify PASS) | feat/monitoring-subscription | 1a9d7b40 | green (4a10d975) |
 | 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | merged; design FAIL after 3 rounds, open items moved to package 5 (D-C26) | feat/monitoring-2a | 1f53bd46 (working branch 71aac677) | green (71aac677) |
 | 2b | Creem subscription lifecycle | L | built 0deafacc; verify FAIL (flag-off warning missing); reviews: money request-changes (6 proven defects), security approve-with-changes → fix round 1 running (decisions D-C27…D-C30) | feat/monitoring-2b | 0deafacc | — |
-| 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | pending |
+| 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | green (151ff653) |
 | 4 | Question set: generation, niche templates, editor | M | verify PASS; review request-changes (generation slot returned after billed call, downgrade fit) → fix round 1 running | feat/monitoring-4 | 107ff29e | — |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | pending | — | — | — |
 | 6 | Site health, alerts, digest, Telegram bot | M | pending | — | — | — |
