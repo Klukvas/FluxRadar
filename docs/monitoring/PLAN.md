@@ -75,7 +75,7 @@ Done means all three hold:
 - **D-C27** The 14-day refund stays "first subscription of this customer" without a separate refund-used ledger that would outlive account deletion; the loop subscribe → refund → delete → re-register is an accepted risk (it costs one partial month of capped spend per cycle and needs a new account each time). Revisit if refunds per month exceed 3. — *Reason: a ledger of hashed emails kept after deletion needs its own privacy basis and retention text; the abuse is bounded by the per-period budgets.*
 - **D-C28** A subscription's `currentPeriodStart/End` move only when a payment covering the new period is recorded; a past-due snapshot keeps the last paid period (grace runs from its end). Budgets (package 3) and site-activation counters therefore never open for unpaid time even if Creem moves the period dates on a failed renewal. — *Reason: D-C20 must hold whatever Creem does with the dates; verified later in the owner's test-mode checks.*
 - **D-C29** Every money-moving side effect towards Creem (cancel after refund, dispute or duplicate; refund of a duplicate or refused add-on) is recorded durably and retried by a sweep until Creem confirms; access ends locally in the same transaction, never only after the remote call succeeds; owner alerts say "requested", not "done". — *Reason: a single failed call must never leave a customer charged or entitled after a refund.*
-- **D-C30** Account deletion is refused while an unexpired checkout exists for the account (the customer is told to finish or wait for it to expire); a paid checkout whose reference is ours but whose row is gone is cancelled at once, refunded in full and reported to the owner. — *Reason: no payment may ever land on a deleted account.*
+- **D-C30** Account deletion is refused while an unexpired checkout exists for the account (the customer is told to finish or wait for it to expire). At deletion every checkout reference of the account is kept as a tombstone (SHA-256 of the reference only, no personal data, kept 30 days). A paid subscription whose reference matches a tombstone is cancelled at once, refunded in full and reported to the owner; an unknown reference without a tombstone (another deployment sharing the store, a restored backup) is never cancelled or refunded automatically — the owner gets an alert only. At deletion a subscription Creem reports as missing or in the other mode is still sent a cancel first, and the account is deleted only if that cancel also ends in a final 4xx; otherwise deletion waits and a durable cancel request is queued. — *Reason: no payment may ever land on a deleted account, and no paying customer may ever be refunded because our own records are incomplete.*
 
 ---
 
@@ -261,7 +261,21 @@ Commit `1a9d7b40`: `apps/api/src/orchestrator/geo.ts`, `geo-provider.test.ts`, `
 
 Integrated branch: `prisma migrate diff` from migrations to schema is empty; only 2a's (and possibly 2b's) migrations exist; truncate coverage, billing-007, billing-009 and deploy guards green. Any further schema need becomes a serialized additive migration before package 5.
 
+### Integration of 2b, 3 and 4 (after their merge, before package 5)
+
+One developer step on the working branch, then verify and review. Items handed over by the package reviews:
+- Wire the DB spend ledger (package 3) into question generation (package 4); generation scopes carry `monitoredSiteId` as `MonitoringSpendScope`, so a site above the month's frozen limit gets its one-time allowance (D-C22).
+- The ledger takes a row-less generation scope's period from `subscription.currentPeriodStart`, never from the caller, and takes `accountId` from the subscription row (refuse a mismatch).
+- Downgrade and refund paths (2b) run in one transaction under the account lock: write the new limits, pause surplus sites, then `fitAccountQuestionsToLimits` (package 4); DB test for that sequence.
+- Wire the provider rate limiter (package 3) into the monitoring AI factory.
+- Pass the shared request rate limiter from monitoring/router.ts into the subscriptions router (2b review S7).
+- monitoring/timers.ts no longer starts the subscription sweeps; index.ts does (2b fix round 1) — remove the redundant call.
+- Bind supertest apps to 127.0.0.1 in `test-utils/monitoring-app.ts`, so stub servers of other local processes on the same port number cannot answer test requests.
+- A generated answer for a site removed during the call returns `site-changed`, not 404.
+
 ### Package 5 — Runs, metrics, sources, dashboard (L)
+
+From package 3 QA: weekly-run budgets are per account (all tracked questions), runs are per site; each site run reserves only its own share (its questions × engines × per-answer bound), so the sum of a week's site runs fits the account bound. Package 3 handlers are still stubs (`scheduled = false`); package 5 turns them on, and its QA must exercise the daily service cap and `budget-stopped` with real (fake-provider) spend.
 
 Carried from 2a design (D-C26), must pass the package 5 design check: return focus after the error dialog closes (last acted row, else the list heading, else the intro) and after a successful retry; show the paused state, not "Monitored", when access is read-only or none; give row buttons an accessible name that includes the domain; keep the touch nav underline next to the text; stable chip placement from 480 px; error treatment for the load-failure state.
 
@@ -414,6 +428,7 @@ Numbers from `COSTS.md`; config values marked there go into `tiers.json`.
 - Retention (2a, `data-retention.ts`): `VisibilityAnswer.rawText`, `citationsJson`, `competitorsJson`, `sourceDomainsJson` and `ExtractionCache.resultJson` nulled after 12 months (counts kept); `VisibilityResult` and aggregates kept for the subscription's life + 12 months (concrete term in the privacy DRAFT); `MonitoringJob` done/failed 30 days; `HealthRun`/`HealthFinding` 12 months; sent `TelegramNotification` and monitoring `EmailNotification` 90 days; `ActionDraft` 12 months; snapshots 30 days (claims kept); grant scans 365 days; everything deleted with the account.
 - Privacy DRAFT: legitimate interest for names in answers, sub-processors OpenAI, Anthropic, Google, Perplexity, Telegram, retention terms.
 
+- Payment-provider cancel and refund requests (`SubscriptionCancelRequest`): provider subscription and transaction ids, reason, attempt count and the provider error text only; kept until settled plus 90 days, also after account deletion; a request still unsettled after 180 days alerts the owner and is purged. Deletion tombstones: SHA-256 of checkout references, 30 days. Both are listed in the privacy DRAFT.
 ---
 
 ## 16. QA harness and fixtures
