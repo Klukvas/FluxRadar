@@ -8,10 +8,10 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 |---|---|---|---|---|---|---|
 | 1 | Step 0 facts, plan, decision review | - | done (FACTS, PLAN v2, COSTS v2, OWNER-QUEUE 1–17) | feat/monitoring-subscription | baec43b2 | — |
 | 0 | Gemini without search in one-time scans | S | done (verify PASS, review approve-with-changes → fixed, re-verify PASS) | feat/monitoring-subscription | 1a9d7b40 | green (4a10d975) |
-| 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | merged; design FAIL after 3 rounds, open items moved to package 5 (D-C26) | feat/monitoring-2a | 1f53bd46 | pending |
-| 2b | Creem subscription lifecycle | L | in development | feat/monitoring-2b | — | — |
-| 3 | Queue, scheduler, budgets | M | built, checks pending | feat/monitoring-3 | 45e32746 | — |
-| 4 | Question set: generation, niche templates, editor | M | built, checks pending | feat/monitoring-4 | de1ce6f6 | — |
+| 2a | Foundation: schema, config, access, sites, consent, SpendGuard, scaffolding, QA harness | M/L | merged; design FAIL after 3 rounds, open items moved to package 5 (D-C26) | feat/monitoring-2a | 1f53bd46 (working branch 71aac677) | green (71aac677) |
+| 2b | Creem subscription lifecycle | L | built 0deafacc; verify FAIL (flag-off warning missing); reviews: money request-changes (6 proven defects), security approve-with-changes → fix round 1 running (decisions D-C27…D-C30) | feat/monitoring-2b | 0deafacc | — |
+| 3 | Queue, scheduler, budgets | M | verify PASS; review request-changes (cap ratchet, grant re-creation) → fix 1 af2dc7d2 → re-review approve-with-changes, re-verify FAIL (flaky test) → fix round 2 running | feat/monitoring-3 | af2dc7d2 | — |
+| 4 | Question set: generation, niche templates, editor | M | verify PASS; review request-changes (generation slot returned after billed call, downgrade fit) → fix round 1 running | feat/monitoring-4 | 107ff29e | — |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | pending | — | — | — |
 | 6 | Site health, alerts, digest, Telegram bot | M | pending | — | — | — |
 | 7 | What to fix and draft generator | M | pending | — | — | — |
@@ -27,4 +27,6 @@ Status notes (2026-12-23):
 - 4: built; follow-up (router wiring, resume vs question limit) before checks. Decision D-C22: question generation for a newly activated site is allowed at once even right after an upgrade (bounded by 2 per site per service month and the account budget, ≈ $0.07/site) — exception to D-C17.
 - Carry-overs: 2b — deletion copy for scheduled_cancel, expiry of abandoned `incomplete` checkouts; 3 — keep `question-generation` MonitoringJob rows (status done, slot counters) out of the queue; resume never creates a second monthly run/grant; 8 — terminalize void-grant scans, assert Partial, white-label gate for grant scans.
 
-Next step: CI on the working branch after the 2a merge; merge the final 2a into feat/monitoring-3 and -4, then verify, review, design (4) and live QA for both; 2b checks when its build is done.
+- Working branch: after the 2a merge a frontend test from main failed because the header flag read made a second prices request; fixed by sharing one page-load prices read (verified), CI green on 71aac677.
+
+Next step: finish fix rounds for 3 (round 2), 4 (round 1) and 2b (round 1); re-verify and re-review each; then design (4, 2b) and live QA; merge 2b, 3, 4 into the working branch and run the schema checkpoint.
