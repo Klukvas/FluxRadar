@@ -240,13 +240,18 @@ describe('weekly runs', () => {
     expect(digests[0]!.notBefore.toISOString()).toBe('2027-01-18T12:00:00.000Z');
   });
 
-  it('creates visibility runs and nothing for the kinds whose handlers are still stubs', async () => {
+  it('creates only the kinds whose handlers are scheduled', async () => {
     await world();
-    expect([...scheduledKinds()]).toEqual(['visibility-run', 'health-check', 'weekly-digest', 'monthly-scan']);
+    expect([...scheduledKinds()]).toEqual([
+      'visibility-run',
+      'health-check',
+      'weekly-digest',
+      'monthly-scan',
+    ]);
     const result = await schedulerOf(undefined, scheduledKinds()).tick();
     expect(result?.weeklyRunsCreated).toBe(1);
     expect(await db.prisma.visibilityRun.count({ where: { cadence: 'weekly' } })).toBe(1);
-    // The run has its job; the health, digest and monthly-scan kinds were not queued.
+    // Only the visibility-run job and the marker jobs exist.
     // The site's monthly slot is a hash of its random id: one time in 28 it falls on the
     // first instant and the same tick also queues the monthly run's job, so only the
     // weekly one is counted here.
@@ -258,7 +263,15 @@ describe('weekly runs', () => {
       await db.prisma.monitoringJob.count({
         where: {
           kind: {
-            notIn: ['visibility-run', 'health-check', 'month-open', 'weekly-cap', 'grant-slot'],
+            notIn: [
+              'visibility-run',
+              'health-check',
+              'weekly-digest',
+              'monthly-scan',
+              'month-open',
+              'weekly-cap',
+              'grant-slot',
+            ],
           },
         },
       }),
