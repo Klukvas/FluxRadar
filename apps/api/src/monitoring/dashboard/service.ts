@@ -65,6 +65,7 @@ import { competitorsFromJson } from '../../profiles/competitors.ts';
 import { detectNiche } from '../questions/templates.ts';
 import { isoWeekKey } from '../scheduler/periods.ts';
 import { countCountedQuestions } from '../sites/limits.ts';
+import { withSiteLinks } from '../sources/directory-presence.ts';
 import { buildLocalDirectories, catalogFor } from '../sources/local-directories.ts';
 import { buildSources, competitorHostsOf } from '../sources/sources.ts';
 import {
@@ -525,6 +526,7 @@ async function buildSiteDashboard(
   const headlineEngines = HEADLINE_ENGINES.filter((engine) => eligibility[engine] === 'in-plan');
   const { shown, latestRun } = await summariseRuns(db, accountId, runs, eligibility);
   const hasFinishedRun = finishedIds.size > 0 || (await hasAnyFinishedRun(db, site.id));
+  const profile = profileViews(site, settled, window.weeks, headlineEngines);
 
   return {
     site: {
@@ -572,7 +574,8 @@ async function buildSiteDashboard(
     positions: (['headline', ...trendEngines] as const).map((engine) =>
       buildPositionView({ engine, results: settled, weeks: window.weeks, headlineEngines }),
     ),
-    ...profileViews(site, settled, window.weeks, headlineEngines),
+    ...profile,
+    localDirectories: await withSiteLinks(db, site.id, now, profile.localDirectories),
     questions: await buildQuestionRows(db, accountId, site.id, finishedRows),
     usage: await buildUsage(db, accountId, site, plan, tier, latestRun),
     runs: shown,
