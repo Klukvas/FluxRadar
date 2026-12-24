@@ -222,10 +222,11 @@ export const runSummaryViewSchema = z
     periodKey: periodKeySchema,
     status: z.enum(VISIBILITY_RUN_STATUSES),
     /**
-     * "N of M questions were asked": M = planned questions, N = planned questions with no
-     * budget-skipped item. While the run is pending, running or deferred, N = the questions
-     * reached so far (any item has an answer row) and M = the stored plan's question count
-     * (0 before the plan is written).
+     * "N of M questions were asked": M = the plan's question count as the run stored it when it
+     * was planned (for a run written before that was stored: derived from its plan and rows),
+     * N = planned questions with no budget-skipped item. While the run is pending, running or
+     * deferred, N = the questions reached so far (any item has an answer row). M is 0 for a run
+     * that is still open and has no plan yet: it has not started.
      */
     plannedQuestions: count,
     askedQuestions: count,

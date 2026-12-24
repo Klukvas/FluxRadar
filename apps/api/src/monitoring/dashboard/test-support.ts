@@ -49,6 +49,9 @@ export async function seedRun(
     readonly finishedAt?: Date | null;
     /** The run plan's item count (a question on an engine is one item); 0 when no plan was written. */
     readonly plannedAnswers?: number;
+    /** The plan's question count; null (the default) is a run written before it was stored. */
+    readonly plannedQuestions?: number | null;
+    readonly statusReason?: string | null;
   },
 ): Promise<VisibilityRun> {
   const cadence = params.cadence ?? 'weekly';
@@ -73,6 +76,8 @@ export async function seedRun(
       status,
       modelIdsJson: JSON.stringify(params.modelIds ?? {}),
       plannedAnswers: params.plannedAnswers ?? 0,
+      plannedQuestions: params.plannedQuestions ?? null,
+      statusReason: params.statusReason ?? null,
       finishedAt: params.finishedAt === undefined ? scheduledFor : params.finishedAt,
     },
   });

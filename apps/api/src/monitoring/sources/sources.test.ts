@@ -125,6 +125,21 @@ describe('isTrackedCompetitorHost', () => {
     expect(isTrackedCompetitorHost('blog.dentalrival.co.uk', ['Dental Rival'])).toBe(true);
   });
 
+  it('reads an address as that host and its subdomains, never its parent', () => {
+    expect(isTrackedCompetitorHost('rival.zocdoc.com', ['rival.zocdoc.com'])).toBe(true);
+    expect(isTrackedCompetitorHost('shop.rival.zocdoc.com', ['rival.zocdoc.com'])).toBe(true);
+    expect(isTrackedCompetitorHost('zocdoc.com', ['rival.zocdoc.com'])).toBe(false);
+  });
+
+  it('compares a name with the registrable label, not with a suffix or a subdomain in front of it', () => {
+    expect(isTrackedCompetitorHost('x.com.ua', ['Com'])).toBe(false);
+    expect(isTrackedCompetitorHost('kyiv.1551.ua', ['Kyiv'])).toBe(false);
+    expect(isTrackedCompetitorHost('clinic.kyiv.ua', ['Kyiv'])).toBe(false);
+    expect(isTrackedCompetitorHost('rival.shop.example', ['Rival'])).toBe(false);
+    expect(isTrackedCompetitorHost('kyiv.1551.ua', ['1551'])).toBe(true);
+    expect(isTrackedCompetitorHost('clinic.kyiv.ua', ['Clinic'])).toBe(true);
+  });
+
   it('never matches a part of a label, the extension, or a name too short to mean anything', () => {
     expect(isTrackedCompetitorHost('rivalry.example', ['Rival'])).toBe(false);
     expect(isTrackedCompetitorHost('news.example', ['Example'])).toBe(false);

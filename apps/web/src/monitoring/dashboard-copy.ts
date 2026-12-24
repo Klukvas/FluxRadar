@@ -20,7 +20,7 @@ import {
   type WeekRange,
 } from './dashboard-api';
 import { TREND_CHANGE_POINTS, ru, uk, withoutFinalStop } from './dashboard-copy-translations';
-import { counted } from './subscription-plural';
+import { counted, endSentence } from './subscription-plural';
 
 export { TREND_CHANGE_POINTS };
 
@@ -130,6 +130,8 @@ export interface DashboardCopy {
   readonly latestRun: (period: string, status: string, progress: string) => string;
   readonly questionsAsked: (asked: number, planned: number) => string;
   readonly questionsSoFar: (asked: number, planned: number) => string;
+  /** A check that is open and has no plan yet: nothing to count. */
+  readonly notStarted: string;
   readonly runsTitle: string;
   readonly runColumns: {
     readonly period: string;
@@ -318,6 +320,7 @@ const en: DashboardCopy = {
   latestRun: (period, status, progress) => `Latest check, ${period}: ${status}. ${progress}`,
   questionsAsked: (asked, planned) => `${asked} of ${planned} questions were asked.`,
   questionsSoFar: (asked, planned) => `In progress: ${asked} of ${planned} questions so far.`,
+  notStarted: 'Not started yet',
   runsTitle: 'Recent checks',
   runColumns: {
     period: 'Period',
@@ -410,11 +413,26 @@ export function resultText(
   return result.mentioned ? copy.named(result.position) : copy.notNamed;
 }
 
+function isOpen(run: RunSummaryView): boolean {
+  return run.status === 'pending' || run.status === 'running' || run.status === 'deferred';
+}
+
+/** An open check whose plan is not written yet has no count to show: "0 of 0" would say nothing true. */
+function isNotStarted(run: RunSummaryView): boolean {
+  return isOpen(run) && run.plannedQuestions === 0;
+}
+
+/** "N of M" for the table of checks, or that the check has not started. */
+export function runAskedText(copy: DashboardCopy, run: RunSummaryView): string {
+  return isNotStarted(run)
+    ? copy.notStarted
+    : copy.usedOf(run.askedQuestions, run.plannedQuestions);
+}
+
 /** "N of M questions were asked", or, while the check is still going or postponed, how far it got. */
 export function runProgressText(copy: DashboardCopy, run: RunSummaryView): string {
-  const isUnfinished =
-    run.status === 'pending' || run.status === 'running' || run.status === 'deferred';
-  return isUnfinished
+  if (isNotStarted(run)) return endSentence(copy.notStarted);
+  return isOpen(run)
     ? copy.questionsSoFar(run.askedQuestions, run.plannedQuestions)
     : copy.questionsAsked(run.askedQuestions, run.plannedQuestions);
 }

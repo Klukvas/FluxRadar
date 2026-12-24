@@ -358,7 +358,7 @@ describe('buildLocalDirectories', () => {
           : { trackedCompetitors: options.trackedCompetitors }),
       }).map((view) => view.domain);
 
-    it('leaves out a subdomain or parent of the site and of a competitor named in the answers', () => {
+    it('leaves out a subdomain of the site and of a competitor named in the answers, and the parent of the site', () => {
       const domains = suggestionsFor(
         [
           'https://guide.example',
@@ -390,6 +390,39 @@ describe('buildLocalDirectories', () => {
         { trackedCompetitors: ['rival.example', 'Dental Rival'] },
       );
       expect(domains).toEqual(['guide.example']);
+    });
+
+    it('keeps the parent of a competitor that lives on a subdomain: rival.zocdoc.com does not hide zocdoc.com', () => {
+      const urls = ['https://guide.example', 'https://rival.zocdoc.com', 'https://zocdoc.com'];
+      expect(suggestionsFor(urls, { competitorHosts: new Set(['rival.zocdoc.com']) })).toEqual([
+        'guide.example',
+        'zocdoc.com',
+      ]);
+      expect(suggestionsFor(urls, { trackedCompetitors: ['rival.zocdoc.com'] })).toEqual([
+        'guide.example',
+        'zocdoc.com',
+      ]);
+    });
+
+    it('still leaves out the competitor host itself and its subdomains', () => {
+      const urls = ['https://guide.example', 'https://zocdoc.com', 'https://shop.zocdoc.com'];
+      expect(suggestionsFor(urls, { competitorHosts: new Set(['zocdoc.com']) })).toEqual([
+        'guide.example',
+      ]);
+    });
+
+    it('compares a competitor name with the registrable label only, never a public suffix', () => {
+      const urls = ['https://guide.example', 'https://x.com.ua', 'https://kyiv.1551.ua'];
+      expect(suggestionsFor(urls, { trackedCompetitors: ['Com', 'Kyiv'] })).toEqual([
+        'guide.example',
+        'kyiv.1551.ua',
+        'x.com.ua',
+      ]);
+    });
+
+    it('still leaves out a host whose registrable label is the competitor name, whatever its suffix', () => {
+      const urls = ['https://guide.example', 'https://rival.com.ua', 'https://www.rival.co.uk'];
+      expect(suggestionsFor(urls, { trackedCompetitors: ['Rival'] })).toEqual(['guide.example']);
     });
 
     it('does not take a host for a competitor because its name only contains the competitor name', () => {

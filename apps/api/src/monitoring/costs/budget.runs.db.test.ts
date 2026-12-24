@@ -78,7 +78,10 @@ describe('DbSpendLedger', () => {
           scope: { kind: 'weekly-runs', runId: run.id },
           label: 'answers',
         }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
+      ).rejects.toMatchObject({
+        limit: 'blocked',
+        blockedCause: 'no-access',
+      });
       expect(await committed(f, 'weekly-runs')).toBe(0);
     });
 
@@ -119,7 +122,10 @@ describe('DbSpendLedger', () => {
             scope: { kind: 'weekly-runs', runId: run.id },
             label: 'answers',
           }),
-        ).rejects.toMatchObject({ limit: 'blocked' });
+        ).rejects.toMatchObject({
+          limit: 'blocked',
+          blockedCause: 'finished-run',
+        });
         expect(await committed(f, 'weekly-runs')).toBe(0);
       },
     );

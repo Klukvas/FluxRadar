@@ -558,6 +558,28 @@ describe('the states of the dashboard', () => {
     expect(usage.querySelector('[data-run="latest"]')?.textContent).not.toContain('were asked');
   });
 
+  it('says a check that is open and has no plan yet has not started, not "0 of 0"', async () => {
+    const latest = sample.usage.latestRun as NonNullable<typeof sample.usage.latestRun>;
+    await renderSample(
+      with_({
+        usage: {
+          ...sample.usage,
+          latestRun: {
+            ...latest,
+            status: 'pending',
+            plannedQuestions: 0,
+            askedQuestions: 0,
+            stopReason: null,
+          },
+        },
+      }),
+    );
+    const usage = screen.getByRole('region', { name: en.usageTitle });
+    const line = usage.querySelector('[data-run="latest"]')?.textContent ?? '';
+    expect(line).toContain('Not started yet.');
+    expect(line).not.toContain('0 of 0');
+  });
+
   it('says a provider answer cost more than expected, without blaming the plan', async () => {
     const latest = sample.usage.latestRun as NonNullable<typeof sample.usage.latestRun>;
     await renderSample(

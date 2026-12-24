@@ -11,6 +11,7 @@ import { silentLogger } from '../../http/logger.ts';
 import { createTestDb, type TestDb } from '../../test-utils/test-db.ts';
 import { fixedClock } from '../clock.ts';
 import { monitoringTiers } from '../config.ts';
+import { LedgerBlockedError, type BlockedCause } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import type { JobContext } from '../queue/handler-types.ts';
 import type { ClaimedJob } from '../queue/job-store.ts';
@@ -107,6 +108,10 @@ export const failedBilled = (engine: MonitoringEngine): Reply =>
 
 export const spendError = (limit: SpendLimitKind): SpendLimitReachedError =>
   new SpendLimitReachedError(limit, 'scripted');
+
+/** What the real ledger throws when it says `blocked`, with the cause it carries. */
+export const blockedError = (cause: BlockedCause): LedgerBlockedError =>
+  new LedgerBlockedError(cause, 'scripted');
 
 export class ScriptedEngines implements VisibilityEngines {
   readonly asked: Asked[] = [];

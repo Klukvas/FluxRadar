@@ -3,7 +3,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RunSummaryView } from './dashboard-api';
-import { budgetStopText, dashboardCopy, runProgressText, runStatusText } from './dashboard-copy';
+import {
+  budgetStopText,
+  dashboardCopy,
+  runAskedText,
+  runProgressText,
+  runStatusText,
+} from './dashboard-copy';
 
 function run(overrides: Partial<RunSummaryView>): RunSummaryView {
   return {
@@ -150,5 +156,59 @@ describe('why a check stopped early', () => {
     expect(runStatusText(copy, stopped('allowance'))).toBe(copy.runStatuses['budget-stopped']);
     expect(runStatusText(copy, stopped('bound-violation'))).toBe(copy.runStoppedByCost);
     expect(runStatusText(copy, run({ status: 'completed' }))).toBe(copy.runStatuses.completed);
+  });
+});
+
+describe('the planned count of a run agrees with its noun in Ukrainian and Russian', () => {
+  const FORMS = [
+    [1, 'запитання', 'вопроса'],
+    [2, 'запитань', 'вопросов'],
+    [5, 'запитань', 'вопросов'],
+    [21, 'запитання', 'вопроса'],
+  ] as const;
+
+  it.each(FORMS)('questionsAsked and questionsSoFar write "of %i"', (planned, uk, ru) => {
+    expect(dashboardCopy.uk.questionsAsked(1, planned)).toBe(`Поставлено 1 із ${planned} ${uk}.`);
+    expect(dashboardCopy.uk.questionsSoFar(1, planned)).toBe(
+      `У процесі: поки що 1 із ${planned} ${uk}.`,
+    );
+    expect(dashboardCopy.ru.questionsAsked(1, planned)).toBe(`Задано 1 из ${planned} ${ru}.`);
+    expect(dashboardCopy.ru.questionsSoFar(1, planned)).toBe(
+      `В процессе: пока 1 из ${planned} ${ru}.`,
+    );
+  });
+
+  it.each(FORMS)('budgetStopped and boundViolationStopped write "of %i"', (planned, uk, ru) => {
+    expect(dashboardCopy.uk.budgetStopped(1, planned, 'p')).toContain(`1 із ${planned} ${uk}.`);
+    expect(dashboardCopy.uk.boundViolationStopped(1, planned, 'p')).toContain(
+      `1 із ${planned} ${uk},`,
+    );
+    expect(dashboardCopy.ru.budgetStopped(1, planned, 'p')).toContain(`1 из ${planned} ${ru}.`);
+    expect(dashboardCopy.ru.boundViolationStopped(1, planned, 'p')).toContain(
+      `1 из ${planned} ${ru},`,
+    );
+  });
+});
+
+describe('a check that is open and has no plan yet', () => {
+  it.each(['pending', 'running', 'deferred'] as const)(
+    'says a %s check has not started, in every language, instead of "0 of 0"',
+    (status) => {
+      const unplanned = run({ status, plannedQuestions: 0, askedQuestions: 0 });
+      for (const language of ['en', 'uk', 'ru'] as const) {
+        const copy = dashboardCopy[language];
+        expect(runProgressText(copy, unplanned)).toBe(`${copy.notStarted}.`);
+        expect(runAskedText(copy, unplanned)).toBe(copy.notStarted);
+      }
+      expect(runProgressText(dashboardCopy.en, unplanned)).toBe('Not started yet.');
+    },
+  );
+
+  it('still counts a finished check whose plan was empty, and an open check that has a plan', () => {
+    const copy = dashboardCopy.en;
+    expect(
+      runProgressText(copy, run({ status: 'failed', plannedQuestions: 0, askedQuestions: 0 })),
+    ).toBe('0 of 0 questions were asked.');
+    expect(runAskedText(copy, run({ status: 'running', askedQuestions: 3 }))).toBe('3 of 25');
   });
 });

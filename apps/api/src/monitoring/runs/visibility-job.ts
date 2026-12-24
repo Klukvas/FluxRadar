@@ -24,6 +24,7 @@ import { SpendLimitReachedError, type AiConsent } from '@fluxradar/ai';
 import type { MonitoringEngine, SubscriptionTier } from '@fluxradar/contracts';
 
 import { describeError } from '../../http/logger.ts';
+import { isBoundViolation } from '../costs/budget.ts';
 import { consentForRun } from '../consent.ts';
 import {
   DEFAULT_MONITORING_MODELS,
@@ -70,6 +71,9 @@ import {
 import { needsReask, settleItem, type SettleAnswer } from './settle.ts';
 
 export const scheduled = true;
+
+/** What a run's `statusReason` says when the ledger shut its budget after a bound violation. */
+const BOUND_VIOLATION_REASON = 'bound-violation';
 
 const SKIPPED = {
   noConsent: 'no-consent',
@@ -582,7 +586,9 @@ class RunExecution {
     let reason: string | null = null;
     if (this.budgetStop !== null) {
       end = 'budget-stopped';
-      reason = this.budgetStop.limit;
+      // `blocked` is also what an access or scope refusal says: only a bound violation
+      // may read as one on the dashboard.
+      reason = isBoundViolation(this.budgetStop) ? BOUND_VIOLATION_REASON : this.budgetStop.limit;
     } else if (reached === 0) {
       end = 'failed';
       reason = 'nothing-asked';

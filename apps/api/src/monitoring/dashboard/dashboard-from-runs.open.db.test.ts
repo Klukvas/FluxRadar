@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { TestDb } from '../../test-utils/test-db.ts';
 import {
   answersOf,
+  blockedError,
   clock,
   contextOf,
   mentions,
@@ -89,7 +90,7 @@ describe('a run that is waiting for the next day (deferred)', () => {
     expect(dashboard.usage.latestRun).toEqual(dashboard.runs[0]);
   });
 
-  it('shows a run that has no plan yet as 0 of 0', async () => {
+  it('shows a run that has no plan yet as no questions planned, which the page reads as not started', async () => {
     const { world } = await proWorld(3);
     await runOf(world);
     const dashboard = await dashboardOf(world);
@@ -198,7 +199,28 @@ describe('a budget that ran out', () => {
     const { world, questions } = await proWorld(5);
     const blocked = new Set(questions.slice(2).map((question) => question.id));
     const engines = new ScriptedEngines((call) =>
-      blocked.has(call.questionId) ? spendError('blocked') : mentions(call.engine, true),
+      blocked.has(call.questionId) ? blockedError('bound-violation') : mentions(call.engine, true),
+    );
+    const run = await runOf(world);
+    expect(await runHandler(run, contextOf(engines))).toEqual({ outcome: 'done' });
+    expect((await storedRun(run.id)).statusReason).toBe('bound-violation');
+
+    const dashboard = await dashboardOf(world);
+    expect(dashboard.runs[0]).toMatchObject({
+      status: 'budget-stopped',
+      plannedQuestions: 5,
+      askedQuestions: 2,
+      stopReason: 'bound-violation',
+    });
+  });
+});
+
+describe('a refusal of the ledger that is not a bound violation', () => {
+  it('lands as budget-stopped but is told as the allowance, not as a cost stop', async () => {
+    const { world, questions } = await proWorld(5);
+    const refused = new Set(questions.slice(2).map((question) => question.id));
+    const engines = new ScriptedEngines((call) =>
+      refused.has(call.questionId) ? blockedError('invalid-scope') : mentions(call.engine, true),
     );
     const run = await runOf(world);
     expect(await runHandler(run, contextOf(engines))).toEqual({ outcome: 'done' });
@@ -209,7 +231,7 @@ describe('a budget that ran out', () => {
       status: 'budget-stopped',
       plannedQuestions: 5,
       askedQuestions: 2,
-      stopReason: 'bound-violation',
+      stopReason: 'allowance',
     });
   });
 });

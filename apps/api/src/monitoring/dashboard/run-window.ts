@@ -39,6 +39,8 @@ export interface RunRow {
   readonly finishedAt: Date | null;
   readonly modelIdsJson: string;
   readonly plannedAnswers: number;
+  /** The plan's distinct questions as the run stored them; null for a run written before that was stored. */
+  readonly plannedQuestions: number | null;
   readonly statusReason: string | null;
 }
 
@@ -98,8 +100,10 @@ function reachByQuestion(run: RunRow, items: readonly ItemReach[]): Map<string, 
 /**
  * How many engines a weekly plan was split over, best guess first. The model ids are
  * written when a run finishes, so an open or job-failed run has none. Its answers name
- * the engines that got through, which can miss one that has not answered yet, so the
- * engines the customer consents to now count too; the larger of the two is tried first.
+ * the engines that got through, which can miss one that has not answered yet. A run
+ * that has ended asked the engines it had, so the engines that answered come first and
+ * the consent of today is only a fallback; a run still open may have engines left to
+ * ask, so the larger of the answered engines and today's consent is tried first.
  */
 function plannedEngineCounts(
   run: RunRow,
@@ -108,19 +112,24 @@ function plannedEngineCounts(
 ): readonly number[] {
   const named = Object.keys(readModelIds(run.modelIdsJson)).length;
   if (named > 0) return [named];
-  const answered = new Set(
-    items.filter((item) => item.runId === run.id).map((item) => item.engine),
-  );
-  return [Math.max(answered.size, consentedEngines), answered.size];
+  const answered = new Set(items.filter((item) => item.runId === run.id).map((item) => item.engine))
+    .size;
+  if (OPEN_RUN_STATUSES.includes(run.status)) {
+    return [Math.max(answered, consentedEngines), answered];
+  }
+  return [answered, consentedEngines];
 }
 
 /**
- * The questions a run planned. A run that finished its plan has a row for every
- * planned item, so its questions with rows are the plan. A weekly run that did
- * not (failed, or still open) planned one item per question and engine, and every
- * weekly question is asked on every planned engine: the plan's item count over
- * its engines is its questions, however few rows it wrote. A monthly run rotates
- * its questions across engines, so it has no such split and, like a weekly run
+ * The questions a run planned. A run stores its plan's question count when it writes
+ * the plan, so that count is the answer for every run that has it, whatever its
+ * cadence or status; the rows can only raise it (an item answered outside the plan).
+ * A run written before the count was stored has to be derived. One that finished its
+ * plan has a row for every planned item, so its questions with rows are the plan. A
+ * weekly run that did not (failed, or still open) planned one item per question and
+ * engine, and every weekly question is asked on every planned engine: the plan's item
+ * count over its engines is its questions, however few rows it wrote. A monthly run
+ * rotates its questions across engines, so it has no such split and, like a weekly run
  * with no stored plan, falls back to its rows.
  */
 function plannedQuestionCount(
@@ -128,6 +137,7 @@ function plannedQuestionCount(
   questionsWithRows: number,
   engineCounts: () => readonly number[],
 ): number {
+  if (run.plannedQuestions !== null) return Math.max(run.plannedQuestions, questionsWithRows);
   if (FULLY_ROWED_STATUSES.includes(run.status)) return questionsWithRows;
   if (run.cadence !== 'weekly' || run.plannedAnswers <= 0) return questionsWithRows;
   const plannedEngines = engineCounts().find(
@@ -137,10 +147,14 @@ function plannedQuestionCount(
   return Math.max(questionsWithRows, run.plannedAnswers / plannedEngines);
 }
 
-/** Why a budget-stopped run stopped: the ledger refused with `blocked` after a bound violation, else the allowance ran out. */
+/**
+ * Why a budget-stopped run stopped. The handler stores `bound-violation` only when the
+ * ledger refused because a bound was violated; `budget`, `blocked` (an access or scope
+ * refusal) and anything else mean the allowance could not take the next call.
+ */
 function stopReasonOf(run: RunRow): RunSummaryView['stopReason'] {
   if (run.status !== 'budget-stopped') return null;
-  return run.statusReason === 'blocked' ? 'bound-violation' : 'allowance';
+  return run.statusReason === 'bound-violation' ? 'bound-violation' : 'allowance';
 }
 
 /**
@@ -169,6 +183,27 @@ export function summariseRun(
     stopReason: stopReasonOf(run),
     finishedAt: run.finishedAt === null ? null : run.finishedAt.toISOString(),
   };
+}
+
+/** Monthly runs whose state the customer has to be told about, beside the weekly one. */
+const MONTHLY_NOTICE_STATUSES: readonly VisibilityRunStatus[] = ['budget-stopped', 'deferred'];
+
+/**
+ * The run the usage panel speaks about: the newest weekly run, so that a monthly run that
+ * is only pending or running does not hide the notice of a weekly run that stopped on
+ * its budget. A monthly run newer than that which is budget-stopped or deferred is the
+ * exception: it is the more recent news about the allowance. `newestFirst` is sorted by
+ * `scheduledFor`, newest first.
+ */
+export function pickLatestRun(newestFirst: readonly RunRow[]): RunRow | null {
+  const newestWeekly = newestFirst.find((run) => run.cadence === 'weekly');
+  const newerNotice = newestFirst.find(
+    (run) =>
+      run.cadence === 'monthly' &&
+      MONTHLY_NOTICE_STATUSES.includes(run.status) &&
+      (newestWeekly === undefined || run.scheduledFor > newestWeekly.scheduledFor),
+  );
+  return newerNotice ?? newestWeekly ?? null;
 }
 
 // ---------------------------------------------------------------------------

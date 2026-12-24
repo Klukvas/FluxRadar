@@ -79,6 +79,7 @@ describe('the weekly question set (D-C37)', () => {
     const result = await plan(world, 0);
     expect(result.plannedAnswers).toBe(75);
     expect(distinctQuestions(result)).toHaveLength(25);
+    expect(result.plannedQuestions).toBe(25);
     expect(new Set(result.items.map((item) => item.engine))).toEqual(
       new Set(['chatgpt', 'perplexity', 'gemini']),
     );
@@ -160,13 +161,21 @@ describe('consent', () => {
     );
     const monthly = await plan(world, 0, { cadence: 'monthly', providers: ['openai'] });
     expect(new Set(monthly.items.map((item) => item.engine))).toEqual(new Set(['chatgpt']));
+    // The priority questions are only asked on Claude, so a run that cannot ask Claude does not plan them.
+    expect(monthly.plannedQuestions).toBe(distinctQuestions(monthly).length);
+    expect(monthly.plannedQuestions).toBe(6);
   });
 
   it('plans nothing when no provider is consented', async () => {
     const world = await seedRunWorld(db.prisma, { tier: 'Monitor' });
     await seedQuestions(db.prisma, world.sites[0]!, { count: 3 });
     const result = await plan(world, 0, { providers: [] });
-    expect(result).toEqual({ items: [], plannedAnswers: 0, extraRequestsCap: 0 });
+    expect(result).toEqual({
+      items: [],
+      plannedAnswers: 0,
+      plannedQuestions: 0,
+      extraRequestsCap: 0,
+    });
   });
 });
 
@@ -190,6 +199,9 @@ describe('the pools (D-C36)', () => {
     // 15 rotation questions on three engines: floor(1.5) = 1 each; 10 on Claude: floor(1.0) = 1.
     expect(questionsOn(monthly, 'chatgpt')).toHaveLength(15);
     expect(questionsOn(monthly, 'claude')).toHaveLength(10);
+    // 15 + 10 questions on four engines: 25 questions, 55 items.
+    expect(monthly.plannedAnswers).toBe(15 * 3 + 10);
+    expect(monthly.plannedQuestions).toBe(25);
     expect(monthly.extraRequestsCap).toBe(3 + 1);
   });
 });
@@ -347,14 +359,24 @@ describe('writing the plan', () => {
   it('is a compare-and-set: a second writer changes nothing', async () => {
     const world = await seedRunWorld(db.prisma, { tier: 'Monitor' });
     const run = await seedRun(db.prisma, world, world.sites[0]!);
-    expect(await writePlan(db.prisma, run.id, { plannedAnswers: 12, extraRequestsCap: 2 })).toBe(
-      true,
-    );
-    expect(await writePlan(db.prisma, run.id, { plannedAnswers: 99, extraRequestsCap: 40 })).toBe(
-      false,
-    );
+    expect(
+      await writePlan(db.prisma, run.id, {
+        plannedAnswers: 12,
+        plannedQuestions: 4,
+        extraRequestsCap: 2,
+      }),
+    ).toBe(true);
+    expect(
+      await writePlan(db.prisma, run.id, {
+        plannedAnswers: 99,
+        plannedQuestions: 33,
+        extraRequestsCap: 40,
+      }),
+    ).toBe(false);
     const stored = await db.prisma.visibilityRun.findUniqueOrThrow({ where: { id: run.id } });
-    expect([stored.plannedAnswers, stored.extraRequestsCap]).toEqual([12, 2]);
+    expect([stored.plannedAnswers, stored.plannedQuestions, stored.extraRequestsCap]).toEqual([
+      12, 4, 2,
+    ]);
   });
 
   it('is never raised by two writers racing', async () => {
@@ -362,12 +384,17 @@ describe('writing the plan', () => {
     const run = await seedRun(db.prisma, world, world.sites[0]!);
     const outcomes = await Promise.all(
       Array.from({ length: 8 }, (_unused, index) =>
-        writePlan(db.prisma, run.id, { plannedAnswers: 10 + index, extraRequestsCap: index }),
+        writePlan(db.prisma, run.id, {
+          plannedAnswers: 10 + index,
+          plannedQuestions: 5 + index,
+          extraRequestsCap: index,
+        }),
       ),
     );
     expect(outcomes.filter(Boolean)).toHaveLength(1);
     const stored = await db.prisma.visibilityRun.findUniqueOrThrow({ where: { id: run.id } });
     expect(stored.plannedAnswers - 10).toBe(stored.extraRequestsCap);
+    expect(stored.plannedQuestions).toBe(stored.plannedAnswers - 5);
   });
 
   it('claims a run once for a pending run and again for a resumed one, keeping its start', async () => {

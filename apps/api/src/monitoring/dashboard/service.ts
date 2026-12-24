@@ -70,6 +70,7 @@ import { buildSources, competitorHostsOf } from '../sources/sources.ts';
 import {
   FINISHED_RUN_STATUSES,
   isFinished,
+  pickLatestRun,
   stateOf,
   summariseRun,
   windowOf,
@@ -148,6 +149,7 @@ async function loadRuns(db: Db, siteId: string, currentWeek: string): Promise<Ru
     finishedAt: true,
     modelIdsJson: true,
     plannedAnswers: true,
+    plannedQuestions: true,
     statusReason: true,
   } as const;
   const [weekly, monthly] = await Promise.all([
@@ -389,9 +391,8 @@ async function hasAnyFinishedRun(db: Db, siteId: string): Promise<boolean> {
 }
 
 /**
- * The runs table (the newest of either cadence) and the latest run. The latest run is
- * the newest weekly one: a monthly run that is still pending must not hide the notice
- * of a weekly run that stopped on its budget.
+ * The runs table (the newest of either cadence) and the latest run, which is
+ * the one whose notice the usage panel shows (see `pickLatestRun`).
  */
 async function summariseRuns(
   db: Db,
@@ -401,20 +402,18 @@ async function summariseRuns(
 ): Promise<{ shown: RunSummaryView[]; latestRun: RunSummaryView | null }> {
   const newestFirst = [...runs].sort((a, b) => b.scheduledFor.getTime() - a.scheduledFor.getTime());
   const shown = newestFirst.slice(0, RUNS_SHOWN);
-  const newestWeekly = newestFirst.find((run) => run.cadence === 'weekly');
+  const latest = pickLatestRun(newestFirst);
   const reach = await loadItemReach(
     db,
     accountId,
-    [...new Set([...shown, ...(newestWeekly === undefined ? [] : [newestWeekly])])].map(
-      (run) => run.id,
-    ),
+    [...new Set([...shown, ...(latest === null ? [] : [latest])])].map((run) => run.id),
   );
   const consentedEngines = WEEKLY_ENGINES.filter((engine) => eligibility[engine] === 'in-plan');
   const summarise = (run: RunRow): RunSummaryView =>
     summariseRun(run, reach, consentedEngines.length);
   return {
     shown: shown.map(summarise),
-    latestRun: newestWeekly === undefined ? null : summarise(newestWeekly),
+    latestRun: latest === null ? null : summarise(latest),
   };
 }
 

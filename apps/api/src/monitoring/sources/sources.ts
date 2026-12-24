@@ -4,6 +4,7 @@
 // competitors stored with each answer are enough.
 
 import type { SourceDomainView } from '@fluxradar/contracts';
+import { parse as parseHost } from 'tldts';
 
 import {
   foldName,
@@ -21,8 +22,17 @@ interface Tally {
   urls: Set<string>;
 }
 
+/** The site itself, a subdomain of it or a parent of it: how the customer's own site is told from a cited domain. */
 export function sameSite(domain: string, ownHost: string): boolean {
   return domain === ownHost || domain.endsWith(`.${ownHost}`) || ownHost.endsWith(`.${domain}`);
+}
+
+/**
+ * `host` is `domain` or one of its subdomains, never its parent: a competitor at
+ * `rival.zocdoc.com` says nothing about `zocdoc.com`, which stays a place to appear.
+ */
+export function isWithinDomain(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
 }
 
 const MIN_TRACKED_NAME_LENGTH = 3;
@@ -35,17 +45,19 @@ function squashed(text: string): string {
 /**
  * Whether a host is one of the competitors the customer tracks. The profile keeps
  * brand names, not addresses, so a name is read as an address when it is one
- * (`rival.example`) and otherwise matches a host that is spelled as the name does
- * (`Smile Clinic` and `smile-clinic.example`), by a whole label and never a part of one.
+ * (`rival.example`: that host and its subdomains, not its parent) and otherwise
+ * matches a host whose registrable label is spelled as the name does (`Smile Clinic`
+ * and `smile-clinic.example`). Only that label counts: neither the public suffix
+ * (`com`, `co.uk`, `com.ua`) nor a subdomain in front of it can make a match, so a
+ * competitor called "Com" or "Kyiv" hides neither `x.com.ua` nor `kyiv.1551.ua`.
  */
 export function isTrackedCompetitorHost(host: string, trackedNames: readonly string[]): boolean {
-  const labels = host.split('.');
-  const nameLabels = labels.slice(0, -1).map(squashed);
+  const registrableLabel = squashed(parseHost(host).domainWithoutSuffix ?? '');
   return trackedNames.some((name) => {
     const asHost = hostOf(name);
-    if (HOST_SHAPE.test(asHost)) return sameSite(host, asHost);
+    if (HOST_SHAPE.test(asHost)) return isWithinDomain(host, asHost);
     const wanted = squashed(name);
-    return wanted.length >= MIN_TRACKED_NAME_LENGTH && nameLabels.includes(wanted);
+    return wanted.length >= MIN_TRACKED_NAME_LENGTH && registrableLabel === wanted;
   });
 }
 

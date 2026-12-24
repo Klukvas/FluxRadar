@@ -7,7 +7,13 @@ import { useId } from 'react';
 import { StatusChip } from '../components';
 import type { Language } from '../i18n';
 import { formatMoment, type RunStatus, type RunSummaryView, type UsageView } from './dashboard-api';
-import { periodText, runProgressText, runStatusText, type DashboardCopy } from './dashboard-copy';
+import {
+  periodText,
+  runAskedText,
+  runProgressText,
+  runStatusText,
+  type DashboardCopy,
+} from './dashboard-copy';
 
 /** The status words the shared chip colours by; the label shown is the translated one. */
 const CHIP_STATUS: Readonly<Record<RunStatus, string>> = {
@@ -47,9 +53,7 @@ function RunsTable(props: {
               <td data-label={copy.runColumns.status}>
                 <StatusChip status={CHIP_STATUS[run.status]} label={runStatusText(copy, run)} />
               </td>
-              <td data-label={copy.runColumns.asked}>
-                {copy.usedOf(run.askedQuestions, run.plannedQuestions)}
-              </td>
+              <td data-label={copy.runColumns.asked}>{runAskedText(copy, run)}</td>
               <td data-label={copy.runColumns.finished}>
                 {run.finishedAt === null
                   ? copy.notFinished

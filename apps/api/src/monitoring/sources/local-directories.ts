@@ -15,7 +15,7 @@ import {
 import { z } from 'zod';
 
 import { foldName, hostOf, type SettledResult } from '../metrics/visibility-metrics.ts';
-import { isTrackedCompetitorHost, sameSite } from './sources.ts';
+import { isTrackedCompetitorHost, isWithinDomain, sameSite } from './sources.ts';
 
 const DIRECTORY_FILE = new URL(
   '../../../config/monitoring/local-directories.json',
@@ -240,7 +240,8 @@ function citedPages(results: readonly SettledResult[]): {
 /**
  * The directory table of one site: every catalogue entry for its market, plus the
  * domains the answers keep citing that are neither the site (or a subdomain or parent
- * of it), a competitor (named in the answers or tracked by the customer) nor
+ * of it), a competitor (named in the answers or tracked by the customer; its own host or
+ * a subdomain of it, never its parent) nor
  * already in the catalogue. A directory is "found in answers" only when a cited
  * page on it names the brand; otherwise it is a place to appear, not a verdict
  * that the business is missing from it.
@@ -273,7 +274,7 @@ export function buildLocalDirectories(input: {
 
   const trackedCompetitors = input.trackedCompetitors ?? [];
   const isCompetitor = (host: string): boolean =>
-    [...input.competitorHosts].some((competitor) => sameSite(host, competitor)) ||
+    [...input.competitorHosts].some((competitor) => isWithinDomain(host, competitor)) ||
     isTrackedCompetitorHost(host, trackedCompetitors);
   const known = (host: string): boolean =>
     sameSite(host, input.brand.host) ||

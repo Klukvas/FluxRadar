@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { summariseRun, type ItemReach, type RunRow } from './run-window.ts';
+import { pickLatestRun, summariseRun, type ItemReach, type RunRow } from './run-window.ts';
 
 const ENGINES_JSON = JSON.stringify({ chatgpt: 'gpt-x', perplexity: 'sonar-x' });
 
@@ -14,6 +14,7 @@ function run(overrides: Partial<RunRow> = {}): RunRow {
     finishedAt: new Date('2027-01-11T09:00:00Z'),
     modelIdsJson: ENGINES_JSON,
     plannedAnswers: 0,
+    plannedQuestions: null,
     statusReason: null,
     ...overrides,
   };
@@ -172,16 +173,182 @@ describe('summariseRun asked questions', () => {
 
 describe('summariseRun stop reason', () => {
   it.each([
+    ['bound-violation', 'bound-violation'],
     ['budget', 'allowance'],
-    ['blocked', 'bound-violation'],
-  ] as const)('reads a budget-stopped run that the ledger ended with %s as %s', (reason, stop) => {
+    ['blocked', 'allowance'],
+    [null, 'allowance'],
+    ['something-else', 'allowance'],
+  ] as const)('reads a budget-stopped run stored with the reason %s as %s', (reason, stop) => {
     const summary = summariseRun(run({ status: 'budget-stopped', statusReason: reason }), []);
     expect(summary.stopReason).toBe(stop);
   });
 
   it('has no stop reason for any other status, whatever the stored reason says', () => {
     for (const status of ['completed', 'partial', 'failed', 'deferred', 'skipped'] as const) {
-      expect(summariseRun(run({ status, statusReason: 'blocked' }), []).stopReason).toBeNull();
+      expect(
+        summariseRun(run({ status, statusReason: 'bound-violation' }), []).stopReason,
+      ).toBeNull();
     }
+  });
+});
+
+describe('summariseRun with the stored plan', () => {
+  const ANSWERED_ON_TWO = ['chatgpt', 'perplexity'] as const;
+
+  it('reads a job-failed run as 3 of 6 when the consent widened after the plan was made', () => {
+    // 12 items over two engines = 6 questions; three engines are consented today.
+    const summary = summariseRun(
+      run({
+        status: 'failed',
+        plannedAnswers: 12,
+        plannedQuestions: 6,
+        modelIdsJson: '{}',
+        statusReason: 'job-failed',
+      }),
+      itemsFor(['q1', 'q2', 'q3'], {}, [...ANSWERED_ON_TWO]),
+      3,
+    );
+    expect(summary).toMatchObject({ plannedQuestions: 6, askedQuestions: 3 });
+  });
+
+  it('reads a job-failed monthly run as 5 of 10, whatever its rows say', () => {
+    const summary = summariseRun(
+      run({
+        cadence: 'monthly',
+        periodKey: 'sm-2027-01-10',
+        status: 'failed',
+        plannedAnswers: 10,
+        plannedQuestions: 10,
+        modelIdsJson: '{}',
+        statusReason: 'job-failed',
+      }),
+      itemsFor(['q1', 'q2', 'q3', 'q4', 'q5'], {}, ['claude']),
+    );
+    expect(summary).toMatchObject({ plannedQuestions: 10, askedQuestions: 5 });
+  });
+
+  it.each(['pending', 'running', 'deferred'] as const)(
+    'reads an open monthly run (%s) as its stored count',
+    (status) => {
+      const summary = summariseRun(
+        run({
+          cadence: 'monthly',
+          periodKey: 'sm-2027-01-10',
+          status,
+          plannedAnswers: 40,
+          plannedQuestions: 25,
+          modelIdsJson: '{}',
+          finishedAt: null,
+        }),
+        itemsFor(['q1', 'q2'], {}, ['chatgpt', 'perplexity', 'gemini']),
+      );
+      expect(summary).toMatchObject({ plannedQuestions: 25, askedQuestions: 2 });
+    },
+  );
+
+  it.each(['completed', 'partial', 'budget-stopped'] as const)(
+    'reads a %s run as its stored count too, so the plan is one number everywhere',
+    (status) => {
+      const summary = summariseRun(
+        run({ status, plannedAnswers: 12, plannedQuestions: 4, statusReason: null }),
+        itemsFor(['q1', 'q2', 'q3', 'q4'], {}, [...ANSWERED_ON_TWO]),
+      );
+      expect(summary.plannedQuestions).toBe(4);
+    },
+  );
+
+  it('never plans fewer questions than it has rows for', () => {
+    const summary = summariseRun(
+      run({ status: 'failed', plannedAnswers: 4, plannedQuestions: 2 }),
+      itemsFor(['q1', 'q2', 'q3']),
+    );
+    expect(summary.plannedQuestions).toBe(3);
+  });
+
+  it('keeps 0 for an open run with no plan, so the page can say it has not started', () => {
+    const summary = summariseRun(
+      run({ status: 'pending', plannedAnswers: 0, plannedQuestions: null, finishedAt: null }),
+      [],
+    );
+    expect(summary).toMatchObject({ plannedQuestions: 0, askedQuestions: 0 });
+  });
+});
+
+describe('summariseRun on a run written before the plan stored its questions', () => {
+  it('prefers the engines that answered over the consent of today for a failed run', () => {
+    // 12 items = 6 questions on the two engines that answered; three engines are consented now.
+    const summary = summariseRun(
+      run({ status: 'failed', plannedAnswers: 12, modelIdsJson: '{}', statusReason: 'job-failed' }),
+      itemsFor(['q1', 'q2', 'q3'], {}, ['chatgpt', 'perplexity']),
+      3,
+    );
+    expect(summary).toMatchObject({ plannedQuestions: 6, askedQuestions: 3 });
+  });
+
+  it('still tries the larger of answered and consented first for a run that is open', () => {
+    const summary = summariseRun(
+      run({ status: 'running', plannedAnswers: 12, modelIdsJson: '{}', finishedAt: null }),
+      itemsFor(['q1'], {}, ['chatgpt', 'perplexity']),
+      3,
+    );
+    expect(summary.plannedQuestions).toBe(4);
+  });
+
+  it('falls back to the consented engines when a failed run has no answer to name them', () => {
+    const summary = summariseRun(
+      run({ status: 'failed', plannedAnswers: 12, modelIdsJson: '{}' }),
+      [],
+      3,
+    );
+    expect(summary.plannedQuestions).toBe(4);
+  });
+});
+
+describe('pickLatestRun', () => {
+  const at = (iso: string) => new Date(iso);
+  const weekly = (overrides: Partial<RunRow> = {}) =>
+    run({ id: 'weekly', scheduledFor: at('2027-01-11T08:00:00Z'), ...overrides });
+  const monthly = (overrides: Partial<RunRow> = {}) =>
+    run({
+      id: 'monthly',
+      cadence: 'monthly',
+      periodKey: 'sm-2027-01-10',
+      scheduledFor: at('2027-01-12T08:00:00Z'),
+      ...overrides,
+    });
+
+  it('is the newest weekly run, whatever else is newer', () => {
+    expect(pickLatestRun([monthly({ status: 'pending' }), weekly()])?.id).toBe('weekly');
+    expect(pickLatestRun([monthly({ status: 'completed' }), weekly()])?.id).toBe('weekly');
+  });
+
+  it.each(['budget-stopped', 'deferred'] as const)(
+    'is a newer monthly run that is %s',
+    (status) => {
+      expect(pickLatestRun([monthly({ status }), weekly({ status: 'budget-stopped' })])?.id).toBe(
+        'monthly',
+      );
+    },
+  );
+
+  it('is the weekly run when the budget-stopped monthly run is the older one', () => {
+    const older = monthly({ status: 'budget-stopped', scheduledFor: at('2027-01-05T08:00:00Z') });
+    expect(pickLatestRun([weekly(), older])?.id).toBe('weekly');
+  });
+
+  it('is the newest of several newer monthly runs that have a notice', () => {
+    const newest = monthly({ id: 'm2', status: 'deferred' });
+    const earlier = monthly({
+      id: 'm1',
+      status: 'budget-stopped',
+      scheduledFor: at('2027-01-12T01:00:00Z'),
+    });
+    expect(pickLatestRun([newest, earlier, weekly()])?.id).toBe('m2');
+  });
+
+  it('is a budget-stopped monthly run when the site has no weekly run, and null otherwise', () => {
+    expect(pickLatestRun([monthly({ status: 'budget-stopped' })])?.id).toBe('monthly');
+    expect(pickLatestRun([monthly({ status: 'completed' })])).toBeNull();
+    expect(pickLatestRun([])).toBeNull();
   });
 });
