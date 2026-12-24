@@ -55,18 +55,56 @@ export async function addToBudgetCap(
   });
 }
 
+/** The columns of a budget row that say how much it can still spend. */
+export interface BudgetRowFigures {
+  readonly capMicroUsd: bigint;
+  readonly committedMicroUsd: bigint;
+  readonly boundViolationAt: Date | null;
+}
+
+/**
+ * The one rule for what a budget row can still spend: nothing once a bound violation shut it,
+ * otherwise its cap less what is committed, never below zero. Every reader of "what is left"
+ * (the scheduler, the monthly handler, a grant's retry check) goes through here.
+ */
+export function budgetRowLeftMicroUsd(row: BudgetRowFigures): bigint {
+  if (row.boundViolationAt !== null) return 0n;
+  const left = row.capMicroUsd - row.committedMicroUsd;
+  return left > 0n ? left : 0n;
+}
+
+/** A row shut by a bound violation (held for the owner's review), as opposed to one that is just short. */
+export function isBudgetRowHeld(row: Pick<BudgetRowFigures, 'boundViolationAt'>): boolean {
+  return row.boundViolationAt !== null;
+}
+
+/** What is left of a period's budget, and whether it is left at nothing because the row is held. */
+export interface PeriodBudgetStanding {
+  readonly leftMicroUsd: bigint;
+  readonly isHeld: boolean;
+}
+
+/** The standing of a period's row; null when the period has no row of this kind. */
+export async function readBudgetStanding(
+  db: Pick<PrismaClient, 'monitoringBudget'>,
+  subscriptionId: string,
+  billingPeriodStart: Date,
+  kind: AccountBudgetKind,
+): Promise<PeriodBudgetStanding | null> {
+  const row = await db.monitoringBudget.findUnique({
+    where: { subscriptionId_billingPeriodStart_kind: { subscriptionId, billingPeriodStart, kind } },
+    select: { capMicroUsd: true, committedMicroUsd: true, boundViolationAt: true },
+  });
+  if (row === null) return null;
+  return { leftMicroUsd: budgetRowLeftMicroUsd(row), isHeld: isBudgetRowHeld(row) };
+}
+
 export async function budgetRemaining(
   db: Pick<PrismaClient, 'monitoringBudget'>,
   subscriptionId: string,
   billingPeriodStart: Date,
   kind: AccountBudgetKind,
 ): Promise<bigint | null> {
-  const row = await db.monitoringBudget.findUnique({
-    where: { subscriptionId_billingPeriodStart_kind: { subscriptionId, billingPeriodStart, kind } },
-    select: { capMicroUsd: true, committedMicroUsd: true, boundViolationAt: true },
-  });
-  if (row === null) return null;
-  if (row.boundViolationAt !== null) return 0n;
-  const left = row.capMicroUsd - row.committedMicroUsd;
-  return left > 0n ? left : 0n;
+  const standing = await readBudgetStanding(db, subscriptionId, billingPeriodStart, kind);
+  return standing === null ? null : standing.leftMicroUsd;
 }

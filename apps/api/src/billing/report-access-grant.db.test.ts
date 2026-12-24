@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ApiError } from '../http/errors.ts';
+import { ensureBudget } from '../monitoring/costs/budget.ts';
 import { seedGrant, seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-seed.ts';
 import {
   createTestDb,
@@ -40,6 +41,8 @@ describe('paid access of a monthly grant scan', () => {
       status?: string;
       periodKey?: string;
       committed?: bigint;
+      /** The account's `grant-scans` row: open by default, `none` for no row at all. */
+      accountRow?: 'none' | { committed?: bigint; boundViolationAt?: Date };
     } = {},
   ) {
     const account = await seedAccountWithProfile(db.prisma);
@@ -58,7 +61,7 @@ describe('paid access of a monthly grant scan', () => {
       plan: 'Complete',
       withPurchase: false,
     });
-    await seedGrant(db.prisma, {
+    const grant = await seedGrant(db.prisma, {
       accountId: account.accountId,
       monitoredSiteId: site.id,
       subscriptionId: subscription.id,
@@ -67,6 +70,25 @@ describe('paid access of a monthly grant scan', () => {
       ...(options.periodKey === undefined ? {} : { periodKey: options.periodKey }),
       ...(options.committed === undefined ? {} : { committedMicroUsd: options.committed }),
     });
+    if (options.accountRow !== 'none') {
+      await ensureBudget(
+        db.prisma,
+        {
+          accountId: account.accountId,
+          subscriptionId: subscription.id,
+          billingPeriodStart: grant.billingPeriodStart,
+        },
+        'grant-scans',
+        3_900_000n,
+      );
+      await db.prisma.monitoringBudget.updateMany({
+        where: { subscriptionId: subscription.id, kind: 'grant-scans' },
+        data: {
+          committedMicroUsd: options.accountRow?.committed ?? 0n,
+          boundViolationAt: options.accountRow?.boundViolationAt ?? null,
+        },
+      });
+    }
     return load(db.prisma, scan.id);
   }
 
@@ -129,6 +151,28 @@ describe('paid access of a monthly grant scan', () => {
     } catch (error) {
       expect(error).toMatchObject({ status: 409, code: 'MONITORING_GRANT_UNAVAILABLE' });
     }
+  });
+
+  it('denies more work with a 409 MONITORING_GRANT_PAUSED while the safeguard holds the account row', async () => {
+    const scan = await grantScan({ accountRow: { boundViolationAt: DURING } });
+    expect(paidAccessDenial(scan, { now: DURING })).toBe('grant-paused');
+    // A hold never blocks reading what was delivered.
+    expect(paidAccessDenial(scan)).toBeNull();
+    try {
+      assertPaidWorkAllowed(scan, DURING);
+      throw new Error('expected a denial');
+    } catch (error) {
+      expect(error).toMatchObject({ status: 409, code: 'MONITORING_GRANT_PAUSED' });
+    }
+  });
+
+  it('reads a row that is short, or missing for the period, as spent money rather than a hold', async () => {
+    const short = await grantScan({ accountRow: { committed: 3_900_000n } });
+    const missing = await grantScan({ accountRow: 'none' });
+    // Rows are loaded with the scan, so "no row for the period" is judged: the ledger would
+    // refuse every reservation as `budget`.
+    expect(paidAccessDenial(short, { now: DURING })).toBe('grant-inactive');
+    expect(paidAccessDenial(missing, { now: DURING })).toBe('grant-inactive');
   });
 
   it('denies more work after the subscription period ended', async () => {

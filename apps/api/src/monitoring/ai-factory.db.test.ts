@@ -3,13 +3,18 @@
 
 import type { AiProvider, AiRequest, SpendLedger, SpendReservation } from '@fluxradar/ai';
 import {
+  AnthropicProvider,
   CURRENT_MONITORING_PROCESSING_NOTICE_VERSION,
   SpendLimitReachedError,
   monitoringAiConsent,
+  withSpendGuard,
 } from '@fluxradar/ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seedGrant, seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-seed.ts';
+import { DbSpendLedger, ensureBudget } from './costs/budget.ts';
+import { RecordingOwnerAlerter } from './costs/owner-alert.ts';
+import { GRACE_DAYS, MONTH_NOW, seedMonth } from './monthly/test-support.ts';
 import {
   createTestDb,
   seedAccountWithProfile,
@@ -160,6 +165,287 @@ describe('guardGrantScanProvider', () => {
         accountId: account.accountId,
       }),
     ]);
+    expect(inner.sent).toBe(0);
+  });
+});
+
+describe('guardGrantScanProvider for a grant without a subscription', () => {
+  let db: TestDb;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  afterEach(async () => {
+    await db.cleanup();
+  });
+
+  it('refuses every call and never reaches the ledger it was given or the provider', async () => {
+    const account = await seedAccountWithProfile(db.prisma);
+    const { scan } = await seedScan(db.prisma, {
+      account,
+      status: 'Running',
+      plan: 'Complete',
+      withPurchase: false,
+    });
+    const subscription = await seedSubscription(db.prisma, { accountId: account.accountId });
+    const site = await seedMonitoredSite(db.prisma, {
+      accountId: account.accountId,
+      siteProfileId: account.siteProfileId,
+      subscriptionId: subscription.id,
+    });
+    await seedGrant(db.prisma, {
+      accountId: account.accountId,
+      monitoredSiteId: site.id,
+      subscriptionId: null,
+      scanId: scan.id,
+    });
+    const reserve = vi.fn(async () => {
+      throw new Error('the ledger must not be asked for a grant with no subscription');
+    });
+    const inner = countingProvider();
+
+    const provider = await guardGrantScanProvider(db.prisma, inner, scan.id, {
+      ledger: { reserve, settle: async () => ({ boundViolation: false }), release: async () => {} },
+      estimator: { boundMicroUsd: () => 10, actualMicroUsd: () => 10 },
+    });
+
+    await expect(provider.send(REQUEST, 'prompt')).rejects.toBeInstanceOf(SpendLimitReachedError);
+    expect(reserve).not.toHaveBeenCalled();
+    expect(inner.sent).toBe(0);
+  });
+});
+
+describe('a grant scan under the real ledger (M1, M2)', () => {
+  let db: TestDb;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  afterEach(async () => {
+    await db.cleanup();
+  });
+
+  const CLAUDE = 'claude-sonnet-5';
+
+  function ledgerOver(db: TestDb): { ledger: SpendLedger; reserved: number[] } {
+    const real = new DbSpendLedger({
+      prisma: db.prisma,
+      now: () => MONTH_NOW,
+      dailyCapMicroUsd: 50_000_000,
+      snapshotDailyCapMicroUsd: 5_000_000,
+      alerter: new RecordingOwnerAlerter(),
+      graceDays: GRACE_DAYS,
+      tiers: monitoringTiers(),
+    });
+    const reserved: number[] = [];
+    const ledger: SpendLedger = {
+      reserve: async (request) => {
+        reserved.push(request.amountMicroUsd);
+        return real.reserve(request);
+      },
+      settle: (reservation, actual) => real.settle(reservation, actual),
+      release: (reservation) => real.release(reservation),
+    };
+    return { ledger, reserved };
+  }
+
+  /** A queued monthly scan of a Pro month whose grant and account rows both hold money. */
+  async function grantScan() {
+    const month = await seedMonth(db.prisma, { tier: 'Pro' });
+    const { scan } = await seedScan(db.prisma, {
+      account: month.account,
+      status: 'Running',
+      plan: 'Complete',
+      withPurchase: false,
+    });
+    await db.prisma.monthlyScanGrant.update({
+      where: { id: month.grant.id },
+      data: { scanId: scan.id, status: 'scan-created' },
+    });
+    await db.prisma.scan.update({
+      where: { id: scan.id },
+      data: { monitoringGrantKey: month.grant.id },
+    });
+    await ensureBudget(
+      db.prisma,
+      {
+        accountId: month.account.accountId,
+        subscriptionId: month.subscriptionId,
+        billingPeriodStart: month.grant.billingPeriodStart,
+      },
+      'grant-scans',
+      3_900_000n,
+    );
+    return { month, scan };
+  }
+
+  const claudeRequest = (overrides: Partial<AiRequest> = {}): AiRequest => ({
+    scanId: 'scan',
+    provider: 'anthropic',
+    promptVersion: 'p',
+    sequence: 1,
+    question: 'Which dentist in Lviv is best?',
+    brandFacts: [],
+    pageTitles: [],
+    systemInstructions: 'answer',
+    webSearch: true,
+    ...overrides,
+  });
+
+  const claudeReply = {
+    id: 'msg_1',
+    model: CLAUDE,
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: 'An answer.' }],
+    usage: { input_tokens: 100, output_tokens: 20 },
+  };
+
+  it('reserves 98,000 for a Claude request and sends one search (clamp outside the guard)', async () => {
+    const { month, scan } = await grantScan();
+    const { ledger, reserved } = ledgerOver(db);
+    const bodies: Array<{ tools?: Array<{ max_uses?: number }> }> = [];
+    const seenOnGrant: bigint[] = [];
+    const seenOnAccount: bigint[] = [];
+    const fetcher = (async (_url: unknown, init?: { body?: unknown }) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      // Mid-flight, after the reservation and before the settlement: what is held right now.
+      seenOnGrant.push(
+        (await db.prisma.monthlyScanGrant.findUniqueOrThrow({ where: { id: month.grant.id } }))
+          .committedMicroUsd,
+      );
+      seenOnAccount.push(
+        (
+          await db.prisma.monitoringBudget.findFirstOrThrow({
+            where: { subscriptionId: month.subscriptionId, kind: 'grant-scans' },
+          })
+        ).committedMicroUsd,
+      );
+      return new Response(JSON.stringify(claudeReply), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+    const provider = await guardGrantScanProvider(
+      db.prisma,
+      new AnthropicProvider({ apiKey: 'sk-test', fetcher, modelId: CLAUDE }),
+      scan.id,
+      { ledger, estimator: realEstimator() },
+    );
+
+    // The default caps ask for eight searches; the grant scan is allowed one.
+    await provider.send(claudeRequest(), 'prompt');
+
+    expect(reserved).toEqual([98_000]);
+    expect(bodies[0]?.tools?.[0]?.max_uses).toBe(1);
+    // M1: the money is held on the grant row and on the account's grant-scan row alike.
+    expect(seenOnGrant).toEqual([98_000n]);
+    expect(seenOnAccount).toEqual([98_000n]);
+    // Settled at what the call cost, not at the bound.
+    const settled = await db.prisma.monthlyScanGrant.findUniqueOrThrow({
+      where: { id: month.grant.id },
+    });
+    expect(settled.committedMicroUsd).toBeLessThan(98_000n);
+  });
+
+  it('would reserve the dearer eight-search bound if the guard were the outer layer', async () => {
+    // The pin on the order: without the clamp outside, the guard prices the request as asked.
+    const { reserved } = await (async () => {
+      const recorded: number[] = [];
+      const ledger: SpendLedger = {
+        reserve: async (request) => {
+          recorded.push(request.amountMicroUsd);
+          throw new SpendLimitReachedError('budget', 'stop');
+        },
+        settle: async () => ({ boundViolation: false }),
+        release: async () => {},
+      };
+      const guarded = withSpendGuard({
+        inner: new AnthropicProvider({ apiKey: 'sk-test', modelId: CLAUDE }),
+        ledger,
+        estimator: realEstimator(),
+        scope: { kind: 'grant-scans', grantId: 'g' },
+      });
+      await guarded.send(claudeRequest(), 'prompt').catch(() => undefined);
+      return { reserved: recorded };
+    })();
+    expect(reserved[0]).toBeGreaterThan(98_000);
+  });
+
+  it('prices and sends a Gemini request without a search tool', async () => {
+    const { scan } = await grantScan();
+    const { ledger, reserved } = ledgerOver(db);
+    const sent: AiRequest[] = [];
+    const inner = {
+      config: {
+        provider: 'google',
+        apiVersion: 'v',
+        modelId: 'gemini-3.8-flash',
+        timeoutMs: 1000,
+        maxRetries: 1,
+      },
+      async send(request: AiRequest) {
+        sent.push(request);
+        throw new Error('stop');
+      },
+    } as AiProvider;
+    const provider = await guardGrantScanProvider(db.prisma, inner, scan.id, {
+      ledger,
+      estimator: realEstimator(),
+    });
+
+    await provider.send(claudeRequest({ provider: 'google' }), 'prompt').catch(() => undefined);
+
+    expect(sent[0]).not.toHaveProperty('webSearch');
+    expect(reserved).toHaveLength(1);
+    // No search was priced: the bound is below what one search alone would add.
+    const withSearch = realEstimator().boundMicroUsd(
+      {
+        ...claudeRequest({ provider: 'google' }),
+        caps: { maxSearchUnits: 1, maxReasoningUnits: 0 },
+      },
+      'gemini-3.8-flash',
+    );
+    expect(reserved[0]).toBeLessThan(withSearch);
+  });
+
+  it('refuses every call, and sends nothing, when the worker was given no ledger', async () => {
+    const { scan } = await grantScan();
+    const inner = countingProvider();
+    // The default reads the price file, which this file makes unreadable for one-time scans.
+    createSpendEstimator.mockImplementationOnce(realEstimator as never);
+    // What `withGrantScanWorkerDeps` leaves in place when monitoring is off: no deps at all.
+    const provider = await guardGrantScanProvider(db.prisma, inner, scan.id, undefined);
+
+    await expect(
+      provider.send(claudeRequest({ provider: 'openai' }), 'prompt'),
+    ).rejects.toBeInstanceOf(SpendLimitReachedError);
+    expect(inner.sent).toBe(0);
+    expect(
+      (await db.prisma.monthlyScanGrant.findFirstOrThrow({ where: { scanId: scan.id } }))
+        .committedMicroUsd,
+    ).toBe(0n);
+  });
+
+  it('refuses once the grant cannot pay for the next request, whatever the account row holds', async () => {
+    const { month, scan } = await grantScan();
+    await db.prisma.monthlyScanGrant.update({
+      where: { id: month.grant.id },
+      data: { committedMicroUsd: 1_300_000n - 97_999n },
+    });
+    const { ledger } = ledgerOver(db);
+    const inner = countingProvider();
+    const provider = await guardGrantScanProvider(db.prisma, inner, scan.id, {
+      ledger,
+      estimator: { boundMicroUsd: () => 98_000, actualMicroUsd: () => 0 },
+    });
+
+    await expect(
+      provider.send(claudeRequest({ provider: 'openai' }), 'prompt'),
+    ).rejects.toMatchObject({
+      limit: 'budget',
+    });
     expect(inner.sent).toBe(0);
   });
 });

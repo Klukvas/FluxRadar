@@ -4,6 +4,19 @@
 // Терминализацию выполняет process-scan через resolveScanOutcome.
 
 import { guardGrantScanProvider } from '../monitoring/ai-factory.ts';
+import {
+  grantRequestLimit,
+  grantStopOfGeoStage,
+  grantStopOfUxReview,
+  worstGrantStop,
+  writeGrantStop,
+  type GrantStop,
+  type GrantStopWrite,
+} from '../monitoring/monthly/grant-capabilities.ts';
+import {
+  escalateGrantStopWording,
+  escalateStopToRetryRefusal,
+} from '../monitoring/monthly/grant-stop-escalation.ts';
 import type { ModuleName, Plan, ScanScopeInput } from '@fluxradar/contracts';
 import { isSiteRead, TARIFFS } from '@fluxradar/contracts';
 import {
@@ -213,12 +226,13 @@ export async function persistGeoModule(
   brand: string,
   competitors: readonly string[],
   scope: GeoScope,
+  grantStop: GrantStopWrite | null = null,
 ): Promise<void> {
   // Строку модуля строит чистый билдер (geo-module-row.ts), а пишется она в
   // одной транзакции с ответами провайдера: строка — это то, что следующая
   // попытка читает как «эта платная стадия закончена», и строка без своих
   // ответов закрыла бы стадию, потеряв оплаченный материал (AI-001).
-  const moduleRow = geoModuleRow(
+  const builtRow = geoModuleRow(
     geo,
     generation,
     aiCrawlerReadiness,
@@ -228,6 +242,7 @@ export async function persistGeoModule(
     competitors,
     scope,
   );
+  const moduleRow = grantStop === null ? builtRow : writeGrantStop(builtRow, grantStop);
   await prisma.$transaction(async (tx) => {
     await setModule(tx, scanId, geo.module, moduleRow);
     if (generation.outcome?.kind === 'response') {
@@ -253,6 +268,7 @@ async function persistUxModule(
   scan: Scan,
   ux: Awaited<ReturnType<typeof runUxConversion>>,
   context: RunRequestContext,
+  grantStop: GrantStopWrite | null = null,
 ): Promise<void> {
   const scanId = scan.id;
   const deterministicChecks = 3;
@@ -270,57 +286,58 @@ async function persistUxModule(
   const applicableChecks = deterministicChecks + 1;
   const uxReason = ux.ai.statusReason === null ? null : `UxAi${ux.ai.statusReason}`;
   const uxPartialReason = review.rejectedOnly ? 'UxAiUnsupportedClaims' : uxReason;
+  const row = {
+    runtimeStatus: review.verified ? 'Completed' : 'Partial',
+    statusReason: review.verified ? null : uxPartialReason,
+    coverage: completedApplicableChecks / applicableChecks,
+    // A Partial run scores only the checks that ran (§15): without the AI review
+    // that is the three static rules, and the coverage above says so.
+    score: ux.score,
+    applicableChecks,
+    completedApplicableChecks,
+    usableOutput: ux.staticEvidence.pages.length > 0,
+    metadataJson: JSON.stringify({
+      standard: 'UX/Conversion',
+      automation: 'static-html + AI-assisted',
+      providerTokenRequired: true,
+      limitation: ux.staticEvidence.limitation,
+      staticSignals: ux.staticEvidence.summary,
+      staticFindings: ux.staticEvidence.findings.length,
+      ruleChecks: uxRuleCheckSummaries(ux.staticEvidence, ux.ai),
+      pages: redactEvidence(ux.staticEvidence.pages),
+      ai: {
+        status: ux.ai.status,
+        statusReason: uxPartialReason,
+        findings: ux.ai.findings.length,
+        // What the review returned and the evidence could not back. Bounded and
+        // label-only on purpose: the rejected sentence was written by the
+        // provider about a page nobody rendered, so it is counted and
+        // classified, never stored or shown.
+        ...(review.rejectedFindings === 0
+          ? {}
+          : {
+              unsupportedClaims: {
+                findings: review.rejectedFindings,
+                reasons: review.rejectedReasons,
+                rules: review.rejectedRuleIds,
+              },
+            }),
+        ...(aiOutcome === null
+          ? {}
+          : {
+              provider: aiOutcome.response.provider,
+              modelId: aiOutcome.response.modelId,
+              promptVersion: aiOutcome.request.promptVersion,
+              requestId: aiOutcome.response.requestId,
+              aiRequestKey,
+              usage: aiOutcome.response.usage,
+            }),
+      },
+    }),
+  };
   await persistModuleResult(prisma, scan, {
     module: 'UX/Conversion',
-    row: {
-      runtimeStatus: review.verified ? 'Completed' : 'Partial',
-      statusReason: review.verified ? null : uxPartialReason,
-      coverage: completedApplicableChecks / applicableChecks,
-      // A Partial run scores only the checks that ran (§15): without the AI review
-      // that is the three static rules, and the coverage above says so.
-      score: ux.score,
-      applicableChecks,
-      completedApplicableChecks,
-      usableOutput: ux.staticEvidence.pages.length > 0,
-      metadataJson: JSON.stringify({
-        standard: 'UX/Conversion',
-        automation: 'static-html + AI-assisted',
-        providerTokenRequired: true,
-        limitation: ux.staticEvidence.limitation,
-        staticSignals: ux.staticEvidence.summary,
-        staticFindings: ux.staticEvidence.findings.length,
-        ruleChecks: uxRuleCheckSummaries(ux.staticEvidence, ux.ai),
-        pages: redactEvidence(ux.staticEvidence.pages),
-        ai: {
-          status: ux.ai.status,
-          statusReason: uxPartialReason,
-          findings: ux.ai.findings.length,
-          // What the review returned and the evidence could not back. Bounded and
-          // label-only on purpose: the rejected sentence was written by the
-          // provider about a page nobody rendered, so it is counted and
-          // classified, never stored or shown.
-          ...(review.rejectedFindings === 0
-            ? {}
-            : {
-                unsupportedClaims: {
-                  findings: review.rejectedFindings,
-                  reasons: review.rejectedReasons,
-                  rules: review.rejectedRuleIds,
-                },
-              }),
-          ...(aiOutcome === null
-            ? {}
-            : {
-                provider: aiOutcome.response.provider,
-                modelId: aiOutcome.response.modelId,
-                promptVersion: aiOutcome.request.promptVersion,
-                requestId: aiOutcome.response.requestId,
-                aiRequestKey,
-                usage: aiOutcome.response.usage,
-              }),
-        },
-      }),
-    },
+    row: grantStop === null ? row : writeGrantStop(row, grantStop),
     issueRows: ux.issueRows,
     coverage: { rules: uxRuleCoverage(ux), context },
   });
@@ -667,7 +684,30 @@ export async function runScanAttempt(
     apiCheckResults: apiCheckRun.results,
     businessSignals: { site: ctx, scanId, logger: deps.logger },
   };
-  let aiQuota = AiQuotaTracker.forPlan(plan);
+  // A monthly grant scan asks fewer requests than the one-time scan of the same plan (D-C67).
+  const grantAiRequestLimit =
+    scan.monitoringGrantKey === null
+      ? null
+      : ((
+          await prisma.monthlyScanGrant.findUnique({
+            where: { id: scan.monitoringGrantKey },
+            select: { aiRequestLimit: true },
+          })
+        )?.aiRequestLimit ?? null);
+  let aiQuota =
+    grantAiRequestLimit === null
+      ? AiQuotaTracker.forPlan(plan)
+      : AiQuotaTracker.withLimit(
+          grantRequestLimit(
+            TARIFFS[plan].aiRequestLimit,
+            grantAiRequestLimit,
+            deps.grantSpend?.requestLimit ?? null,
+          ),
+        );
+  // Why a grant scan's paid calls stopped, whichever stage met the refusal first (M3).
+  let grantStop: GrantStop | null = null;
+  // The stop the GEO row was written with: UX may make the scan's stop worse than this.
+  let geoRowStop: GrantStop | null = null;
   for (const module of modulePlan.runnable.filter((candidate) =>
     modulesToRun.includes(candidate),
   )) {
@@ -804,6 +844,11 @@ export async function runScanAttempt(
       );
     } else {
       const { geo, generation } = preview ?? (await runPaidGeo());
+      // One reading of the GEO stage's refusals: the question generator, the answers and
+      // the evaluators all spend from the same grant.
+      if (scan.monitoringGrantKey !== null) {
+        grantStop = worstGrantStop(grantStop, grantStopOfGeoStage(geo, generation.outcome));
+      }
       // Записывается ДО проверки отмены, и это принципиально: ответы, которые
       // провайдер уже прислал, оплачены, а их ai_response record — единственный
       // носитель deletion_evidence_ref (AI-001/DATA-006). Выбросить их значило бы
@@ -823,7 +868,11 @@ export async function runScanAttempt(
         profile.name,
         competitorsFromJson(profile.competitorsJson) ?? [],
         modulePlan.geoScope,
+        // A grant scan that stopped on a spend refusal says why in the words the customer
+        // reads, and leaves a marker the monthly report reads.
+        scan.monitoringGrantKey === null ? null : { reason: grantStop, marker: grantStop },
       );
+      geoRowStop = grantStop;
       aiQuota = geo.quota;
     }
     completedStages.add('AI SEO / GEO');
@@ -879,7 +928,14 @@ export async function runScanAttempt(
       // Как и у GEO: завершённая часть сохраняется до проверки отмены. Три
       // статические проверки уже отработали, и §575 требует записать их как
       // Partial, а не выбросить вместе с прерванной AI-четвертью.
-      await persistUxModule(prisma, scan, ux, requestContext);
+      let uxGrantStop: GrantStopWrite | null = null;
+      if (scan.monitoringGrantKey !== null) {
+        const uxStop = grantStopOfUxReview(ux.ai.outcome);
+        grantStop = worstGrantStop(grantStop, uxStop);
+        uxGrantStop = { reason: uxStop, marker: grantStop };
+      }
+      await persistUxModule(prisma, scan, ux, requestContext, uxGrantStop);
+      await escalateGrantStopWording(prisma, scanId, geoRowStop, grantStop);
       throwIfCancelled(scanId, signal);
     }
     completedStages.add('UX/Conversion');
@@ -922,6 +978,10 @@ export async function runScanAttempt(
   // модули терминализирует worker: снимок неполного модуля описывал бы момент
   // отмены, а не сайт.
   throwIfCancelled(scanId, signal);
+  // A retry the grant would refuse must not be promised by a row that says "retry later".
+  if (scan.monitoringGrantKey !== null) {
+    await escalateStopToRetryRefusal(prisma, scanId, grantStop, now());
+  }
   // The attempt finished, so there is nothing left to resume. Releasing the
   // evidence here — rather than only when the scan settles — is what keeps the
   // store bounded by the number of *interrupted* scans rather than by every

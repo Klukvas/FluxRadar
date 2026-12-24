@@ -13,7 +13,7 @@
 //
 //   ... scripts/monitoring-qa-clock.ts --now 2027-01-11T09:00:00Z --weeks 5 \
 //       [--step-hours 6] [--fake-script steady|flip|model-switch|failures|over-bound] \
-//       [--fake-switch-week 2027-W03] [--dump-mail <directory>]
+//       [--fake-switch-week 2027-W03] [--dump-mail <directory>] [--drain-scans]
 //
 // `--fake-script` picks what the fake engines do (default `steady`): `flip` turns a
 // third of the answers around from its week on, `failures` fails some calls,
@@ -27,6 +27,12 @@
 // `<n>.txt`, `<n>.html`), so a QA run can read what a customer would have received.
 // Every step also runs the notification retry sweeps, as the server's tick does.
 //
+// `--drain-scans` also runs the queued monthly grant scans after each step, so the scans the
+// scheduler creates are really run (by the fake provider, against the fixture origins in
+// MONITORING_QA_ORIGIN_MAP) instead of waiting in the queue. Only grant scans: any other
+// scan in the database is somebody's real work and is left alone. It is for this QA process only:
+// the grant scans it runs crawl loopback origins, which no server process may do.
+//
 // Providers follow MONITORING_PROVIDERS (QA uses `fake`); the budgets and the
 // daily cap are the real ones, so a week that hits a cap shows it. Refuses any
 // database that is not on this machine, and `--weeks` refuses to run unless
@@ -38,10 +44,16 @@ import { join } from 'node:path';
 
 import { PrismaClient } from '@prisma/client';
 
+import { silentLogger } from '../src/http/logger.ts';
+import { processScan } from '../src/orchestrator/worker.ts';
+import { withGrantScanWorkerDeps } from '../src/monitoring/server-wiring.ts';
+import { monitoringRuntimePlan } from '../src/monitoring/runtime-plan.ts';
+
 import { runRetentionSweep } from '../src/data-retention.ts';
 import { MockMailer } from '../src/email/mailer.ts';
 import { monitoringTiers, readMonitoringEnv } from '../src/monitoring/config.ts';
 import { fixedClock } from '../src/monitoring/clock.ts';
+import { pendingGrantScanJobWhere } from '../src/monitoring/monthly/grant-scan-selection.ts';
 import {
   FAKE_SCRIPT_NAMES,
   fakeScript,
@@ -155,6 +167,8 @@ interface WeekSummary {
   readonly healthJobsCreated: number;
   readonly digestJobsCreated: number;
   readonly jobsProcessed: number;
+  /** Scans the queue ran with `--drain-scans` (the monthly grant scans among them). */
+  readonly scansProcessed: number;
   /** Answers asked in the week, and how many of them are usable. */
   readonly answers: number;
   readonly answersOk: number;
@@ -214,6 +228,44 @@ async function readWeekData(prisma: PrismaClient, from: Date, to: Date) {
   };
 }
 
+/** Runs the queued scans with the grant-scan wiring of the QA process; zero when it is off. */
+function scanDrainer(
+  prisma: PrismaClient,
+  now: () => Date,
+  mailer: MockMailer,
+  enabled: boolean,
+): () => Promise<number> {
+  if (!enabled) return () => Promise.resolve(0);
+  const deps = withGrantScanWorkerDeps(
+    {
+      prisma,
+      logger: silentLogger,
+      now,
+      // Grant scans get the fake provider from the wiring; any other scan in this database
+      // is somebody's real work and must not be run by a QA clock.
+      createAiProvider: () => {
+        throw new Error('the QA clock runs grant scans only');
+      },
+    },
+    { plan: monitoringRuntimePlan(process.env), prisma, now, logger: silentLogger, mailer },
+  );
+  return async () => {
+    // Only the queued jobs of grant scans: the queue drain would claim anyone's scan, and a
+    // QA clock must never run one that is not its own. Each scan is named, once.
+    const ran = new Set<string>();
+    for (;;) {
+      const next = await prisma.job.findFirst({
+        where: pendingGrantScanJobWhere(ran),
+        orderBy: { createdAt: 'asc' },
+        select: { scanId: true },
+      });
+      if (next === null) return ran.size;
+      ran.add(next.scanId);
+      await processScan(deps, next.scanId);
+    }
+  };
+}
+
 async function runWeeks(
   prisma: PrismaClient,
   start: Date,
@@ -221,6 +273,7 @@ async function runWeeks(
   stepHours: number,
   script: FakeEngineScript,
   dumpMailDirectory: string | null,
+  drainScans: boolean,
 ): Promise<WeekSummary[]> {
   requireFakeProviders(process.env);
   await requireStartInsideSeededPeriods(prisma, start);
@@ -251,6 +304,7 @@ async function runWeeks(
     throw new Error('the monitoring runtime did not start: see the bounds alert in the log above');
   }
   const { scheduler, worker, sweeps } = runtime;
+  const drainQueuedScans = scanDrainer(prisma, clock.now, mailbox, drainScans);
   const summaries: WeekSummary[] = [];
   for (let week = 0; week < weeks; week += 1) {
     const from = clock.now();
@@ -262,6 +316,7 @@ async function runWeeks(
       healthJobsCreated: 0,
       digestJobsCreated: 0,
       jobsProcessed: 0,
+      scansProcessed: 0,
     };
     for (let elapsed = 0; elapsed < WEEK_MS; elapsed += stepHours * HOUR_MS) {
       const tick = await scheduler.tick();
@@ -274,6 +329,7 @@ async function runWeeks(
         total.digestJobsCreated += tick.digestJobsCreated;
       }
       total.jobsProcessed += await worker.drain();
+      total.scansProcessed += await drainQueuedScans();
       await sweeps.run();
       if (dumpMailDirectory !== null) {
         mailDumped = dumpNewMail(mailbox, dumpMailDirectory, mailDumped);
@@ -312,6 +368,7 @@ async function main(): Promise<void> {
       stepHours,
       readFakeScript(args, now),
       readFlag(args, 'dump-mail'),
+      args.includes('--drain-scans'),
     )) {
       process.stdout.write(`${JSON.stringify(summary)}\n`);
     }

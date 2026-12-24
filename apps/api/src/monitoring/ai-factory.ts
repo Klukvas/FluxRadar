@@ -36,6 +36,7 @@ import {
 import { createPriceTable } from './costs/pricing.ts';
 import { createSpendEstimator } from './costs/request-bound.ts';
 import { fakeGenerationFixtures } from './fake-generation-answers.ts';
+import { GrantScanCapsProvider } from './monthly/grant-capabilities.ts';
 import { RateLimitedProvider, type ProviderRateLimiter } from './queue/provider-limiter.ts';
 import {
   ENGINE_MODEL_KEY,
@@ -60,14 +61,24 @@ import {
 } from './runs/fake-engines.ts';
 
 export { MonitoringBoundsError };
+export {
+  GRANT_SCAN_REQUEST_BOUND_MICRO_USD,
+  GrantScanCapsProvider,
+  clampGrantScanRequest,
+} from './monthly/grant-capabilities.ts';
 
 export interface GrantSpendDeps {
   readonly ledger: SpendLedger;
   readonly estimator: SpendEstimator;
   readonly onEvent?: (event: SpendGuardEvent) => void;
+  /**
+   * The operator's own ceiling on a grant scan's requests (`MONITORING_SCAN_AI_REQUEST_LIMIT`),
+   * or null for none. It joins the plan's and the grant's limits in a minimum.
+   */
+  readonly requestLimit?: number | null;
 }
 
-/** Until the budgets package supplies the database ledger, a grant scan cannot spend. */
+/** Without the wiring's database ledger (monitoring off, or models that do not fit the grant budgets) a grant scan cannot spend. */
 export function defaultGrantSpendDeps(): GrantSpendDeps {
   return { ledger: new FailClosedSpendLedger(), estimator: createSpendEstimator() };
 }
@@ -77,6 +88,18 @@ const REFUSED_ESTIMATOR: SpendEstimator = {
   boundMicroUsd: () => 1,
   actualMicroUsd: () => 0,
 };
+
+/** A grant scan's provider that refuses every call, clamped like the others. */
+function refusingGrantScanProvider(inner: AiProvider): AiProvider {
+  return new GrantScanCapsProvider(
+    withSpendGuard({
+      inner,
+      ledger: new FailClosedSpendLedger(),
+      estimator: REFUSED_ESTIMATOR,
+      scope: { kind: 'grant-scans' },
+    }),
+  );
+}
 
 /**
  * The provider a scan must use. A scan with no monitoring link gets its provider
@@ -103,26 +126,28 @@ export async function guardGrantScanProvider(
   const grant = scan.monthlyScanGrant;
   if (grant === null) {
     if (scan.monitoringGrantKey === null) return inner;
-    return withSpendGuard({
-      inner,
-      ledger: new FailClosedSpendLedger(),
-      estimator: REFUSED_ESTIMATOR,
-      scope: { kind: 'grant-scans' },
-    });
+    return refusingGrantScanProvider(inner);
   }
+  // A grant whose subscription is gone has no account budget to reserve against, and the
+  // ledger would have to guess a scope. Refusing here says so without sending anything.
+  if (grant.subscriptionId === null) return refusingGrantScanProvider(inner);
   const deps = spend ?? defaultGrantSpendDeps();
-  return withSpendGuard({
-    inner,
-    ledger: deps.ledger,
-    estimator: deps.estimator,
-    scope: {
-      kind: 'grant-scans',
-      grantId: grant.id,
-      accountId: grant.accountId,
-      ...(grant.subscriptionId === null ? {} : { subscriptionId: grant.subscriptionId }),
-    },
-    ...(deps.onEvent === undefined ? {} : { onEvent: deps.onEvent }),
-  });
+  // The clamp is the OUTER layer: the guard prices the request it is handed, and what it
+  // prices must be what the adapter sends (one search, no reasoning, D-C66).
+  return new GrantScanCapsProvider(
+    withSpendGuard({
+      inner,
+      ledger: deps.ledger,
+      estimator: deps.estimator,
+      scope: {
+        kind: 'grant-scans',
+        grantId: grant.id,
+        accountId: grant.accountId,
+        subscriptionId: grant.subscriptionId,
+      },
+      ...(deps.onEvent === undefined ? {} : { onEvent: deps.onEvent }),
+    }),
+  );
 }
 
 export interface MonitoringProviderOptions {

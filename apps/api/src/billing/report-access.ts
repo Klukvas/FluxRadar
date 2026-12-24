@@ -44,6 +44,7 @@ export const PAID_ACCESS_INCLUDE = {
     select: {
       status: true,
       periodKey: true,
+      billingPeriodStart: true,
       budgetMicroUsd: true,
       committedMicroUsd: true,
       subscription: {
@@ -56,6 +57,19 @@ export const PAID_ACCESS_INCLUDE = {
           pastDueSince: true,
           siteLimit: true,
           questionLimit: true,
+          // The account's grant-scan row of this period decides whether a retry can spend
+          // at all (a bound violation shuts it). Newest first, so the few that matter are read.
+          budgets: {
+            where: { kind: 'grant-scans' },
+            orderBy: { billingPeriodStart: 'desc' },
+            take: 3,
+            select: {
+              billingPeriodStart: true,
+              capMicroUsd: true,
+              committedMicroUsd: true,
+              boundViolationAt: true,
+            },
+          },
         },
       },
     },
@@ -101,7 +115,9 @@ export type PaidAccessDenial =
   /** A monthly grant scan whose grant was voided (full refund or dispute). */
   | 'grant-void'
   /** A monthly grant scan that may not do more work: wrong month, no access, no budget. */
-  | 'grant-inactive';
+  | 'grant-inactive'
+  /** A monthly grant scan whose account budget our cost safeguard holds for review. */
+  | 'grant-paused';
 
 /**
  * The single decision. `null` means the scan may be read.
@@ -151,7 +167,8 @@ function grantDenial(
   if (now === undefined) return grantReadDenial(grant) === null ? null : 'grant-void';
   const denial = grantWorkDenial(grant, now);
   if (denial === null) return null;
-  return denial === 'void' ? 'grant-void' : 'grant-inactive';
+  if (denial === 'void') return 'grant-void';
+  return denial === 'account-blocked' ? 'grant-paused' : 'grant-inactive';
 }
 
 export function isPaidAccessActive(scan: PaidAccessScan): boolean {
@@ -184,8 +201,15 @@ export function assertPaidWorkAllowed(scan: PaidAccessScan, now: Date): void {
   const denial = paidAccessDenial(scan, { now });
   if (denial === null) return;
   // A grant scan that may not do more work is a conflict with the state of the
-  // subscription, not a missing right. It is final for THIS grant (a past month or
-  // a spent budget is never reopened); the next service month brings a new scan.
+  // subscription, not a missing right. A past month or a spent budget is never reopened for
+  // this grant (the next service month brings a new scan); a hold by the cost safeguard is
+  // the one refusal that lifts within the month, so it has its own code.
+  if (denial === 'grant-paused') {
+    throw conflict(
+      'MONITORING_GRANT_PAUSED',
+      'this monthly scan is paused by our cost safeguard while we review it; it can run again this month once the review is done',
+    );
+  }
   if (denial === 'grant-inactive') {
     throw conflict(
       'MONITORING_GRANT_UNAVAILABLE',
