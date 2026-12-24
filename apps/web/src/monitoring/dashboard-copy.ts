@@ -1,6 +1,6 @@
 // The words of the site dashboard and the question detail, in every interface
-// language. Counts are written as "label: number" rather than as sentences with a
-// plural noun, so no language needs its plural rules here.
+// language. Most counts are written as "label: number"; a sentence that counts a
+// noun uses the shared plural helper, so Ukrainian and Russian get their forms.
 
 import type { Language } from '../i18n';
 import {
@@ -14,11 +14,13 @@ import {
   type EngineAvailability,
   type EngineOrHeadline,
   type RunStatus,
+  type RunSummaryView,
   type SearchMode,
   type TrendDirection,
   type WeekRange,
 } from './dashboard-api';
 import { TREND_CHANGE_POINTS, ru, uk, withoutFinalStop } from './dashboard-copy-translations';
+import { counted } from './subscription-plural';
 
 export { TREND_CHANGE_POINTS };
 
@@ -56,6 +58,7 @@ export interface DashboardCopy {
   readonly resumeLink: string;
   readonly noPooledEngines: string;
   readonly budgetStopped: (asked: number, planned: number, period: string) => string;
+  readonly boundViolationStopped: (asked: number, planned: number, period: string) => string;
   readonly deferred: string;
   readonly headlineTitle: string;
   readonly shareLabel: string;
@@ -124,7 +127,9 @@ export interface DashboardCopy {
     readonly competitors: string;
   };
   readonly usedOf: (used: number, limit: number) => string;
-  readonly latestRun: (period: string, status: string, asked: number, planned: number) => string;
+  readonly latestRun: (period: string, status: string, progress: string) => string;
+  readonly questionsAsked: (asked: number, planned: number) => string;
+  readonly questionsSoFar: (asked: number, planned: number) => string;
   readonly runsTitle: string;
   readonly runColumns: {
     readonly period: string;
@@ -133,6 +138,7 @@ export interface DashboardCopy {
     readonly finished: string;
   };
   readonly runStatuses: Readonly<Record<RunStatus, string>>;
+  readonly runStoppedByCost: string;
   readonly notFinished: string;
   readonly questionsTitle: string;
   readonly noQuestions: string;
@@ -215,6 +221,8 @@ const en: DashboardCopy = {
   noPooledEngines: 'No assistant measured yet',
   budgetStopped: (asked, planned, period) =>
     `The latest check (${period}) stopped early: ${asked} of ${planned} questions were asked. The rest were skipped to stay within your plan's checking allowance, so this period covers fewer questions.`,
+  boundViolationStopped: (asked, planned, period) =>
+    `The latest check (${period}) was paused early: a provider's answer cost more than expected, so checks were paused to protect the budget. ${asked} of ${planned} questions were asked, so this period covers fewer questions.`,
   deferred:
     'The latest check was postponed and will run later. The results below do not include it yet.',
   headlineTitle: 'Do AI assistants recommend you?',
@@ -263,7 +271,7 @@ const en: DashboardCopy = {
     'The share of answers that name you, averaged over the four weeks up to each week. The scale runs from 0% to 100%.',
   chartLabel: 'Share of answers that name you, by week',
   chartSummary: (weeks, gaps) =>
-    `Line chart over ${weeks} weeks. ${gaps} weeks have no data. A table with the same figures follows.`,
+    `Line chart over ${counted('en', weeks, ['week', 'weeks', 'weeks'])}. ${counted('en', gaps, ['week has', 'weeks have', 'weeks have'])} no data. A table with the same figures follows.`,
   yAxis: 'Share',
   gapLegend: 'Hatched band: no finished check that week. That is missing data, not 0%.',
   gapCell: 'No data that week',
@@ -277,7 +285,7 @@ const en: DashboardCopy = {
   competitorsTitle: 'Who AI recommends instead',
   ownShareLabel: 'Your share of mentions',
   shareOfVoice: (brand, total) =>
-    `Your brand was named ${brand} times out of ${total} mentions of businesses.`,
+    `Your brand was named ${counted('en', brand, ['time', 'times', 'times'])} out of ${counted('en', total, ['mention', 'mentions', 'mentions'])} of businesses.`,
   instead: 'Named in the same answers',
   noCompetitors: 'No other business was named in these answers.',
   answersNaming: (count) => `Answers naming it: ${count}`,
@@ -290,12 +298,12 @@ const en: DashboardCopy = {
   ownSiteChip: 'Your site',
   competitorChip: 'Competitor',
   directoriesTitle: 'Where to appear',
-  directoriesIntro:
-    '"Found in answers" means an assistant cited a page there that names you. For the others, adding or completing your profile is the next step.',
+  directoriesIntro: '"Found in answers" means an assistant cited a page there that names you.',
   noDirectories: 'No directories to show yet.',
   directoryFound: 'Found in answers',
   directoryMissing: 'Not found in answers',
-  directoryHowTo: 'Add or complete your business profile here.',
+  directoryHowTo:
+    'Open the link of a place below that does not name you yet, and add or complete your business profile there.',
   directoryEvidence: (name) => `See the page cited on ${name}`,
   usageTitle: 'Usage and limits',
   usageRows: {
@@ -307,8 +315,9 @@ const en: DashboardCopy = {
     competitors: 'Tracked competitors',
   },
   usedOf: (used, limit) => `${used} of ${limit}`,
-  latestRun: (period, status, asked, planned) =>
-    `Latest check, ${period}: ${status}. ${asked} of ${planned} questions were asked.`,
+  latestRun: (period, status, progress) => `Latest check, ${period}: ${status}. ${progress}`,
+  questionsAsked: (asked, planned) => `${asked} of ${planned} questions were asked.`,
+  questionsSoFar: (asked, planned) => `In progress: ${asked} of ${planned} questions so far.`,
   runsTitle: 'Recent checks',
   runColumns: {
     period: 'Period',
@@ -326,6 +335,7 @@ const en: DashboardCopy = {
     failed: 'Failed',
     skipped: 'Skipped',
   },
+  runStoppedByCost: 'Paused early (cost protection)',
   notFinished: 'Not finished',
   questionsTitle: 'Questions and latest answers',
   noQuestions: 'No questions yet. Add some on the questions screen.',
@@ -398,6 +408,34 @@ export function resultText(
 ): string {
   if (result.mentioned === null) return copy.noAnswer;
   return result.mentioned ? copy.named(result.position) : copy.notNamed;
+}
+
+/** "N of M questions were asked", or, while the check is still going or postponed, how far it got. */
+export function runProgressText(copy: DashboardCopy, run: RunSummaryView): string {
+  const isUnfinished =
+    run.status === 'pending' || run.status === 'running' || run.status === 'deferred';
+  return isUnfinished
+    ? copy.questionsSoFar(run.askedQuestions, run.plannedQuestions)
+    : copy.questionsAsked(run.askedQuestions, run.plannedQuestions);
+}
+
+/** The status word of a run; a check paused by the cost bound is not blamed on the plan. */
+export function runStatusText(copy: DashboardCopy, run: RunSummaryView): string {
+  return run.status === 'budget-stopped' && run.stopReason === 'bound-violation'
+    ? copy.runStoppedByCost
+    : copy.runStatuses[run.status];
+}
+
+/** Why a stopped check stopped: the plan's allowance (also when the server names no reason) or the cost bound. */
+export function budgetStopText(
+  copy: DashboardCopy,
+  language: Language,
+  run: RunSummaryView,
+): string {
+  const period = periodText(copy, language, run.periodKey);
+  return run.stopReason === 'bound-violation'
+    ? copy.boundViolationStopped(run.askedQuestions, run.plannedQuestions, period)
+    : copy.budgetStopped(run.askedQuestions, run.plannedQuestions, period);
 }
 
 /** The engines the headline pools. The server pools these two when they were checked for the account. */

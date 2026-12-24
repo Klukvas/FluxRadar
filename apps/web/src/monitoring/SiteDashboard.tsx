@@ -24,10 +24,12 @@ import {
   type EngineOrHeadline,
   type EngineTrendView,
   type QuestionResultRowView,
+  type SearchMode,
   type SiteDashboardResponse,
   type VisibilityShareView,
 } from './dashboard-api';
 import {
+  budgetStopText,
   dashboardCopy,
   periodText,
   resultText,
@@ -156,13 +158,7 @@ function Notices({ copy, language, data }: ViewContext) {
         </Notice>
       ) : null}
       {run?.status === 'budget-stopped' ? (
-        <Notice>
-          {copy.budgetStopped(
-            run.askedQuestions,
-            run.plannedQuestions,
-            periodText(copy, language, run.periodKey),
-          )}
-        </Notice>
+        <Notice>{budgetStopText(copy, language, run)}</Notice>
       ) : null}
       {run?.status === 'deferred' ? <Notice>{copy.deferred}</Notice> : null}
       {state === 'collecting' ? <Notice>{copy.collecting}</Notice> : null}
@@ -263,19 +259,26 @@ function HeadlinePanel(props: ViewContext) {
   );
 }
 
+/** Whether an assistant searched the web or answered from what the model knows. */
+function SearchModeChip(props: { readonly copy: DashboardCopy; readonly mode: SearchMode }) {
+  return (
+    <p>
+      <span
+        className={`status-chip status-chip--${props.mode === 'model-knowledge' ? 'warning' : 'info'}`}
+      >
+        {props.copy.searchModes[props.mode]}
+      </span>
+    </p>
+  );
+}
+
 function EngineCard(props: ViewContext & { readonly share: VisibilityShareView }) {
   const { copy, share } = props;
   const availability = share.availability;
   return (
     <li className="dash-card" data-engine={share.engine} data-availability={availability}>
       <h4 className="dash-card__title">{copy.engineNames[share.engine]}</h4>
-      <p>
-        <span
-          className={`status-chip status-chip--${share.searchMode === 'model-knowledge' ? 'warning' : 'info'}`}
-        >
-          {copy.searchModes[share.searchMode]}
-        </span>
-      </p>
+      <SearchModeChip copy={copy} mode={share.searchMode} />
       {availability === 'measured' ? (
         <>
           <MeasuredFigure {...props} />
@@ -304,13 +307,16 @@ function MonthlyCards(props: ViewContext) {
                 <p className="dash-scope">
                   {copy.engineNames[observation.engine]} · {copy.singleObservation(month)}
                 </p>
+                <SearchModeChip copy={copy} mode={observation.searchMode} />
                 <p className="dash-figure">{formatShare(observation.share)}</p>
                 <p>
-                  {copy.monthlyLine(
-                    formatShare(observation.share),
-                    observation.mentioned,
-                    observation.answered,
-                  )}
+                  {observation.answered === 0
+                    ? copy.noAnswersYet
+                    : copy.monthlyLine(
+                        formatShare(observation.share),
+                        observation.mentioned,
+                        observation.answered,
+                      )}
                 </p>
                 <p className="muted">{copy.monthlyNote}</p>
               </div>
@@ -440,17 +446,17 @@ function ReadyDashboard(props: ViewContext) {
           <TrendPanel {...props} />
         </>
       )}
+      {isEmpty ? null : (
+        <LocalDirectoriesPanel
+          language={language}
+          copy={copy}
+          directories={data.localDirectories}
+          window={range}
+        />
+      )}
       <QuestionsPanel {...props} />
       {isEmpty ? null : (
-        <>
-          <LocalDirectoriesPanel
-            language={language}
-            copy={copy}
-            directories={data.localDirectories}
-            window={range}
-          />
-          <SourcesPanel language={language} copy={copy} sources={data.sources} window={range} />
-        </>
+        <SourcesPanel language={language} copy={copy} sources={data.sources} window={range} />
       )}
       <UsagePanel
         language={language}
@@ -503,6 +509,9 @@ export function SiteDashboard(props: { readonly language: Language; readonly sit
     }
   }, [state.kind]);
 
+  // A site that is not the customer's has no questions to manage.
+  const isMissingSite = state.kind === 'failed' && state.reason === 'not-found';
+
   return (
     <Window title={copy.windowTitle} className="monitoring-window dashboard-screen">
       <div className="dash-nav">
@@ -510,9 +519,11 @@ export function SiteDashboard(props: { readonly language: Language; readonly sit
           <span aria-hidden="true">{'← '}</span>
           {copy.backToSites}
         </MonitoringLink>
-        <MonitoringLink to={`/monitoring/sites/${encodeURIComponent(siteId)}/questions`}>
-          {copy.questionsLink}
-        </MonitoringLink>
+        {isMissingSite ? null : (
+          <MonitoringLink to={`/monitoring/sites/${encodeURIComponent(siteId)}/questions`}>
+            {copy.questionsLink}
+          </MonitoringLink>
+        )}
       </div>
       <h2 id={TITLE_ID} tabIndex={-1} className="dash-title">
         {copy.pageTitle}

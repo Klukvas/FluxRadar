@@ -4,7 +4,7 @@
 // window) keep their normal meaning. Once the new screen is drawn, focus moves to
 // its heading: the link that was clicked is gone, and focus would fall to the page.
 
-import type { MouseEvent, ReactNode } from 'react';
+import { useEffect, type MouseEvent, type ReactNode } from 'react';
 
 import '../styles/monitoring-link.css';
 
@@ -25,12 +25,32 @@ function isFocusFree(link: HTMLElement): boolean {
   return active === null || active === document.body || active === link;
 }
 
+// The one pending wait. It has to outlive the link that started it (a followed link
+// is replaced by the next screen at once), so it is held here, not in the link; the
+// router's root cancels it when monitoring itself goes away.
+let pendingFocusTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function cancelScreenStartFocus(): void {
+  if (pendingFocusTimer === null) return;
+  clearTimeout(pendingFocusTimer);
+  pendingFocusTimer = null;
+}
+
+/** Cancels a wait for the next screen's heading when the screens that own it unmount. */
+export function useCancelScreenStartFocusOnUnmount(): void {
+  useEffect(() => cancelScreenStartFocus, []);
+}
+
 /**
  * Waits a beat for the router to draw the new screen (the old one is still on the
  * page right after the click), then focuses its start unless the customer moved on.
  */
 function focusScreenStart(link: HTMLElement, attempt = 0): void {
-  window.setTimeout(() => {
+  cancelScreenStartFocus();
+  pendingFocusTimer = setTimeout(() => {
+    pendingFocusTimer = null;
+    // A timer can outlive the page (a test environment that is already torn down).
+    if (typeof document === 'undefined') return;
     if (!isFocusFree(link)) return;
     const start = document.querySelector<HTMLElement>(SCREEN_START_SELECTOR);
     if (start !== null) {

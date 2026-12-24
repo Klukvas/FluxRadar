@@ -7,7 +7,7 @@ import { useId } from 'react';
 import { StatusChip } from '../components';
 import type { Language } from '../i18n';
 import { formatMoment, type RunStatus, type RunSummaryView, type UsageView } from './dashboard-api';
-import { periodText, type DashboardCopy } from './dashboard-copy';
+import { periodText, runProgressText, runStatusText, type DashboardCopy } from './dashboard-copy';
 
 /** The status words the shared chip colours by; the label shown is the translated one. */
 const CHIP_STATUS: Readonly<Record<RunStatus, string>> = {
@@ -45,7 +45,7 @@ function RunsTable(props: {
             <tr key={`${run.cadence}-${run.periodKey}`}>
               <th scope="row">{periodText(copy, language, run.periodKey)}</th>
               <td data-label={copy.runColumns.status}>
-                <StatusChip status={CHIP_STATUS[run.status]} label={copy.runStatuses[run.status]} />
+                <StatusChip status={CHIP_STATUS[run.status]} label={runStatusText(copy, run)} />
               </td>
               <td data-label={copy.runColumns.asked}>
                 {copy.usedOf(run.askedQuestions, run.plannedQuestions)}
@@ -98,9 +98,8 @@ export function UsagePanel(props: {
         <p data-run="latest">
           {copy.latestRun(
             periodText(copy, language, latest.periodKey),
-            copy.runStatuses[latest.status],
-            latest.askedQuestions,
-            latest.plannedQuestions,
+            runStatusText(copy, latest),
+            runProgressText(copy, latest),
           )}
         </p>
       )}
