@@ -177,9 +177,16 @@ describe('digest email', () => {
     });
     const lines = email.text
       .split('\n')
-      .filter((line) => line.startsWith('- ') && /fix-health|add-llms-txt/.test(line));
-    expect(lines[0]).toContain('add-llms-txt (new)');
-    expect(lines[1]).toContain('fix-health (open since January 5, 2027)');
+      .filter(
+        (line) =>
+          line.startsWith('- ') &&
+          /Fix a problem found by the weekly check|Consider adding an llms\.txt file/.test(line),
+      );
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('Consider adding an llms.txt file (new)');
+    expect(lines[1]).toContain(
+      'Fix a problem found by the weekly check (open since January 5, 2027)',
+    );
   });
 
   it('says "not enough data" when the headline has none', () => {
