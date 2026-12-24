@@ -142,24 +142,59 @@ function directoryTitle(language: ActionCopyLanguage, name: string): string {
   }
 }
 
+/**
+ * A directory found in the answers is a host the answers chose; its name stays in the app and the
+ * PDF (D-C63), so a title, which the digest and other messages carry, never names it.
+ */
+const ANSWER_FOUND_DIRECTORY_TITLE: Localized = {
+  en: 'Appear on a site the answers often cite',
+  uk: 'З’явіться на сайті, який відповіді часто цитують',
+  ru: 'Появитесь на сайте, который ответы часто цитируют',
+};
+
+/** "in 1 answer", "in 2 answers": the plural each language needs for a count. */
+function answersPhrase(language: ActionCopyLanguage, count: number): string {
+  const singular = count % 10 === 1 && count % 100 !== 11;
+  switch (language) {
+    case 'en':
+      return count === 1 ? '1 answer' : `${count} answers`;
+    case 'uk':
+      return singular ? `${count} відповіді` : `${count} відповідях`;
+    case 'ru':
+      return singular ? `${count} ответе` : `${count} ответах`;
+  }
+}
+
 function directoryDescription(
   language: ActionCopyLanguage,
   name: string,
-  citations: number,
+  answers: number,
+  status: ActionCopyStatus | undefined,
 ): string {
-  const times = citations > 0;
+  // A closed item must not say the business "was not seen there": that may no longer hold.
+  if (status === 'done' || status === 'resolved') {
+    switch (language) {
+      case 'en':
+        return `${name} is a directory for your market.`;
+      case 'uk':
+        return `${name} — каталог вашого ринку.`;
+      case 'ru':
+        return `${name} — каталог вашего рынка.`;
+    }
+  }
+  const counted = answers > 0;
   switch (language) {
     case 'en':
-      return times
-        ? `${name} was cited ${citations} times in the answers to your questions in the last 4 weeks, and your business was not seen there.`
+      return counted
+        ? `${name} was cited in ${answersPhrase(language, answers)} in the last 4 weeks, and your business was not seen there.`
         : `${name} is a directory for your market; your business was not seen there in answers.`;
     case 'uk':
-      return times
-        ? `${name} цитували ${citations} разів у відповідях на ваші запитання за останні 4 тижні, а вашого бізнесу там не побачили.`
+      return counted
+        ? `${name} цитується у ${answersPhrase(language, answers)} за останні 4 тижні, а вашого бізнесу там не побачили.`
         : `${name} — каталог вашого ринку; у відповідях вашого бізнесу там не побачили.`;
     case 'ru':
-      return times
-        ? `${name} цитировали ${citations} раз в ответах на ваши вопросы за последние 4 недели, а вашего бизнеса там не увидели.`
+      return counted
+        ? `${name} цитируется в ${answersPhrase(language, answers)} за последние 4 недели, а вашего бизнеса там не увидели.`
         : `${name} — каталог вашего рынка; в ответах вашего бизнеса там не увидели.`;
   }
 }
@@ -181,7 +216,13 @@ const QUESTION_DESCRIPTION: Localized = {
   ru: 'Вашего бизнеса не упомянули по этому вопросу за последние 4 недели, и ни одна страница сайта, похоже, не отвечает на него.',
 };
 
-type TitledAction = { readonly kind: ActionKind; readonly params: ActionCopyParams };
+export type ActionCopyStatus = 'open' | 'done' | 'dismissed' | 'resolved';
+type TitledAction = {
+  readonly kind: ActionKind;
+  readonly params: ActionCopyParams;
+  /** Only the description reads it: what a closed item may say differs from an open one. */
+  readonly status?: ActionCopyStatus;
+};
 
 /** Title in the account's language. Scan issues use the rule catalogue. */
 export function actionTitle(action: TitledAction, language: ActionCopyLanguage): string {
@@ -199,6 +240,7 @@ export function actionTitle(action: TitledAction, language: ActionCopyLanguage):
     case 'fix-scan-issue':
       return ruleTitle(String(params.ruleId ?? ''), reportLanguage(language));
     case 'appear-in-directory':
+      if (params.origin === 'found-in-answers') return ANSWER_FOUND_DIRECTORY_TITLE[language];
       return directoryTitle(language, shorten(params.directoryName, shorten(params.domain, '?')));
     case 'page-for-question':
       return questionTitle(language, shorten(params.question, '?'));
@@ -219,7 +261,7 @@ export function actionDescription(action: TitledAction, language: ActionCopyLang
       return SCAN_ISSUE_DESCRIPTION[language];
     case 'appear-in-directory': {
       const name = shorten(params.directoryName, shorten(params.domain, '?'));
-      return directoryDescription(language, name, Number(params.citations ?? 0));
+      return directoryDescription(language, name, Number(params.citations ?? 0), action.status);
     }
     case 'page-for-question':
       return QUESTION_DESCRIPTION[language];

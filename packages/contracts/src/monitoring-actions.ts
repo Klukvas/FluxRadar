@@ -4,6 +4,11 @@
 // directories the answers cite and the priority questions. The web renders titles
 // from its own copy by kind and params. Nothing here carries answer text, an
 // engine-written excerpt or a competitor's name.
+//
+// Dates are evidence dates. `source.date`, `openSince`, `resolvedAt` and every status change in the
+// history are the finish time of the health run, grant scan or answers run that showed the change,
+// never the moment a refresh noticed it. So a finished month's report can change only through
+// evidence dated inside that month (for example a check of that month recorded late).
 
 import { z } from 'zod';
 
@@ -62,11 +67,16 @@ export const actionItemViewSchema = z.strictObject({
   status: z.enum(ACTION_ITEM_STATUSES),
   source: z.strictObject({
     type: z.enum(['health', 'grant-scan', 'answers', 'questions']),
+    /** When the evidence first showed the source: a run's or scan's finish time. */
     date: isoTimestamp.nullable(),
   }),
   /** The web renders titles from its own copy by kind + params; `scanId` for fix-scan-issue. */
   params: z.record(z.string(), z.union([z.string(), z.number()])),
-  /** Directories: "cited N times in your niche's answers, last 4 weeks". */
+  /**
+   * Directories: "cited in N answers in the last 4 weeks". `citations` is the number of answers that
+   * cite the directory (the most any one of its hosts had, never a sum across subdomains), so one
+   * answer is counted once however many of its links point there.
+   */
   evidence: z.strictObject({ citations: count, weeks: z.literal(4) }).nullable(),
   /** fix-scan-issue: '/scans/<scanId>/issues'. */
   link: z.string().nullable(),

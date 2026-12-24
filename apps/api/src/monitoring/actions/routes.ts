@@ -10,6 +10,7 @@ import type { ActionsListResponse } from '@fluxradar/contracts';
 import { accountIdFrom, requireAuth } from '../../auth/middleware.ts';
 import { RequestRateLimiter, accountAndIpRules } from '../../auth/rate-limit.ts';
 import { notFound } from '../../http/errors.ts';
+import { describeError } from '../../http/logger.ts';
 import { sendOk } from '../../http/envelope.ts';
 import { requiredParam } from '../../http/params.ts';
 import { parseInput } from '../../http/validate.ts';
@@ -31,7 +32,21 @@ export function monitoringActionsRouter(deps: MonitoringAreaDeps): Router {
   const router = Router();
   const auth = requireAuth(deps.prisma, deps.now);
   const limiter = deps.requestRateLimiter ?? new RequestRateLimiter(() => deps.now().getTime());
-  const readDeps = { prisma: deps.prisma, now: deps.now, graceDays: deps.graceDays };
+  const { logger } = deps;
+  const readDeps = {
+    prisma: deps.prisma,
+    now: deps.now,
+    graceDays: deps.graceDays,
+    ...(logger === undefined
+      ? {}
+      : {
+          onRefreshError: (error: unknown, context: { accountId: string; siteId: string }) =>
+            logger.warn('monitoring.actions-refresh-failed', {
+              ...context,
+              error: describeError(error),
+            }),
+        }),
+  };
 
   function siteIdOf(raw: string | string[] | undefined): string {
     const parsed = idSchema.safeParse(requiredParam(raw, 'siteId'));

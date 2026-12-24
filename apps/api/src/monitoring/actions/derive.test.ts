@@ -6,8 +6,10 @@ import type { HealthPage, HealthRunView, HealthSummary } from '../health/summary
 import {
   MAX_CATALOG_DIRECTORY_ACTIONS_PER_SITE,
   MAX_QUESTION_ACTIONS_PER_SITE,
+  compareRankable,
   contentWords,
   deriveCandidates,
+  rankKeysOf,
   questionCoverage,
   questionGate,
   skeletonOf,
@@ -339,7 +341,7 @@ describe('ranking', () => {
     const { eligible } = deriveCandidates(
       sources({
         findings: [
-          finding('fp-cert', { kind: 'certificate-expiring', validTo: '2027-01-25', daysLeft: 5 }),
+          finding('fp-cert', { kind: 'certificate-expiring', validTo: '2027-02-10', daysLeft: 21 }),
         ],
         directories: [directory('few', 2), directory('many', 9), directory('some', 5)],
         questions: [question('q1', 'Скільки коштує імплантація зубів у Києві?')],
@@ -491,7 +493,10 @@ describe('question and page matching', () => {
   });
 
   it('matches English by stem and needs half the words, never fewer than two', () => {
-    const implants = [page('https://example.com/implants', 'Dental implant prices')];
+    const implants = [
+      page('https://example.com/', 'Smile Clinic'),
+      page('https://example.com/implants', 'Dental implant prices'),
+    ];
     expect(coverage('How much do dental implants cost?', implants)).toBe('covered');
     expect(coverage('Which clinic whitens teeth overnight near me', implants)).toBe('uncovered');
     const one = [page('https://example.com/', 'Dental clinic')];
@@ -512,5 +517,148 @@ describe('question and page matching', () => {
     expect(coverage('Імплантація?', [page('https://example.com/', 'Імплантація')])).toBe(
       'too-short',
     );
+  });
+});
+
+describe('ranking details', () => {
+  it('keeps the 5 questions of the highest priority when more are eligible (N4)', () => {
+    // A priority list in the customer's order; none of the pages answers any of them.
+    const questions = Array.from({ length: 8 }, (_, index) =>
+      question(
+        `q${String.fromCharCode(97 + 7 - index)}`,
+        `Скільки коштує імплантація зубів номер${index}ь у Києві`,
+      ),
+    );
+    const { selected } = deriveCandidates(
+      sources({ questions, questionWindow: answeredNotMentioned(...questions.map((q) => q.id)) }),
+      NOW,
+    );
+    // refs run h, g, f ... a, so the ref order is the reverse of the priority order
+    expect(selected.filter((c) => c.kind === 'page-for-question').map((c) => c.sourceRef)).toEqual([
+      'qh',
+      'qg',
+      'qf',
+      'qe',
+      'qd',
+    ]);
+  });
+
+  it('puts a certificate with 7 days or fewer left in the critical group, and 8 days in the other (N7)', () => {
+    const cert = (daysLeft: number) =>
+      finding(`fp-cert-${daysLeft}`, {
+        kind: 'certificate-expiring',
+        validTo: '2027-02-01',
+        daysLeft,
+      });
+    const { eligible } = deriveCandidates(
+      sources({
+        findings: [
+          cert(8),
+          finding('fp-down', { kind: 'site-unavailable', httpStatus: null, reason: 'timeout' }),
+          cert(7),
+        ],
+        questions: [question('q1', 'Скільки коштує імплантація зубів у Києві?')],
+        questionWindow: answeredNotMentioned('q1'),
+      }),
+      NOW,
+    );
+    expect(eligible.map((candidate) => candidate.sourceRef)).toEqual([
+      'fp-down',
+      'fp-cert-7',
+      'q1',
+      'fp-cert-8',
+    ]);
+  });
+
+  it('reads urgency from the stored params of an item', () => {
+    expect(
+      rankKeysOf('fix-health', { findingKind: 'certificate-expiring', daysLeft: 3 }).urgent,
+    ).toBe(true);
+    expect(
+      rankKeysOf('fix-health', { findingKind: 'certificate-expiring', daysLeft: 30 }).urgent,
+    ).toBe(false);
+    expect(rankKeysOf('fix-health', { findingKind: 'robots-blocks-ai' }).urgent).toBe(false);
+    const base = { evidenceCount: 0, since: SEEN, sourceRef: 'a' };
+    expect(
+      compareRankable(
+        { ...base, kind: 'fix-health', severity: 'warning', urgent: true },
+        { ...base, kind: 'page-for-question', severity: 'warning' },
+      ),
+    ).toBeLessThan(0);
+  });
+
+  it('dates a new candidate by the evidence that first showed it, not by the refresh', () => {
+    const answersAt = new Date('2027-01-12T08:00:00Z');
+    const { eligible } = deriveCandidates(
+      sources({
+        answersRunAt: answersAt,
+        findings: [
+          finding('fp-robots', {
+            kind: 'robots-blocks-ai',
+            agents: ['GPTBot'],
+            purposes: ['search'],
+          }),
+        ],
+        directories: [directory('yelp', 4)],
+        grantScan: {
+          scanId: 'scan-1',
+          periodKey: '2027-01',
+          finishedAt: new Date('2027-01-05T00:00:00Z'),
+          partial: false,
+          issues: [
+            {
+              fingerprint: 'fp-issue',
+              ruleId: 'SEO-TECH-015',
+              module: 'SEO',
+              severityRank: 1,
+              targetUrl: 'https://example.com/',
+            },
+          ],
+          allFingerprints: new Set(['fp-issue']),
+        },
+      }),
+      NOW,
+    );
+    const firstSeen = new Map(eligible.map((c) => [c.kind, c.firstSeenAt.toISOString()]));
+    expect(firstSeen.get('fix-health')).toBe(SEEN.toISOString());
+    expect(firstSeen.get('appear-in-directory')).toBe(answersAt.toISOString());
+    expect(firstSeen.get('fix-scan-issue')).toBe('2027-01-05T00:00:00.000Z');
+    expect(eligible.find((c) => c.kind === 'fix-scan-issue')?.params.periodKey).toBe('2027-01');
+  });
+});
+
+describe('matching details (N5)', () => {
+  const coverage = (text: string, pages: HealthPage[], paths: string[] = []) =>
+    questionCoverage(text, summary(pages, paths));
+  const home = (title: string) => page('https://example.com/', title);
+
+  it('ignores the city, the brand and the business type that the home title already carries', () => {
+    const pages = [home('Dental clinic in Kyiv')];
+    // "dentist" and "kyiv" are in the home title, so only "kids" decides, and no page has it
+    expect(coverage('dentist for kids in Kyiv', pages)).toBe('uncovered');
+    expect(
+      coverage('dentist for kids in Kyiv', [
+        ...pages,
+        page('https://example.com/k', 'Kids dentistry'),
+      ]),
+    ).toBe('covered');
+    // made only of home-title words: the home page answers it
+    expect(coverage('dental clinic Kyiv', pages)).toBe('covered');
+  });
+
+  it('meets a Ukrainian question with the transliterated slug of its stem, g as h and ія as ia', () => {
+    const pages = [home('Клініка у Києві')];
+    expect(
+      coverage('Скільки коштує стоматологія для дітей?', pages, ['/stomatologiya-dlya-ditey']),
+    ).toBe('covered');
+    expect(skeletonOf('стоматологія')).toBe(skeletonOf('stomatologiya'));
+    expect(skeletonOf('ґанок')).toBe(skeletonOf('ganok'));
+  });
+
+  it('treats ї/і and є/е spellings as one sound', () => {
+    expect(wordsMatch(skeletonOf('київ'), skeletonOf('kyiv'))).toBe(true);
+    expect(wordsMatch(skeletonOf('єдиний'), skeletonOf('едиными'))).toBe(true);
+    expect(wordsMatch(skeletonOf('їжа'), skeletonOf('izha'))).toBe(true);
+    expect(wordsMatch(skeletonOf('євпаторія'), skeletonOf('yevpatoriya'))).toBe(true);
   });
 });

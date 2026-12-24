@@ -12,15 +12,11 @@ import type { MonitoringEngine, SourceDomainView } from '@fluxradar/contracts';
 
 import { createDashboardService } from '../dashboard/service.ts';
 import { FINISHED_RUN_STATUSES } from '../dashboard/run-window.ts';
-import { readFindingDetail } from '../health/finding-kinds.ts';
 import {
-  FINISHED_HEALTH_STATUSES,
   READABLE_HEALTH_STATUSES,
   latestHealthRun,
   openHealthFindings,
   readHealthSummary,
-  subjectRechecked,
-  type HealthRunStatus,
 } from '../health/summary.ts';
 import {
   HEADLINE_ENGINES,
@@ -110,70 +106,6 @@ async function loadKeyPageChanges(db: Db, siteId: string, asOf: Date): Promise<r
       ? [run.finishedAt]
       : [],
   );
-}
-
-export interface ProvingCheck {
-  readonly runId: string;
-  readonly finishedAt: Date;
-}
-
-/**
- * For findings that are no longer open: the first finished run after the one that last had them
- * in which their subject was checked again (P2). That run's finishedAt is the resolution time.
- * A finding with no such run is left out, so the caller leaves its item as it is.
- */
-export async function loadProvingChecks(
-  db: Db,
-  siteId: string,
-  fingerprints: readonly string[],
-  asOf: Date,
-): Promise<ReadonlyMap<string, ProvingCheck>> {
-  if (fingerprints.length === 0) return new Map();
-  const findings = await db.healthFinding.findMany({
-    where: { monitoredSiteId: siteId, fingerprint: { in: [...fingerprints] } },
-    include: { healthRun: { select: { finishedAt: true } } },
-  });
-  const lastSeen = new Map<string, { detailJson: string; at: Date }>();
-  for (const finding of findings) {
-    const at = finding.healthRun.finishedAt;
-    const held = lastSeen.get(finding.fingerprint);
-    if (at !== null && (held === undefined || at > held.at)) {
-      lastSeen.set(finding.fingerprint, { detailJson: finding.detailJson, at });
-    }
-  }
-  if (lastSeen.size === 0) return new Map();
-  const earliest = new Date(Math.min(...[...lastSeen.values()].map((seen) => seen.at.getTime())));
-  const runs = await db.healthRun.findMany({
-    where: {
-      monitoredSiteId: siteId,
-      status: { in: [...FINISHED_HEALTH_STATUSES] },
-      finishedAt: { gt: earliest, lte: asOf },
-    },
-    orderBy: [{ finishedAt: 'asc' }, { periodKey: 'asc' }],
-    select: { id: true, status: true, summaryJson: true, finishedAt: true },
-  });
-  const proving = new Map<string, ProvingCheck>();
-  for (const [fingerprint, seen] of lastSeen) {
-    const detail = readFindingDetail(seen.detailJson);
-    const later = runs.filter((run) => run.finishedAt !== null && run.finishedAt > seen.at);
-    const passing =
-      detail === null
-        ? undefined
-        : later.find((run) =>
-            subjectRechecked(detail, {
-              status: run.status as HealthRunStatus,
-              summary: readHealthSummary(run.summaryJson),
-            }),
-          );
-    // The finding is closed under the same rule (openHealthFindings), judged against the detail the
-    // episode opened with; when a drifting detail makes the two differ, the first later run is
-    // still a check that did not see it.
-    const proof = passing ?? later[0];
-    if (proof?.finishedAt != null) {
-      proving.set(fingerprint, { runId: proof.id, finishedAt: proof.finishedAt });
-    }
-  }
-  return proving;
 }
 
 // ---------------------------------------------------------------------------
@@ -292,12 +224,21 @@ async function loadAnswersRun(
     : { id: run.id, periodKey: run.periodKey, finishedAt: run.finishedAt };
 }
 
-function citationsOf(domain: string, sources: readonly SourceDomainView[]): number | null {
+/**
+ * How many answers of the window cite the directory: the most any one of its hosts (the domain and
+ * its subdomains) was cited in, never a sum, because one answer citing `a.example.com` and
+ * `b.example.com` is still one answer. Null when the shown list was cut off before the directory
+ * could appear, so nothing can be said either way.
+ */
+export function answersCitingOf(
+  domain: string,
+  sources: readonly SourceDomainView[],
+): number | null {
   const matching = sources.filter(
     (source) =>
       !source.ownSite && (source.domain === domain || source.domain.endsWith(`.${domain}`)),
   );
-  if (matching.length > 0) return matching.reduce((sum, source) => sum + source.citations, 0);
+  if (matching.length > 0) return Math.max(...matching.map((source) => source.answers));
   return sources.length >= SOURCES_LIMIT ? null : 0;
 }
 
@@ -313,7 +254,7 @@ async function loadDirectories(
     domain: directory.domain,
     origin: directory.origin,
     presence: directory.presence,
-    citations: citationsOf(directory.domain, dashboard.sources),
+    citations: answersCitingOf(directory.domain, dashboard.sources),
   }));
 }
 
@@ -398,6 +339,7 @@ export async function loadActionSources(
       readableRun,
       keyPageChanges,
       grantScan,
+      answersRunAt: answersRun?.finishedAt ?? null,
       hasAnswers: questionWindow.size > 0,
       directories,
       questions,

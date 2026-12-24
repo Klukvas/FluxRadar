@@ -16,13 +16,6 @@ import {
 } from '../test-utils/test-db.ts';
 import { seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-seed.ts';
 import type { WorkerDeps } from '../orchestrator/deps.ts';
-import {
-  actionDescription,
-  actionsForReport,
-  actionTitle,
-  topActionsForDigest,
-} from './actions/top-actions.ts';
-import { monitoringActionsRouter } from './actions/routes.ts';
 import { createAlertNotifier, runNotificationSweeps } from './alerts/delivery.ts';
 import { monitoringPublicRouter } from './alerts/public-routes.ts';
 import { monitoringAlertsRouter } from './alerts/routes.ts';
@@ -361,15 +354,6 @@ describe('stubs stay inert', () => {
     });
   });
 
-  it('returns no actions and a title that is the kind', async () => {
-    await expect(topActionsForDigest(actionDeps, 'account', 3)).resolves.toEqual([]);
-    await expect(
-      actionsForReport(actionDeps, 'site', { start: now(), end: now() }),
-    ).resolves.toEqual({ open: [], done: [], resolved: [] });
-    expect(actionTitle({ kind: 'add-llms-txt', params: {} }, 'uk')).toBe('add-llms-txt');
-    expect(actionDescription({ kind: 'add-llms-txt', params: {} }, 'en')).toBe('');
-  });
-
   it('notifies and sweeps nothing, and never throws', async () => {
     const mailer = new MockMailer();
     const deps = {
@@ -400,7 +384,7 @@ describe('stubs stay inert', () => {
     ).toEqual({});
   });
 
-  it('mounts no route in any area router and none in the public router', () => {
+  it('mounts no route in the stubbed area routers and none in the public router', () => {
     const area: MonitoringAreaDeps = {
       prisma,
       now,
@@ -411,7 +395,6 @@ describe('stubs stay inert', () => {
     const routers: readonly Router[] = [
       monitoringAlertsRouter(area),
       monitoringTelegramRouter(area),
-      monitoringActionsRouter(area),
       monitoringDraftsRouter(area),
       monitoringReportsRouter(area),
       monitoringPublicRouter({

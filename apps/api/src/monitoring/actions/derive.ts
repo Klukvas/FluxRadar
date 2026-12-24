@@ -36,7 +36,10 @@ export interface SourceDirectory {
   readonly domain: string;
   readonly origin: LocalDirectoryView['origin'];
   readonly presence: LocalDirectoryView['presence'];
-  /** Times the answers cited it in the rolling window; null when that cannot be told. */
+  /**
+   * Answers of the rolling window that cite it (the most any one of its hosts had, never a sum);
+   * null when that cannot be told.
+   */
   readonly citations: number | null;
 }
 
@@ -74,6 +77,8 @@ export interface ActionSources {
   readonly directories: readonly SourceDirectory[];
   /** Active priority questions, best first. */
   readonly questions: readonly SourceQuestion[];
+  /** The finishedAt of the newest finished weekly run: the date answer-based evidence carries. */
+  readonly answersRunAt?: Date | null;
   /** Per question: answers counted and answers that named the brand, over the rolling window. */
   readonly questionWindow: ReadonlyMap<
     string,
@@ -94,6 +99,11 @@ export interface ActionCandidate {
   readonly lastSeenAt: Date;
   /** The health run or grant scan that showed it. */
   readonly evidenceRunId: string | null;
+  /**
+   * When the evidence first showed the source: a new item is dated by this, never by the refresh
+   * that happened to notice it (N2).
+   */
+  readonly firstSeenAt: Date;
 }
 
 export const MAX_QUESTION_ACTIONS_PER_SITE = 5;
@@ -111,6 +121,30 @@ export interface Rankable {
   /** When the item first appeared: older first within equal evidence. */
   readonly since: Date;
   readonly sourceRef: string;
+  /** Position of the question in the customer's priority order; ranks last before `sourceRef`. */
+  readonly priority?: number;
+  /** A certificate about to expire: ranks with the critical fixes. */
+  readonly urgent?: boolean;
+}
+
+/** A certificate with this many days left or fewer is as urgent as a broken one (N7). */
+export const CERTIFICATE_URGENT_DAYS = 7;
+
+/** The rank keys a stored item's params carry. */
+export function rankKeysOf(
+  kind: ActionKind,
+  params: ActionParamMap,
+): { evidenceCount: number; priority: number; urgent: boolean } {
+  const daysLeft = Number(params.daysLeft);
+  return {
+    evidenceCount: Number(params.citations ?? 0),
+    priority: Number(params.priority ?? 0),
+    urgent:
+      kind === 'fix-health' &&
+      params.findingKind === 'certificate-expiring' &&
+      Number.isFinite(daysLeft) &&
+      daysLeft <= CERTIFICATE_URGENT_DAYS,
+  };
 }
 
 export const RANK_GROUPS = {
@@ -128,10 +162,14 @@ export const RANK_GROUPS = {
  * a question, scan issues, catalog-only directories, llms.txt. A health finding below critical has
  * no slot in the pinned list; it sits just before scan issues.
  */
-export function rankGroupOf(item: Pick<Rankable, 'kind' | 'severity' | 'evidenceCount'>): number {
+export function rankGroupOf(
+  item: Pick<Rankable, 'kind' | 'severity' | 'evidenceCount' | 'urgent'>,
+): number {
   switch (item.kind) {
     case 'fix-health':
-      return item.severity === 'critical' ? RANK_GROUPS.criticalHealth : RANK_GROUPS.otherHealth;
+      return item.severity === 'critical' || item.urgent === true
+        ? RANK_GROUPS.criticalHealth
+        : RANK_GROUPS.otherHealth;
     case 'appear-in-directory':
       return item.evidenceCount > 0 ? RANK_GROUPS.citedDirectory : RANK_GROUPS.catalogDirectory;
     case 'page-for-question':
@@ -149,13 +187,17 @@ const SEVERITY_ORDER: Readonly<Record<HealthSeverity, number>> = {
   info: 2,
 };
 
-/** Within a kind: severity, then evidence count, then age (older first). */
+/**
+ * Within a kind: severity, then evidence count, then age (older first), then the question's
+ * priority (so the 5 kept of many are the customer's top ones), then the ref for a stable order.
+ */
 export function compareRankable(a: Rankable, b: Rankable): number {
   return (
     rankGroupOf(a) - rankGroupOf(b) ||
     SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
     b.evidenceCount - a.evidenceCount ||
     a.since.getTime() - b.since.getTime() ||
+    (a.priority ?? 0) - (b.priority ?? 0) ||
     a.sourceRef.localeCompare(b.sourceRef)
   );
 }
@@ -228,6 +270,7 @@ function healthCandidates(sources: ActionSources): ActionCandidate[] {
     const base = {
       sourceType: 'health' as const,
       lastSeenAt: finding.lastSeenAt,
+      firstSeenAt: finding.firstSeenAt,
       evidenceRunId: finding.lastRunId,
       evidenceCount: 0,
     };
@@ -287,6 +330,8 @@ function scanCandidates(scan: GrantScanIssues | null): ActionCandidate[] {
     titleKey: 'fix-scan-issue',
     params: {
       scanId: scan.scanId,
+      // A later scan period is what resolves the item (N8); the scan id alone cannot order scans.
+      periodKey: scan.periodKey,
       fingerprint: issue.fingerprint,
       ruleId: issue.ruleId,
       module: issue.module,
@@ -296,12 +341,14 @@ function scanCandidates(scan: GrantScanIssues | null): ActionCandidate[] {
     evidenceCount: 0,
     sourceType: 'grant-scan',
     lastSeenAt: scan.finishedAt,
+    firstSeenAt: scan.finishedAt,
     evidenceRunId: scan.scanId,
   }));
 }
 
 function directoryCandidates(sources: ActionSources, seenAt: Date): ActionCandidate[] {
   if (!sources.hasAnswers) return [];
+  const evidenceAt = sources.answersRunAt ?? seenAt;
   return sources.directories.flatMap((directory): ActionCandidate[] => {
     // Found in answers, or linked from the site: nothing to suggest. Citations that could not be
     // counted (cut off the shown list) are no evidence either way.
@@ -321,7 +368,8 @@ function directoryCandidates(sources: ActionSources, seenAt: Date): ActionCandid
         },
         evidenceCount: directory.citations,
         sourceType: 'answers',
-        lastSeenAt: seenAt,
+        lastSeenAt: evidenceAt,
+        firstSeenAt: evidenceAt,
         evidenceRunId: null,
       },
     ];
@@ -348,22 +396,33 @@ export function questionGate(question: SourceQuestion, sources: ActionSources): 
 }
 
 function questionCandidates(sources: ActionSources, seenAt: Date): ActionCandidate[] {
-  return sources.questions
-    .filter((question) => questionGate(question, sources) === 'candidate')
-    .map((question) => ({
-      kind: 'page-for-question',
-      sourceRef: question.id,
-      severity: 'warning',
-      titleKey: 'page-for-question',
-      params: {
-        questionId: question.id,
-        question: question.text.slice(0, MAX_QUESTION_TEXT),
-      },
-      evidenceCount: 0,
-      sourceType: 'questions',
-      lastSeenAt: seenAt,
-      evidenceRunId: sources.readableRun?.id ?? null,
-    }));
+  const evidenceTimes = [sources.answersRunAt, sources.readableRun?.finishedAt].flatMap((at) =>
+    at == null ? [] : [at.getTime()],
+  );
+  // Both an answer window and a page read are needed, so the item is as old as the later of them.
+  const evidenceAt = evidenceTimes.length === 0 ? seenAt : new Date(Math.max(...evidenceTimes));
+  return sources.questions.flatMap((question, index): ActionCandidate[] =>
+    questionGate(question, sources) === 'candidate'
+      ? [
+          {
+            kind: 'page-for-question',
+            sourceRef: question.id,
+            severity: 'warning',
+            titleKey: 'page-for-question',
+            params: {
+              questionId: question.id,
+              question: question.text.slice(0, MAX_QUESTION_TEXT),
+              priority: index,
+            },
+            evidenceCount: 0,
+            sourceType: 'questions',
+            lastSeenAt: evidenceAt,
+            firstSeenAt: evidenceAt,
+            evidenceRunId: sources.readableRun?.id ?? null,
+          },
+        ]
+      : [],
+  );
 }
 
 /**
@@ -383,9 +442,13 @@ export function deriveCandidates(
     ...directoryCandidates(sources, seenAt),
     ...questionCandidates(sources, seenAt),
   ];
-  const ranked = [...all].sort((a, b) =>
-    compareRankable({ ...a, since: a.lastSeenAt }, { ...b, since: b.lastSeenAt }),
-  );
+  const rankable = (candidate: ActionCandidate): Rankable => ({
+    ...candidate,
+    ...rankKeysOf(candidate.kind, candidate.params),
+    evidenceCount: candidate.evidenceCount,
+    since: candidate.firstSeenAt,
+  });
+  const ranked = [...all].sort((a, b) => compareRankable(rankable(a), rankable(b)));
   return { eligible: ranked, selected: capRanked(ranked) };
 }
 
@@ -422,7 +485,7 @@ const CYRILLIC_SKELETON: Readonly<Record<string, string>> = {
   б: 'b',
   в: 'v',
   г: 'h',
-  ґ: 'g',
+  ґ: 'h',
   д: 'd',
   е: 'e',
   є: 'e',
@@ -470,12 +533,22 @@ const LATIN_DIGRAPHS: readonly (readonly [string, string])[] = [
   ['yu', 'u'],
   ['ye', 'e'],
   ['yo', 'e'],
-  ['ia', 'a'],
-  ['iu', 'u'],
-  ['ie', 'e'],
 ];
 
-const LATIN_LETTERS: Readonly<Record<string, string>> = { y: 'i', j: 'i', w: 'v', q: 'k', x: 'ks' };
+// Latin g is how every Latin transliteration writes the Ukrainian and Russian г (`stomatologiya`),
+// which the Cyrillic side reads as h; ґ is the one letter that really is a g, and it is rare enough
+// to share the sound.
+const LATIN_LETTERS: Readonly<Record<string, string>> = {
+  y: 'i',
+  j: 'i',
+  w: 'v',
+  q: 'k',
+  x: 'ks',
+  g: 'h',
+};
+
+/** A vowel after i is one sound whichever way it is written: `ія` and `iya` meet as `a`. */
+const I_PLUS_VOWEL = /i([aueo])/g;
 
 /** A word as the sounds it is written with, whichever alphabet wrote it. */
 export function skeletonOf(word: string): string {
@@ -484,7 +557,8 @@ export function skeletonOf(word: string): string {
     latin = latin.split(digraph).join(replacement);
   return [...latin]
     .map((letter) => CYRILLIC_SKELETON[letter] ?? LATIN_LETTERS[letter] ?? letter)
-    .join('');
+    .join('')
+    .replace(I_PLUS_VOWEL, '$1');
 }
 
 const APOSTROPHES = /['\u2019\u02bc\u0060\u00b4]/g;
@@ -528,13 +602,34 @@ function pageWordLists(summary: HealthSummary): string[][] {
   return [...fromPages, ...fromPaths].map((words) => words.map(skeletonOf));
 }
 
+/**
+ * Words the question shares with the home page title are the city, the brand and the kind of
+ * business: every page of the site "matches" them, so they prove nothing about this question. The
+ * remaining words decide. A question made only of such words is answered by the home page itself.
+ * "dentist for kids in Kyiv" on a site titled "Dental clinic in Kyiv" is judged on "kids" alone and
+ * stays uncovered until a page says something about kids.
+ */
+function distinctiveWords(words: readonly string[], summary: HealthSummary): string[] {
+  const home = summary.pages[0];
+  const homeTitle = home?.status === 200 && home.isHtml ? (home.title ?? '') : '';
+  const homeWords = contentWords(homeTitle).map(skeletonOf);
+  return words.filter((word) => !homeWords.some((home) => wordsMatch(word, home)));
+}
+
 export function questionCoverage(questionText: string, summary: HealthSummary): QuestionCoverage {
   const words = contentWords(questionText).map(skeletonOf);
   if (words.length < MIN_QUESTION_WORDS) return 'too-short';
-  const needed = Math.max(MIN_QUESTION_WORDS, Math.ceil(words.length / 2));
+  const distinctive = distinctiveWords(words, summary);
+  if (distinctive.length === 0) return 'covered';
+  // Half of the words, and two of them, as before; but never more than the distinctive words there are.
+  const needed = Math.min(
+    Math.max(MIN_QUESTION_WORDS, Math.ceil(words.length / 2)),
+    distinctive.length,
+  );
   const covered = pageWordLists(summary).some(
     (source) =>
-      words.filter((word) => source.some((other) => wordsMatch(word, other))).length >= needed,
+      distinctive.filter((word) => source.some((other) => wordsMatch(word, other))).length >=
+      needed,
   );
   return covered ? 'covered' : 'uncovered';
 }

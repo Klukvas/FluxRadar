@@ -3,11 +3,21 @@
 // Both read the same stored items the list does. The digest refreshes (throttled) every active site
 // of the account and returns the open items in the pinned ranking; the report rebuilds a month from
 // the status history as of the month's end, and refreshes only when that month is the current one.
+//
+// Dates (N2): every history entry is dated by the evidence that caused it (a run's or a scan's
+// finish time), never by the refresh that noticed it, so a refresh run later cannot move an item
+// into or out of a month. A past month can still change only through evidence dated inside it, for
+// instance a check that finished within the month and was recorded late.
+//
+// Interface C addition (N10): `actionDescription` takes the item's `status` as well. An item that is
+// `done` or `resolved` never says "your business was not seen there" about a directory, because a
+// description of a closed item must not state a finding that no longer holds. The status is
+// optional; without it the open wording is used.
 
 import type { ActionItem, PrismaClient } from '@prisma/client';
 import type { ActionItemStatus, ActionKind } from '@fluxradar/contracts';
 
-import { capRanked, compareRankable, severityOfItem } from './derive.ts';
+import { capRanked, compareRankable, rankKeysOf, severityOfItem } from './derive.ts';
 import { readItemState, snapshotAsOf, type ActionParamMap } from './history.ts';
 import { refreshWhenAllowed } from './service.ts';
 
@@ -59,6 +69,14 @@ export interface ActionReadDeps {
   readonly prisma: PrismaClient;
   readonly now: () => Date;
   readonly graceDays: number;
+  /**
+   * Told when refreshing a site's actions failed; the reader then carries on with the stored items.
+   * Optional so existing callers keep compiling; without it the failure goes to the stderr logger.
+   */
+  readonly onRefreshError?: (
+    error: unknown,
+    context: { readonly accountId: string; readonly siteId: string },
+  ) => void;
 }
 
 const DIGEST_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -80,7 +98,7 @@ function summaryOf(
     kind,
     severity: severityOfItem(kind, state.params),
     status: snapshot.status,
-    params: state.params as ActionParamMap,
+    params: state.params,
     appPath: `/monitoring/sites/${site.id}`,
     createdAt: row.createdAt.toISOString(),
     doneAt: snapshot.doneAt,
@@ -90,11 +108,20 @@ function summaryOf(
   };
 }
 
+/**
+ * "Cited in N answers in the last 4 weeks" is relative to when it was counted: for a finished month
+ * the number would be a different month's, so the summary carries none and the copy uses the
+ * variant without a number. The rank (see `actionsForReport`) still uses the stored count.
+ */
+function withoutWindowCounts(params: ActionParamMap): ActionParamMap {
+  return Object.fromEntries(Object.entries(params).filter(([key]) => key !== 'citations'));
+}
+
 function rankableOf(summary: ActionSummary) {
   return {
     kind: summary.kind,
     severity: summary.severity,
-    evidenceCount: Number(summary.params.citations ?? 0),
+    ...rankKeysOf(summary.kind, summary.params),
     since: new Date(summary.openSince ?? summary.createdAt),
     sourceRef: summary.id,
   };
@@ -181,26 +208,37 @@ export async function actionsForReport(
     where: { monitoredSiteId: site.id, accountId: site.accountId },
     orderBy: { createdAt: 'asc' },
   });
-  const summaries = rows.flatMap((row) => {
+  const isPastMonth = serviceMonth.end.getTime() <= deps.now().getTime();
+  const entries = rows.flatMap((row) => {
     const summary = summaryOf(row, site, serviceMonth.end, false);
-    return summary === null ? [] : [summary];
+    if (summary === null) return [];
+    // Ranked by the stored count (it decides which group a directory is in), shown without it.
+    const rank = rankableOf(summary);
+    const shown =
+      isPastMonth && summary.kind === 'appear-in-directory'
+        ? { ...summary, params: withoutWindowCounts(summary.params) }
+        : summary;
+    return [{ summary: shown, ...rank }];
   });
-  const byRank = (a: ActionSummary, b: ActionSummary): number =>
-    compareRankable(rankableOf(a), rankableOf(b));
-  return {
-    open: capRanked(
-      summaries
-        .filter((summary) => summary.status === 'open')
-        .sort(byRank)
-        .map((summary) => ({ summary, ...rankableOf(summary) })),
-    ).map((entry) => entry.summary),
-    done: summaries
-      .filter((summary) => summary.status === 'done' && withinMonth(summary.doneAt, serviceMonth))
-      .sort(byRank),
-    resolved: summaries
+  const byRank = (
+    a: { readonly summary: ActionSummary } & ReturnType<typeof rankableOf>,
+    b: { readonly summary: ActionSummary } & ReturnType<typeof rankableOf>,
+  ): number => compareRankable(a, b);
+  const inMonth = (
+    status: ActionSummary['status'],
+    at: (summary: ActionSummary) => string | null,
+  ): ActionSummary[] =>
+    entries
       .filter(
-        (summary) => summary.status === 'resolved' && withinMonth(summary.resolvedAt, serviceMonth),
+        (entry) => entry.summary.status === status && withinMonth(at(entry.summary), serviceMonth),
       )
-      .sort(byRank),
+      .sort(byRank)
+      .map((entry) => entry.summary);
+  return {
+    open: capRanked(entries.filter((entry) => entry.summary.status === 'open').sort(byRank)).map(
+      (entry) => entry.summary,
+    ),
+    done: inMonth('done', (summary) => summary.doneAt),
+    resolved: inMonth('resolved', (summary) => summary.resolvedAt),
   };
 }

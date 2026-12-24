@@ -89,7 +89,7 @@ describeDb('action list service', () => {
   };
 
   it('refreshes idempotently: one row per source, one history entry each', async () => {
-    await seedHealthRun(db.prisma, world, {
+    const seeded = await seedHealthRun(db.prisma, world, {
       periodKey: '2027-W02',
       finishedAt: at('2027-01-18T09:00:00Z'),
       findings: [ROBOTS, CERT, LLMS],
@@ -102,9 +102,11 @@ describeDb('action list service', () => {
     expect(second.map((item) => item.id)).toEqual(first.map((item) => item.id));
     expect(await rows()).toHaveLength(3);
     for (const row of await rows()) {
+      // dated by the run that showed it, not by the refresh (N2)
       expect(readItemState(row.paramsJson).history).toEqual([
-        { status: 'open', at: FIRST_NOW.toISOString() },
+        { status: 'open', at: '2027-01-18T09:00:00.000Z', evidenceRunId: seeded.id },
       ]);
+      expect(row.createdAt.toISOString()).toBe('2027-01-18T09:00:00.000Z');
     }
   });
 
@@ -144,7 +146,7 @@ describeDb('action list service', () => {
     expect(resolved?.resolvedAt).toBe('2027-01-18T09:00:00.000Z');
     const history = await historyOf(open?.id ?? '');
     expect(history).toEqual([
-      { status: 'open', at: FIRST_NOW.toISOString() },
+      { status: 'open', at: '2027-01-11T09:00:00.000Z', evidenceRunId: run1.id },
       { status: 'resolved', at: '2027-01-18T09:00:00.000Z', evidenceRunId: run2.id },
     ]);
     expect(run1.id).not.toBe(run2.id);
@@ -597,7 +599,7 @@ describeDb('action list service', () => {
         'robots-blocks-ai',
       ]);
       expect(top.map((summary) => summary.isNewOrChanged)).toEqual([true, true, false]);
-      expect(top[2]?.openSince).toBe('2027-01-05T10:00:00.000Z');
+      expect(top[2]?.openSince).toBe('2027-01-04T09:00:00.000Z');
       expect(top[0]).toMatchObject({
         appPath: `/monitoring/sites/${world.siteId}`,
         domain: world.domain,

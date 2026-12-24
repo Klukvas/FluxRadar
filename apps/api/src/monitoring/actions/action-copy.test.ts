@@ -114,4 +114,71 @@ describe('action copy', () => {
       actionTitle({ kind: 'page-for-question', params: { question: long } }, 'en').length,
     ).toBeLessThan(200);
   });
+
+  describe('directory evidence and names', () => {
+    const directory = (extra: Record<string, string | number> = {}) => ({
+      kind: 'appear-in-directory' as const,
+      params: { directoryName: 'host-from-answers.example', citations: 3, ...extra },
+    });
+
+    it('says "cited in N answers in the last 4 weeks" with the plural each language needs (B2)', () => {
+      expect(actionDescription(directory({ citations: 3 }), 'en')).toContain(
+        'cited in 3 answers in the last 4 weeks',
+      );
+      expect(actionDescription(directory({ citations: 1 }), 'en')).toContain(
+        'cited in 1 answer in the last 4 weeks',
+      );
+      expect(actionDescription(directory({ citations: 3 }), 'uk')).toContain(
+        'у 3 відповідях за останні 4 тижні',
+      );
+      expect(actionDescription(directory({ citations: 21 }), 'uk')).toContain(
+        'у 21 відповіді за останні',
+      );
+      expect(actionDescription(directory({ citations: 5 }), 'ru')).toContain(
+        'в 5 ответах за последние 4 недели',
+      );
+      expect(actionDescription(directory({ citations: 11 }), 'ru')).toContain('в 11 ответах');
+      expect(actionDescription(directory({ citations: 21 }), 'ru')).toContain('в 21 ответе');
+    });
+
+    it('uses the variant without a number when the count is not there, as in a finished month (B2)', () => {
+      for (const language of LANGUAGES) {
+        const text = actionDescription(directory({ citations: 0 }), language);
+        expect(text).not.toMatch(/\d/);
+        expect(text.length).toBeGreaterThan(10);
+      }
+    });
+
+    it('never puts a host the answers chose in a title, only in the description (D-C63)', () => {
+      for (const language of LANGUAGES) {
+        const found = directory({
+          origin: 'found-in-answers',
+          domain: 'host-from-answers.example',
+        });
+        expect(actionTitle(found, language)).not.toContain('host-from-answers');
+        expect(actionTitle(found, language)).not.toMatch(/example|\.com|\.ua/);
+        expect(actionTitle(found, language).length).toBeGreaterThan(10);
+        expect(actionDescription(found, language)).toContain('host-from-answers.example');
+      }
+      expect(actionTitle(directory({ origin: 'found-in-answers' }), 'en')).toBe(
+        'Appear on a site the answers often cite',
+      );
+      // a catalog directory is our own list, so its name may be shown
+      expect(
+        actionTitle(directory({ origin: 'catalog', directoryName: 'Doc.ua' }), 'en'),
+      ).toContain('Doc.ua');
+    });
+
+    it('does not say the business was not seen there once the item is done or resolved (N10)', () => {
+      for (const language of LANGUAGES) {
+        const open = actionDescription({ ...directory(), status: 'open' }, language);
+        expect(open).toMatch(/was not seen|не побачили|не увидели/);
+        for (const status of ['done', 'resolved'] as const) {
+          const closed = actionDescription({ ...directory(), status }, language);
+          expect(closed).not.toMatch(/not seen|не побачили|не увидели|not listed/i);
+          expect(closed).toContain('host-from-answers.example');
+        }
+      }
+    });
+  });
 });

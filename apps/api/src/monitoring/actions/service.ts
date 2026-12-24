@@ -13,12 +13,15 @@ import type { ActionItem, PrismaClient } from '@prisma/client';
 import type { ActionItemView, ActionKind } from '@fluxradar/contracts';
 
 import { conflict, notFound } from '../../http/errors.ts';
+import { describeError, stdoutLogger } from '../../http/logger.ts';
 import { findOwnSite, loadPlan, requireAccess } from '../questions/store.ts';
 import { draftAvailability, type DraftAvailability } from '../drafts/availability.ts';
+import { closingRuns, type ProvingCheck } from './closing-runs.ts';
 import {
   capRanked,
   compareRankable,
   deriveCandidates,
+  rankKeysOf,
   retiredFingerprints,
   questionGate,
   severityOfItem,
@@ -39,13 +42,13 @@ import { baselineOf, impactOf, readBaseline, type ImpactScope } from './impact.t
 import {
   loadActionSources,
   loadImpactObservations,
-  loadProvingChecks,
   type LoadedSources,
-  type ProvingCheck,
   type SourceDeps,
 } from './sources.ts';
 
 export const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+/** A site whose refresh failed is left alone this long, so a broken source is not hammered. */
+export const REFRESH_FAILURE_BACKOFF_MS = 60 * 1000;
 export const ACTION_LIST_LIMIT = 100;
 
 const HEALTH_KINDS: ReadonlySet<string> = new Set(['fix-health', 'add-llms-txt']);
@@ -66,11 +69,13 @@ const SOURCE_TYPE: Readonly<Record<ActionKind, ActionItemView['source']['type']>
 // ---------------------------------------------------------------------------
 
 const lastRefreshAt = new Map<string, number>();
+const lastFailureAt = new Map<string, number>();
 const refreshing = new Map<string, Promise<void>>();
 
 /** Forgets what was refreshed when; for tests that run several clocks in one process. */
 export function resetRefreshThrottle(): void {
   lastRefreshAt.clear();
+  lastFailureAt.clear();
   refreshing.clear();
 }
 
@@ -109,13 +114,9 @@ function questionResolution(row: ActionItem, context: RefreshContext): Resolutio
   if (gate === 'mentioned' && answersRun !== null) {
     return { kind: 'resolve', at: answersRun.finishedAt, evidenceRunId: answersRun.id };
   }
-  if (gate === 'page-exists' && sources.readableRun !== null) {
-    return {
-      kind: 'resolve',
-      at: sources.readableRun.finishedAt,
-      evidenceRunId: sources.readableRun.id,
-    };
-  }
+  // A page that now answers the question is not a fix the customer made for this item: it is
+  // retired, so it is never shown as fixed (N5).
+  if (gate === 'page-exists') return { kind: 'retire' };
   return null;
 }
 
@@ -125,8 +126,16 @@ function scanResolution(
   context: RefreshContext,
 ): Resolution | null {
   const scan = context.loaded.sources.grantScan;
-  // A partial scan did not look at everything, and the scan the item came from proves nothing new.
-  if (scan === null || scan.partial || scan.scanId === params.scanId) return null;
+  // A partial scan did not look at everything, and a scan of the item's own period (or an earlier
+  // one) proves nothing new (N8). Items written before the period was stored fall back to the id.
+  if (scan === null || scan.partial) return null;
+  if (
+    typeof params.periodKey === 'string'
+      ? scan.periodKey <= params.periodKey
+      : scan.scanId === params.scanId
+  ) {
+    return null;
+  }
   if (scan.allFingerprints.has(row.sourceRef)) return null;
   return { kind: 'resolve', at: scan.finishedAt, evidenceRunId: scan.scanId };
 }
@@ -162,6 +171,10 @@ function resolutionOf(
   }
 }
 
+function isCustomerClosed(row: ActionItem): boolean {
+  return row.status === 'done' || row.status === 'dismissed';
+}
+
 function hasBeenDone(state: ItemState): boolean {
   return state.history.some((entry) => entry.status === 'done');
 }
@@ -181,17 +194,14 @@ function lastEntryTime(state: ItemState): Date | null {
 type ItemUpdate = Pick<ActionItem, 'status' | 'paramsJson'> &
   Partial<Pick<ActionItem, 'doneAt' | 'baselineJson'>>;
 
-function reopened(
-  row: ActionItem,
-  state: ItemState,
-  candidate: ActionCandidate,
-  now: Date,
-): ItemUpdate {
+function reopened(row: ActionItem, state: ItemState, candidate: ActionCandidate): ItemUpdate {
   const baseline =
     row.baselineJson === null ? undefined : (JSON.parse(row.baselineJson) as unknown);
+  // Dated by the check that saw the source again, not by this refresh (N2).
   const next = appendHistory(withParams(state, candidate.params), {
     status: 'open',
-    at: now.toISOString(),
+    at: candidate.lastSeenAt.toISOString(),
+    ...(candidate.evidenceRunId === null ? {} : { evidenceRunId: candidate.evidenceRunId }),
     reason: 'source-returned',
     ...(baseline === undefined ? {} : { baseline }),
   });
@@ -225,17 +235,18 @@ function updateFor(
   const { now } = context;
   if (candidate === undefined) {
     if (row.status === 'resolved') return null;
-    // A done item whose question or page went away stays the customer's record.
+    // A done or dismissed item stays the customer's record when its question or page goes away:
+    // a dismissal must survive the source flapping (N6).
     const resolution = resolutionOf(row, state.params, context);
-    if (resolution === null || (row.status === 'done' && resolution.kind === 'retire')) return null;
+    if (resolution === null || (isCustomerClosed(row) && resolution.kind === 'retire')) return null;
     return closedBy(row, state, resolution, now);
   }
   const retired = snapshotAsOf(state.history, now)?.isRetired === true;
   if (row.status === 'resolved' && (retired || sourceIsBack(row, state, candidate))) {
-    return reopened(row, state, candidate, now);
+    return reopened(row, state, candidate);
   }
   if (row.status === 'done' && sourceIsBack(row, state, candidate)) {
-    return reopened(row, state, candidate, now);
+    return reopened(row, state, candidate);
   }
   if (
     row.status !== 'resolved' &&
@@ -247,11 +258,12 @@ function updateFor(
   return null;
 }
 
-function newItemData(
-  candidate: ActionCandidate,
-  site: { id: string; accountId: string },
-  now: Date,
-) {
+/**
+ * A new item is as old as the evidence that first showed its source (N2, N9): its `createdAt`, its
+ * `open` history entry and so `source.date` and "open since" are the run's or scan's date, never the
+ * moment a refresh got round to it.
+ */
+function newItemData(candidate: ActionCandidate, site: { id: string; accountId: string }) {
   return {
     monitoredSiteId: site.id,
     accountId: site.accountId,
@@ -260,10 +272,16 @@ function newItemData(
     titleKey: candidate.titleKey,
     paramsJson: writeItemState({
       params: candidate.params,
-      history: [{ status: 'open' as const, at: now.toISOString() }],
+      history: [
+        {
+          status: 'open' as const,
+          at: candidate.firstSeenAt.toISOString(),
+          ...(candidate.evidenceRunId === null ? {} : { evidenceRunId: candidate.evidenceRunId }),
+        },
+      ],
     }),
     status: 'open',
-    createdAt: now,
+    createdAt: candidate.firstSeenAt,
   };
 }
 
@@ -287,7 +305,8 @@ async function runRefresh(deps: SourceDeps, accountId: string, siteId: string): 
     )
     .map((row) => fingerprintOf(row, readItemState(row.paramsJson).params))
     .filter((fingerprint) => fingerprint !== '');
-  const proving = await loadProvingChecks(deps.prisma, site.id, waitingForProof, now);
+  const proving =
+    waitingForProof.length === 0 ? new Map() : await closingRuns(deps.prisma, site.id, now);
   const context: RefreshContext = {
     now,
     loaded,
@@ -295,16 +314,23 @@ async function runRefresh(deps: SourceDeps, accountId: string, siteId: string): 
     retired: retiredFingerprints(loaded.sources),
   };
 
+  // Written only if the row is still as it was read: a "done" the customer clicks while this refresh
+  // runs bumps `updatedAt`, so the refresh's stale write matches nothing and the click survives (N1).
   const updates = rows.flatMap((row) => {
     const update = updateFor(row, eligibleByKey.get(keyOf(row.kind, row.sourceRef)), context);
     return update === null
       ? []
-      : [deps.prisma.actionItem.update({ where: { id: row.id }, data: update })];
+      : [
+          deps.prisma.actionItem.updateMany({
+            where: { id: row.id, updatedAt: row.updatedAt },
+            data: update,
+          }),
+        ];
   });
   const existing = new Set(rows.map((row) => keyOf(row.kind, row.sourceRef)));
   const created = selected
     .filter((candidate) => !existing.has(keyOf(candidate.kind, candidate.sourceRef)))
-    .map((candidate) => newItemData(candidate, { id: site.id, accountId }, now));
+    .map((candidate) => newItemData(candidate, { id: site.id, accountId }));
   await deps.prisma.$transaction([
     ...updates,
     deps.prisma.actionItem.createMany({ data: created, skipDuplicates: true }),
@@ -336,14 +362,57 @@ export async function refreshActions(
   return run;
 }
 
+function reportRefreshError(
+  deps: SourceDeps,
+  error: unknown,
+  context: { readonly accountId: string; readonly siteId: string },
+): void {
+  if (deps.onRefreshError !== undefined) {
+    deps.onRefreshError(error, context);
+    return;
+  }
+  stdoutLogger.warn('monitoring.actions-refresh-failed', {
+    ...context,
+    error: describeError(error),
+  });
+}
+
+/**
+ * Refresh that never fails its reader: a list, a digest or a report still has the stored items. The
+ * failure is reported through `onRefreshError` (stderr when there is none), and the site is left
+ * alone for a minute so a broken source is not retried on every read.
+ */
+export async function refreshActionsSafely(
+  deps: SourceDeps,
+  accountId: string,
+  siteId: string,
+): Promise<void> {
+  const now = deps.now().getTime();
+  const failedAt = lastFailureAt.get(siteId);
+  if (failedAt !== undefined && now >= failedAt && now - failedAt < REFRESH_FAILURE_BACKOFF_MS) {
+    return;
+  }
+  try {
+    await refreshActions(deps, accountId, siteId);
+    lastFailureAt.delete(siteId);
+  } catch (error) {
+    lastFailureAt.set(siteId, now);
+    reportRefreshError(deps, error, { accountId, siteId });
+  }
+}
+
 /** Refresh for a reader that has no customer in front of it (digest, report): only with access. */
 export async function refreshWhenAllowed(
   deps: SourceDeps,
   accountId: string,
   siteId: string,
 ): Promise<void> {
-  const plan = await loadPlan(deps.prisma, accountId, deps.now(), deps.graceDays);
-  if (plan.access.state !== 'none') await refreshActions(deps, accountId, siteId);
+  try {
+    const plan = await loadPlan(deps.prisma, accountId, deps.now(), deps.graceDays);
+    if (plan.access.state !== 'none') await refreshActionsSafely(deps, accountId, siteId);
+  } catch (error) {
+    reportRefreshError(deps, error, { accountId, siteId });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -434,7 +503,7 @@ function rankableOf({ row, state }: ParsedItem) {
   return {
     kind,
     severity: severityOfItem(kind, state.params),
-    evidenceCount: Number(state.params.citations ?? 0),
+    ...rankKeysOf(kind, state.params),
     since: row.createdAt,
     sourceRef: row.sourceRef,
   };
@@ -465,7 +534,7 @@ export async function listActions(
   const site = await findOwnSite(deps.prisma, accountId, siteId);
   const plan = await loadPlan(deps.prisma, accountId, now, deps.graceDays);
   // A site that no longer has access keeps the list it had; nothing is derived for it.
-  if (plan.access.state !== 'none') await refreshActions(deps, accountId, site.id);
+  if (plan.access.state !== 'none') await refreshActionsSafely(deps, accountId, site.id);
   const rows = await deps.prisma.actionItem.findMany({
     where: { monitoredSiteId: site.id, accountId },
   });
