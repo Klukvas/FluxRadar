@@ -93,7 +93,7 @@ interface RunRow {
 interface Item {
   readonly plan: PlanItem;
   answers: StoredAnswer[];
-  /** A provider rejection or a slot that was not there: asking again cannot help. */
+  /** A provider rejection, a slot that was not there, or a question out of the rotation: asking again cannot help. */
   isClosedToRetry: boolean;
 }
 
@@ -225,8 +225,9 @@ class RunExecution {
     // The stored plan decides how many items the run was to reach, not the live rows
     // (a question paused since is still owed its place in the "N of M").
     this.plannedItemCount = plannedAnswers;
-    const planned = [...plan.items, ...(await this.answeredOutsidePlan(plan.items, answers))];
-    this.items = planned
+    const outsidePlan = await this.answeredOutsidePlan(plan.items, answers);
+    const outsideKeys = new Set(outsidePlan.map((item) => itemKey(item.questionId, item.engine)));
+    this.items = [...plan.items, ...outsidePlan]
       .filter((planned) => !finished.has(itemKey(planned.questionId, planned.engine)))
       .map((planned) => ({
         plan: planned,
@@ -235,7 +236,9 @@ class RunExecution {
             itemKey(answer.questionId, answer.engine) ===
             itemKey(planned.questionId, planned.engine),
         ),
-        isClosedToRetry: false,
+        // A question that left the rotation gets its result from the rows it already
+        // has: asking it again would spend slots the plan no longer owes it.
+        isClosedToRetry: outsideKeys.has(itemKey(planned.questionId, planned.engine)),
       }));
     for (const answer of answers) {
       if (answer.status === 'ok') this.modelIds[answer.engine] ??= answer.modelId;
@@ -246,7 +249,8 @@ class RunExecution {
   /**
    * A resume rebuilds the plan from live rows, and a question paused or removed from
    * the rotation since the run began is gone from it. Whatever was paid for in this run
-   * stays an item, so it gets its result and its re-ask or retry like any other.
+   * stays an item, so it gets its result from the rows it has. It is closed to retry
+   * and re-ask: the plan no longer owes it more calls.
    */
   private async answeredOutsidePlan(
     planned: readonly PlanItem[],

@@ -14,6 +14,9 @@
 // account's single site too); a single account does so only with `--activate`,
 // otherwise it leaves activation to the screen under test and seeds no questions.
 //
+// Subscriptions start at `--now` (the real time without it). A later
+// monitoring-qa-clock.ts backfill must start inside that period; it refuses otherwise.
+//
 // It refuses any DATABASE_URL that is not on this machine, and the password is a
 // fixed development value (override with MONITORING_QA_PASSWORD).
 

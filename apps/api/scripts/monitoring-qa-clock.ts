@@ -90,6 +90,36 @@ function readFakeScript(args: readonly string[], start: Date): FakeEngineScript 
   return fakeScript(name, undefined, switchWeek);
 }
 
+/**
+ * The seed stamps each subscription's period from its own `--now` (the real time when
+ * it has none). A clock started outside that period would find the subscriptions
+ * already over (or not begun) and the backfill would run nothing the seed set up, so
+ * it stops and says which period to start in.
+ */
+async function requireStartInsideSeededPeriods(prisma: PrismaClient, start: Date): Promise<void> {
+  const outside = await prisma.subscription.findMany({
+    where: {
+      status: 'active',
+      OR: [{ currentPeriodStart: { gt: start } }, { currentPeriodEnd: { lte: start } }],
+    },
+    select: { id: true, tier: true, currentPeriodStart: true, currentPeriodEnd: true },
+    orderBy: { currentPeriodStart: 'asc' },
+  });
+  if (outside.length === 0) return;
+  const periods = outside
+    .map(
+      (subscription) =>
+        `${subscription.tier} ${subscription.currentPeriodStart.toISOString()} .. ` +
+        subscription.currentPeriodEnd.toISOString(),
+    )
+    .join('; ');
+  throw new Error(
+    `--now ${start.toISOString()} is outside the period of ${String(outside.length)} seeded ` +
+      `subscription(s): ${periods}. Start the clock inside the period, or seed again with ` +
+      'monitoring-qa-seed.ts --now <the same moment>.',
+  );
+}
+
 interface WeekSummary {
   readonly week: number;
   readonly from: string;
@@ -167,6 +197,7 @@ async function runWeeks(
   script: FakeEngineScript,
 ): Promise<WeekSummary[]> {
   requireFakeProviders(process.env);
+  await requireStartInsideSeededPeriods(prisma, start);
   const clock = fixedClock(start);
   const env = readMonitoringEnv(process.env);
   if (env.state === 'invalid') {

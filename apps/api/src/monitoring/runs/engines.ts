@@ -371,7 +371,10 @@ export async function sendThroughRoad(
       throw error;
     }
     if (isCancellation(error, call.signal)) {
-      if (!trace.wasReserved) throw error;
+      // Nothing was sent or the reservation was already released (a 429 whose
+      // release the lease loss interrupted): nothing is owed, so the caller gets
+      // the raw cancellation and gives the slot back.
+      if (!trace.wasReserved || trace.failureClass === 'pre-billing') throw error;
       throw new CancelledAfterReservationError(error, {
         modelId: inner.config.modelId,
         webSearch: request.webSearch === true,

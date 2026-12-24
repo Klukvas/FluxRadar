@@ -7,6 +7,7 @@ import type { TestDb } from '../../test-utils/test-db.ts';
 import {
   answersOf,
   contextOf,
+  failedBilled,
   mentions,
   proWorld,
   resultsOf,
@@ -68,5 +69,43 @@ describe('a run resumed after one of its questions was paused', () => {
     const finished = await storedRun(run.id);
     expect(finished.plannedAnswers).toBe(15);
     expect(finished.status).toBe('partial');
+  });
+});
+
+describe('a paused question that entered the run only through its rows', () => {
+  it('is not retried: its result is written from the rows it has and no extra request is spent', async () => {
+    const { world, questions } = await proWorld(5);
+    const run = await runOf(world);
+    const paused = questions[0]!.id;
+    const stopAt = questions[2]!.id;
+    // The first question's ChatGPT call fails after it may have been billed, then the
+    // daily cap defers the run before the retry round.
+    const first = new ScriptedEngines((call) => {
+      if (call.questionId === paused && call.engine === 'chatgpt') return failedBilled(call.engine);
+      if (call.questionId === stopAt && call.engine === 'perplexity')
+        return spendError('service-cap');
+      return mentions(call.engine, true);
+    });
+    await expect(runHandler(run, contextOf(first))).rejects.toMatchObject({ limit: 'service-cap' });
+    await db.prisma.visibilityRun.update({ where: { id: run.id }, data: { status: 'deferred' } });
+    const usedBefore = (await storedRun(run.id)).extraRequestsUsed;
+
+    await pause(paused);
+    const second = new ScriptedEngines((call) => mentions(call.engine, true));
+    await runHandler(run, contextOf(second));
+
+    expect(second.asked.some((call) => call.questionId === paused)).toBe(false);
+    const results = await resultsOf(run.id);
+    expect(
+      results.find((result) => result.questionId === paused && result.engine === 'chatgpt'),
+    ).toMatchObject({ confirmation: 'no-answer', mentioned: null });
+    const finished = await storedRun(run.id);
+    // Only the pool spent on the questions that are still in the rotation may grow.
+    expect(
+      (await answersOf(run.id)).filter(
+        (row) => row.questionId === paused && row.engine === 'chatgpt',
+      ),
+    ).toHaveLength(1);
+    expect(finished.extraRequestsUsed).toBe(usedBefore);
   });
 });

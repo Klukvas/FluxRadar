@@ -247,7 +247,13 @@ describe('weekly runs', () => {
     expect(result?.weeklyRunsCreated).toBe(1);
     expect(await db.prisma.visibilityRun.count({ where: { cadence: 'weekly' } })).toBe(1);
     // The run has its job; the health, digest and monthly-scan kinds were not queued.
-    expect(await db.prisma.monitoringJob.count({ where: { kind: 'visibility-run' } })).toBe(1);
+    // The site's monthly slot is a hash of its random id: one time in 28 it falls on the
+    // first instant and the same tick also queues the monthly run's job, so only the
+    // weekly one is counted here.
+    const weeklyJobs = await db.prisma.monitoringJob.count({
+      where: { kind: 'visibility-run', dedupKey: { contains: ':weekly:' } },
+    });
+    expect(weeklyJobs).toBe(1);
     expect(
       await db.prisma.monitoringJob.count({
         where: {

@@ -391,6 +391,22 @@ describe.each(MONITORING_ENGINES)('engine %s through the whole road', (engine) =
     expect(await rig.committed(SCOPE_OF[engine])).toBe(bound);
   });
 
+  it('throws the cancellation as it is when the lease was lost while a 429 was being released', async () => {
+    const rig = await buildRig();
+    const lease = new AbortController();
+    rig.setReply(() => {
+      lease.abort(new Error('lease lost'));
+      throw new UnavailableError('Provider HTTP 429');
+    });
+    const outcome: unknown = await rig.engines
+      .ask(engine, rig.askInput(engine, { signal: lease.signal }))
+      .catch((error: unknown) => error);
+    // Nothing was billed and the reservation is released: the caller gives the slot back.
+    expect(outcome).not.toBeInstanceOf(CancelledAfterReservationError);
+    expect(rig.sent).toHaveLength(1);
+    expect(await rig.committed(SCOPE_OF[engine])).toBe(0);
+  });
+
   it('throws a cancellation before any reservation unchanged, with nothing sent or committed', async () => {
     const rig = await buildRig();
     const lease = new AbortController();

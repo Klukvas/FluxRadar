@@ -88,6 +88,33 @@ describe('a call cancelled after its slot was claimed', () => {
     expect(finished.status).toBe('completed');
   });
 
+  it('gives the slot back when the reservation was already released, so the resume asks the item again', async () => {
+    const world = await seedRunWorld(db.prisma, { tier: 'Monitor' });
+    await seedQuestions(db.prisma, world.sites[0]!, { count: 3 });
+    const run = await runOf(world);
+    const lease = new AbortController();
+    const first = new ScriptedEngines((call) => {
+      if (call.engine !== 'chatgpt') return mentions(call.engine, true);
+      // A 429's release finished, then the lease was lost: the road throws the
+      // cancellation as it is (nothing was billed), never the one that keeps the slot.
+      lease.abort(new Error('lease lost'));
+      return new Error('lease lost');
+    });
+    await expect(runHandler(run, contextOf(first, { signal: lease.signal }))).rejects.toThrow(
+      'lease lost',
+    );
+    const afterFirst = await storedRun(run.id);
+    expect(afterFirst.completedAnswers).toBe((await answersOf(run.id)).length);
+
+    const second = new ScriptedEngines((call) => mentions(call.engine, true));
+    expect(await runHandler(run, contextOf(second))).toEqual({ outcome: 'done' });
+    const finished = await storedRun(run.id);
+    expect(finished.status).toBe('completed');
+    expect(finished.completedAnswers).toBe(9);
+    expect((await answersOf(run.id)).length).toBe(9);
+    expect(await resultsOf(run.id)).toHaveLength(9);
+  });
+
   it('is told apart by the error that carries the committed bound', () => {
     const error = new CancelledAfterReservationError(new Error('x'), {
       modelId: 'm',
