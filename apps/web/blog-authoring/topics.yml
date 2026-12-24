@@ -142,7 +142,10 @@ topics:
       [/blog/uk/seo-dlia-lokalnoho-biznesu, /blog/uk/strukturovani-dani-biznesu, /uk/geo-audit]
 
   - id: does-chatgpt-see-my-site
-    status: todo
+    status: done
+    published: 2026-12-24
+    uk_slug: chy-bachyt-chatgpt-sait
+    en_slug: does-chatgpt-see-my-site
     title_uk: Чи бачить ChatGPT мій сайт — як перевірити самому
     title_en: Does ChatGPT see my website? How to check it yourself
     angle: >-
@@ -155,7 +158,10 @@ topics:
     related: [/blog/uk/ai-poshuk-i-vidymist-brendu, /knowledge-base/ai-kraulery, /uk/geo-audit]
 
   - id: dental-clinic-site
-    status: todo
+    status: done
+    published: 2026-12-24
+    uk_slug: sait-stomatolohii
+    en_slug: dental-clinic-website
     title_uk: Сайт стоматології — сторінки послуг, ціни та локальний пошук
     title_en: A dental clinic website — service pages, prices and local search
     angle: >-
