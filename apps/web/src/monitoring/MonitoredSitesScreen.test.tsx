@@ -681,13 +681,15 @@ describe('the screen heading and where focus goes (D-C26, package-4 LOWs)', () =
       within(screen.getByRole('group')).getByRole('button', { name: sitesCopy.en.removeFor(HOST) }),
     );
     fireEvent.click(within(await screen.findByRole('alert')).getByRole('button'));
-    expect(document.activeElement).toBe(screen.getAllByRole('listitem')[0]);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole('listitem')[0]));
 
-    fireEvent.click(screen.getByRole('button', { name: sitesCopy.en.keepFor(HOST) }));
-    fireEvent.click(screen.getByRole('button', { name: sitesCopy.en.activate }));
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.keepFor(HOST) }));
+    fireEvent.click(await screen.findByRole('button', { name: sitesCopy.en.activate }));
     fireEvent.click(within(await screen.findByRole('alert')).getByRole('button'));
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: sitesCopy.en.listTitle }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: sitesCopy.en.listTitle }),
+      ),
     );
   });
 

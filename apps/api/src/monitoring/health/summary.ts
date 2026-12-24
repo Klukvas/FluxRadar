@@ -193,19 +193,21 @@ function structuredDataBack(summary: HealthSummary, url: string): boolean {
 }
 
 /** A home response at or below this is fast, whatever the site's own history says. */
-const FAST_TTFB_MS = 800;
+const RECOVERED_TTFB_MS = 700;
 /** Back within this factor of the median the episode opened with counts as recovered. */
-const TTFB_RECOVERY_FACTOR = 1.5;
+const TTFB_RECOVERY_FACTOR = 1.3;
 
 /**
  * "Re-checked" for a slow-response finding means the response is fast again, not merely
  * measured: a slow site measured slow is still the same episode. It compares with the median
  * stored when the episode opened, because the rolling median drifts up with a slow site.
+ * Recovery is stricter than opening (slower than 800 ms and 1.5 times the median): a site
+ * hovering near the opening line would otherwise open and close a finding every week.
  */
 function ttfbRecovered(summary: HealthSummary, openedAtMedianMs: number): boolean {
   const { homeTtfbMs } = summary;
   if (homeTtfbMs === null) return false;
-  return homeTtfbMs <= FAST_TTFB_MS || homeTtfbMs <= TTFB_RECOVERY_FACTOR * openedAtMedianMs;
+  return homeTtfbMs <= RECOVERED_TTFB_MS || homeTtfbMs <= TTFB_RECOVERY_FACTOR * openedAtMedianMs;
 }
 
 /**
@@ -282,6 +284,9 @@ export async function openHealthFindings(
     include: { findings: { orderBy: { id: 'asc' } } },
   });
   const open = new Map<string, OpenHealthFinding>();
+  // Closing is judged against the detail the episode opened with: re-emitted occurrences
+  // carry a drifting rolling median, which would move the recovery line with the slowdown.
+  const openedWith = new Map<string, HealthFindingDetail>();
   for (const row of rows) {
     const run = toRunView(row);
     if (run === null) continue;
@@ -292,12 +297,15 @@ export async function openHealthFindings(
       present.set(finding.fingerprint, { severity: finding.severity, detail });
     }
     for (const [fingerprint, episode] of open) {
-      if (!present.has(fingerprint) && subjectRechecked(episode.detail, run)) {
+      const opening = openedWith.get(fingerprint) ?? episode.detail;
+      if (!present.has(fingerprint) && subjectRechecked(opening, run)) {
         open.delete(fingerprint);
+        openedWith.delete(fingerprint);
       }
     }
     for (const [fingerprint, found] of present) {
       const earlier = open.get(fingerprint);
+      if (earlier === undefined) openedWith.set(fingerprint, found.detail);
       open.set(fingerprint, {
         fingerprint,
         kind: found.detail.kind,

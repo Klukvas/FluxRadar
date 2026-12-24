@@ -256,14 +256,15 @@ describe('subjectRechecked (P2)', () => {
 
     it('stays open on a slow site whose current measurement is still slow', () => {
       expect(subjectRechecked(slow, measured(2300))).toBe(false);
-      expect(subjectRechecked(slow, measured(1501))).toBe(false);
+      expect(subjectRechecked(slow, measured(1301))).toBe(false);
     });
 
-    it('closes at or below 800 ms, or within 1.5 times the median stored with the finding', () => {
-      expect(subjectRechecked(slow, measured(800))).toBe(true);
-      expect(subjectRechecked(slow, measured(1500))).toBe(true);
-      expect(subjectRechecked({ ...slow, medianMs: 400 }, measured(800))).toBe(true);
-      expect(subjectRechecked({ ...slow, medianMs: 400 }, measured(801))).toBe(false);
+    it('closes at or below 700 ms, or within 1.3 times the median stored with the finding', () => {
+      expect(subjectRechecked(slow, measured(1300))).toBe(true);
+      expect(subjectRechecked({ ...slow, medianMs: 400 }, measured(700))).toBe(true);
+      expect(subjectRechecked({ ...slow, medianMs: 400 }, measured(701))).toBe(false);
+      expect(subjectRechecked({ ...slow, medianMs: 600 }, measured(780))).toBe(true);
+      expect(subjectRechecked({ ...slow, medianMs: 600 }, measured(781))).toBe(false);
     });
 
     it('stays open when the home page could not be timed at all', () => {
@@ -692,6 +693,45 @@ describeDb('the pinned health reads over seeded rows', () => {
         summary: summary({ homeTtfbMs: 300 }),
       });
       expect(await openHealthFindings(db.prisma, siteId, asOf)).toEqual([]);
+    });
+
+    it('judges recovery against the median the episode opened with, not the latest re-emission', async () => {
+      await reset();
+      const opening: HealthFindingDetail = {
+        kind: 'ttfb-regressed',
+        ttfbMs: 2400,
+        medianMs: 1000,
+        baselineRuns: 4,
+        egressLocation: 'eu',
+      };
+      const drifted: HealthFindingDetail = { ...opening, ttfbMs: 2800, medianMs: 1800 };
+      await seedRun({
+        finishedAt: '2027-01-11T09:00:00Z',
+        status: 'completed',
+        findings: [opening],
+      });
+      await seedRun({
+        finishedAt: '2027-01-18T09:00:00Z',
+        status: 'completed',
+        summary: summary({ homeTtfbMs: 2800 }),
+        findings: [drifted],
+      });
+      // 2200 is within 1.3 x the drifted 1800 median (2340), but nowhere near the opening 1000.
+      await seedRun({
+        finishedAt: '2027-01-25T09:00:00Z',
+        status: 'completed',
+        summary: summary({ homeTtfbMs: 2200 }),
+      });
+      const [stillOpen] = await openHealthFindings(db.prisma, siteId, asOf);
+      expect(stillOpen).toMatchObject({ kind: 'ttfb-regressed', detail: drifted });
+      await seedRun({
+        finishedAt: '2027-02-01T09:00:00Z',
+        status: 'completed',
+        summary: summary({ homeTtfbMs: 1300 }),
+      });
+      expect(await openHealthFindings(db.prisma, siteId, new Date('2027-03-02T00:00:00Z'))).toEqual(
+        [],
+      );
     });
 
     it('lets an unreachable run close only site-unavailable', async () => {
