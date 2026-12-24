@@ -33,6 +33,10 @@ export const MAX_HEALTH_REQUESTS = 25;
 export const MAX_HEALTH_PAGES = 11;
 export const MAX_SITEMAP_PATHS = 500;
 export const MAX_DIRECTORY_LINKS = 30;
+/** Key pages besides the home page. */
+export const MAX_KEY_PAGES = 10;
+/** Pages a run can drop from the key-page set: the ones it read plus the ones it meant to read. */
+export const MAX_RETIRED_PAGES = 2 * MAX_KEY_PAGES;
 
 export interface HealthPage {
   readonly url: string;
@@ -72,6 +76,16 @@ export interface HealthSummary {
     readonly daysLeft: number | null;
   };
   readonly llmsTxt: 'present' | 'missing' | 'unknown';
+  /**
+   * The key pages (home excluded) the next run reads. Absent on a summary written before the
+   * health check kept a set of its own.
+   */
+  readonly keyPages?: readonly string[];
+  /**
+   * Pages that left the key-page set in this run. A page finding about one of them can no longer
+   * be re-checked, so its episode is closed as retired rather than left open for ever.
+   */
+  readonly retiredPages?: readonly string[];
 }
 
 const healthPageSchema = z.strictObject({
@@ -109,6 +123,8 @@ export const healthSummarySchema: z.ZodType<HealthSummary> = z.strictObject({
     daysLeft: z.number().int().nullable(),
   }),
   llmsTxt: z.enum(['present', 'missing', 'unknown']),
+  keyPages: z.array(z.string().min(1)).max(MAX_KEY_PAGES).optional(),
+  retiredPages: z.array(z.string().min(1)).max(MAX_RETIRED_PAGES).optional(),
 });
 
 /** The summary of a stored run, or null when the row holds something this code cannot read. */
@@ -192,10 +208,20 @@ function structuredDataBack(summary: HealthSummary, url: string): boolean {
   );
 }
 
+// The slow-response rule, opening and recovery side by side: recovery is stricter than opening,
+// so a site hovering near the line does not open and close an episode every week.
+/** A home response must be slower than this to open a slow-response finding... */
+export const TTFB_OPEN_MIN_MS = 800;
+/** ...and slower than this factor of the median of the previous runs. */
+export const TTFB_OPEN_FACTOR = 1.5;
+/** The median is taken over at most this many previous finished runs... */
+export const TTFB_BASELINE_RUNS = 4;
+/** ...and needs at least this many of them with a measurement. */
+export const TTFB_MIN_BASELINE_RUNS = 3;
 /** A home response at or below this is fast, whatever the site's own history says. */
-const RECOVERED_TTFB_MS = 700;
+export const RECOVERED_TTFB_MS = 700;
 /** Back within this factor of the median the episode opened with counts as recovered. */
-const TTFB_RECOVERY_FACTOR = 1.3;
+export const TTFB_RECOVERY_FACTOR = 1.3;
 
 /**
  * "Re-checked" for a slow-response finding means the response is fast again, not merely
@@ -247,6 +273,144 @@ export function subjectRechecked(
   }
 }
 
+const SEVERITIES: readonly string[] = ['critical', 'warning', 'info'];
+
+function isSeverity(value: string): value is HealthSeverity {
+  return SEVERITIES.includes(value);
+}
+
+/** One finished run with the findings it wrote, keyed by fingerprint. */
+export interface RunWithFindings {
+  readonly run: {
+    readonly id: string;
+    readonly status: HealthRunStatus;
+    readonly summary: HealthSummary | null;
+    readonly finishedAt: Date;
+  };
+  readonly findings: ReadonlyMap<
+    string,
+    { readonly severity: HealthSeverity; readonly detail: HealthFindingDetail }
+  >;
+}
+
+/** An episode that is open: what it opened with, and what its latest occurrence says. */
+export interface OpenEpisode {
+  readonly fingerprint: string;
+  /** The detail of the occurrence that opened the episode; closing is judged against it. */
+  readonly opening: HealthFindingDetail;
+  readonly severity: HealthSeverity;
+  readonly detail: HealthFindingDetail;
+  readonly firstSeenAt: Date;
+  readonly lastRunId: string;
+}
+
+/**
+ * `resolved`: the subject was re-checked and passed. `retired`: the page the finding was about
+ * left the key-page set or answers 404/410, so it can no longer be re-checked. A retired episode
+ * was not fixed, and nothing reopens it.
+ */
+export type EpisodeClosure = 'resolved' | 'retired';
+
+/** A page finding whose page this run dropped from the key-page set, or found gone. */
+function pageRetired(
+  detail: HealthFindingDetail,
+  run: { readonly status: HealthRunStatus; readonly summary: HealthSummary | null },
+): boolean {
+  if (detail.kind !== 'page-rule' && detail.kind !== 'structured-data-missing') return false;
+  const { summary } = run;
+  if (!isFinished(run.status) || run.status === 'unreachable' || summary === null) return false;
+  if (summary.retiredPages?.includes(detail.url) === true) return true;
+  return summary.pages.some(
+    (page) => page.url === detail.url && (page.status === 404 || page.status === 410),
+  );
+}
+
+/**
+ * How an open episode ends in this run, or null when it stays open. Judged against the detail
+ * the episode OPENED with (`opening`): a re-emitted occurrence carries a drifting rolling median,
+ * which would move the slow-response recovery line along with the slowdown. Used by the open
+ * findings read, the run diff and the alert episodes alike, so all three close on one rule.
+ */
+export function episodeClosure(
+  opening: HealthFindingDetail,
+  run: { readonly status: HealthRunStatus; readonly summary: HealthSummary | null },
+  stillPresent: boolean,
+): EpisodeClosure | null {
+  if (stillPresent) return null;
+  if (subjectRechecked(opening, run)) return 'resolved';
+  return pageRetired(opening, run) ? 'retired' : null;
+}
+
+/** What one run did to the open episodes. */
+export interface EpisodeStep {
+  readonly open: ReadonlyMap<string, OpenEpisode>;
+  readonly opened: readonly string[];
+  readonly kept: readonly string[];
+  readonly closed: readonly {
+    readonly fingerprint: string;
+    readonly closure: EpisodeClosure;
+    readonly episode: OpenEpisode;
+  }[];
+}
+
+/** Applies one finished run to the open episodes; never mutates `open`. */
+export function advanceEpisodes(
+  open: ReadonlyMap<string, OpenEpisode>,
+  { run, findings }: RunWithFindings,
+): EpisodeStep {
+  const next = new Map<string, OpenEpisode>();
+  const closed: EpisodeStep['closed'][number][] = [];
+  for (const [fingerprint, episode] of open) {
+    const closure = episodeClosure(episode.opening, run, findings.has(fingerprint));
+    if (closure === null) next.set(fingerprint, episode);
+    else closed.push({ fingerprint, closure, episode });
+  }
+  const opened: string[] = [];
+  const kept: string[] = [];
+  for (const [fingerprint, found] of findings) {
+    const earlier = next.get(fingerprint);
+    (earlier === undefined ? opened : kept).push(fingerprint);
+    next.set(fingerprint, {
+      fingerprint,
+      opening: earlier?.opening ?? found.detail,
+      severity: found.severity,
+      detail: found.detail,
+      firstSeenAt: earlier?.firstSeenAt ?? run.finishedAt,
+      lastRunId: run.id,
+    });
+  }
+  return { open: next, opened, kept, closed };
+}
+
+/** The episodes open after these runs, oldest run first. */
+export function foldEpisodes(runs: readonly RunWithFindings[]): ReadonlyMap<string, OpenEpisode> {
+  return runs.reduce<ReadonlyMap<string, OpenEpisode>>(
+    (open, run) => advanceEpisodes(open, run).open,
+    new Map(),
+  );
+}
+
+/** A stored run and its finding rows, read; null for a row that is not a finished run. */
+export function runWithFindingsOf(
+  row: StoredRun & {
+    readonly findings: readonly {
+      readonly fingerprint: string;
+      readonly severity: string;
+      readonly detailJson: string;
+    }[];
+  },
+): RunWithFindings | null {
+  const run = toRunView(row);
+  if (run === null) return null;
+  const findings = new Map<string, { severity: HealthSeverity; detail: HealthFindingDetail }>();
+  for (const finding of row.findings) {
+    const detail = readFindingDetail(finding.detailJson);
+    if (detail === null || !isSeverity(finding.severity)) continue;
+    findings.set(finding.fingerprint, { severity: finding.severity, detail });
+  }
+  return { run, findings };
+}
+
 export interface OpenHealthFinding {
   readonly fingerprint: string;
   readonly kind: HealthFindingKind;
@@ -257,17 +421,12 @@ export interface OpenHealthFinding {
   readonly lastRunId: string;
 }
 
-const SEVERITIES: readonly string[] = ['critical', 'warning', 'info'];
-
-function isSeverity(value: string): value is HealthSeverity {
-  return SEVERITIES.includes(value);
-}
-
 /**
  * Findings open at asOf, under the same rule as alert episodes (D-C60, P2): a finding stays open
  * until a later finished run re-checked its subject (`subjectRechecked`) and no longer has its
- * fingerprint; an unreachable run closes only site-unavailable. A finding that closed and came
- * back is a new episode, with a new firstSeenAt.
+ * fingerprint; an unreachable run closes only site-unavailable. A page finding whose page left
+ * the key-page set is closed as retired. A finding that closed and came back is a new episode,
+ * with a new firstSeenAt.
  */
 export async function openHealthFindings(
   db: Db,
@@ -283,38 +442,16 @@ export async function openHealthFindings(
     orderBy: [{ finishedAt: 'asc' }, { periodKey: 'asc' }],
     include: { findings: { orderBy: { id: 'asc' } } },
   });
-  const open = new Map<string, OpenHealthFinding>();
-  // Closing is judged against the detail the episode opened with: re-emitted occurrences
-  // carry a drifting rolling median, which would move the recovery line with the slowdown.
-  const openedWith = new Map<string, HealthFindingDetail>();
-  for (const row of rows) {
-    const run = toRunView(row);
-    if (run === null) continue;
-    const present = new Map<string, { severity: HealthSeverity; detail: HealthFindingDetail }>();
-    for (const finding of row.findings) {
-      const detail = readFindingDetail(finding.detailJson);
-      if (detail === null || !isSeverity(finding.severity)) continue;
-      present.set(finding.fingerprint, { severity: finding.severity, detail });
-    }
-    for (const [fingerprint, episode] of open) {
-      const opening = openedWith.get(fingerprint) ?? episode.detail;
-      if (!present.has(fingerprint) && subjectRechecked(opening, run)) {
-        open.delete(fingerprint);
-        openedWith.delete(fingerprint);
-      }
-    }
-    for (const [fingerprint, found] of present) {
-      const earlier = open.get(fingerprint);
-      if (earlier === undefined) openedWith.set(fingerprint, found.detail);
-      open.set(fingerprint, {
-        fingerprint,
-        kind: found.detail.kind,
-        severity: found.severity,
-        detail: found.detail,
-        firstSeenAt: earlier?.firstSeenAt ?? run.finishedAt,
-        lastRunId: run.id,
-      });
-    }
-  }
-  return [...open.values()];
+  const runs = rows.flatMap((row) => {
+    const read = runWithFindingsOf(row);
+    return read === null ? [] : [read];
+  });
+  return [...foldEpisodes(runs).values()].map((episode) => ({
+    fingerprint: episode.fingerprint,
+    kind: episode.detail.kind,
+    severity: episode.severity,
+    detail: episode.detail,
+    firstSeenAt: episode.firstSeenAt,
+    lastRunId: episode.lastRunId,
+  }));
 }

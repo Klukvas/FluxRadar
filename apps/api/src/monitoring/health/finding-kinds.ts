@@ -155,3 +155,17 @@ export function healthFingerprint(siteId: string, detail: HealthFindingDetail): 
     .update(`${siteId}|${detail.kind}|${stableSubject(detail)}`)
     .digest('hex');
 }
+
+/**
+ * The pinned English wording of a blocked check (P6). A blocked check is never reported as the
+ * site being down: the visitors may well be fine.
+ */
+export function checkerBlockedWording(httpStatus: number | null): string {
+  const status = httpStatus === null ? '' : ` (HTTP ${String(httpStatus)})`;
+  return `Our weekly check was blocked${status}. Visitors may be fine, but assistant crawlers may be blocked too.`;
+}
+
+/** The pinned English label of a slow-response measurement: one place, once a week. */
+export function ttfbMeasurementWording(egressLocation: string): string {
+  return `home page response time, measured weekly from ${egressLocation}`;
+}

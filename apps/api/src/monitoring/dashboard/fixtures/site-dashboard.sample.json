@@ -393,6 +393,15 @@
       "origin": "found-in-answers",
       "presence": "not-found-in-answers",
       "evidenceUrl": null
+    },
+    {
+      "key": "facebook",
+      "name": "Facebook",
+      "domain": "facebook.com",
+      "origin": "catalog",
+      "presence": "linked-from-site",
+      "evidenceUrl": null,
+      "siteLinkUrl": "https://facebook.com/smile-clinic-example"
     }
   ],
   "questions": [
