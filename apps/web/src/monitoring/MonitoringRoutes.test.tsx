@@ -243,10 +243,29 @@ describe('the notification and report addresses', () => {
     expect(screen.getByText('Notifications')).toBeTruthy();
   });
 
-  it('draws the reports placeholder at /monitoring/sites/:siteId/reports', async () => {
-    await drawn('/monitoring/sites/s1/reports');
-    expect(await screen.findByText('Coming soon')).toBeTruthy();
-    expect(screen.getByText('Monthly reports')).toBeTruthy();
+  it('draws the reports screen at /monitoring/sites/:siteId/reports', async () => {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const path = new URL(url).pathname;
+        requested.push(path);
+        if (path === '/billing/prices') return envelope({ plans: [], monitoringEnabled: true });
+        return envelope({
+          site: { id: 's1', domain: 'https://shop.example' },
+          report: 'pdf',
+          firstReportDate: null,
+          items: [],
+        });
+      }),
+    );
+    window.history.replaceState(null, '', '/monitoring/sites/s1/reports');
+    render(<MonitoringRoutes app={appModel()} />);
+
+    expect(await screen.findByText('No finished month yet')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Monthly reports' })).toBeTruthy();
+    expect(requested).toContain('/monitoring/sites/s1/reports');
+    expect(screen.queryByText('Coming soon')).toBeNull();
   });
 });
 

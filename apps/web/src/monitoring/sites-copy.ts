@@ -56,6 +56,9 @@ export interface SitesCopy {
   /** The link that is on the screen in every state, whatever the subscription is doing. */
   readonly subscriptionLink: string;
   readonly notificationsLink: string;
+  /** Agency with every place in use: more places are the subscription screen's extra-sites panel. */
+  readonly siteLimitReached: string;
+  readonly extraSitesLink: string;
   readonly listTitle: string;
   readonly questionsLink: string;
   readonly questionsLinkFor: (host: string) => string;
@@ -139,6 +142,8 @@ const EN: SitesCopy = {
   openSubscription: 'Open subscription',
   subscriptionLink: 'Subscription and billing',
   notificationsLink: 'Notifications',
+  siteLimitReached: 'Every place of your plan is in use.',
+  extraSitesLink: 'Add extra sites',
   listTitle: 'Your sites',
   questionsLink: 'Questions',
   questionsLinkFor: (host) => `Questions of ${host}`,
@@ -222,6 +227,8 @@ const UK: SitesCopy = {
   openSubscription: 'Відкрити підписку',
   subscriptionLink: 'Підписка та оплата',
   notificationsLink: 'Сповіщення',
+  siteLimitReached: 'Усі місця вашого тарифу зайняті.',
+  extraSitesLink: 'Додати додаткові сайти',
   listTitle: 'Ваші сайти',
   questionsLink: 'Запитання',
   questionsLinkFor: (host) => `Запитання сайту ${host}`,
@@ -306,6 +313,8 @@ const RU: SitesCopy = {
   openSubscription: 'Открыть подписку',
   subscriptionLink: 'Подписка и оплата',
   notificationsLink: 'Уведомления',
+  siteLimitReached: 'Все места вашего тарифа заняты.',
+  extraSitesLink: 'Добавить дополнительные сайты',
   listTitle: 'Ваши сайты',
   questionsLink: 'Вопросы',
   questionsLinkFor: (host) => `Вопросы сайта ${host}`,

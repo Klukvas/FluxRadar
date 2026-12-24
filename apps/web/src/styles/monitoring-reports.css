@@ -1,0 +1,87 @@
+/* The monthly reports screen. Builds on monitoring-base.css and the base.css tokens. Phone
+   first: one column, long words wrap instead of pushing the page sideways, and every control
+   is at least 44px tall (monitoring-base.css sizes buttons and links). */
+
+.reports__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.reports__title {
+  margin: 0 0 var(--sp-2);
+  font-size: 15px;
+}
+.reports__title:focus,
+.reports__load-error:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.reports__load-error {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: var(--sp-3) 0;
+}
+.reports__notice {
+  margin: var(--sp-3) 0;
+  overflow-wrap: anywhere;
+}
+.reports__upsell {
+  margin: var(--sp-3) 0;
+}
+.reports__upsell p {
+  margin: 0 0 var(--sp-2);
+}
+.reports__list-title {
+  margin: var(--sp-3) 0 0;
+  font-size: inherit;
+}
+.reports__months {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.reports__month {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+  overflow-wrap: anywhere;
+}
+.reports__month-title {
+  margin: 0;
+  font-size: 13px;
+}
+.reports__scan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+.reports__scan-text,
+.reports__pdf-note,
+.reports__limit {
+  margin: 0;
+}
+.reports__limit {
+  font-size: 12px;
+}
+.reports__scan-link {
+  justify-self: start;
+  text-align: center;
+}
+.reports__downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.reports__downloads .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
