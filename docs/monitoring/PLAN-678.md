@@ -1764,6 +1764,16 @@ Problem: action history is evidence-dated (D-C59), so a refresh after the month 
 - **For 8b's brief:** `actionsForReport(…, { start, end })` and `monthFinalAt(end)` / `isMonthFinal(end, now)` take `end` as the LAST INCLUDED instant (next service-month start − 1 ms); 8b passes that same Date everywhere (never the exclusive next start). Interface H's report response carries `finalAt` (ISO) so 8c never imports API code. The D-C65 pin test runs after `monthFinalAt` (or with the PDF gated), because evidence dated in the month and recorded within 7 days legitimately changes it. `actionDescription` needs `status`; dismissed items are never listed in the PDF.
 - **For the 678 integration step (§6.3):** (1) store `params` on an open/reopen history entry only when they differ from the last stored snapshot, and cap reopen spam (history growth); (2) the digest's "new or changed" uses `max(at, recordedAt)` so a reopen dated by an older first sighting is still flagged; (3) once 6a produces `linked-from-site`, an OPEN directory item keeps deriving its candidate (params refresh) instead of sticking open with a frozen count — test on the merged result.
 
+### D-C72 (orchestrator ruling, 2026-12-24): 7c may adjust one frozen test assertion
+
+`ActionsPanel` fetches its own list, so the dashboard now makes two requests. 7c edits ONLY the request-paths assertion in `apps/web/src/monitoring/SiteDashboard.test.tsx` (~line 95): order-independent, including `/monitoring/sites/<id>/actions`.
+
+### 7c carry-overs for the 678 integration step (7c review, 2026-12-24)
+
+- In-app navigation from an action to its monthly-scan issue: the SPA opens scans through `screen` state, `/scans/<id>/issues` is the API's JSON route. Add an `onOpenScan(scanId)` path (SiteDashboard → ActionsPanel) and turn the plain-text pointer back into a button.
+- Dismissed items use the present-tense description in both the API (`actions/action-copy.ts`) and the web (`actions-copy.ts`); decide one wording and change both.
+- `apps/web/src/monitoring/actions-copy.ts` mirrors API wording by hand: add a cross-check test (same plurals and phrases for a fixed sample) to stop drift.
+
 ### D-C71 (orchestrator ruling, 2026-12-24, after the 8a re-review): a cost-safeguard hold is its own reason and never promises a retry
 
 After a per-request bound violation the account's grant-scan budget is held until the owner reviews it. Ruling:
