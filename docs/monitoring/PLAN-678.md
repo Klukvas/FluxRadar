@@ -288,6 +288,11 @@ Rules:
 - **Directory links (D-C45).** A link counts when its registrable domain is a catalog directory domain for the site's market (`catalogFor`). `presence` becomes `linked-from-site` only when it is not already `found-in-answers` (answers win), and `siteLinkUrl` is set either way.
 - **Bounds.** ≤ 25 requests per site per health run, one run per site per ISO week. Every request goes through the egress accounting. Per-host limits as for scans.
 - **Costs note.** COSTS §10 gains a line for health and grant-scan egress. The 678 integration step writes it (§6.3), because no work package owns `COSTS.md`.
+- **Pages leaving the key-page set (678-0 review N4).** A `page-rule` or `structured-data-missing` subject whose page left the key-page set (`keyPagesChanged` drops it) or answers 404/410 is closed as `retired` (not "resolved", no "fixed" wording, no reopen), so it never stays open forever. 7a retires the matching action silently.
+- **Loopback only behind the QA map (678-0 review N7).** `HealthCrawlOptions.dangerouslyAllowLoopback` is applied only to requests whose `originOverride` returned non-null.
+- **Resolution rules fixed in 678-0:** `structured-data-missing` is re-checked only when the page was fetched OK and has markup again; `ttfb-regressed` recovers only when home TTFB ≤ 700 ms or ≤ 1.3 × the median stored when the episode OPENED (hysteresis against the > 800 ms and > 1.5 × open rule). `openHealthFindings` and 6a's `diff.ts` both resolve against the episode's opening detail (the Alert payload stored at open), never the latest occurrence.
+- **From the 678-0 re-review:** `diff.ts` reuses the opening-detail logic of `openHealthFindings` (export a shared helper rather than a second copy); the opening (> 800 ms, > 1.5×) and recovery (≤ 700 ms, ≤ 1.3×) TTFB constants live side by side in one module; add a DB test for close → reopen with a new median (judged against the new opening median).
+- **Linked-only directories (678-0 deviation from item 30).** `LocalDirectoriesPanel` shows a `linked-from-site` row as "Not found in answers", because answers win and the row was not seen in answers; 6c adds its own wording for "linked from your site" and must not relabel it as found.
 
 ### 6b — Notifications: email alerts, digest, settings, unsubscribe (API)
 
@@ -376,6 +381,7 @@ Rules:
   - Limits: 30 per IP per 10 min.
 - **Retry sweep.** It runs from `runtime.sweeps` on every scheduler tick, and so stops with `MONITORING_SCHEDULER_ENABLED=false`. Retries re-render from the `Alert` rows of the run or from the digest week, so no rendered text is stored. A `not-configured` mailer is recorded as `failed` with that reason and retried; it never reads as sent.
 - **Not measured.** Whether Resend's DKIM signature covers `List-Unsubscribe` and `List-Unsubscribe-Post` is not measured locally. It goes to QA-REPORT "Not measured" and to OWNER-QUEUE (the orchestrator adds it).
+- **Root-mounted public router (678-0 review N8).** `monitoringPublicRouter` is mounted at the app root, so `express.urlencoded` and the limiter are attached to the unsubscribe route itself, never with `router.use` (that would run for every later route). `unsubscribe.test.ts` asserts POST 200 and GET 303 through `createApp` with `MONITORING_ENABLED` off; the 678 integration step then tightens `monitoring-disabled.integration.test.ts` to exactly 200 and 303.
 
 ### 6c — Notifications web
 
