@@ -42,7 +42,10 @@ export interface AlertPayload {
   readonly returned: boolean;
   readonly openedPeriodKey: string;
   readonly appPath: string;
-  /** Set when the episode closed because its page left the key-page set: not fixed. */
+  /**
+   * Set when the episode closed without a passing re-check: its page left the key-page set, or
+   * retention removed every finding it could be judged against. Not fixed.
+   */
   readonly retired?: true;
 }
 
@@ -226,8 +229,9 @@ async function openingDetails(
 
 /**
  * Resolves the site's open alerts whose subject this finished run re-checked and no longer
- * found (P2), and retires the page ones whose page left the key-page set. An unreachable run
- * resolves nothing but unavailability. Returns how many alerts it closed.
+ * found (P2), and retires the page ones whose page left the key-page set (`recheck-or-retire`;
+ * the open-findings read keeps those open for the action list). An unreachable run resolves
+ * nothing but unavailability. Returns how many alerts it closed.
  */
 export async function resolveAbsentAlerts(
   tx: Tx,
@@ -255,19 +259,24 @@ export async function resolveAbsentAlerts(
   let closed = 0;
   for (const { alert, fingerprint } of absent) {
     const opening = details.get(fingerprint);
-    // No finding of the episode is left (retention took them): nothing to judge against, so a
-    // run that read the site and did not find it again closes it.
-    const closure: EpisodeClosure | null =
+    const closure =
       opening === undefined
-        ? run.status === 'completed' || run.status === 'partial'
-          ? 'resolved'
-          : null
-        : episodeClosure(opening, run, false);
+        ? closureWithoutFindings(run.status)
+        : episodeClosure(opening, run, false, 'recheck-or-retire');
     if (closure === null) continue;
     await closeAlert(tx, alert, closure, run.finishedAt);
     closed += 1;
   }
   return closed;
+}
+
+/**
+ * No finding of the episode is left (retention took them), so there is nothing to judge a
+ * re-check against. A run that read the site closes it as retired: it is not left open for ever,
+ * but it was never shown fixed, so it is neither "resolved" nor "returned" when it comes back.
+ */
+function closureWithoutFindings(status: HealthRunStatus): EpisodeClosure | null {
+  return status === 'completed' || status === 'partial' ? 'retired' : null;
 }
 
 async function closeAlert(tx: Tx, alert: Alert, closure: EpisodeClosure, at: Date): Promise<void> {

@@ -2,7 +2,7 @@
 // and summaries and pages as a stored run holds them. Nothing here touches the network.
 
 import type { SafeFetchResult, TlsCertificateSnapshot } from '@fluxradar/safe-fetch';
-import { HostLimiter } from '@fluxradar/safe-fetch';
+import { HostLimiter, RedirectLimitError } from '@fluxradar/safe-fetch';
 
 import type { HealthCheckInput, HealthFetchInit, HealthProbes } from './checks.ts';
 import type { HealthPage, HealthSummary } from './summary.ts';
@@ -16,6 +16,8 @@ export interface FakeAnswer {
   readonly body?: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly timingMs?: number;
+  /** Redirects the transport followed before this answer; over `maxRedirects` it refuses. */
+  readonly redirectHops?: number;
 }
 
 /** One answer, a sequence of answers (the last repeats), or an error to throw. */
@@ -59,6 +61,15 @@ export function healthySite(overrides: Readonly<Record<string, FakeRoute>> = {})
 export interface FakeCall {
   readonly url: string;
   readonly method: string;
+  readonly maxRedirects?: number;
+}
+
+function redirectHops(url: string, count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    url: `${url}#hop-${String(index)}`,
+    status: 301,
+    location: url,
+  }));
 }
 
 function routeKey(url: string): string {
@@ -71,7 +82,11 @@ export function fakeTransport(routes: Readonly<Record<string, FakeRoute>>) {
   const calls: FakeCall[] = [];
   const served = new Map<string, number>();
   const fetch = (url: string, init?: HealthFetchInit): Promise<SafeFetchResult> => {
-    calls.push({ url, method: init?.method ?? 'GET' });
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      ...(init?.maxRedirects === undefined ? {} : { maxRedirects: init.maxRedirects }),
+    });
     const key = routeKey(url);
     const route = routes[key] ?? text(404, 'not found');
     const index = served.get(key) ?? 0;
@@ -80,13 +95,18 @@ export function fakeTransport(routes: Readonly<Record<string, FakeRoute>>) {
       ? (route[Math.min(index, route.length - 1)] as FakeAnswer | Error)
       : (route as FakeAnswer | Error);
     if (step instanceof Error) return Promise.reject(step);
+    const hops = step.redirectHops ?? 0;
+    if (init?.maxRedirects !== undefined && hops > init.maxRedirects) {
+      const followed = redirectHops(url, init.maxRedirects + 1);
+      return Promise.reject(new RedirectLimitError(init.maxRedirects, followed));
+    }
     const body = init?.method === 'HEAD' ? '' : (step.body ?? '');
     return Promise.resolve({
       finalUrl: url,
       status: step.status,
       headers: step.headers ?? {},
       body,
-      redirectChain: [],
+      redirectChain: redirectHops(url, hops),
       timingMs: step.timingMs ?? 100,
       truncated: false,
     });
@@ -111,15 +131,22 @@ export function tlsSnapshot(
 export function fakeProbes(
   routes: Readonly<Record<string, FakeRoute>>,
   options: { readonly tls?: TlsCertificateSnapshot | Error } = {},
-): HealthProbes & { readonly calls: FakeCall[]; readonly sleeps: number[]; tlsCalls: number } {
+): HealthProbes & {
+  readonly calls: FakeCall[];
+  readonly sleeps: number[];
+  readonly tlsTargets: { readonly hostname: string; readonly port: number | undefined }[];
+  tlsCalls: number;
+} {
   const transport = fakeTransport(routes);
   const probes = {
     fetch: transport.fetch,
     calls: transport.calls,
     sleeps: [] as number[],
+    tlsTargets: [] as { readonly hostname: string; readonly port: number | undefined }[],
     tlsCalls: 0,
-    inspectTls: () => {
+    inspectTls: (hostname: string, target: { readonly port?: number }) => {
       probes.tlsCalls += 1;
+      probes.tlsTargets.push({ hostname, port: target.port });
       const tls = options.tls ?? tlsSnapshot();
       return tls instanceof Error ? Promise.reject(tls) : Promise.resolve(tls);
     },

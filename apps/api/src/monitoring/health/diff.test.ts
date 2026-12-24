@@ -13,6 +13,7 @@ import {
   TTFB_OPEN_FACTOR,
   TTFB_OPEN_MIN_MS,
   TTFB_RECOVERY_FACTOR,
+  subjectRechecked,
   type HealthRunStatus,
   type HealthSummary,
   type RunWithFindings,
@@ -133,6 +134,12 @@ describe('diffRun', () => {
       { ...none, retired: ['page'] },
     ],
     [
+      'a page that left the set but was still read OK this week is retired, not fixed',
+      () => [run('completed', { page: PAGE_RULE })],
+      run('completed', {}, { retiredPages: [PAGE] }),
+      { ...none, retired: ['page'] },
+    ],
+    [
       'retires a page finding whose page answers 404',
       () => [run('completed', { page: PAGE_RULE })],
       run(
@@ -153,6 +160,19 @@ describe('diffRun', () => {
     ],
   ])('%s', (_label, previous, current, expected) => {
     expect(pick(diffRun(previous(), current))).toEqual(expected);
+  });
+});
+
+describe('subjectRechecked: a retired page is not re-checked', () => {
+  it('a page read OK is re-checked only while it is a key page', () => {
+    const readOk = healthSummary({ pages: [healthPage(HOME), healthPage(PAGE)] });
+    expect(subjectRechecked(PAGE_RULE, { status: 'completed', summary: readOk })).toBe(true);
+    expect(
+      subjectRechecked(PAGE_RULE, {
+        status: 'completed',
+        summary: { ...readOk, retiredPages: [PAGE] },
+      }),
+    ).toBe(false);
   });
 });
 

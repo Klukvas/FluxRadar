@@ -267,7 +267,11 @@ export function subjectRechecked(
     case 'structured-data-missing':
       return structuredDataBack(summary, detail.url);
     case 'page-rule':
-      return pageFetchedOk(summary, detail.url);
+      // A page that left the key-page set is still read in its last week but no longer judged:
+      // its rules did not run, so a missing finding proves nothing.
+      return (
+        summary.retiredPages?.includes(detail.url) !== true && pageFetchedOk(summary, detail.url)
+      );
     case 'llms-txt-missing':
       return summary.llmsTxt !== 'unknown';
   }
@@ -326,19 +330,28 @@ function pageRetired(
 }
 
 /**
+ * Which closures a reader applies. `recheck` is the pinned rule of `openHealthFindings` (and so of
+ * 7a's action list, which retires its own items from the open findings): an episode ends only when
+ * its subject was re-checked. `recheck-or-retire` also retires page episodes whose page left the
+ * key-page set: the alert episodes and the run diff, which must not keep an alert open for ever.
+ */
+export type ClosureRule = 'recheck' | 'recheck-or-retire';
+
+/**
  * How an open episode ends in this run, or null when it stays open. Judged against the detail
  * the episode OPENED with (`opening`): a re-emitted occurrence carries a drifting rolling median,
  * which would move the slow-response recovery line along with the slowdown. Used by the open
- * findings read, the run diff and the alert episodes alike, so all three close on one rule.
+ * findings read, the run diff and the alert episodes alike, so all three resolve on one rule.
  */
 export function episodeClosure(
   opening: HealthFindingDetail,
   run: { readonly status: HealthRunStatus; readonly summary: HealthSummary | null },
   stillPresent: boolean,
+  rule: ClosureRule,
 ): EpisodeClosure | null {
   if (stillPresent) return null;
   if (subjectRechecked(opening, run)) return 'resolved';
-  return pageRetired(opening, run) ? 'retired' : null;
+  return rule === 'recheck-or-retire' && pageRetired(opening, run) ? 'retired' : null;
 }
 
 /** What one run did to the open episodes. */
@@ -357,11 +370,12 @@ export interface EpisodeStep {
 export function advanceEpisodes(
   open: ReadonlyMap<string, OpenEpisode>,
   { run, findings }: RunWithFindings,
+  rule: ClosureRule,
 ): EpisodeStep {
   const next = new Map<string, OpenEpisode>();
   const closed: EpisodeStep['closed'][number][] = [];
   for (const [fingerprint, episode] of open) {
-    const closure = episodeClosure(episode.opening, run, findings.has(fingerprint));
+    const closure = episodeClosure(episode.opening, run, findings.has(fingerprint), rule);
     if (closure === null) next.set(fingerprint, episode);
     else closed.push({ fingerprint, closure, episode });
   }
@@ -383,9 +397,12 @@ export function advanceEpisodes(
 }
 
 /** The episodes open after these runs, oldest run first. */
-export function foldEpisodes(runs: readonly RunWithFindings[]): ReadonlyMap<string, OpenEpisode> {
+export function foldEpisodes(
+  runs: readonly RunWithFindings[],
+  rule: ClosureRule,
+): ReadonlyMap<string, OpenEpisode> {
   return runs.reduce<ReadonlyMap<string, OpenEpisode>>(
-    (open, run) => advanceEpisodes(open, run).open,
+    (open, run) => advanceEpisodes(open, run, rule).open,
     new Map(),
   );
 }
@@ -424,9 +441,10 @@ export interface OpenHealthFinding {
 /**
  * Findings open at asOf, under the same rule as alert episodes (D-C60, P2): a finding stays open
  * until a later finished run re-checked its subject (`subjectRechecked`) and no longer has its
- * fingerprint; an unreachable run closes only site-unavailable. A page finding whose page left
- * the key-page set is closed as retired. A finding that closed and came back is a new episode,
- * with a new firstSeenAt.
+ * fingerprint; an unreachable run closes only site-unavailable. A finding that closed and came
+ * back is a new episode, with a new firstSeenAt. A page finding whose page left the key-page set
+ * stays open here: the action list sees it and retires its item from the run's facts, which it
+ * could not do for a finding this read had already dropped.
  */
 export async function openHealthFindings(
   db: Db,
@@ -446,7 +464,7 @@ export async function openHealthFindings(
     const read = runWithFindingsOf(row);
     return read === null ? [] : [read];
   });
-  return [...foldEpisodes(runs).values()].map((episode) => ({
+  return [...foldEpisodes(runs, 'recheck').values()].map((episode) => ({
     fingerprint: episode.fingerprint,
     kind: episode.detail.kind,
     severity: episode.severity,

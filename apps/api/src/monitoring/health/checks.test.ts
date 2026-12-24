@@ -1,4 +1,9 @@
-import { NetworkError, SsrfBlockedError, TimeoutError } from '@fluxradar/safe-fetch';
+import {
+  NetworkError,
+  RedirectLimitError,
+  SsrfBlockedError,
+  TimeoutError,
+} from '@fluxradar/safe-fetch';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,6 +23,8 @@ import { MAX_HEALTH_REQUESTS } from './summary.ts';
 import {
   FIXED_NOW,
   HOME,
+  HOME_HTML,
+  PAGE_HTML,
   SITE,
   checkInput,
   fakeProbes,
@@ -90,6 +97,37 @@ describe('runHealthChecks: a healthy site', () => {
     expect(outcome.summary.keyPages).toEqual(['https://smile.example/about']);
     expect(outcome.summary.keyPagesChanged).toBeNull();
     expect(probes.calls.some((call) => call.url === `${SITE}/implants`)).toBe(false);
+  });
+
+  it('a page that left the key-page set is read but neither judged nor listed as checked', async () => {
+    const homeWithoutAbout = HOME_HTML.replace(' <a href="/about">About</a>', '');
+    const sitemapWithoutAbout = text(
+      200,
+      `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/implants</loc></url></urlset>`,
+      'application/xml',
+    );
+    const probes = fakeProbes(
+      healthySite({
+        [HOME]: html(homeWithoutAbout),
+        [`${SITE}/sitemap.xml`]: sitemapWithoutAbout,
+        [`${SITE}/about`]: html('<html><body>No title, no description.</body></html>'),
+      }),
+    );
+    const outcome = await runHealthChecks(
+      checkInput({
+        previousKeyPages: [`${SITE}/implants`, `${SITE}/about`],
+        previousSitemapPaths: ['/about', '/implants'],
+      }),
+      probes,
+    );
+    expect(probes.calls.some((call) => call.url === `${SITE}/about`)).toBe(true);
+    expect(outcome.summary.keyPagesChanged).toEqual({ reason: 'sitemap-changed' });
+    expect(outcome.summary.retiredPages).toEqual([`${SITE}/about`]);
+    expect(outcome.summary.pages.map((page) => page.url)).toEqual([HOME, `${SITE}/implants`]);
+    const judgedUrls = outcome.findings.flatMap((finding) =>
+      finding.kind === 'page-rule' ? [finding.url] : [],
+    );
+    expect(judgedUrls).not.toContain(`${SITE}/about`);
   });
 });
 
@@ -280,6 +318,16 @@ describe('runHealthChecks: TLS', () => {
     ).toBe('ERR_TLS_CERT_ALTNAME_INVALID');
   });
 
+  it('inspects the host the site is served from, on its own port', async () => {
+    const plain = fakeProbes(healthySite());
+    await runHealthChecks(checkInput(), plain);
+    expect(plain.tlsTargets).toEqual([{ hostname: 'smile.example', port: undefined }]);
+
+    const withPort = fakeProbes({});
+    await runHealthChecks(checkInput({ origin: 'https://www.smile.example:8443' }), withPort);
+    expect(withPort.tlsTargets).toEqual([{ hostname: 'www.smile.example', port: 8443 }]);
+  });
+
   it('a local fixture is never inspected and reads as unverified', async () => {
     const probes = fakeProbes(healthySite());
     const outcome = await runHealthChecks(checkInput({ isLocalFixture: true }), probes);
@@ -361,6 +409,53 @@ describe('the request limit', () => {
     await expect(fetch(HOME)).rejects.toThrow(REQUEST_LIMIT_REACHED);
     expect(meter.count).toBe(25);
     expect(meter.limitReached).toBe(true);
+  });
+
+  it('counts the redirects a request follows, and allows only the ones the run has left', async () => {
+    const meter = new RequestMeter();
+    const transport = fakeTransport({ [HOME]: { ...html('a'), redirectHops: 2 } });
+    const fetch = countedFetch(transport.fetch, meter);
+    for (let request = 0; request < 8; request += 1) await fetch(HOME);
+    expect(meter.count).toBe(24);
+    expect(meter.limitReached).toBe(false);
+
+    await expect(fetch(HOME)).rejects.toBeInstanceOf(RedirectLimitError);
+    expect(meter.count).toBe(25);
+    expect(meter.limitReached).toBe(true);
+    expect(transport.calls.map((call) => call.maxRedirects)).toEqual([2, 2, 2, 2, 2, 2, 2, 2, 0]);
+    await expect(fetch(HOME)).rejects.toThrow(REQUEST_LIMIT_REACHED);
+  });
+
+  it('times the home page even when the crawl used its whole share and llms.txt wanders', async () => {
+    const pagePaths = Array.from({ length: 10 }, (_, index) => `/p${String(index)}`);
+    const links = pagePaths.map((path) => `<a href="${path}">Service ${path}</a>`).join(' ');
+    const sitemap = pagePaths.map((path) => `<url><loc>${SITE}${path}</loc></url>`).join('');
+    const redirect = (to: string) => ({ status: 302, headers: { location: `${SITE}${to}` } });
+    const probes = fakeProbes({
+      ...healthySite({
+        [HOME]: html(`<html><head><title>Smile</title></head><body>${links}</body></html>`),
+        [`${SITE}/sitemap.xml`]: text(
+          200,
+          `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${sitemap}</urlset>`,
+          'application/xml',
+        ),
+        [`${SITE}/llms.txt`]: redirect('/a'),
+        [`${SITE}/a`]: redirect('/b'),
+        [`${SITE}/b`]: text(405),
+      }),
+      ...Object.fromEntries(
+        pagePaths.map((path) => [`${SITE}${path}`, { ...html(PAGE_HTML), redirectHops: 1 }]),
+      ),
+    });
+    const outcome = await runHealthChecks(checkInput(), probes);
+
+    // robots, sitemap and home, then 7 pages at 2 requests each: the crawl's 17.
+    const pageReads = probes.calls.filter((call) => /\/p\d$/.test(call.url));
+    expect(pageReads).toHaveLength(7);
+    expect(outcome.summary.homeTtfbMs).toBe(100);
+    expect(outcome.summary.requestCount).toBe(MAX_HEALTH_REQUESTS);
+    expect(outcome.summary.llmsTxt).toBe('unknown');
+    expect(outcome.status).toBe('partial');
   });
 
   it('stops a run that would need more than 25 requests and records it as partial', async () => {

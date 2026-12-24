@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { catalogFor } from '../sources/local-directories.ts';
 import { directoryLinksOf, directoryOfLink } from './directory-links.ts';
 
-const UA = catalogFor({ domain: 'smile.com.ua', marketLanguage: 'uk' }, 'dentistry');
-const PL = catalogFor({ domain: 'usmiech.pl', marketLanguage: 'pl' }, 'dentistry');
+const UA = catalogFor({ domain: 'smile.example', marketLanguage: 'uk' }, 'dentistry');
+const PL = catalogFor({ domain: 'usmiech.example', marketLanguage: 'pl' }, 'dentistry');
 const EN = catalogFor({ domain: 'smile.example', marketLanguage: 'en' }, null);
 
 const keyOf = (href: string, catalog: typeof UA) => directoryOfLink(href, catalog)?.key ?? null;
@@ -13,7 +13,7 @@ describe('directoryOfLink: the market catalog decides', () => {
   it.each([
     ['https://doc.ua/clinic/smile', 'doc-ua'],
     ['https://www.olx.ua/d/uk/obyavlenie/smile', 'olx-ua'],
-    ['https://smile.prom.ua/', 'prom-ua'],
+    ['https://fixture-shop.prom.ua/', 'prom-ua'],
     ['https://www.facebook.com/smile.clinic', 'facebook'],
     ['https://g.page/smile-clinic', 'google-business'],
     ['https://www.google.com/maps/place/Smile+Clinic', 'google-business'],
@@ -49,14 +49,14 @@ describe('directoryLinksOf: parsing only', () => {
     const links = directoryLinksOf(
       [
         {
-          url: 'https://smile.com.ua/',
+          url: 'https://smile.example/',
           html: '<a href="https://doc.ua/clinic/smile">Doc</a><a href="https://www.facebook.com/smile">FB</a><a href="/about">About</a>',
         },
         {
-          url: 'https://smile.com.ua/about',
+          url: 'https://smile.example/about',
           html: '<a href="https://doc.ua/clinic/smile-2">Doc again</a><a href="https://helsi.me/smile">Helsi</a>',
         },
-        { url: 'https://smile.com.ua/broken', html: null },
+        { url: 'https://smile.example/broken', html: null },
       ],
       UA,
     );

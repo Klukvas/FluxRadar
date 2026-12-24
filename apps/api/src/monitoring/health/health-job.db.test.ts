@@ -64,7 +64,12 @@ interface Harness {
   readonly requests: { url: string; method: string }[];
   readonly notified: { runId: string; alertsVisible: number }[];
   readonly engineCalls: string[];
+  readonly tlsTargets: { readonly hostname: string; readonly port: number | undefined }[][];
 }
+
+const WWW_SITE = 'https://www.smile.example';
+const routesAt = (origin: string, routes: Record<string, FakeRoute> = healthySite()) =>
+  JSON.parse(JSON.stringify(routes).replaceAll(SITE, origin)) as Record<string, FakeRoute>;
 
 describeDb('health-check jobs', () => {
   let db: TestDb;
@@ -87,6 +92,7 @@ describeDb('health-check jobs', () => {
       requests: [],
       notified: [],
       engineCalls: [],
+      tlsTargets: [],
     };
   });
 
@@ -99,6 +105,7 @@ describeDb('health-check jobs', () => {
       probes: (options) => {
         harness.probeOptions.push(options);
         const probes = fakeProbes(harness.site.routes);
+        harness.tlsTargets.push(probes.tlsTargets);
         return {
           ...probes,
           fetch: async (url, init) => {
@@ -319,6 +326,120 @@ describeDb('health-check jobs', () => {
     );
     expect(harness.probeOptions[1]).toMatchObject({ proxy: KYIV.proxy, allowLoopback: false });
     expect(harness.requests.some((request) => request.url.startsWith(`${SITE}/`))).toBe(true);
+  });
+
+  it('checks a www site at its own host and names it without www', async () => {
+    const www = await seedAccountWithSite(db.prisma, { domain: WWW_SITE });
+    harness.site.routes = routesAt(WWW_SITE, healthySite({ [`${SITE}/robots.txt`]: ROBOTS_BLOCK }));
+    harness.clock.now = START;
+    expect(await handler()(jobFor(week(0), www), contextOf())).toEqual({ outcome: 'done' });
+
+    expect(harness.requests.length).toBeGreaterThan(0);
+    const hosts = new Set(harness.requests.map((request) => new URL(request.url).origin));
+    expect(hosts).toEqual(new Set([WWW_SITE]));
+    expect(harness.tlsTargets.flat()).toEqual([{ hostname: 'www.smile.example', port: undefined }]);
+    const run = await db.prisma.healthRun.findFirstOrThrow({
+      where: { monitoredSiteId: www.site.id },
+    });
+    expect(run.status).toBe('completed');
+    expect(readHealthSummary(run.summaryJson)?.checkedUrl).toBe(`${WWW_SITE}/`);
+    const [alert] = await db.prisma.alert.findMany({ where: { monitoredSiteId: www.site.id } });
+    expect(payloadOf(alert!)).toMatchObject({ domain: 'smile.example' });
+
+    // The QA origin map may name the site by its bare name.
+    harness.site.routes = routesAt('http://127.0.0.1:4020');
+    harness.clock.now = new Date(START.getTime() + 7 * DAY_MS);
+    const mapped = contextOf({
+      health: {
+        originOverride: (domain) => (domain === 'smile.example' ? 'http://127.0.0.1:4020' : null),
+        dangerouslyAllowLoopback: true,
+      },
+    });
+    harness.requests.length = 0;
+    expect(await handler()(jobFor(week(1), www), mapped)).toEqual({ outcome: 'done' });
+    expect(harness.requests.length).toBeGreaterThan(0);
+    expect(new Set(harness.requests.map((request) => new URL(request.url).origin))).toEqual(
+      new Set(['http://127.0.0.1:4020']),
+    );
+  });
+
+  it('judges slow-response recovery against the median the episode opened with, not a later one', async () => {
+    const timed = (ms: number) => {
+      harness.site.routes = healthySite({ [HOME]: { ...html(HOME_HTML), timingMs: ms } });
+    };
+    for (const [index, ms] of [300, 300, 300, 1500, 1500, 1500].entries()) {
+      timed(ms);
+      await runWeek(index);
+    }
+    const slow = await db.prisma.healthFinding.findMany({
+      where: { kind: 'ttfb-regressed' },
+      orderBy: { createdAt: 'asc' },
+    });
+    // Opened against 300 ms; the latest occurrence measured against a median that drifted to 900.
+    expect(slow.map((finding) => JSON.parse(finding.detailJson).medianMs)).toEqual([300, 300, 900]);
+
+    // 1100 ms: within 1.3 × 900, but not within 1.3 × 300 nor under 700 ms.
+    timed(1100);
+    await runWeek(6);
+    let rows = await alerts();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.resolvedAt).toBeNull();
+
+    timed(650);
+    await runWeek(7);
+    rows = await alerts();
+    expect(rows[0]?.resolvedAt?.toISOString()).toBe('2027-03-01T09:00:00.000Z');
+  });
+
+  /** A handler whose run another worker takes over while the site is being read. */
+  function takenOverHandler(options: { readonly failAfter?: boolean } = {}) {
+    let taken = false;
+    return createHealthJobHandler({
+      probes: () => {
+        const probes = fakeProbes(harness.site.routes);
+        return {
+          ...probes,
+          fetch: async (url, init) => {
+            if (!taken) {
+              taken = true;
+              await db.prisma.healthRun.updateMany({
+                where: { monitoredSiteId: owner.site.id, status: 'running' },
+                data: { startedAt: new Date(harness.clock.now.getTime() + 60_000) },
+              });
+            }
+            return probes.fetch(url, init);
+          },
+          ...(options.failAfter === true
+            ? { inspectTls: () => Promise.reject(new Error('our side broke')) }
+            : {}),
+        };
+      },
+      egressLocations: () => [KYIV],
+      limiter: fastLimiter(),
+      retryDelayMs: 0,
+    });
+  }
+
+  it('writes nothing when another worker took the run over while it read the site', async () => {
+    harness.site.routes = healthySite({ [`${SITE}/robots.txt`]: ROBOTS_BLOCK });
+    expect(await runWeek(0, contextOf(), takenOverHandler())).toEqual({ outcome: 'done' });
+
+    const run = await db.prisma.healthRun.findFirstOrThrow();
+    expect(run.status).toBe('running');
+    expect(run.finishedAt).toBeNull();
+    expect(run.startedAt?.toISOString()).toBe('2027-01-11T09:01:00.000Z');
+    expect(await db.prisma.healthFinding.count()).toBe(0);
+    expect(await db.prisma.alert.count()).toBe(0);
+    expect(harness.notified).toEqual([]);
+  });
+
+  it('a failed run leaves the row of the worker that took it over', async () => {
+    await expect(runWeek(0, contextOf(), takenOverHandler({ failAfter: true }))).rejects.toThrow(
+      'our side broke',
+    );
+    const run = await db.prisma.healthRun.findFirstOrThrow();
+    expect(run.status).toBe('running');
+    expect(run.startedAt?.toISOString()).toBe('2027-01-11T09:01:00.000Z');
   });
 
   it('closes a slow-response alert on recovery and opens a new one, marked returned, with the new median', async () => {

@@ -7,7 +7,7 @@
 // episodes and claims their daily-cap markers. Only after it committed is the notifier told; the
 // notification sweep is the backstop for a process that dies in between.
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { EgressProxy, HostLimiter } from '@fluxradar/safe-fetch';
 import { z } from 'zod';
 
@@ -56,6 +56,11 @@ const payloadSchema = z.object({ periodKey: z.string().min(1).max(40) });
 /** A run row older than a job lease with no result belongs to a worker that is gone. */
 const STALE_RUN_MS = MONITORING_JOB_LEASE_MS;
 const EPISODE_TRANSACTION_TIMEOUT_MS = 20_000;
+/**
+ * Previous runs a check reads: the slow-response baseline needs the last 4, the structured-data
+ * comparison the last readable one. The run diff that is logged folds only these.
+ */
+const PREVIOUS_RUNS_READ = 5;
 /** Where a crawl with no egress proxy leaves from, as the slow-response wording names it. */
 const DIRECT_EGRESS_LABEL = 'FluxRadar server';
 const LOCAL_FIXTURE_LABEL = 'local fixture';
@@ -75,6 +80,12 @@ export interface HealthJobDeps {
   readonly retryDelayMs?: number;
 }
 
+/** A run this worker holds; `startedAt` is its claim, which a later takeover replaces. */
+interface ClaimedRun {
+  readonly id: string;
+  readonly startedAt: Date;
+}
+
 /**
  * The run of this site and week, if this worker may do it: created now, or taken over from a
  * worker whose lease ran out before it finished. Null when another worker has it or it is done.
@@ -84,7 +95,7 @@ async function claimRun(
   monitoredSiteId: string,
   periodKey: string,
   now: Date,
-): Promise<string | null> {
+): Promise<ClaimedRun | null> {
   const created = await prisma.healthRun.createMany({
     data: [{ monitoredSiteId, periodKey, status: 'running', startedAt: now, createdAt: now }],
     skipDuplicates: true,
@@ -94,7 +105,7 @@ async function claimRun(
     select: { id: true, status: true, startedAt: true },
   });
   if (row === null) return null;
-  if (created.count === 1) return row.id;
+  if (created.count === 1) return { id: row.id, startedAt: now };
   const stale =
     row.status === 'running' &&
     row.startedAt !== null &&
@@ -104,7 +115,12 @@ async function claimRun(
     where: { id: row.id, status: 'running', startedAt: row.startedAt },
     data: { startedAt: now },
   });
-  return taken.count === 1 ? row.id : null;
+  return taken.count === 1 ? { id: row.id, startedAt: now } : null;
+}
+
+/** Only while this worker still holds the run: a takeover changed `startedAt`. */
+function stillMine(run: ClaimedRun) {
+  return { id: run.id, status: 'running', startedAt: run.startedAt };
 }
 
 async function previousRuns(
@@ -112,17 +128,18 @@ async function previousRuns(
   monitoredSiteId: string,
   runId: string,
 ): Promise<RunWithFindings[]> {
-  const rows = await prisma.healthRun.findMany({
+  const newestFirst = await prisma.healthRun.findMany({
     where: {
       monitoredSiteId,
       id: { not: runId },
       status: { in: [...FINISHED_HEALTH_STATUSES] },
       finishedAt: { not: null },
     },
-    orderBy: [{ finishedAt: 'asc' }, { periodKey: 'asc' }],
+    orderBy: [{ finishedAt: 'desc' }, { periodKey: 'desc' }],
+    take: PREVIOUS_RUNS_READ,
     include: { findings: { orderBy: { id: 'asc' } } },
   });
-  return rows.flatMap((row) => {
+  return newestFirst.reverse().flatMap((row) => {
     const read = runWithFindingsOf(row);
     return read === null ? [] : [read];
   });
@@ -137,11 +154,36 @@ interface Egress {
 }
 
 /**
- * Where the requests go and through which network. A domain the QA origin map names goes to its
- * loopback origin, directly; every other one to its https origin through the scan egress.
+ * A site as the checks address it. `origin` and `host` are the stored origin as it is, `www.` and
+ * port kept: that is the server the customer runs. `displayHost` is the bare name messages show.
  */
-function egressFor(host: string, context: JobContext, deps: HealthJobDeps): Egress {
-  const override = context.health?.originOverride(host) ?? null;
+interface SiteAddress {
+  readonly origin: string;
+  readonly host: string;
+  readonly displayHost: string;
+}
+
+function siteAddressOf(domain: string): SiteAddress {
+  const trimmed = domain.trim();
+  const url = new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`);
+  return { origin: url.origin, host: url.host, displayHost: hostOf(domain) };
+}
+
+/** The QA map's loopback origin for this site: by its host, else by its bare name. */
+function qaOriginOf(address: SiteAddress, context: JobContext): string | null {
+  const map = context.health;
+  if (map === undefined || map === null) return null;
+  const byHost = map.originOverride(address.host);
+  if (byHost !== null || address.displayHost === address.host) return byHost;
+  return map.originOverride(address.displayHost);
+}
+
+/**
+ * Where the requests go and through which network. A site the QA origin map names goes to its
+ * loopback origin, directly; every other one to its own origin through the scan egress.
+ */
+function egressFor(address: SiteAddress, context: JobContext, deps: HealthJobDeps): Egress {
+  const override = qaOriginOf(address, context);
   if (override !== null) {
     return {
       origin: override,
@@ -153,7 +195,7 @@ function egressFor(host: string, context: JobContext, deps: HealthJobDeps): Egre
   }
   const location = defaultEgressLocation((deps.egressLocations ?? readCrawlEgressLocations)());
   return {
-    origin: `https://${host}`,
+    origin: address.origin,
     isLocalFixture: false,
     proxy: location?.proxy ?? null,
     location,
@@ -184,14 +226,20 @@ function findingUrl(detail: HealthFindingDetail, summary: HealthSummary): string
 interface SiteRun {
   readonly accountId: string;
   readonly siteId: string;
-  readonly domain: string;
-  readonly runId: string;
+  readonly address: SiteAddress;
+  readonly run: ClaimedRun;
   readonly periodKey: string;
 }
 
+interface WriteResult {
+  /** False when another worker took the run over meanwhile: nothing was written. */
+  readonly written: boolean;
+  readonly notify: boolean;
+}
+
 /**
- * Findings, summary and episodes in one transaction. Returns whether a new alert that may be
- * sent was opened: only then is the notifier told.
+ * Findings, summary and episodes in one transaction, if the run is still this worker's. Returns
+ * whether a new alert that may be sent was opened: only then is the notifier told.
  */
 async function writeRun(
   context: JobContext,
@@ -199,13 +247,23 @@ async function writeRun(
   outcome: HealthCheckOutcome,
   found: readonly FoundFinding[],
   finishedAt: Date,
-): Promise<{ readonly notify: boolean; readonly opened: number; readonly closed: number }> {
-  const run = { id: site.runId, status: outcome.status, summary: outcome.summary, finishedAt };
+): Promise<WriteResult> {
+  const runId = site.run.id;
   return context.prisma.$transaction(
     async (tx) => {
+      const finished = await tx.healthRun.updateMany({
+        where: stillMine(site.run),
+        data: {
+          status: outcome.status,
+          summaryJson: JSON.stringify(outcome.summary),
+          pagesChecked: outcome.summary.pages.length,
+          finishedAt,
+        },
+      });
+      if (finished.count === 0) return { written: false, notify: false };
       await tx.healthFinding.createMany({
         data: found.map(({ fingerprint, detail }) => ({
-          healthRunId: site.runId,
+          healthRunId: runId,
           monitoredSiteId: site.siteId,
           kind: detail.kind,
           ruleId: detail.kind === 'page-rule' ? detail.ruleId : null,
@@ -216,43 +274,43 @@ async function writeRun(
           createdAt: finishedAt,
         })),
       });
-      await tx.healthRun.update({
-        where: { id: site.runId },
-        data: {
-          status: outcome.status,
-          summaryJson: JSON.stringify(outcome.summary),
-          pagesChecked: outcome.summary.pages.length,
-          finishedAt,
-        },
-      });
+      const run = { id: runId, status: outcome.status, summary: outcome.summary, finishedAt };
       const present = new Set(found.map((finding) => finding.fingerprint));
-      const closed = await resolveAbsentAlerts(tx, site.siteId, run, present);
-      let notify = false;
-      let opened = 0;
-      for (const { fingerprint, detail } of found) {
-        if (!isAlertKind(detail.kind)) continue;
-        const alert = await openOrKeepAlert(tx, {
-          accountId: site.accountId,
-          siteId: site.siteId,
-          kind: detail.kind,
-          severity: HEALTH_KIND_SEVERITY[detail.kind],
-          fingerprint,
-          healthRunId: site.runId,
-          payload: {
-            domain: site.domain,
-            metric: alertMetrics(detail),
-            openedPeriodKey: site.periodKey,
-            appPath: `/monitoring/sites/${site.siteId}`,
-          },
-          now: finishedAt,
-        });
-        if (alert.isNew) opened += 1;
-        if (alert.isNew && alert.notify) notify = true;
-      }
-      return { notify, opened, closed };
+      await resolveAbsentAlerts(tx, site.siteId, run, present);
+      return { written: true, notify: await openAlerts(tx, site, found, finishedAt) };
     },
     { timeout: EPISODE_TRANSACTION_TIMEOUT_MS },
   );
+}
+
+/** Opens or keeps the episode of each alerting finding; true when a new one may be sent. */
+async function openAlerts(
+  tx: Prisma.TransactionClient,
+  site: SiteRun,
+  found: readonly FoundFinding[],
+  now: Date,
+): Promise<boolean> {
+  let notify = false;
+  for (const { fingerprint, detail } of found) {
+    if (!isAlertKind(detail.kind)) continue;
+    const alert = await openOrKeepAlert(tx, {
+      accountId: site.accountId,
+      siteId: site.siteId,
+      kind: detail.kind,
+      severity: HEALTH_KIND_SEVERITY[detail.kind],
+      fingerprint,
+      healthRunId: site.run.id,
+      payload: {
+        domain: site.address.displayHost,
+        metric: alertMetrics(detail),
+        openedPeriodKey: site.periodKey,
+        appPath: `/monitoring/sites/${site.siteId}`,
+      },
+      now,
+    });
+    if (alert.isNew && alert.notify) notify = true;
+  }
+  return notify;
 }
 
 function currentRun(
@@ -262,7 +320,7 @@ function currentRun(
   finishedAt: Date,
 ): RunWithFindings {
   return {
-    run: { id: site.runId, status: outcome.status, summary: outcome.summary, finishedAt },
+    run: { id: site.run.id, status: outcome.status, summary: outcome.summary, finishedAt },
     findings: new Map(
       found.map(({ fingerprint, detail }) => [
         fingerprint,
@@ -280,7 +338,7 @@ function logRun(
 ): void {
   context.logger.info('monitoring.health-run', {
     siteId: site.siteId,
-    healthRunId: site.runId,
+    healthRunId: site.run.id,
     status: outcome.status,
     requests: outcome.summary.requestCount,
     opened: diff.opened.length,
@@ -305,15 +363,27 @@ async function notifyAfterCommit(context: JobContext, runId: string): Promise<vo
 
 type SiteJob = ClaimedJob & { readonly monitoredSiteId: string; readonly accountId: string };
 
+interface Profile {
+  readonly offerings: string | null;
+  readonly industry: string | null;
+  readonly businessDescription: string | null;
+}
+
+interface SiteToCheck {
+  readonly domain: string;
+  readonly marketLanguage: string;
+  readonly profile: Profile;
+}
+
 async function runChecksFor(
   context: JobContext,
   deps: HealthJobDeps,
-  site: { readonly domain: string; readonly marketLanguage: string; readonly profile: Profile },
-  host: string,
+  site: SiteToCheck,
+  address: SiteAddress,
   previous: readonly RunWithFindings[],
 ): Promise<{ readonly outcome: HealthCheckOutcome; readonly egress: Egress }> {
   const last = [...previous].reverse().find(({ run }) => run.summary !== null)?.run.summary;
-  const egress = egressFor(host, context, deps);
+  const egress = egressFor(address, context, deps);
   const probes = (deps.probes ?? defaultHealthProbes)({
     proxy: egress.proxy,
     allowLoopback: egress.isLocalFixture,
@@ -342,10 +412,43 @@ async function runChecksFor(
   return { outcome, egress };
 }
 
-interface Profile {
-  readonly offerings: string | null;
-  readonly industry: string | null;
-  readonly businessDescription: string | null;
+/** Probes the site, then writes the run; the run row is this worker's when it starts. */
+async function checkAndWrite(
+  context: JobContext,
+  deps: HealthJobDeps,
+  site: SiteToCheck,
+  siteRun: SiteRun,
+): Promise<void> {
+  const { prisma, now } = context;
+  const previous = await previousRuns(prisma, siteRun.siteId, siteRun.run.id);
+  const { outcome, egress } = await runChecksFor(context, deps, site, siteRun.address, previous);
+  if (egress.location !== null) {
+    // The bytes crossed the location's proxy whatever happens next.
+    logEgressUsage(
+      context.logger,
+      await recordEgressUsage(prisma, egress.location.location, outcome.bytes, now()),
+    );
+  }
+  const finishedAt = now();
+  const found = fingerprinted(siteRun.siteId, [
+    ...outcome.findings,
+    ...historyFindings(outcome, previous),
+  ]);
+  const written = await writeRun(context, siteRun, outcome, found, finishedAt);
+  if (!written.written) {
+    context.logger.warn('monitoring.health-run-taken-over', {
+      siteId: siteRun.siteId,
+      healthRunId: siteRun.run.id,
+    });
+    return;
+  }
+  logRun(
+    context,
+    siteRun,
+    outcome,
+    diffRun(previous, currentRun(siteRun, outcome, found, finishedAt)),
+  );
+  if (written.notify) await notifyAfterCommit(context, siteRun.run.id);
 }
 
 async function checkSite(
@@ -360,43 +463,21 @@ async function checkSite(
     include: { siteProfile: true },
   });
   if (site === null || site.accountId !== job.accountId) return;
-  const runId = await claimRun(prisma, site.id, periodKey, now());
-  if (runId === null) return;
-  const siteRun: SiteRun = {
-    accountId: site.accountId,
-    siteId: site.id,
-    domain: hostOf(site.domain),
-    runId,
-    periodKey,
+  const address = siteAddressOf(site.domain);
+  const run = await claimRun(prisma, site.id, periodKey, now());
+  if (run === null) return;
+  const siteRun: SiteRun = { accountId: site.accountId, siteId: site.id, address, run, periodKey };
+  const toCheck: SiteToCheck = {
+    domain: site.domain,
+    marketLanguage: site.marketLanguage,
+    profile: site.siteProfile,
   };
   try {
-    const previous = await previousRuns(prisma, site.id, runId);
-    const { outcome, egress } = await runChecksFor(
-      context,
-      deps,
-      { domain: site.domain, marketLanguage: site.marketLanguage, profile: site.siteProfile },
-      siteRun.domain,
-      previous,
-    );
-    if (egress.location !== null) {
-      // The bytes crossed the location's proxy whatever happens next.
-      logEgressUsage(
-        context.logger,
-        await recordEgressUsage(prisma, egress.location.location, outcome.bytes, now()),
-      );
-    }
-    const finishedAt = now();
-    const found = fingerprinted(site.id, [
-      ...outcome.findings,
-      ...historyFindings(outcome, previous),
-    ]);
-    const diff = diffRun(previous, currentRun(siteRun, outcome, found, finishedAt));
-    const written = await writeRun(context, siteRun, outcome, found, finishedAt);
-    logRun(context, siteRun, outcome, diff);
-    if (written.notify) await notifyAfterCommit(context, runId);
+    await checkAndWrite(context, deps, toCheck, siteRun);
   } catch (error) {
-    // Nothing of the run was written: the next attempt starts it again.
-    await prisma.healthRun.deleteMany({ where: { id: runId, status: 'running' } });
+    // Nothing of the run was written: the next attempt starts it again. A run another worker
+    // took over meanwhile is that worker's, and stays.
+    await prisma.healthRun.deleteMany({ where: stillMine(run) });
     throw error;
   }
 }

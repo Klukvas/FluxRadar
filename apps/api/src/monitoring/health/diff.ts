@@ -3,8 +3,8 @@
 // Two things need history and are decided here: the slow-response finding (this run's home
 // time against the median of the previous runs) and the structured-data finding (markup a page
 // had in the previous readable run and no longer has). Then the run is applied to the open
-// episodes with the same fold the open-findings read uses (`advanceEpisodes`), so a finding
-// closes here exactly when it closes everywhere else.
+// episodes with the fold the open-findings read uses (`advanceEpisodes`), under the alert
+// episodes' rule: a page episode whose page left the key-page set is retired here, as its alert is.
 
 import type { HealthFindingDetail } from './finding-kinds.ts';
 import {
@@ -129,13 +129,13 @@ export function diffRun(previous: readonly RunWithFindings[], current: RunWithFi
   let open: ReadonlyMap<string, OpenEpisode> = new Map();
   const resolvedBefore = new Set<string>();
   for (const run of previous) {
-    const step = advanceEpisodes(open, run);
+    const step = advanceEpisodes(open, run, 'recheck-or-retire');
     for (const closed of step.closed) {
       if (closed.closure === 'resolved') resolvedBefore.add(closed.fingerprint);
     }
     open = step.open;
   }
-  const step = advanceEpisodes(open, current);
+  const step = advanceEpisodes(open, current, 'recheck-or-retire');
   const closedAs = (closure: 'resolved' | 'retired'): string[] =>
     step.closed.filter((closed) => closed.closure === closure).map((closed) => closed.fingerprint);
   return {

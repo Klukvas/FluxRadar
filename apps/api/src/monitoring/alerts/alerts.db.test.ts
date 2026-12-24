@@ -204,6 +204,58 @@ describeDb('alert episodes and the daily cap', () => {
     expect(reopened.dedupKey).toBe(`health:${owner.site.id}:fp:2027-W05`);
   });
 
+  it('a retired episode is not "seen before": the same fingerprint reopens with returned=false', async () => {
+    await db.prisma.alert.create({
+      data: {
+        accountId: owner.account.accountId,
+        monitoredSiteId: owner.site.id,
+        kind: 'robots-blocks-ai',
+        dedupKey: alertDedupKey(owner.site.id, 'fp', '2027-W01'),
+        severity: 'critical',
+        payloadJson: JSON.stringify({
+          ...input('fp').payload,
+          fingerprint: 'fp',
+          healthRunId: 'run-0',
+          notify: true,
+          returned: false,
+          openedPeriodKey: '2027-W01',
+          retired: true,
+        }),
+        createdAt: new Date('2027-01-06T10:00:00.000Z'),
+        resolvedAt: new Date('2027-01-13T10:00:00.000Z'),
+      },
+    });
+    const back = await open(input('fp'));
+    expect(back.isNew).toBe(true);
+    const row = await db.prisma.alert.findUniqueOrThrow({ where: { id: back.alertId } });
+    expect(JSON.parse(row.payloadJson)).toMatchObject({ returned: false });
+  });
+
+  it('retires, never resolves, an episode whose findings retention removed', async () => {
+    await open(input('fp-gone'));
+    const later = new Date('2027-01-27T10:00:00.000Z');
+    const closeWith = (status: 'completed' | 'unreachable', id: string) =>
+      db.prisma.$transaction((tx) =>
+        resolveAbsentAlerts(
+          tx,
+          owner.site.id,
+          { id, status, summary: healthSummary(), finishedAt: later },
+          new Set(),
+        ),
+      );
+    expect(await closeWith('unreachable', 'run-2')).toBe(0);
+    expect(await closeWith('completed', 'run-3')).toBe(1);
+    const [closed] = await db.prisma.alert.findMany();
+    expect(closed?.resolvedAt?.toISOString()).toBe('2027-01-27T10:00:00.000Z');
+    expect(JSON.parse(closed?.payloadJson ?? '{}')).toMatchObject({ retired: true });
+
+    const back = await open(
+      input('fp-gone', { payload: { ...input('fp-gone').payload, openedPeriodKey: '2027-W05' } }),
+    );
+    const reopened = await db.prisma.alert.findUniqueOrThrow({ where: { id: back.alertId } });
+    expect(JSON.parse(reopened.payloadJson)).toMatchObject({ returned: false });
+  });
+
   it('a site with no recurrence history opens with returned=false', async () => {
     const created = await open(input('fresh'));
     const row = await db.prisma.alert.findUniqueOrThrow({ where: { id: created.alertId } });
