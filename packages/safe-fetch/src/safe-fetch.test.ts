@@ -20,6 +20,30 @@ import { responseBytes, safeFetch } from './safe-fetch.js';
 /** Байты, которые не переживают round-trip через UTF-8 (lone 0x80..0xFF). */
 const BINARY_FIXTURE = Buffer.from([0x00, 0x80, 0xfe, 0xff, 0x41]);
 
+/** "Привіт" in windows-1251 — every byte is invalid as UTF-8. */
+const CP1251_PRYVIT = Buffer.from('cff0e8e2b3f2', 'hex');
+
+function cp1251Page(head: string): Buffer {
+  return Buffer.concat([
+    Buffer.from(`<html><head>${head}<title>`, 'latin1'),
+    CP1251_PRYVIT,
+    Buffer.from('</title></head><body></body></html>', 'latin1'),
+  ]);
+}
+
+/** Pages a Ukrainian site serves in windows-1251, keyed by path. */
+const CHARSET_PAGES: Readonly<Record<string, { contentType: string; bytes: Buffer }>> = {
+  '/cp1251-header': { contentType: 'text/html; charset=windows-1251', bytes: cp1251Page('') },
+  '/cp1251-meta': {
+    contentType: 'text/html',
+    bytes: cp1251Page('<meta charset="windows-1251">'),
+  },
+  '/cp1251-mismatch': {
+    contentType: 'text/html; charset=windows-1251',
+    bytes: cp1251Page('<meta charset="utf-8">'),
+  },
+};
+
 const mockResolver = (map: Readonly<Record<string, readonly string[]>>): DnsResolver => ({
   resolveAll(host: string): Promise<readonly string[]> {
     const addresses = map[host];
@@ -86,6 +110,12 @@ beforeAll(async () => {
     if (url.pathname === '/binary') {
       res.writeHead(200, { 'content-type': 'application/octet-stream' });
       res.end(BINARY_FIXTURE);
+      return;
+    }
+    const charsetPage = CHARSET_PAGES[url.pathname];
+    if (charsetPage !== undefined) {
+      res.writeHead(200, { 'content-type': charsetPage.contentType });
+      res.end(charsetPage.bytes);
       return;
     }
     if (url.pathname === '/big') {
@@ -433,5 +463,46 @@ describe('safeFetch: redirectPolicy manual', () => {
     });
     expect(result.status).toBe(200);
     expect(result.body).toBe('hello world');
+  });
+});
+
+describe('safeFetch: кодировка тела', () => {
+  async function fetchPage(path: string, maxBodyBytes?: number) {
+    return await safeFetch(`${baseUrl}${path}`, {
+      dangerouslyAllowLoopback: true,
+      ...(maxBodyBytes !== undefined ? { maxBodyBytes } : {}),
+    });
+  }
+
+  it('декодирует windows-1251 из заголовка Content-Type', async () => {
+    const result = await fetchPage('/cp1251-header');
+    expect(result.body).toContain('<title>Привіт</title>');
+    expect(result.body).not.toContain('\uFFFD');
+    expect(
+      responseBytes(result).equals(CHARSET_PAGES['/cp1251-header']?.bytes ?? Buffer.alloc(0)),
+    ).toBe(true);
+  });
+
+  it('без charset в заголовке берёт <meta charset>', async () => {
+    const result = await fetchPage('/cp1251-meta');
+    expect(result.body).toContain('<title>Привіт</title>');
+    expect(
+      responseBytes(result).equals(CHARSET_PAGES['/cp1251-meta']?.bytes ?? Buffer.alloc(0)),
+    ).toBe(true);
+  });
+
+  it('заголовок важнее противоречащего <meta>', async () => {
+    const result = await fetchPage('/cp1251-mismatch');
+    expect(result.body).toContain('<title>Привіт</title>');
+    expect(
+      responseBytes(result).equals(CHARSET_PAGES['/cp1251-mismatch']?.bytes ?? Buffer.alloc(0)),
+    ).toBe(true);
+  });
+
+  it('обрезанное по лимиту тело декодируется до обрыва', async () => {
+    const titleEnd = '<html><head><title>'.length + CP1251_PRYVIT.length;
+    const result = await fetchPage('/cp1251-header', titleEnd);
+    expect(result.truncated).toBe(true);
+    expect(result.body.endsWith('<title>Привіт')).toBe(true);
   });
 });

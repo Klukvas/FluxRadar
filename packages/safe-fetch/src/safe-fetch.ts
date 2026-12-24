@@ -21,6 +21,7 @@ import {
   TimeoutError,
   UrlValidationError,
 } from './errors.js';
+import { decodeBody } from './decode-body.js';
 import { classifyIp } from './ip-guard.js';
 import type { EgressProxy } from './proxy.js';
 import { openProxyTunnel } from './proxy.js';
@@ -82,9 +83,14 @@ export interface SafeFetchResult {
   readonly finalUrl: string;
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
+  /**
+   * The body as text, decoded with the charset the response declares: a byte
+   * order mark, else the Content-Type `charset`, else an HTML `<meta>` charset,
+   * else UTF-8 (see decode-body.ts). A windows-1251 page reads as Cyrillic here.
+   */
   readonly body: string;
   /**
-   * The same body before it was decoded as UTF-8.
+   * The same body before it was decoded.
    *
    * `body` is the convenient reading and is right for HTML; it is *wrong* for a
    * script served in another charset and for anything binary, because decoding
@@ -180,7 +186,7 @@ export async function safeFetch(
         finalUrl: currentUrl.href,
         status,
         headers: flattenHeaders(response.headers),
-        body: bytes.toString('utf8'),
+        body: decodeBody(bytes, response.headers['content-type']).text,
         bodyBytes: bytes,
         redirectChain,
         timingMs: Date.now() - startedAt,
