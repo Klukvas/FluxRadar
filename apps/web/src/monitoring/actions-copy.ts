@@ -492,7 +492,7 @@ const EN: ActionsCopy = {
   intro:
     'Suggestions from your weekly checks, your monthly scan and the AI answers. Each one is a suggestion to review, not a promise of a result.',
   loading: 'Loading what to fix…',
-  loadFailed: 'Could not load what to fix.',
+  loadFailed: 'Could not load the list of fixes.',
   retry: 'Try again',
   emptyTitle: 'Nothing to fix right now.',
   emptyBody:
@@ -542,7 +542,7 @@ const EN: ActionsCopy = {
   announce: (command, title) =>
     `${{ done: 'Marked done', dismiss: 'Dismissed', reopen: 'Reopened' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
-    `This issue is described in your monthly scan report. Open “${reportsLabel}” at the top of this page.`,
+    `This issue is described in the scan report. Open “${reportsLabel}” at the top of this page.`,
   draftButton: { faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' },
   draftButtonFor: (kind, title) =>
     `${{ faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' }[kind]}: ${title}`,
@@ -563,7 +563,7 @@ const UK: ActionsCopy = {
   intro:
     'Пропозиції за щотижневими перевірками, місячним сканом і відповідями ШІ. Кожна — це пропозиція для перегляду, а не обіцянка результату.',
   loading: 'Завантажуємо, що виправити…',
-  loadFailed: 'Не вдалося завантажити, що виправити.',
+  loadFailed: 'Не вдалося завантажити список виправлень.',
   retry: 'Спробувати ще раз',
   emptyTitle: 'Зараз нічого виправляти.',
   emptyBody: 'Ми перевіряємо ваш сайт щотижня й додамо сюди пункт, коли щось потребуватиме уваги.',
@@ -612,7 +612,7 @@ const UK: ActionsCopy = {
   announce: (command, title) =>
     `${{ done: 'Позначено виконаним', dismiss: 'Відхилено', reopen: 'Відкрито знову' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
-    `Цю проблему описано у вашому місячному звіті сканування. Відкрийте «${reportsLabel}» угорі цієї сторінки.`,
+    `Цю проблему описано у звіті сканування. Відкрийте «${reportsLabel}» угорі сторінки.`,
   draftButton: {
     faq: 'Чернетка FAQ',
     schema: 'Чернетка розмітки schema',
@@ -643,7 +643,7 @@ const RU: ActionsCopy = {
   intro:
     'Предложения по еженедельным проверкам, ежемесячному скану и ответам ИИ. Каждое — предложение для просмотра, а не обещание результата.',
   loading: 'Загружаем, что исправить…',
-  loadFailed: 'Не удалось загрузить, что исправить.',
+  loadFailed: 'Не удалось загрузить список исправлений.',
   retry: 'Попробовать ещё раз',
   emptyTitle: 'Сейчас нечего исправлять.',
   emptyBody:
@@ -693,7 +693,7 @@ const RU: ActionsCopy = {
   announce: (command, title) =>
     `${{ done: 'Отмечено выполненным', dismiss: 'Отклонено', reopen: 'Открыто снова' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
-    `Эта проблема описана в вашем ежемесячном отчёте сканирования. Откройте «${reportsLabel}» вверху этой страницы.`,
+    `Эта проблема описана в отчёте о скане. Откройте «${reportsLabel}» вверху страницы.`,
   draftButton: {
     faq: 'Черновик FAQ',
     schema: 'Черновик разметки schema',

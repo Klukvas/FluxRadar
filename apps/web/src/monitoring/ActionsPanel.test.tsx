@@ -143,7 +143,12 @@ describe('the data state (sample payload)', () => {
       // A sentence, not a link-shaped label: it says where the report is and ends in a full stop.
       expect(sentence.endsWith('.')).toBe(true);
     }
-    expect(actionsCopy.ru.scanPointer('X')).toContain('ежемесячном');
+    // Only the quoted header label names the reports; the sentence itself does not say "monthly".
+    expect(actionsCopy.ru.scanPointer('X')).not.toMatch(/месячн/);
+    expect(actionsCopy.ru.scanPointer('X')).toBe(
+      'Эта проблема описана в отчёте о скане. Откройте «X» вверху страницы.',
+    );
+    expect(actionsCopy.en.scanPointer('X')).not.toMatch(/monthly/i);
   });
 
   it('keeps no scan id from an address that is not a scan issue address', async () => {
@@ -512,6 +517,16 @@ describe('Done, Dismiss and Reopen', () => {
 
   it('says the item is gone and loads the list once more on a 404 (N3)', async () => {
     const calls = stubApi(sample, () => refusal(404, 'NOT_FOUND'));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: en.commandFor('dismiss', robotsTitle) }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(en.errors.NOT_FOUND);
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2));
+  });
+
+  it('treats a 404 with any other code as the item being gone and loads the list again', async () => {
+    const calls = stubApi(sample, () => refusal(404, 'SOMETHING_ELSE'));
     render(<ActionsPanel language="en" siteId="site_1" />);
     fireEvent.click(
       await screen.findByRole('button', { name: en.commandFor('dismiss', robotsTitle) }),

@@ -255,9 +255,9 @@ describe('the copy of the review round (L5)', () => {
 
   it('words the not-yet-seen line and the load error naturally', () => {
     expect(uk.notSeenSince('10 бер.')).toBe('Поки не видно у відповідях з 10 бер.');
-    expect(en.loadFailed).toBe('Could not load what to fix.');
-    expect(uk.loadFailed).toBe('Не вдалося завантажити, що виправити.');
-    expect(actionsCopy.ru.loadFailed).toBe('Не удалось загрузить, что исправить.');
+    expect(en.loadFailed).toBe('Could not load the list of fixes.');
+    expect(uk.loadFailed).toBe('Не вдалося завантажити список виправлень.');
+    expect(actionsCopy.ru.loadFailed).toBe('Не удалось загрузить список исправлений.');
   });
 
   it('uses one word for the monthly scan in Russian', () => {

@@ -245,6 +245,24 @@ describe('closing while a draft is being made (N2)', () => {
     return { release };
   }
 
+  it('wraps Shift+Tab from the draft text to the last control and Tab from the last to the first', async () => {
+    stubDraftApi(() => envelope(sample));
+    render(<Dialog kind="schema" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    const field = await screen.findByRole('textbox', { name: en.resultLabel });
+    const dialog = screen.getByRole('dialog');
+    const controls = Array.from(
+      dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea'),
+    );
+    expect(controls[0]).toBe(field);
+    const last = controls[controls.length - 1] as HTMLElement;
+    field.focus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(field);
+  });
+
   it('ignores Escape, a click outside and Close until the draft is there, then hands it over', async () => {
     const { release } = stubHeldDraftApi();
     const onClose = vi.fn();
