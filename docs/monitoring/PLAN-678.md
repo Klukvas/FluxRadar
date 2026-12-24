@@ -1774,6 +1774,12 @@ Problem: action history is evidence-dated (D-C59), so a refresh after the month 
 - Dismissed items use the present-tense description in both the API (`actions/action-copy.ts`) and the web (`actions-copy.ts`); decide one wording and change both.
 - `apps/web/src/monitoring/actions-copy.ts` mirrors API wording by hand: add a cross-check test (same plurals and phrases for a fixed sample) to stop drift.
 
+### 8a carry-overs for the 678 integration step (8a final review, 2026-12-24; 8a approved, no blocking)
+
+- A held AND short account row must read as `budget-spent` / short (budget > safeguard): compute cap − committed before the held check in `grants/grant-access.ts` (~83) and `monthly/monthly-scan-job.ts` (~181); add held+short cases to `grant-access.test.ts` and `monthly-scan-account-budget.db.test.ts`.
+- Comment fixes: `orchestrator/worker.ts` ~611-615 (the ledger does not check period or subscription; spend is bounded by the grant's own budget), `grant-access.ts` ~65 ("(or is blocked)").
+- The handler's "no row" reading (`monthly-scan-job.ts` ~181) should match report-access (spent).
+
 ### D-C71 (orchestrator ruling, 2026-12-24, after the 8a re-review): a cost-safeguard hold is its own reason and never promises a retry
 
 After a per-request bound violation the account's grant-scan budget is held until the owner reviews it. Ruling:

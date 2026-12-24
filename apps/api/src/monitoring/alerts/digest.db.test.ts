@@ -325,8 +325,11 @@ describe('weekly digest job', () => {
     const mailer = new ScriptedMailer();
     await handle(jobFor(owner.account.accountId, '2027-W03'), contextOf(mailer));
     const text = mailer.messages[0]?.text ?? '';
-    expect(text.indexOf('add-llms-txt')).toBeGreaterThan(-1);
-    expect(text.indexOf('add-llms-txt')).toBeLessThan(text.indexOf('fix-health'));
+    const newTitle = 'Consider adding an llms.txt file';
+    const oldTitle = 'Fix a problem found by the weekly check';
+    expect(text.indexOf(newTitle)).toBeGreaterThan(-1);
+    expect(text.indexOf(oldTitle)).toBeGreaterThan(-1);
+    expect(text.indexOf(newTitle)).toBeLessThan(text.indexOf(oldTitle));
     expect(text).toContain('January 5, 2027');
   });
 

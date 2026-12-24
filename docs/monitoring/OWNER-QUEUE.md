@@ -111,3 +111,11 @@ One-click unsubscribe (RFC 8058) needs `List-Unsubscribe` and `List-Unsubscribe-
 ## 27. Scheduler emergency stop and grant scans in flight (recommended: accept; retry by hand after lifting the stop)
 
 `MONITORING_SCHEDULER_ENABLED=false` also removes grant-scan spending, so monthly scans already queued or running end Partial with "paused, retry later". After lifting the stop, the customer (or support) retries them from the scan page within the same service month.
+
+## 28. Clearing a cost-safeguard hold (recommended: keep the runbook below; clear only after reading the alert)
+
+After a per-request bound violation the account's grant-scan budget row is held (`MonitoringBudget.boundViolationAt` set) and you get one owner alert. While held, that account's monthly scans wait (re-checked daily) and its customer sees "paused by our cost safeguard while we review it". Nothing clears the hold automatically: clearing is a manual production DB write (it needs your go-ahead like any prod write). Steps: read the alert (account, request, actual vs bound), decide whether the bound is too low (OWNER-QUEUE 25), then set `boundViolationAt = NULL` on that one row; scans of that service month resume within a day. A hold never cleared forfeits that month's scans silently (the dashboard shows no monthly scan for that month) — recommended later: a reminder a few days before month end, and a dashboard reason for a forfeited month.
+
+## 29. Stored "paused, retry later" after the month ends (recommended: accept; optional later display-time fix)
+
+A scan row stores its stop wording when written. If the service month ends (or the subscription lapses) before the customer retries, the row still says "retry later" while retry answers 409 with its own clear reason ("service month is over" / "subscription is not active"). Reports never promise a retry (8b reads such stops as no reason). Optional later fix: hide "retry later" at display time when the grant is no longer current.

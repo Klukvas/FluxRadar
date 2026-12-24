@@ -206,12 +206,28 @@ describe('digest content', () => {
     );
     expect(content.actions).toHaveLength(3);
     expect(content.actions[0]).toMatchObject({
-      title: 'add-llms-txt',
+      title: 'Consider adding an llms.txt file',
       isNewOrChanged: true,
       openSince: null,
     });
     expect(content.actions[1]?.openSince?.toISOString()).toBe('2027-01-02T00:00:00.000Z');
     expect(content.actions[1]?.url).toBe('https://app.example.com/monitoring/sites/site_sample_1');
+  });
+
+  it('never names a host the answers chose in an action title (D-C63)', () => {
+    const content = buildDigestContent(
+      source(
+        [site()],
+        [
+          action('dir-1', {
+            kind: 'appear-in-directory',
+            params: { origin: 'found-in-answers', directoryName: 'secret-host.example' },
+          }),
+        ],
+      ),
+    );
+    expect(content.actions[0]?.title).toBe('Appear on a site the answers often cite');
+    expect(JSON.stringify(content)).not.toContain('secret-host.example');
   });
 
   it('has no actions section when the action list is empty', () => {
