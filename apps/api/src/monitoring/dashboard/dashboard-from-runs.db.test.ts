@@ -75,7 +75,22 @@ const RUN_ANSWERS = QUESTION_COUNT * WEEKLY_ENGINE_COUNT;
 
 const FLIP_SEED = 'mon5e-flip-20';
 const SWITCH_SEED = 'mon5e-switch-1';
-const QUESTIONS_BEFORE_BUDGET_STOP = 4;
+// Each engine's ledger refuses after its own number of questions, so the stopped week has
+// a question that is skipped on one engine only (D-C48: "asked" means no skipped item).
+const BUDGET_STOP_AFTER: Readonly<Record<Engine, number>> = {
+  chatgpt: 5,
+  perplexity: 5,
+  gemini: 4,
+};
+const SKIPPED_PER_ENGINE: Readonly<Record<Engine, number>> = {
+  chatgpt: QUESTION_COUNT - BUDGET_STOP_AFTER.chatgpt,
+  perplexity: QUESTION_COUNT - BUDGET_STOP_AFTER.perplexity,
+  gemini: QUESTION_COUNT - BUDGET_STOP_AFTER.gemini,
+};
+// One engine's share of answers in a week come back refused, never mentioned or not.
+const REFUSED_SHARE = 0.4;
+// Pinned after the first run: the refused chatgpt answers of the switch script's week W03.
+const REFUSED_COUNT = 4;
 const REJECT_ALL = { preBilling: 0, maybeBilled: 0, refused: 0, rejected: 1 } as const;
 
 // ---------------------------------------------------------------------------
@@ -230,11 +245,11 @@ function expectTrends(
   expect(dashboard.trend.map((trend) => trend.engine)).toEqual(groups.map(([name]) => name));
   for (const [name, engines] of groups) {
     const trend = dashboard.trend.find((candidate) => candidate.engine === name);
-    const at = (week: Week) => tally(outcomes, ROLLING[week], engines);
+    const windowAt = (week: Week) => tally(outcomes, ROLLING[week], engines);
     expect(trend?.points).toEqual(
       span.map((week) => {
         if (!finished.includes(week)) return { periodKey: week, share: null, answered: 0 };
-        const counts = at(week);
+        const counts = windowAt(week);
         return {
           periodKey: week,
           share:
@@ -246,8 +261,10 @@ function expectTrends(
     const last = span[span.length - 1] as Week;
     const earlierWeek = WEEKS[WEEKS.indexOf(last) - 4];
     const verdict = expectedVerdict(
-      at(last),
-      earlierWeek !== undefined && finished.includes(earlierWeek) ? at(earlierWeek) : undefined,
+      windowAt(last),
+      earlierWeek !== undefined && finished.includes(earlierWeek)
+        ? windowAt(earlierWeek)
+        : undefined,
     );
     expect(trend).toMatchObject({ direction: verdict.direction, deltaPp: verdict.deltaPp });
   }
@@ -262,8 +279,8 @@ interface WeekStep {
   /** False leaves the week without a run: a gap in the history. */
   readonly runs: boolean;
   readonly script?: FakeEngineScript;
-  /** The ledger refuses the questions after this many, as an exhausted budget does. */
-  readonly budgetStopsAfterQuestions?: number;
+  /** The ledger refuses each engine's questions after its number, as an exhausted budget does. */
+  readonly budgetStopsAfterQuestions?: Readonly<Record<Engine, number>>;
 }
 
 interface Backfill {
@@ -298,10 +315,15 @@ function ledgerFor(alerter: RecordingOwnerAlerter): DbSpendLedger {
   });
 }
 
-function stopAfterQuestions(inner: VisibilityEngines, questions: number): VisibilityEngines {
+function stopAfterQuestions(
+  inner: VisibilityEngines,
+  questions: Readonly<Record<Engine, number>>,
+): VisibilityEngines {
   return {
     ask: (engine, input) =>
-      input.sequence > questions ? Promise.reject(spendError('budget')) : inner.ask(engine, input),
+      input.sequence > questions[engine as Engine]
+        ? Promise.reject(spendError('budget'))
+        : inner.ask(engine, input),
     extract: (input) => inner.extract(input),
   };
 }
@@ -417,7 +439,7 @@ describe('dashboard from real runs: the flip script, with a budget stop', () => 
       { week: '2027-W03', runs: true },
       { week: '2027-W04', runs: true },
       { week: '2027-W05', runs: true },
-      { week: '2027-W06', runs: true, budgetStopsAfterQuestions: QUESTIONS_BEFORE_BUDGET_STOP },
+      { week: '2027-W06', runs: true, budgetStopsAfterQuestions: BUDGET_STOP_AFTER },
       { week: '2027-W07', runs: true },
     ]);
   }, 120_000);
@@ -499,8 +521,9 @@ describe('dashboard from real runs: the flip script, with a budget stop', () => 
     const skippedRows = await db.prisma.visibilityAnswer.findMany({
       where: { runId: stopped.id, status: 'budget-skipped' },
     });
-    const skippedQuestions = QUESTION_COUNT - QUESTIONS_BEFORE_BUDGET_STOP;
-    expect(skippedRows).toHaveLength(skippedQuestions * WEEKLY_ENGINE_COUNT);
+    const skippedTotal = ENGINES.reduce((sum, engine) => sum + SKIPPED_PER_ENGINE[engine], 0);
+    expect(skippedTotal).toBe(16);
+    expect(skippedRows).toHaveLength(skippedTotal);
     expect(skippedRows.every((row) => row.costMicroUsd === 0 && row.rawText === null)).toBe(true);
     expect(flip.alerters.get('2027-W06')?.alerts.map((alert) => alert.key)).toEqual([
       'run-budget-stopped',
@@ -509,13 +532,17 @@ describe('dashboard from real runs: the flip script, with a budget stop', () => 
     for (const week of ['2027-W06', '2027-W07'] as const) {
       const dashboard = snapshotOf(flip, week);
       for (const view of dashboard.engines) {
-        expect(view.excluded).toEqual({ failed: 0, refused: 0, budgetSkipped: skippedQuestions });
+        expect(view.excluded).toEqual({
+          failed: 0,
+          refused: 0,
+          budgetSkipped: SKIPPED_PER_ENGINE[view.engine as Engine],
+        });
       }
-      expect(dashboard.headline.excluded.budgetSkipped).toBe(2 * skippedQuestions);
+      expect(dashboard.headline.excluded.budgetSkipped).toBe(10);
       expectAllViews(dashboard, flip.outcomes, week);
     }
-    // Four weeks of 10 answers per engine, minus the 6 skipped ones: not 6 "not mentioned".
-    expect(snapshotOf(flip, '2027-W06').engines.map((view) => view.answered)).toEqual([34, 34, 34]);
+    // Four weeks of 10 answers per engine, minus each engine's skipped ones: not "not mentioned".
+    expect(snapshotOf(flip, '2027-W06').engines.map((view) => view.answered)).toEqual([35, 35, 34]);
     expect(snapshotOf(flip, '2027-W05').headline.excluded.budgetSkipped).toBe(0);
   });
 
@@ -529,16 +556,21 @@ describe('dashboard from real runs: the flip script, with a budget stop', () => 
       ['2027-W03', 'completed'],
       ['2027-W02', 'completed'],
     ]);
-    const skippedQuestions = new Set(
-      askedIn(flip.outcomes, '2027-W06')
-        .filter((outcome) => outcome.exclusion === 'budget-skipped')
-        .map((outcome) => outcome.questionId),
-    );
+    const stoppedWeek = askedIn(flip.outcomes, '2027-W06');
+    const questionsWith = (keep: (outcome: Outcome) => boolean) =>
+      new Set(stoppedWeek.filter(keep).map((outcome) => outcome.questionId));
+    const withSkippedItem = questionsWith((outcome) => outcome.exclusion === 'budget-skipped');
+    const withAnsweredItem = questionsWith((outcome) => outcome.exclusion === null);
+    // Question 5 was answered by two engines and skipped by gemini: it was not "asked" (D-C48).
+    expect(withAnsweredItem.size).toBe(5);
+    expect(withSkippedItem.size).toBe(6);
+    expect(stoppedWeek.filter((outcome) => outcome.exclusion === null)).toHaveLength(14);
     expect(runs[1]).toMatchObject({
       plannedQuestions: QUESTION_COUNT,
-      askedQuestions: QUESTION_COUNT - skippedQuestions.size,
+      askedQuestions: QUESTION_COUNT - withSkippedItem.size,
     });
-    expect(runs[1]?.askedQuestions).toBe(QUESTIONS_BEFORE_BUDGET_STOP);
+    expect(runs[1]?.askedQuestions).toBe(4);
+    expect(runs[1]?.askedQuestions).not.toBe(withAnsweredItem.size);
     expect(runs.filter((run) => run.status === 'completed')).toSatisfy((rows: typeof runs) =>
       rows.every((run) => run.plannedQuestions === 10 && run.askedQuestions === 10),
     );
@@ -602,12 +634,16 @@ describe('dashboard from real runs: the model-switch script, with a gap and fail
     ...switching,
     failures: { chatgpt: REJECT_ALL, perplexity: REJECT_ALL, gemini: REJECT_ALL },
   };
+  const chatgptRefused: FakeEngineScript = {
+    ...switching,
+    failures: { chatgpt: { preBilling: 0, maybeBilled: 0, refused: REFUSED_SHARE } },
+  };
   let switched: Backfill;
 
   beforeAll(async () => {
     switched = await backfill('mon5e-switch', switching, [
       { week: '2027-W02', runs: true },
-      { week: '2027-W03', runs: true },
+      { week: '2027-W03', runs: true, script: chatgptRefused },
       { week: '2027-W04', runs: false },
       { week: '2027-W05', runs: true },
       { week: '2027-W06', runs: true, script: geminiRejected },
@@ -626,8 +662,9 @@ describe('dashboard from real runs: the model-switch script, with a gap and fail
     expectTrends(last, switched.outcomes, finished, WEEKS);
     const headline = last.trend.find((trend) => trend.engine === 'headline');
     expect(headline?.points[2]).toEqual({ periodKey: '2027-W04', share: null, answered: 0 });
-    // The week after the gap reads a window of three weeks of answers, not four.
-    expect(headline?.points[3]?.answered).toBe(3 * 2 * QUESTION_COUNT);
+    // The week after the gap reads a window of three weeks of answers, not four, less the
+    // chatgpt answers that were refused in W03.
+    expect(headline?.points[3]?.answered).toBe(3 * 2 * QUESTION_COUNT - REFUSED_COUNT);
     expect(last.state).toBe('ready');
     expect(
       ['2027-W02', '2027-W03', '2027-W04'].map((w) => snapshotOf(switched, w as Week).state),
@@ -670,6 +707,42 @@ describe('dashboard from real runs: the model-switch script, with a gap and fail
     // No flips in this script, so nothing is re-asked or unconfirmed anywhere.
     expect(switched.outcomes.every((outcome) => outcome.answers.length === 1)).toBe(true);
     expect(snapshotOf(switched, '2027-W07').headline.unconfirmed).toBe(0);
+  });
+
+  it('counts refused answers beside the answers, not as "not mentioned"', () => {
+    const refused = askedIn(switched.outcomes, '2027-W03').filter(
+      (outcome) => outcome.exclusion === 'refused',
+    );
+    // Preconditions: the script refuses some of chatgpt's answers, never all of them, and no other engine's.
+    expect(refused.length).toBe(REFUSED_COUNT);
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.length).toBeLessThan(QUESTION_COUNT);
+    expect(refused.every((outcome) => outcome.engine === 'chatgpt')).toBe(true);
+    expect(
+      refused.every((outcome) => outcome.answers.every((row) => row.status === 'refused')),
+    ).toBe(true);
+
+    // W03's window holds W02 and W03 (20 chatgpt answers); W05's holds W02, W03 and W05 (30).
+    const windowAnswers = {
+      '2027-W03': 2 * QUESTION_COUNT,
+      '2027-W05': 3 * QUESTION_COUNT,
+    } as const;
+    for (const week of ['2027-W03', '2027-W05'] as const) {
+      const dashboard = snapshotOf(switched, week);
+      const chatgpt = dashboard.engines.find((view) => view.engine === 'chatgpt')!;
+      const others = dashboard.engines.filter((view) => view.engine !== 'chatgpt');
+      expect(chatgpt.excluded).toEqual({ failed: 0, refused: REFUSED_COUNT, budgetSkipped: 0 });
+      expect(chatgpt.answered).toBe(windowAnswers[week] - REFUSED_COUNT);
+      expect(others.map((view) => view.excluded.refused)).toEqual([0, 0]);
+      expect(dashboard.headline.excluded.refused).toBe(REFUSED_COUNT);
+      expectAllViews(dashboard, switched.outcomes, week);
+    }
+    expect(snapshotOf(switched, '2027-W03').engines.map((view) => view.answered)).toEqual([
+      16, 20, 20,
+    ]);
+    expect(snapshotOf(switched, '2027-W02').engines.map((view) => view.excluded.refused)).toEqual([
+      0, 0, 0,
+    ]);
   });
 
   it('counts failed items beside the answers, and an engine that failed keeps its earlier weeks', () => {
