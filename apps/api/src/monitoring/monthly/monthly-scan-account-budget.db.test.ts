@@ -1,6 +1,8 @@
 // The account's own `grant-scans` row decides before a site's one grant is spent: a scan
 // made on a row that cannot pay for one more request would be refused on every call, and its
-// grant would be consumed for nothing.
+// grant would be consumed for nothing. A row that is merely short ends the month's scan; a row
+// the cost safeguard holds (a bound violation) only delays it, so clearing the hold brings the
+// month's scans back.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -8,7 +10,7 @@ import { seedGrant, seedMonitoredSite } from '../../test-utils/monitoring-seed.t
 import { createTestDb, type TestDb } from '../../test-utils/test-db.ts';
 import { ensureBudget } from '../costs/budget.ts';
 import { GRANT_SCAN_REQUEST_BOUND_MICRO_USD } from './grant-capabilities.ts';
-import { createMonthlyScanHandler } from './monthly-scan-job.ts';
+import { createMonthlyScanHandler, GRACE_RECHECK_MS } from './monthly-scan-job.ts';
 import { directEgress, handlerContext, jobOf, MONTH_NOW, seedMonth } from './test-support.ts';
 import type { MonthFixture } from './test-support.ts';
 
@@ -30,10 +32,10 @@ const handler = createMonthlyScanHandler({
   resolveEgress: () => directEgress(),
 });
 
-const run = (job: MonthFixture['job']) =>
+const run = (job: MonthFixture['job'], now: Date = MONTH_NOW) =>
   handler(
     job,
-    handlerContext(db.prisma, () => MONTH_NOW),
+    handlerContext(db.prisma, () => now),
   );
 
 async function openAccountRow(
@@ -93,17 +95,60 @@ const grantStatus = async (id: string) =>
   (await db.prisma.monthlyScanGrant.findUniqueOrThrow({ where: { id } })).status;
 
 describe('the monthly-scan handler with an account row that cannot pay', () => {
-  it('skips every site of a blocked account and consumes none of their grants', async () => {
+  it('defers every site of a held account and consumes none of their grants', async () => {
     const month = await seedMonth(db.prisma);
     const other = await secondSite(month);
     await openAccountRow(month, { boundViolationAt: MONTH_NOW });
+    const deferred = {
+      outcome: 'deferred',
+      notBefore: new Date(MONTH_NOW.getTime() + GRACE_RECHECK_MS),
+      reason: 'account-held',
+    };
 
-    expect(await run(month.job)).toEqual({ outcome: 'skipped', reason: 'account-budget-spent' });
-    expect(await run(other.job)).toEqual({ outcome: 'skipped', reason: 'account-budget-spent' });
+    expect(await run(month.job)).toEqual(deferred);
+    expect(await run(other.job)).toEqual(deferred);
 
     expect(await grantStatus(month.grant.id)).toBe('granted');
     expect(await grantStatus(other.grant.id)).toBe('granted');
     expect(await db.prisma.scan.count({ where: { accountId: month.account.accountId } })).toBe(0);
+  });
+
+  it('makes the scan in the same month once the hold is cleared', async () => {
+    const month = await seedMonth(db.prisma);
+    await openAccountRow(month, { boundViolationAt: MONTH_NOW });
+    expect(await run(month.job)).toMatchObject({ outcome: 'deferred' });
+
+    await db.prisma.monitoringBudget.updateMany({
+      where: { subscriptionId: month.subscriptionId, kind: 'grant-scans' },
+      data: { boundViolationAt: null },
+    });
+    const nextDay = new Date(MONTH_NOW.getTime() + GRACE_RECHECK_MS);
+
+    expect(await run(month.job, nextDay)).toEqual({ outcome: 'done' });
+    expect(await grantStatus(month.grant.id)).toBe('scan-created');
+    expect(await db.prisma.scan.count({ where: { accountId: month.account.accountId } })).toBe(1);
+  });
+
+  it('gives the month up as wrong-period when it ends while the row is still held', async () => {
+    // A yearly plan stays paid past the first service month, so the end of the month is what
+    // stops the scan, not the end of the subscription.
+    const month = await seedMonth(db.prisma, { subscription: { billingPeriod: 'year' } });
+    await openAccountRow(month, { boundViolationAt: MONTH_NOW });
+    expect(await run(month.job)).toMatchObject({ outcome: 'deferred' });
+
+    const nextMonth = new Date('2027-02-11T10:00:00Z');
+
+    expect(await run(month.job, nextMonth)).toEqual({ outcome: 'skipped', reason: 'wrong-period' });
+    expect(await grantStatus(month.grant.id)).toBe('granted');
+    expect(await db.prisma.scan.count({ where: { accountId: month.account.accountId } })).toBe(0);
+  });
+
+  it('still skips a row that is short without a violation', async () => {
+    const month = await seedMonth(db.prisma);
+    await openAccountRow(month, { committed: CAP });
+
+    expect(await run(month.job)).toEqual({ outcome: 'skipped', reason: 'account-budget-spent' });
+    expect(await grantStatus(month.grant.id)).toBe('granted');
   });
 
   it('skips when an overshoot left less than one more request on the row', async () => {

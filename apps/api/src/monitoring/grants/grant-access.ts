@@ -16,14 +16,16 @@ import type { SubscriptionBillingPeriod } from '@fluxradar/contracts';
 
 import { monitoringAccess, type AccessSubscription } from '../../subscriptions/access.ts';
 import { GRANT_SCAN_REQUEST_BOUND_MICRO_USD } from '../monthly/grant-capabilities.ts';
+import {
+  budgetRowLeftMicroUsd,
+  isBudgetRowHeld,
+  type BudgetRowFigures,
+} from '../costs/period-budget-rows.ts';
 import { currentServiceMonthKey } from '../service-month.ts';
 
 /** The columns of the account's `grant-scans` budget row that say how much it can still spend. */
-export interface AccountBudgetRow {
+export interface AccountBudgetRow extends BudgetRowFigures {
   readonly billingPeriodStart: Date;
-  readonly capMicroUsd: bigint;
-  readonly committedMicroUsd: bigint;
-  readonly boundViolationAt: Date | null;
 }
 
 export interface GrantSubscription extends AccessSubscription {
@@ -47,21 +49,17 @@ export interface GrantAccessInput {
   readonly subscription: GrantSubscription | null;
 }
 
-export type GrantDenial = 'void' | 'inactive' | 'wrong-period' | 'budget-spent';
+/**
+ * Why a grant cannot do more work. `account-blocked` is the cost safeguard holding the
+ * account's row after a bound violation: nothing is spent or lost, the owner is reviewing it,
+ * and the scan can run again once the hold is lifted. `budget-spent` is money that is really
+ * short, the grant's own or the account's.
+ */
+export type GrantDenial = 'void' | 'inactive' | 'wrong-period' | 'budget-spent' | 'account-blocked';
 
 /** Reads outlive everything except a void: the customer paid for the report. */
 export function grantReadDenial(grant: GrantAccessInput): 'void' | null {
   return grant.status === 'void' ? 'void' : null;
-}
-
-/**
- * What an account budget row can still spend. A row shut by a bound violation has nothing:
- * the same answer as `budgetRemaining` (costs/period-budget-rows.ts), kept in step by a test.
- */
-export function accountBudgetLeftMicroUsd(row: AccountBudgetRow): bigint {
-  if (row.boundViolationAt !== null) return 0n;
-  const left = row.capMicroUsd - row.committedMicroUsd;
-  return left > 0n ? left : 0n;
 }
 
 /** True when the account's row has less than one more request's worth left (or is blocked). */
@@ -69,13 +67,21 @@ export function isAccountBudgetSpent(left: bigint | null): boolean {
   return left !== null && left < BigInt(GRANT_SCAN_REQUEST_BOUND_MICRO_USD);
 }
 
-function accountBudgetLeftOfGrant(grant: GrantAccessInput): bigint | null {
+/**
+ * What the account's row of the grant's period says about one more request: `blocked` when the
+ * safeguard holds it, `spent` when it is short, null when it can pay or was not loaded (then
+ * the account is not judged here). Rows that WERE loaded but hold none for the grant's period
+ * read as spent: the ledger refuses a reservation with no open row as `budget`.
+ */
+function accountRowDenial(grant: GrantAccessInput): 'account-blocked' | 'budget-spent' | null {
   const { billingPeriodStart, subscription } = grant;
   if (billingPeriodStart === undefined || subscription?.budgets === undefined) return null;
   const row = subscription.budgets.find(
     (budget) => budget.billingPeriodStart.getTime() === billingPeriodStart.getTime(),
   );
-  return row === undefined ? null : accountBudgetLeftMicroUsd(row);
+  if (row === undefined) return 'budget-spent';
+  if (isBudgetRowHeld(row)) return 'account-blocked';
+  return isAccountBudgetSpent(budgetRowLeftMicroUsd(row)) ? 'budget-spent' : null;
 }
 
 export function grantWorkDenial(grant: GrantAccessInput, now: Date): GrantDenial | null {
@@ -98,7 +104,7 @@ export function grantWorkDenial(grant: GrantAccessInput, now: Date): GrantDenial
     return 'budget-spent';
   }
   // The account's own row can be poorer than the grant: another site's overshoot, or a bound
-  // violation that shut it. The ledger refuses every reservation then, whatever the grant holds.
-  if (isAccountBudgetSpent(accountBudgetLeftOfGrant(grant))) return 'budget-spent';
-  return null;
+  // violation that holds it. The ledger refuses every reservation then, whatever the grant holds.
+  // A held row is the safeguard's doing, not the customer's money running out, and says so.
+  return accountRowDenial(grant);
 }

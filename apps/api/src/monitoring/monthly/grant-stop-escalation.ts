@@ -1,44 +1,81 @@
 // A grant scan's stop is read twice: per module row, and as the scan-wide verdict that
 // decides whether a retry is allowed. The two must not disagree for the customer.
 //
-// The GEO row is written before the UX review runs. If GEO was only paused (the daily cap,
-// "retry later") and the UX review then found the grant's money gone, the scan as a whole is
-// a budget stop and a retry is refused (409). The GEO row must not keep saying "retry later".
+// A module row is worded when it is written, by what that stage saw. Two things can make the
+// scan's stop worse than a row's: a later stage (the UX review finds the grant's money gone
+// after GEO was only paused), and the state the grant is left in when the attempt ends (the
+// day cap paused the call, but the grant has less than one request left, so a retry would be
+// refused). In both cases the row must not keep saying "retry later".
 
 import type { PrismaClient } from '@prisma/client';
 
+import { PAID_ACCESS_INCLUDE } from '../../billing/report-access.ts';
+import { grantWorkDenial } from '../grants/grant-access.ts';
 import {
-  GRANT_BUDGET_STOP_REASON,
-  GRANT_PAUSED_REASON,
+  grantStopOfMetadata,
+  grantStopReason,
+  isWorseGrantStop,
   withGrantStopMarker,
   type GrantStop,
 } from './grant-capabilities.ts';
 
-const GEO_MODULE = 'AI SEO / GEO';
+const STOP_MODULES = ['AI SEO / GEO', 'UX/Conversion'];
 
 /**
- * Rewrites a GEO row that says "paused, retry later" to the budget wording once the scan as
- * a whole has become a budget stop. A row with any other reason (finished, or failed for a
- * reason that is not a pause) is left alone. True when a row was rewritten.
+ * Rewrites the stop wording of the stages that carry a stop, from `fromStop` to the worse
+ * `toStop`. A row is touched only where it still says the old thing: its reason when the reason
+ * is the old stop's words, its marker when the marker is the old stop. A row that finished or
+ * failed for another reason keeps its own reason. True when any row was rewritten.
  */
-export async function escalateGeoStopToScanStop(
+export async function escalateGrantStopWording(
   prisma: PrismaClient,
   scanId: string,
-  geoRowStop: GrantStop | null,
-  scanStop: GrantStop | null,
+  fromStop: GrantStop | null,
+  toStop: GrantStop | null,
 ): Promise<boolean> {
-  if (geoRowStop !== 'paused' || scanStop !== 'budget') return false;
-  const row = await prisma.scanModule.findUnique({
-    where: { scanId_module: { scanId, module: GEO_MODULE } },
-    select: { statusReason: true, metadataJson: true },
+  if (fromStop === null || toStop === null || !isWorseGrantStop(toStop, fromStop)) return false;
+  const rows = await prisma.scanModule.findMany({
+    where: { scanId, module: { in: STOP_MODULES } },
+    select: { module: true, statusReason: true, metadataJson: true },
   });
-  if (row === null || row.statusReason !== GRANT_PAUSED_REASON) return false;
-  const { count } = await prisma.scanModule.updateMany({
-    where: { scanId, module: GEO_MODULE, statusReason: GRANT_PAUSED_REASON },
-    data: {
-      statusReason: GRANT_BUDGET_STOP_REASON,
-      metadataJson: withGrantStopMarker(row.metadataJson, 'budget'),
-    },
+  let rewritten = false;
+  for (const row of rows) {
+    const saysOldReason = row.statusReason === grantStopReason(fromStop);
+    const hasOldMarker = grantStopOfMetadata(row.metadataJson) === fromStop;
+    if (!saysOldReason && !hasOldMarker) continue;
+    await prisma.scanModule.update({
+      where: { scanId_module: { scanId, module: row.module } },
+      data: {
+        ...(saysOldReason ? { statusReason: grantStopReason(toStop) } : {}),
+        ...(hasOldMarker ? { metadataJson: withGrantStopMarker(row.metadataJson, toStop) } : {}),
+      },
+    });
+    rewritten = true;
+  }
+  return rewritten;
+}
+
+/**
+ * At the end of an attempt: a scan that was only paused (or held by the safeguard) but whose
+ * grant would now refuse a retry is worded by the refusal it will meet, so the row and the
+ * retry's answer agree. Returns the scan's stop after that.
+ */
+export async function escalateStopToRetryRefusal(
+  prisma: PrismaClient,
+  scanId: string,
+  stop: GrantStop | null,
+  now: Date,
+): Promise<GrantStop | null> {
+  if (stop === null || stop === 'budget') return stop;
+  const scan = await prisma.scan.findUnique({
+    where: { id: scanId },
+    include: PAID_ACCESS_INCLUDE,
   });
-  return count === 1;
+  const grant = scan?.monthlyScanGrant ?? null;
+  const denial = grant === null ? null : grantWorkDenial(grant, now);
+  const refusal: GrantStop | null =
+    denial === 'budget-spent' ? 'budget' : denial === 'account-blocked' ? 'safeguard' : null;
+  if (refusal === null || !isWorseGrantStop(refusal, stop)) return stop;
+  await escalateGrantStopWording(prisma, scanId, stop, refusal);
+  return refusal;
 }

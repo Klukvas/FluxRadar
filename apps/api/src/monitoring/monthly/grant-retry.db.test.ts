@@ -173,28 +173,64 @@ describe('a retry when the account row cannot pay for one more request', () => {
     });
   }
 
-  it('is refused with 409 after a bound violation, even though the grant itself has money', async () => {
+  const SAFEGUARD_WORDS = 'paused by our cost safeguard while we review it';
+
+  it('is refused with 409 MONITORING_GRANT_PAUSED while the safeguard holds the row, even though the grant has money', async () => {
     const app = appOver(db.prisma);
-    const scan = await partialGrantScan(app, 'paused, retry later');
+    const scan = await partialGrantScan(app, SAFEGUARD_WORDS);
     await shutRow(scan.subscriptionId, { boundViolationAt: APP_NOW });
     const before = await spendRows(scan.grantId);
 
     const response = await retry(app, scan);
 
     expect(response.status).toBe(409);
-    expect(response.body.error.code).toBe('MONITORING_GRANT_UNAVAILABLE');
+    expect(response.body.error.code).toBe('MONITORING_GRANT_PAUSED');
+    expect(response.body.error.message).toBe(
+      'this monthly scan is paused by our cost safeguard while we review it; it can run again this month once the review is done',
+    );
     expect(await spendRows(scan.grantId)).toEqual(before);
     expect((await db.prisma.scan.findUniqueOrThrow({ where: { id: scan.scanId } })).status).toBe(
       'Partial',
     );
   });
 
-  it('is refused with 409 when an overshoot left the row less than one more request', async () => {
+  it('runs again (202) once the hold is cleared in the same month', async () => {
     const app = appOver(db.prisma);
-    const scan = await partialGrantScan(app, 'paused, retry later');
+    const scan = await partialGrantScan(app, SAFEGUARD_WORDS);
+    await shutRow(scan.subscriptionId, { boundViolationAt: APP_NOW });
+    expect((await retry(app, scan)).status).toBe(409);
+
+    await shutRow(scan.subscriptionId, { boundViolationAt: null });
+    const response = await retry(app, scan);
+
+    expect(response.status).toBe(202);
+    expect((await db.prisma.scan.findUniqueOrThrow({ where: { id: scan.scanId } })).status).toBe(
+      'Running',
+    );
+  });
+
+  it('is refused with 409 budget-spent when an overshoot left the row less than one more request', async () => {
+    const app = appOver(db.prisma);
+    const scan = await partialGrantScan(app, 'monthly cost limit reached');
     await shutRow(scan.subscriptionId, { committedMicroUsd: ACCOUNT_CAP - BOUND + 1n });
 
-    expect((await retry(app, scan)).status).toBe(409);
+    const response = await retry(app, scan);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('MONITORING_GRANT_UNAVAILABLE');
+  });
+
+  it('is refused with 409 when the row of the grant period is missing, as the ledger would refuse it', async () => {
+    const app = appOver(db.prisma);
+    const scan = await partialGrantScan(app, 'monthly cost limit reached');
+    await db.prisma.monitoringBudget.deleteMany({
+      where: { subscriptionId: scan.subscriptionId, kind: 'grant-scans' },
+    });
+
+    const response = await retry(app, scan);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('MONITORING_GRANT_UNAVAILABLE');
   });
 
   it('is allowed while exactly one more request fits on the row', async () => {
@@ -205,9 +241,9 @@ describe('a retry when the account row cannot pay for one more request', () => {
     expect((await retry(app, scan)).status).toBe(202);
   });
 
-  it('is also refused on the process route', async () => {
+  it('is also refused on the process route, with the same paused answer', async () => {
     const app = appOver(db.prisma);
-    const scan = await partialGrantScan(app, 'paused, retry later');
+    const scan = await partialGrantScan(app, SAFEGUARD_WORDS);
     await shutRow(scan.subscriptionId, { boundViolationAt: APP_NOW });
 
     const response = await request(app)
@@ -215,6 +251,7 @@ describe('a retry when the account row cannot pay for one more request', () => {
       .set('Cookie', scan.cookie);
 
     expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('MONITORING_GRANT_PAUSED');
   });
 });
 

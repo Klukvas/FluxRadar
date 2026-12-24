@@ -13,7 +13,10 @@ import {
   type GrantStop,
   type GrantStopWrite,
 } from '../monitoring/monthly/grant-capabilities.ts';
-import { escalateGeoStopToScanStop } from '../monitoring/monthly/grant-stop-escalation.ts';
+import {
+  escalateGrantStopWording,
+  escalateStopToRetryRefusal,
+} from '../monitoring/monthly/grant-stop-escalation.ts';
 import type { ModuleName, Plan, ScanScopeInput } from '@fluxradar/contracts';
 import { isSiteRead, TARIFFS } from '@fluxradar/contracts';
 import {
@@ -932,7 +935,7 @@ export async function runScanAttempt(
         uxGrantStop = { reason: uxStop, marker: grantStop };
       }
       await persistUxModule(prisma, scan, ux, requestContext, uxGrantStop);
-      await escalateGeoStopToScanStop(prisma, scanId, geoRowStop, grantStop);
+      await escalateGrantStopWording(prisma, scanId, geoRowStop, grantStop);
       throwIfCancelled(scanId, signal);
     }
     completedStages.add('UX/Conversion');
@@ -975,6 +978,10 @@ export async function runScanAttempt(
   // модули терминализирует worker: снимок неполного модуля описывал бы момент
   // отмены, а не сайт.
   throwIfCancelled(scanId, signal);
+  // A retry the grant would refuse must not be promised by a row that says "retry later".
+  if (scan.monitoringGrantKey !== null) {
+    await escalateStopToRetryRefusal(prisma, scanId, grantStop, now());
+  }
   // The attempt finished, so there is nothing left to resume. Releasing the
   // evidence here — rather than only when the scan settles — is what keeps the
   // store bounded by the number of *interrupted* scans rather than by every

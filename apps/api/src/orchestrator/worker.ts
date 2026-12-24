@@ -611,8 +611,9 @@ async function billingDenialOf(
   // A grant scan that is merely out of month, budget or subscription is NOT
   // blocked here: leaving it queued would strand it non-terminal forever. It runs
   // its attempt, the spend guard refuses every paid call, and the normal outcome
-  // path ends it Partial. Refunds, suspension and a voided grant still stop it.
-  return denial === 'grant-inactive' ? null : denial;
+  // path ends it Partial. The same goes for one the cost safeguard holds. Refunds,
+  // suspension and a voided grant still stop it.
+  return denial === 'grant-inactive' || denial === 'grant-paused' ? null : denial;
 }
 
 /**

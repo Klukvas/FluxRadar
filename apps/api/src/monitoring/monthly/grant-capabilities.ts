@@ -283,12 +283,24 @@ export function checkGrantScanBounds(options: {
 export const GRANT_BUDGET_STOP_REASON = 'monthly cost limit reached';
 /** What they read when the service paused the call: nothing is lost, a retry may go on. */
 export const GRANT_PAUSED_REASON = 'paused, retry later';
+/**
+ * What they read when our cost safeguard holds the account's budget after a bound violation.
+ * It promises no retry (the owner decides when) and says nothing of charges.
+ */
+export const GRANT_SAFEGUARD_REASON = 'paused by our cost safeguard while we review it';
 
 /**
- * Why a grant scan's paid calls stopped: the grant's or the account's money (`budget`), or
- * the service pausing the call (`paused`: the daily cap or an unreachable ledger).
+ * Why a grant scan's paid calls stopped, worst first: the grant's or the account's money
+ * (`budget`), our cost safeguard holding the account's budget (`safeguard`), or the service
+ * pausing the call (`paused`: the daily cap or an unreachable ledger).
  */
-export type GrantStop = 'budget' | 'paused';
+export type GrantStop = 'budget' | 'safeguard' | 'paused';
+
+const GRANT_STOP_RANK: Readonly<Record<GrantStop, number>> = { budget: 3, safeguard: 2, paused: 1 };
+
+function isGrantStop(value: unknown): value is GrantStop {
+  return value === 'budget' || value === 'safeguard' || value === 'paused';
+}
 
 /**
  * The ledger's refusal as the provider guard words it: `monthly cost limit reached (<limit>): <detail>`.
@@ -309,21 +321,28 @@ function stopOfDetail(detail: string | null | undefined): GrantStop | null {
   const limit = match?.[1];
   if (limit === undefined) return null;
   if (limit === 'budget') return 'budget';
-  // A bound violation shuts the account's budget until the owner looks at it: the service
-  // paused the call, and the customer has lost nothing. Other `blocked` causes (a void
-  // grant, no access, an invalid scope) say nothing about money.
-  if (limit === 'blocked')
-    return BOUND_VIOLATION_IN_DETAIL.test(match?.[2] ?? '') ? 'paused' : null;
+  // A bound violation shuts the account's budget until the owner looks at it: the safeguard
+  // holds it, and a retry waits for that review. Other `blocked` causes (a void grant, no
+  // access, an invalid scope) say nothing about money.
+  if (limit === 'blocked') {
+    return BOUND_VIOLATION_IN_DETAIL.test(match?.[2] ?? '') ? 'safeguard' : null;
+  }
   return 'paused';
 }
 
-/** Money outranks a pause: a scan that hit both is reported as the money running out. */
+/** Money outranks the safeguard, which outranks a pause: the worst of the two wins. */
 export function worstGrantStop(
   first: GrantStop | null,
   second: GrantStop | null,
 ): GrantStop | null {
-  if (first === 'budget' || second === 'budget') return 'budget';
-  return first ?? second;
+  if (first === null) return second;
+  if (second === null) return first;
+  return GRANT_STOP_RANK[second] > GRANT_STOP_RANK[first] ? second : first;
+}
+
+/** True when `stop` is a worse stop than `than` (a null `than` is no stop at all). */
+export function isWorseGrantStop(stop: GrantStop, than: GrantStop | null): boolean {
+  return than === null || GRANT_STOP_RANK[stop] > GRANT_STOP_RANK[than];
 }
 
 /** The stop in a set of unavailable details; null when none of them is about money. */
@@ -362,10 +381,15 @@ export function grantStopOfUxReview(outcome: AiRequestOutcome | null): GrantStop
   return grantStopOfDetails(unavailableDetails([outcome]));
 }
 
+const GRANT_STOP_REASONS: Readonly<Record<GrantStop, string>> = {
+  budget: GRANT_BUDGET_STOP_REASON,
+  safeguard: GRANT_SAFEGUARD_REASON,
+  paused: GRANT_PAUSED_REASON,
+};
+
 /** The words the customer reads for a stop; null for none. */
 export function grantStopReason(stop: GrantStop | null): string | null {
-  if (stop === null) return null;
-  return stop === 'budget' ? GRANT_BUDGET_STOP_REASON : GRANT_PAUSED_REASON;
+  return stop === null ? null : GRANT_STOP_REASONS[stop];
 }
 
 /** A module row's `metadataJson` with the stop recorded; unchanged for no stop. */
@@ -382,22 +406,28 @@ export function withGrantStopMarker(metadataJson: string, stop: GrantStop | null
   return JSON.stringify({ ...base, [GRANT_STOP_METADATA_KEY]: stop });
 }
 
-/**
- * The stop a finished grant scan carries, read from its module rows (package 8b's reader).
- * Budget outranks pause, so a scan that was paused and then ran out reads as the latter.
- */
-export function readGrantStop(metadataJsons: Iterable<string>): GrantStop | null {
-  let stop: GrantStop | null = null;
-  for (const json of metadataJsons) {
-    let value: unknown;
-    try {
-      value = (JSON.parse(json) as Record<string, unknown> | null)?.[GRANT_STOP_METADATA_KEY];
-    } catch {
-      continue;
-    }
-    if (value === 'budget' || value === 'paused') stop = worstGrantStop(stop, value);
+/** The stop a module row's `metadataJson` carries; null for none, or a row that is not JSON. */
+export function grantStopOfMetadata(metadataJson: string): GrantStop | null {
+  try {
+    const value = (JSON.parse(metadataJson) as Record<string, unknown> | null)?.[
+      GRANT_STOP_METADATA_KEY
+    ];
+    return isGrantStop(value) ? value : null;
+  } catch {
+    return null;
   }
-  return stop;
+}
+
+/**
+ * What package 8b's report may say about a finished grant scan: `budget` when the grant's or
+ * the account's money ran out, null otherwise. A pause or the safeguard's hold is read as
+ * null on purpose: the report's copy for a Partial with no reason never promises a retry,
+ * which is the only honest thing to say when the stop is not the customer's money.
+ */
+export function readGrantStop(metadataJsons: Iterable<string>): 'budget' | null {
+  let stop: GrantStop | null = null;
+  for (const json of metadataJsons) stop = worstGrantStop(stop, grantStopOfMetadata(json));
+  return stop === 'budget' ? 'budget' : null;
 }
 
 /** What goes on a module row: the words the customer reads, and the marker the report reads. */

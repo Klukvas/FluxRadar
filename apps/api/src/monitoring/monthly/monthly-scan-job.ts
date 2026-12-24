@@ -8,9 +8,12 @@
 //   - a grant of another service month, a void one, or one with no budget left for one more
 //     request is skipped, and a grant skipped for the month stays `granted`: a scan is never
 //     made for a past month;
-//   - the same goes for a grant whose ACCOUNT row cannot pay for one more request (another
-//     site overshot it, or a bound violation shut it): the scan would be refused on every
-//     call, so making it would spend the site's one grant on nothing;
+//   - the same goes for a grant whose ACCOUNT row cannot pay for one more request because
+//     another site overshot it: the scan would be refused on every call, so making it would
+//     spend the site's one grant on nothing;
+//   - a row held by the cost safeguard (a bound violation) delays the month's scan the way
+//     grace does: the job is deferred a day at a time, so clearing the hold brings the
+//     month's scans back, and a hold that outlives the month ends them as `wrong-period`;
 //   - a subscription in its grace period delays the month's scan, it does not forfeit it:
 //     the job is deferred a day at a time, and runs once access is active again within the
 //     same service month;
@@ -34,7 +37,7 @@ import {
 } from '../../scans/launch-egress.ts';
 import { monitoringAccess } from '../../subscriptions/access.ts';
 import { latestMonitoringConsent } from '../consent.ts';
-import { budgetRemaining } from '../costs/period-budget-rows.ts';
+import { readBudgetStanding } from '../costs/period-budget-rows.ts';
 import {
   grantWorkDenial,
   isAccountBudgetSpent,
@@ -60,6 +63,8 @@ const SKIPPED = {
   inactive: 'inactive',
   /** The account's grant-scan row cannot pay for one more request (overshoot, or a bound violation). */
   accountBudgetSpent: 'account-budget-spent',
+  /** The cost safeguard holds the account's grant-scan row; the scan waits for the review. */
+  accountHeld: 'account-held',
 } as const;
 
 export interface MonthlyScanHandlerOptions {
@@ -158,16 +163,34 @@ function inactiveOutcome(grant: LoadedGrant, context: JobContext, now: Date): Ha
   };
 }
 
-/** Whether the account's `grant-scans` row of this grant's period cannot pay for one more request. */
-async function isAccountBudgetSpentFor(prisma: PrismaClient, grant: LoadedGrant): Promise<boolean> {
-  if (grant.subscriptionId === null) return false;
-  const left = await budgetRemaining(
+/**
+ * What the account's `grant-scans` row of this grant's period says about making the scan:
+ * `held` while the cost safeguard has it shut for review (the month's scans wait for the
+ * owner's decision), `short` when it cannot pay for one more request, null when it can.
+ */
+async function accountRowStateFor(
+  prisma: PrismaClient,
+  grant: LoadedGrant,
+): Promise<'held' | 'short' | null> {
+  if (grant.subscriptionId === null) return null;
+  const standing = await readBudgetStanding(
     prisma,
     grant.subscriptionId,
     grant.billingPeriodStart,
     'grant-scans',
   );
-  return isAccountBudgetSpent(left);
+  if (standing === null) return null;
+  if (standing.isHeld) return 'held';
+  return isAccountBudgetSpent(standing.leftMicroUsd) ? 'short' : null;
+}
+
+/** The hold is the owner's to clear, so the month's scan waits a day and is looked at again. */
+function heldOutcome(now: Date): HandlerOutcome {
+  return {
+    outcome: 'deferred',
+    notBefore: new Date(now.getTime() + GRACE_RECHECK_MS),
+    reason: SKIPPED.accountHeld,
+  };
 }
 
 function skippedFor(denial: 'void' | 'wrong-period' | 'budget-spent'): HandlerOutcome {
@@ -221,10 +244,13 @@ export function createMonthlyScanHandler(
 
     const denial = grantWorkDenial(grant.access, now);
     if (denial === 'inactive') return inactiveOutcome(grant, context, now);
+    if (denial === 'account-blocked') return heldOutcome(now);
     if (denial !== null) return skippedFor(denial);
-    if (await isAccountBudgetSpentFor(prisma, grant)) {
-      return { outcome: 'skipped', reason: SKIPPED.accountBudgetSpent };
-    }
+    const accountRow = await accountRowStateFor(prisma, grant);
+    if (accountRow === 'short') return { outcome: 'skipped', reason: SKIPPED.accountBudgetSpent };
+    // A held row keeps the month's scan, it does not forfeit it: the grant check above ends the
+    // job as `wrong-period` once the service month is over.
+    if (accountRow === 'held') return heldOutcome(now);
 
     const stored = await latestMonitoringConsent(prisma, grant.accountId, context.logger);
     if (grantScanConsentFor('consent-check', stored) === null) {

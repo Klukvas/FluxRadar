@@ -9,6 +9,7 @@ import { requestBoundMicroUsd } from '../costs/request-bound.ts';
 import {
   GRANT_BUDGET_STOP_REASON,
   GRANT_PAUSED_REASON,
+  GRANT_SAFEGUARD_REASON,
   GRANT_SCAN_REQUEST_BOUND_MICRO_USD,
   GrantScanCapsProvider,
   assertGrantScanPlan,
@@ -336,22 +337,27 @@ describe('why a grant scan stopped spending', () => {
     expect(stopOf([refused('blocked')])).toBeNull();
   });
 
-  it('says "paused, retry later" for a budget shut by a bound violation, and for no other blocked cause', () => {
+  it('words a budget shut by a bound violation as our cost safeguard, and no other blocked cause', () => {
     const blocked = (detail: string) =>
       `ai: provider unavailable — monthly cost limit reached (blocked): ${detail}`;
     expect(stopOf([blocked('the grant-scans budget is blocked after a bound violation')])).toBe(
-      GRANT_PAUSED_REASON,
+      GRANT_SAFEGUARD_REASON,
     );
+    expect(GRANT_SAFEGUARD_REASON).toBe('paused by our cost safeguard while we review it');
+    // No promise of a retry and no claim about charges.
+    expect(GRANT_SAFEGUARD_REASON).not.toMatch(/retry|charged/i);
     expect(stopOf([blocked('the grant is void')])).toBeNull();
     expect(stopOf([blocked('the account has no monitoring access')])).toBeNull();
     expect(stopOf([blocked('the scope is invalid')])).toBeNull();
     expect(stopOf([refused('blocked')])).toBeNull();
   });
 
-  it('lets a budget refusal win over a bound-violation pause', () => {
+  it('lets a budget refusal win over the safeguard, and the safeguard over a pause', () => {
     const violation =
       'monthly cost limit reached (blocked): the grant-scans budget is blocked after a bound violation';
     expect(stopOf([violation, refused('budget')])).toBe(GRANT_BUDGET_STOP_REASON);
+    expect(stopOf([refused('service-cap'), violation])).toBe(GRANT_SAFEGUARD_REASON);
+    expect(stopOf([violation, refused('ledger-unavailable')])).toBe(GRANT_SAFEGUARD_REASON);
   });
 
   it('reads the question generator, the evaluators and the UX review as well as the answers', () => {
@@ -374,6 +380,14 @@ describe('why a grant scan stopped spending', () => {
     expect(worstGrantStop('budget', null)).toBe('budget');
     expect(worstGrantStop(null, 'paused')).toBe('paused');
     expect(worstGrantStop(null, null)).toBeNull();
+  });
+
+  it('ranks budget over safeguard over paused, whichever order they come in', () => {
+    expect(worstGrantStop('safeguard', 'paused')).toBe('safeguard');
+    expect(worstGrantStop('paused', 'safeguard')).toBe('safeguard');
+    expect(worstGrantStop('safeguard', 'budget')).toBe('budget');
+    expect(worstGrantStop('budget', 'safeguard')).toBe('budget');
+    expect(worstGrantStop('safeguard', 'safeguard')).toBe('safeguard');
   });
 });
 
@@ -409,8 +423,15 @@ describe('writing a stop on a module row', () => {
 
   it('reads the worst marker across the rows of a scan', () => {
     const marked = (stop: string) => JSON.stringify({ grantStop: stop });
-    expect(readGrantStop(['{}', marked('paused')])).toBe('paused');
     expect(readGrantStop([marked('paused'), marked('budget')])).toBe('budget');
+    expect(readGrantStop([marked('safeguard'), marked('budget')])).toBe('budget');
     expect(readGrantStop(['{}', 'not json', marked('nonsense')])).toBeNull();
+  });
+
+  it('reads a pause or the safeguard as no reason for the report (interface H is budget or null)', () => {
+    const marked = (stop: string) => JSON.stringify({ grantStop: stop });
+    expect(readGrantStop(['{}', marked('paused')])).toBeNull();
+    expect(readGrantStop([marked('safeguard')])).toBeNull();
+    expect(readGrantStop([marked('paused'), marked('safeguard')])).toBeNull();
   });
 });

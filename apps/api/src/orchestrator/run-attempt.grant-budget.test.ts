@@ -10,7 +10,12 @@ import {
 import { TARIFFS } from '@fluxradar/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { readGrantStop } from '../monitoring/monthly/grant-capabilities.ts';
+import {
+  GRANT_BUDGET_STOP_REASON,
+  GRANT_PAUSED_REASON,
+  GRANT_SAFEGUARD_REASON,
+  readGrantStop,
+} from '../monitoring/monthly/grant-capabilities.ts';
 import {
   grantRunDeps,
   queueGrantScan,
@@ -56,7 +61,12 @@ function stagedLedger(refuse: (sequence: number) => SpendLimitKind | null): Spen
     reserve: async (request: SpendReservationRequest) => {
       const limit = refuse(Number(request.label.split(':')[1]));
       if (limit !== null) {
-        throw new SpendLimitReachedError(limit, 'refused by the test ledger');
+        throw new SpendLimitReachedError(
+          limit,
+          limit === 'blocked'
+            ? 'the grant-scans budget is blocked after a bound violation'
+            : 'refused by the test ledger',
+        );
       }
       reservations += 1;
       return { id: `reservation-${reservations}`, amountMicroUsd: 0, scope: request.scope };
@@ -243,7 +253,7 @@ describe('why a grant scan stopped', () => {
     expect(provider.requests).toHaveLength(0);
   });
 
-  it('says "paused, retry later" when a bound violation shut the account budget', async () => {
+  it('says "paused by our cost safeguard" when a bound violation shut the account budget', async () => {
     const { month, scanId } = await queueGrantScan(db.prisma);
     await db.prisma.monitoringBudget.updateMany({
       where: { subscriptionId: month.subscriptionId, kind: 'grant-scans' },
@@ -253,9 +263,14 @@ describe('why a grant scan stopped', () => {
 
     await processScan(grantRunDeps(db.prisma, provider), scanId);
 
-    expect((await geoRow(scanId)).statusReason).toMatch(/^paused, retry later(;|$)/);
-    expect(markerOf(await geoRow(scanId))).toBe('paused');
+    // No promise of a retry and no word about charges: the owner decides when it can go on.
+    expect((await geoRow(scanId)).statusReason).toBe(GRANT_SAFEGUARD_REASON);
+    expect(markerOf(await geoRow(scanId))).toBe('safeguard');
+    expect((await uxRow(scanId)).statusReason).toBe(GRANT_SAFEGUARD_REASON);
     expect(provider.requests).toHaveLength(0);
+    const rows = await db.prisma.scanModule.findMany({ where: { scanId } });
+    // Interface H stays budget-or-null: a safeguard hold is not the customer's money.
+    expect(readGrantStop(rows.map((row) => row.metadataJson))).toBeNull();
   });
 
   it('never words a failure that is not about money as a cost limit', async () => {
@@ -360,5 +375,103 @@ describe('a stop that comes in a later stage than the answers', () => {
     const ux = rows.find((row) => row.module === 'UX/Conversion')!;
     expect(ux.statusReason ?? '').not.toMatch(/monthly cost limit reached|paused, retry later/);
     expect(markerOf(ux)).toBe('budget');
+  });
+});
+
+describe('a stop that the safeguard makes worse than a pause', () => {
+  async function runStaged(refuse: (sequence: number) => SpendLimitKind | null) {
+    const { scanId } = await queueGrantScan(db.prisma);
+    const provider = new RecordingProvider();
+    const deps = grantRunDeps(db.prisma, provider);
+    await processScan(
+      { ...deps, grantSpend: { ...deps.grantSpend!, ledger: stagedLedger(refuse) } },
+      scanId,
+    );
+    return scanId;
+  }
+
+  it('rewrites a GEO pause to the safeguard wording when the hold is found in UX', async () => {
+    const scanId = await runStaged((sequence) => {
+      if (sequence === UX_SEQUENCE) return 'blocked';
+      return sequence < UX_SEQUENCE ? 'service-cap' : null;
+    });
+
+    expect((await geoRow(scanId)).statusReason).toBe(GRANT_SAFEGUARD_REASON);
+    expect(markerOf(await geoRow(scanId))).toBe('safeguard');
+    expect((await uxRow(scanId)).statusReason).toBe(GRANT_SAFEGUARD_REASON);
+  });
+
+  it('rewrites a safeguard hold to the budget wording when the money runs out in UX', async () => {
+    const scanId = await runStaged((sequence) =>
+      sequence === UX_SEQUENCE ? 'budget' : sequence < UX_SEQUENCE ? 'blocked' : null,
+    );
+
+    expect((await geoRow(scanId)).statusReason).toBe(GRANT_BUDGET_STOP_REASON);
+    expect(markerOf(await geoRow(scanId))).toBe('budget');
+  });
+});
+
+describe('a pause that the grant would refuse a retry of', () => {
+  const DAY_CAP_FOR_NOTHING = { dailyCapMicroUsd: 1_000 } as const;
+
+  it('keeps "paused, retry later" while a retry would be allowed', async () => {
+    const { scanId } = await queueGrantScan(db.prisma);
+
+    await processScan(
+      grantRunDeps(db.prisma, new RecordingProvider(), DAY_CAP_FOR_NOTHING),
+      scanId,
+    );
+
+    expect((await geoRow(scanId)).statusReason).toBe(GRANT_PAUSED_REASON);
+    expect((await uxRow(scanId)).statusReason).toBe(GRANT_PAUSED_REASON);
+  });
+
+  it('says "monthly cost limit reached" when the day cap and the grant money run out together', async () => {
+    // Less than one request's bound left on the grant, and a day cap that refuses first:
+    // the ledger reports a pause, but a retry would be refused as spent money.
+    const { scanId } = await queueGrantScan(db.prisma, { budgetMicroUsd: 50_000n });
+
+    await processScan(
+      grantRunDeps(db.prisma, new RecordingProvider(), DAY_CAP_FOR_NOTHING),
+      scanId,
+    );
+
+    expect((await geoRow(scanId)).statusReason).toBe(GRANT_BUDGET_STOP_REASON);
+    expect(markerOf(await geoRow(scanId))).toBe('budget');
+    expect((await uxRow(scanId)).statusReason).toBe(GRANT_BUDGET_STOP_REASON);
+    const rows = await db.prisma.scanModule.findMany({ where: { scanId } });
+    expect(readGrantStop(rows.map((row) => row.metadataJson))).toBe('budget');
+  });
+
+  it('says "paused by our cost safeguard" when the day cap pauses a scan whose row is held', async () => {
+    const { month, scanId } = await queueGrantScan(db.prisma);
+    await db.prisma.monitoringBudget.updateMany({
+      where: { subscriptionId: month.subscriptionId, kind: 'grant-scans' },
+      data: { boundViolationAt: new Date('2027-01-15T09:00:00Z') },
+    });
+
+    await processScan(
+      grantRunDeps(db.prisma, new RecordingProvider(), DAY_CAP_FOR_NOTHING),
+      scanId,
+    );
+
+    expect((await geoRow(scanId)).statusReason).toBe(GRANT_SAFEGUARD_REASON);
+    expect((await uxRow(scanId)).statusReason).toBe(GRANT_SAFEGUARD_REASON);
+  });
+
+  it('says "monthly cost limit reached" when no budget row is open for the grant period', async () => {
+    // The ledger refuses a reservation with no open row as `budget`; the end-of-attempt check
+    // must judge it the same way (a missing row among the loaded ones is zero left).
+    const { month, scanId } = await queueGrantScan(db.prisma);
+    await db.prisma.monitoringBudget.deleteMany({
+      where: { subscriptionId: month.subscriptionId, kind: 'grant-scans' },
+    });
+
+    await processScan(
+      grantRunDeps(db.prisma, new RecordingProvider(), DAY_CAP_FOR_NOTHING),
+      scanId,
+    );
+
+    expect((await geoRow(scanId)).statusReason).toBe(GRANT_BUDGET_STOP_REASON);
   });
 });
