@@ -4,6 +4,10 @@
 // Терминализацию выполняет process-scan через resolveScanOutcome.
 
 import { guardGrantScanProvider } from '../monitoring/ai-factory.ts';
+import {
+  grantRequestLimit,
+  withGrantStopReason,
+} from '../monitoring/monthly/grant-capabilities.ts';
 import type { ModuleName, Plan, ScanScopeInput } from '@fluxradar/contracts';
 import { isSiteRead, TARIFFS } from '@fluxradar/contracts';
 import {
@@ -667,7 +671,22 @@ export async function runScanAttempt(
     apiCheckResults: apiCheckRun.results,
     businessSignals: { site: ctx, scanId, logger: deps.logger },
   };
-  let aiQuota = AiQuotaTracker.forPlan(plan);
+  // A monthly grant scan asks fewer requests than the one-time scan of the same plan (D-C67).
+  const grantAiRequestLimit =
+    scan.monitoringGrantKey === null
+      ? null
+      : ((
+          await prisma.monthlyScanGrant.findUnique({
+            where: { id: scan.monitoringGrantKey },
+            select: { aiRequestLimit: true },
+          })
+        )?.aiRequestLimit ?? null);
+  let aiQuota =
+    grantAiRequestLimit === null
+      ? AiQuotaTracker.forPlan(plan)
+      : AiQuotaTracker.withLimit(
+          grantRequestLimit(TARIFFS[plan].aiRequestLimit, grantAiRequestLimit),
+        );
   for (const module of modulePlan.runnable.filter((candidate) =>
     modulesToRun.includes(candidate),
   )) {
@@ -815,7 +834,8 @@ export async function runScanAttempt(
       await persistGeoModule(
         prisma,
         scanId,
-        geo,
+        // A grant scan that stopped on a spend refusal says why in the words the customer reads.
+        scan.monitoringGrantKey === null ? geo : withGrantStopReason(geo),
         generation,
         assessAiCrawlerReadiness(crawlResult),
         geo.evaluatedEvidence,

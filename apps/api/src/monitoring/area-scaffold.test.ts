@@ -385,7 +385,7 @@ describe('stubs stay inert', () => {
     expect(mailer.messages).toEqual([]);
   });
 
-  it('has no Telegram sender and no grant-scan wiring, so grant spend stays fail-closed', () => {
+  it('has no Telegram sender, and no grant-scan wiring while monitoring is off, so grant spend stays fail-closed', () => {
     const env = readMonitoringEnv({
       MONITORING_TELEGRAM_BOT_TOKEN: 't',
       MONITORING_TELEGRAM_BOT_USERNAME: 'u',
@@ -449,7 +449,7 @@ describe('withGrantScanWorkerDeps', () => {
     crawl: { dangerouslyAllowLoopback: true },
   };
 
-  it('changes nothing while the grant-scan wiring is the stub', () => {
+  it('changes nothing while monitoring is off (the grant-scan wiring gives nothing)', () => {
     wiring.override = null;
     const result = withGrantScanWorkerDeps(base, options);
     expect(result).toEqual(base);

@@ -36,6 +36,7 @@ import {
 import { createPriceTable } from './costs/pricing.ts';
 import { createSpendEstimator } from './costs/request-bound.ts';
 import { fakeGenerationFixtures } from './fake-generation-answers.ts';
+import { GrantScanCapsProvider } from './monthly/grant-capabilities.ts';
 import { RateLimitedProvider, type ProviderRateLimiter } from './queue/provider-limiter.ts';
 import {
   ENGINE_MODEL_KEY,
@@ -60,6 +61,11 @@ import {
 } from './runs/fake-engines.ts';
 
 export { MonitoringBoundsError };
+export {
+  GRANT_SCAN_REQUEST_BOUND_MICRO_USD,
+  GrantScanCapsProvider,
+  clampGrantScanRequest,
+} from './monthly/grant-capabilities.ts';
 
 export interface GrantSpendDeps {
   readonly ledger: SpendLedger;
@@ -67,7 +73,7 @@ export interface GrantSpendDeps {
   readonly onEvent?: (event: SpendGuardEvent) => void;
 }
 
-/** Until the budgets package supplies the database ledger, a grant scan cannot spend. */
+/** Without the wiring's database ledger (monitoring off, or models that do not fit the grant budgets) a grant scan cannot spend. */
 export function defaultGrantSpendDeps(): GrantSpendDeps {
   return { ledger: new FailClosedSpendLedger(), estimator: createSpendEstimator() };
 }
@@ -103,26 +109,32 @@ export async function guardGrantScanProvider(
   const grant = scan.monthlyScanGrant;
   if (grant === null) {
     if (scan.monitoringGrantKey === null) return inner;
-    return withSpendGuard({
-      inner,
-      ledger: new FailClosedSpendLedger(),
-      estimator: REFUSED_ESTIMATOR,
-      scope: { kind: 'grant-scans' },
-    });
+    return new GrantScanCapsProvider(
+      withSpendGuard({
+        inner,
+        ledger: new FailClosedSpendLedger(),
+        estimator: REFUSED_ESTIMATOR,
+        scope: { kind: 'grant-scans' },
+      }),
+    );
   }
   const deps = spend ?? defaultGrantSpendDeps();
-  return withSpendGuard({
-    inner,
-    ledger: deps.ledger,
-    estimator: deps.estimator,
-    scope: {
-      kind: 'grant-scans',
-      grantId: grant.id,
-      accountId: grant.accountId,
-      ...(grant.subscriptionId === null ? {} : { subscriptionId: grant.subscriptionId }),
-    },
-    ...(deps.onEvent === undefined ? {} : { onEvent: deps.onEvent }),
-  });
+  // The clamp is the OUTER layer: the guard prices the request it is handed, and what it
+  // prices must be what the adapter sends (one search, no reasoning, D-C66).
+  return new GrantScanCapsProvider(
+    withSpendGuard({
+      inner,
+      ledger: deps.ledger,
+      estimator: deps.estimator,
+      scope: {
+        kind: 'grant-scans',
+        grantId: grant.id,
+        accountId: grant.accountId,
+        ...(grant.subscriptionId === null ? {} : { subscriptionId: grant.subscriptionId }),
+      },
+      ...(deps.onEvent === undefined ? {} : { onEvent: deps.onEvent }),
+    }),
+  );
 }
 
 export interface MonitoringProviderOptions {

@@ -78,8 +78,9 @@ describe('grant work access', () => {
     expect(grantWorkDenial(annual, new Date('2027-02-10T12:00:00Z'))).toBe('wrong-period');
   });
 
-  it('is denied once the budget is committed', () => {
-    expect(grantWorkDenial(grant({ committedMicroUsd: 1_299_999n }), during)).toBeNull();
+  it('is denied once the budget cannot cover one more request (98,000 micro-USD)', () => {
+    expect(grantWorkDenial(grant({ committedMicroUsd: 1_202_000n }), during)).toBeNull();
+    expect(grantWorkDenial(grant({ committedMicroUsd: 1_202_001n }), during)).toBe('budget-spent');
     expect(grantWorkDenial(grant({ committedMicroUsd: 1_300_000n }), during)).toBe('budget-spent');
     expect(grantWorkDenial(grant({ committedMicroUsd: 2_000_000n }), during)).toBe('budget-spent');
   });

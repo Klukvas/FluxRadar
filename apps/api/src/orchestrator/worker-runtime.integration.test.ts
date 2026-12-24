@@ -1298,7 +1298,7 @@ describe('a monthly grant scan the subscription can no longer pay for', () => {
     expect(sent()).toBe(0);
   });
 
-  it('is not run at all once the grant is void, and keeps its state for reconciliation', async () => {
+  it('is not run at all once the grant is void, and is ended instead of left queued', async () => {
     db = await createTestDb();
     const scan = await queueGrantScan(db.prisma, { status: 'void' });
     const { deps, sent } = countingDeps(db.prisma);
@@ -1306,7 +1306,7 @@ describe('a monthly grant scan the subscription can no longer pay for', () => {
     await processScan(deps, scan.id);
 
     const after = await db.prisma.scan.findUniqueOrThrow({ where: { id: scan.id } });
-    expect(after.status).toBe('Pending');
+    expect(after).toMatchObject({ status: 'Cancelled', statusReason: 'grant-void' });
     expect(await db.prisma.scanModule.count({ where: { scanId: scan.id } })).toBe(0);
     expect(sent()).toBe(0);
   });
