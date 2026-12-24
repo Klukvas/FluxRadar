@@ -19,6 +19,8 @@ import {
   type SubscriptionTier,
 } from '@fluxradar/contracts';
 
+import { parseQaOriginMap } from './health/health-options.ts';
+
 /** A per-row cost is an `Int` column: it can never exceed what PostgreSQL stores. */
 export const MAX_ROW_MICRO_USD = 2_147_483_647;
 /** Budget aggregates are `BigInt` columns; ten million dollars is far beyond any real cap. */
@@ -216,6 +218,8 @@ export interface MonitoringEnv {
   } | null;
   /** Dev only: maps monitored domains to a local fixture site. Never set in production. */
   readonly qaOriginMap: string | null;
+  /** NODE_ENV as the process had it, so nothing downstream reads the process environment itself. */
+  readonly nodeEnv: string | null;
   /**
    * Where the web app lives: the base of every link in a notification. It is the existing
    * FRONTEND_ORIGIN, with the same development fallback `auth/routes.ts` uses; no new variable.
@@ -340,6 +344,27 @@ function telegram(reader: Reader): MonitoringEnv['telegram'] {
   return { botToken, botUsername, webhookSecret };
 }
 
+/** The QA origin map, or null; a malformed one is a named problem, so it can never reach a crawl. */
+function qaOriginMapValue(reader: Reader, isProduction: boolean): string | null {
+  const value = text(reader, 'MONITORING_QA_ORIGIN_MAP');
+  if (value === null) return null;
+  if (isProduction) {
+    reader.problems.push(
+      'MONITORING_QA_ORIGIN_MAP is a development tool and is refused in production',
+    );
+    return null;
+  }
+  try {
+    parseQaOriginMap(value);
+  } catch {
+    reader.problems.push(
+      'MONITORING_QA_ORIGIN_MAP must be comma-separated <domain>=<loopback origin> entries',
+    );
+    return null;
+  }
+  return value;
+}
+
 /**
  * Reads and validates every MONITORING_* variable. Names only in problems, never
  * a value: some of these are secrets.
@@ -348,12 +373,6 @@ export function readMonitoringEnv(env: EnvSource = process.env): MonitoringEnvRe
   const reader: Reader = { env, problems: [] };
   const isProduction = env.NODE_ENV === 'production';
   const enabled = flag(reader, 'MONITORING_ENABLED', false);
-  const qaOriginMap = text(reader, 'MONITORING_QA_ORIGIN_MAP');
-  if (qaOriginMap !== null && isProduction) {
-    reader.problems.push(
-      'MONITORING_QA_ORIGIN_MAP is a development tool and is refused in production',
-    );
-  }
   const result: MonitoringEnv = {
     enabled,
     schedulerEnabled: flag(reader, 'MONITORING_SCHEDULER_ENABLED', enabled),
@@ -380,7 +399,8 @@ export function readMonitoringEnv(env: EnvSource = process.env): MonitoringEnvRe
         : integer(reader, 'MONITORING_SCAN_AI_REQUEST_LIMIT', 1, { min: 1, max: 1_000 }),
     creemProductIds: productIds(reader),
     telegram: telegram(reader),
-    qaOriginMap: isProduction ? null : qaOriginMap,
+    qaOriginMap: qaOriginMapValue(reader, isProduction),
+    nodeEnv: text(reader, 'NODE_ENV'),
     frontendOrigin: text(reader, 'FRONTEND_ORIGIN') ?? DEFAULT_FRONTEND_ORIGIN,
   };
   return reader.problems.length > 0

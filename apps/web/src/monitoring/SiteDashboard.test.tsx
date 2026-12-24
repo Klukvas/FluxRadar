@@ -334,6 +334,26 @@ describe('the site dashboard on the sample from the API', () => {
     expect(screen.queryByRole('link', { name: /See the page cited/ })).toBeNull();
   });
 
+  it('does not call a directory the site only links to "found in answers"', async () => {
+    const [first, ...others] = sample.localDirectories;
+    await renderSample(
+      with_({
+        localDirectories: [
+          {
+            ...(first as NonNullable<typeof first>),
+            presence: 'linked-from-site',
+            evidenceUrl: null,
+            siteLinkUrl: 'https://doc.example/clinics/smile-clinic-kyiv',
+          },
+          ...others,
+        ],
+      }),
+    );
+    const linked = document.querySelector('[data-presence="linked-from-site"]') as HTMLElement;
+    expect(within(linked).queryByText(en.directoryFound)).toBeNull();
+    expect(within(linked).getByText(en.directoryMissing)).toBeTruthy();
+  });
+
   it('says "N of M questions were asked" after a budget stop, and shows usage and limits', async () => {
     await renderSample();
     const notice = screen.getByText(/stopped early: 21 of 25 questions were asked/);

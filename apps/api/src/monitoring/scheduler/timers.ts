@@ -204,7 +204,7 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     frontendOrigin: env.frontendOrigin,
     telegram,
   };
-  const health = healthCrawlOptions(env, process.env.NODE_ENV);
+  const health = healthCrawlOptions(env, env.nodeEnv ?? undefined);
   const worker = createMonitoringWorker({
     handlers: handlerRegistry(deps.handlerModules),
     context: {

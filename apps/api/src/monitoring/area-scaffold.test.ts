@@ -212,10 +212,63 @@ describe('subjectRechecked (P2)', () => {
       url: PAGE_A,
       previousTypes: ['X'],
     };
-    expect(
-      subjectRechecked(structured, completed(summary({ pages: [page(HOME), page(PAGE_A)] }))),
-    ).toBe(true);
     expect(subjectRechecked(structured, completed(summary()))).toBe(false);
+  });
+
+  describe('structured-data-missing needs the markup back, not just the page', () => {
+    const structured: HealthFindingDetail = {
+      kind: 'structured-data-missing',
+      url: PAGE_A,
+      previousTypes: ['LocalBusiness'],
+    };
+    const withPageA = (overrides: Partial<HealthPage>) =>
+      completed(summary({ pages: [page(HOME), page(PAGE_A, overrides)] }));
+
+    it('stays open when the page was fetched fine and still has no types', () => {
+      expect(subjectRechecked(structured, withPageA({ structuredDataTypes: [] }))).toBe(false);
+    });
+
+    it('closes once the page carries structured data again', () => {
+      expect(
+        subjectRechecked(structured, withPageA({ structuredDataTypes: ['Organization'] })),
+      ).toBe(true);
+    });
+
+    it('stays open when types are present on a page that did not fetch as HTML 200', () => {
+      expect(
+        subjectRechecked(structured, withPageA({ structuredDataTypes: ['X'], status: 500 })),
+      ).toBe(false);
+      expect(
+        subjectRechecked(structured, withPageA({ structuredDataTypes: ['X'], isHtml: false })),
+      ).toBe(false);
+    });
+  });
+
+  describe('ttfb-regressed needs the response fast again, against the median it opened with', () => {
+    const slow: HealthFindingDetail = {
+      kind: 'ttfb-regressed',
+      ttfbMs: 2400,
+      medianMs: 1000,
+      baselineRuns: 4,
+      egressLocation: 'eu',
+    };
+    const measured = (homeTtfbMs: number | null) => completed(summary({ homeTtfbMs }));
+
+    it('stays open on a slow site whose current measurement is still slow', () => {
+      expect(subjectRechecked(slow, measured(2300))).toBe(false);
+      expect(subjectRechecked(slow, measured(1501))).toBe(false);
+    });
+
+    it('closes at or below 800 ms, or within 1.5 times the median stored with the finding', () => {
+      expect(subjectRechecked(slow, measured(800))).toBe(true);
+      expect(subjectRechecked(slow, measured(1500))).toBe(true);
+      expect(subjectRechecked({ ...slow, medianMs: 400 }, measured(800))).toBe(true);
+      expect(subjectRechecked({ ...slow, medianMs: 400 }, measured(801))).toBe(false);
+    });
+
+    it('stays open when the home page could not be timed at all', () => {
+      expect(subjectRechecked(slow, measured(null))).toBe(false);
+    });
   });
 
   it('needs the probe of a site-level finding to have run', () => {
@@ -587,6 +640,56 @@ describeDb('the pinned health reads over seeded rows', () => {
         finishedAt: '2027-01-25T09:00:00Z',
         status: 'completed',
         summary: summary({ pages: [page(HOME), page(PAGE_A)] }),
+      });
+      expect(await openHealthFindings(db.prisma, siteId, asOf)).toEqual([]);
+    });
+
+    it('keeps structured-data-missing open until the markup is back on the page', async () => {
+      await reset();
+      const missing: HealthFindingDetail = {
+        kind: 'structured-data-missing',
+        url: PAGE_A,
+        previousTypes: ['LocalBusiness'],
+      };
+      await seedRun({
+        finishedAt: '2027-01-11T09:00:00Z',
+        status: 'completed',
+        findings: [missing],
+      });
+      await seedRun({
+        finishedAt: '2027-01-18T09:00:00Z',
+        status: 'completed',
+        summary: summary({ pages: [page(HOME), page(PAGE_A)] }),
+      });
+      expect(await openHealthFindings(db.prisma, siteId, asOf)).toHaveLength(1);
+      await seedRun({
+        finishedAt: '2027-01-25T09:00:00Z',
+        status: 'completed',
+        summary: summary({ pages: [page(HOME), page(PAGE_A, { structuredDataTypes: ['Org'] })] }),
+      });
+      expect(await openHealthFindings(db.prisma, siteId, asOf)).toEqual([]);
+    });
+
+    it('keeps ttfb-regressed open while the site stays slow, even as its rolling median drifts up', async () => {
+      await reset();
+      const slow: HealthFindingDetail = {
+        kind: 'ttfb-regressed',
+        ttfbMs: 2400,
+        medianMs: 1000,
+        baselineRuns: 4,
+        egressLocation: 'eu',
+      };
+      await seedRun({ finishedAt: '2027-01-11T09:00:00Z', status: 'completed', findings: [slow] });
+      await seedRun({
+        finishedAt: '2027-01-18T09:00:00Z',
+        status: 'completed',
+        summary: summary({ homeTtfbMs: 2200 }),
+      });
+      expect(await openHealthFindings(db.prisma, siteId, asOf)).toHaveLength(1);
+      await seedRun({
+        finishedAt: '2027-01-25T09:00:00Z',
+        status: 'completed',
+        summary: summary({ homeTtfbMs: 300 }),
       });
       expect(await openHealthFindings(db.prisma, siteId, asOf)).toEqual([]);
     });

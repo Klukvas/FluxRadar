@@ -184,9 +184,35 @@ function pageFetchedOk(summary: HealthSummary, url: string): boolean {
   return summary.pages.some((page) => page.url === url && page.status === 200 && page.isHtml);
 }
 
+/** True when the run fetched this exact page and it carries structured data again. */
+function structuredDataBack(summary: HealthSummary, url: string): boolean {
+  return summary.pages.some(
+    (page) =>
+      page.url === url && page.status === 200 && page.isHtml && page.structuredDataTypes.length > 0,
+  );
+}
+
+/** A home response at or below this is fast, whatever the site's own history says. */
+const FAST_TTFB_MS = 800;
+/** Back within this factor of the median the episode opened with counts as recovered. */
+const TTFB_RECOVERY_FACTOR = 1.5;
+
 /**
- * P2: was this finding's subject checked again, and did the check itself work, in this run?
- * A finding whose subject was not re-checked stays open; absence from a run proves nothing then.
+ * "Re-checked" for a slow-response finding means the response is fast again, not merely
+ * measured: a slow site measured slow is still the same episode. It compares with the median
+ * stored when the episode opened, because the rolling median drifts up with a slow site.
+ */
+function ttfbRecovered(summary: HealthSummary, openedAtMedianMs: number): boolean {
+  const { homeTtfbMs } = summary;
+  if (homeTtfbMs === null) return false;
+  return homeTtfbMs <= FAST_TTFB_MS || homeTtfbMs <= TTFB_RECOVERY_FACTOR * openedAtMedianMs;
+}
+
+/**
+ * P2: was this finding's subject checked again, and did it pass, in this run? A finding
+ * whose subject was not re-checked stays open; absence from a run proves nothing then. For
+ * structured data and response time "checked" is not enough: the markup must be back, and
+ * the response fast again, or the finding would close while its problem still stands.
  */
 export function subjectRechecked(
   detail: HealthFindingDetail,
@@ -209,8 +235,9 @@ export function subjectRechecked(
     case 'certificate-invalid':
       return summary.certificate.status === 'checked';
     case 'ttfb-regressed':
-      return summary.homeTtfbMs !== null;
+      return ttfbRecovered(summary, detail.medianMs);
     case 'structured-data-missing':
+      return structuredDataBack(summary, detail.url);
     case 'page-rule':
       return pageFetchedOk(summary, detail.url);
     case 'llms-txt-missing':

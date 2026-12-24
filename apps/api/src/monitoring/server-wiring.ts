@@ -6,7 +6,10 @@ import type { PrismaClient } from '@prisma/client';
 
 import type { RequestRateLimiter } from '../auth/rate-limit.ts';
 import type { ApiLogger } from '../http/logger.ts';
-import { logSubscriptionsWhileMonitoringOff } from '../integrations/diagnostics.ts';
+import {
+  logMonitoringState,
+  logSubscriptionsWhileMonitoringOff,
+} from '../integrations/diagnostics.ts';
 import type { WorkerCrawlOptions, WorkerDeps } from '../orchestrator/deps.ts';
 import { countPayingSubscriptions } from '../subscriptions/monitoring-off-report.ts';
 import { defaultSubscriptionRuntime } from '../subscriptions/runtime-default.ts';
@@ -69,6 +72,16 @@ export function withGrantScanWorkerDeps(
     createAiProvider,
     ...(crawl === undefined ? {} : { crawl }),
   };
+}
+
+/** What the boot says about monitoring: its state, and (when it is off) any paying subscribers. */
+export async function reportMonitoringBootState(
+  prisma: PrismaClient,
+  logger: ApiLogger,
+  plan: MonitoringRuntimePlan,
+): Promise<void> {
+  logMonitoringState(logger, plan);
+  await warnAboutSubscriptionsWhileMonitoringIsOff(prisma, logger, plan);
 }
 
 /** The boot line for "customers are subscribed but monitoring is off"; a failed read only logs. */

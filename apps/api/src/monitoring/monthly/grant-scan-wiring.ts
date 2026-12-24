@@ -7,6 +7,7 @@
 import type { PrismaClient } from '@prisma/client';
 
 import type { WorkerCrawlOptions, WorkerDeps } from '../../orchestrator/deps.ts';
+import type { Mailer } from '../../email/mailer.ts';
 import type { ApiLogger } from '../../http/logger.ts';
 import type { ProviderRateLimiter } from '../queue/provider-limiter.ts';
 import type { MonitoringRuntimePlan } from '../runtime-plan.ts';
@@ -16,6 +17,8 @@ export interface GrantScanWiringOptions {
   readonly prisma: PrismaClient;
   readonly now: () => Date;
   readonly logger: ApiLogger;
+  /** The process's one mailer, for the mails a grant scan's result sends. */
+  readonly mailer?: Mailer | undefined;
   readonly providerLimiter?: ProviderRateLimiter | undefined;
 }
 

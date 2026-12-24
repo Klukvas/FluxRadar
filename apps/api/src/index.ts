@@ -55,11 +55,7 @@ import { googleIntegrationRouter } from './integrations/google/routes.ts';
 import { createGoogleDataRunner } from './integrations/google/runner.ts';
 import { integrationsRouter } from './integrations/routes.ts';
 import { validateRuntimeConfig } from './integrations/config.ts';
-import {
-  logIntegrationStatuses,
-  logMonitoringState,
-  logPerformanceAuditMode,
-} from './integrations/diagnostics.ts';
+import { logIntegrationStatuses, logPerformanceAuditMode } from './integrations/diagnostics.ts';
 import { availableOptInAiProviders } from './integrations/opt-in-ai-config.ts';
 import { readCrawlEgressLocations } from './integrations/crawl-egress-config.ts';
 import { readEgressProbeOptions } from './integrations/crawl-egress-health.ts';
@@ -78,7 +74,7 @@ import type { QuestionGenerationDeps } from './monitoring/questions/generate.ts'
 import {
   mountMonitoringPublicRoutes,
   mountMonitoringRouter,
-  warnAboutSubscriptionsWhileMonitoringIsOff,
+  reportMonitoringBootState,
   withGrantScanWorkerDeps,
 } from './monitoring/server-wiring.ts';
 import { monitoringRuntimePlan, type MonitoringRuntimePlan } from './monitoring/runtime-plan.ts';
@@ -273,6 +269,7 @@ export function createApp(options: CreateAppOptions): Express {
     prisma: options.prisma,
     now,
     logger,
+    mailer,
     providerLimiter: options.monitoringProviderLimiter,
     explicitCreateAiProvider: options.createAiProvider,
     explicitCrawl: options.crawl,
@@ -564,8 +561,7 @@ export async function startServer(
   // skips their Free GEO preview (D-236), so both must see the same set.
   const freeCheckAllowedOrigins = resolveFreeCheckAllowedOrigins(logger);
   const monitoring = monitoringRuntimePlan(process.env);
-  logMonitoringState(logger, monitoring);
-  await warnAboutSubscriptionsWhileMonitoringIsOff(prisma, logger, monitoring);
+  await reportMonitoringBootState(prisma, logger, monitoring);
   // One limiter for the process: question generation (HTTP) and the worker's runs draw on
   // the same provider request rates.
   const monitoringProviderLimiter = createSharedProviderLimiter(
@@ -611,7 +607,10 @@ export async function startServer(
     prisma,
     now: () => new Date(),
     logger,
-    providerLimiter: monitoringProviderLimiter,
+    mailer,
+    ...(monitoringProviderLimiter === undefined
+      ? {}
+      : { providerLimiter: monitoringProviderLimiter }),
   });
   let queueDrainRunning = false;
   const drainQueue = async (): Promise<void> => {
@@ -741,9 +740,9 @@ export async function startServer(
   const monitoringTimers = startMonitoring(monitoring, {
     prisma,
     now: () => new Date(),
-    ...(monitoringProviderLimiter === undefined
-      ? {}
-      : { providerLimiter: monitoringProviderLimiter }),
+    logger,
+    mailer,
+    providerLimiter: monitoringProviderLimiter,
   });
   // Whenever Creem subscriptions are configured, whatever the monitoring flag says: a paying
   // customer is still renewed, cancelled and refunded correctly (and the owner told if the
