@@ -7,9 +7,10 @@ import { extractPdfPages } from '../../test-utils/pdf-text.ts';
 import { createTestDb, describeDb, type TestDb } from '../../test-utils/test-db.ts';
 import { listActions, changeActionStatus, resetRefreshThrottle } from '../actions/service.ts';
 import { readDeps, seedHealthRun, testClock } from '../actions/test-support.ts';
-import { seedQuestion } from '../dashboard/test-support.ts';
+import { seedQuestion, seedResult, seedRun } from '../dashboard/test-support.ts';
 import { rollingWeekKeys } from '../metrics/visibility-metrics.ts';
 import { latestWeeklySlot } from '../scheduler/periods.ts';
+import { COMPETITORS_MAX, CITED_DOMAINS_MAX, QUESTIONS_MAX } from './content-limits.ts';
 import { buildMonthlyReportData, type MonthlyReportData } from './monthly-report.ts';
 import { renderMonthlyPdf } from './monthly-pdf.ts';
 import { findFinishedMonth } from './report-months.ts';
@@ -180,6 +181,39 @@ describeDb('the monthly report of a finished month', () => {
     );
     expect(text).toContain('single observation, month from 2027-01-10');
     expect(text).toContain('Model knowledge, no web search');
+    expect(text).toContain('Names are matched against your current site profile.');
+  });
+
+  it('keeps 10 competitors, 20 cited domains and 50 questions of a month with more', async () => {
+    const siteIds = { id: world.siteId, accountId: world.accountId };
+    const questions = [];
+    for (let index = 0; index < 60; index += 1) {
+      const number = String(index).padStart(2, '0');
+      questions.push(await seedQuestion(db.prisma, { site: siteIds, text: `Question ${number}?` }));
+    }
+    const run = await seedRun(db.prisma, { site: siteIds, periodKey: '2027-W04' });
+    for (const [index, question] of questions.entries()) {
+      const domain = `directory-${index % 25}.example.com`;
+      await seedResult(db.prisma, {
+        run,
+        question,
+        engine: 'chatgpt',
+        mentioned: false,
+        rawText: `${CANARY} ${index}`,
+        competitors: [{ name: `Rival Clinic ${index % 12}`, source: 'extracted', domain: null }],
+        citations: [{ url: `https://${domain}/page`, title: 'Directory', domain }],
+        sourceDomains: [domain],
+      });
+    }
+    clock.set(AFTER_FINAL);
+    const data = await januaryData();
+    expect([COMPETITORS_MAX, CITED_DOMAINS_MAX, QUESTIONS_MAX]).toEqual([10, 20, 50]);
+    expect(data.competitors).toHaveLength(10);
+    expect(data.citedDomains).toHaveLength(20);
+    expect(data.questions.texts).toHaveLength(50);
+    expect(data.questions.total).toBe(60);
+    expect(data.questions.texts[49]).toBe('Question 49?');
+    expect(textOf(await januaryPdf())).toContain('and 10 more');
   });
 
   it('summarises a finished grant scan with counts and rule titles, never its excerpts', async () => {
@@ -205,6 +239,26 @@ describeDb('the monthly report of a finished month', () => {
     );
     expect(text).toContain('Finished.');
   });
+
+  for (const scanStatus of ['Failed', 'Cancelled'] as const) {
+    it(`reads a ${scanStatus} grant scan as failed and prints no issue counts`, async () => {
+      const { scanId } = await seedMonthGrantScan(db.prisma, world, { scanStatus });
+      clock.set(AFTER_FINAL);
+      const data = await januaryData();
+      expect(data.grantScan).toMatchObject({
+        status: 'failed',
+        scanId,
+        reportPath: `/scans/${scanId}`,
+        partialReason: null,
+        finishedAt: null,
+        issues: null,
+      });
+      const text = textOf(await januaryPdf());
+      expect(text).toContain('The scan could not read the site this month; see the scan report.');
+      expect(text).not.toContain('Findings:');
+      expect(text).not.toContain('Most important problems');
+    });
+  }
 
   it('says "monthly cost limit reached" only for a budget stop', async () => {
     await seedMonthGrantScan(db.prisma, world, { scanStatus: 'Partial', stop: 'budget' });

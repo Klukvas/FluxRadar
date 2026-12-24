@@ -157,7 +157,7 @@ export async function seedJanuaryAnswers(
 }
 
 export interface GrantScanSeed {
-  readonly scanStatus?: 'Completed' | 'Partial' | 'Failed' | 'Running';
+  readonly scanStatus?: 'Completed' | 'Partial' | 'Failed' | 'Cancelled' | 'Running';
   readonly grantStatus?: string;
   readonly plan?: 'Basic' | 'Complete';
   readonly aiRequestLimit?: number;

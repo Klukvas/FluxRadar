@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { extractPdfPages, pdfPageCount } from '../../test-utils/pdf-text.ts';
 import type { ActionSummary } from '../actions/top-actions.ts';
 import { cleanText, printableUrl, printableUrls } from './content-limits.ts';
-import { MonthlyPdfTooLargeError, renderMonthlyPdf } from './monthly-pdf.ts';
+import { MONTHLY_PDF_LIMITS, MonthlyPdfTooLargeError, renderMonthlyPdf } from './monthly-pdf.ts';
 import type { MonthlyReportData } from './monthly-report.ts';
 
 const at = (iso: string): Date => new Date(iso);
@@ -159,6 +159,71 @@ describe('the monthly PDF', () => {
     expect(silent).toContain('Partial: some checks did not run.');
     expect(silent).not.toMatch(/retry|try again|will run again/i);
     expect(silent).not.toContain('monthly cost limit');
+  });
+
+  it('says a failed scan could not read the site, with no counts, in every language', async () => {
+    const failed = {
+      status: 'failed' as const,
+      plan: 'Complete' as const,
+      scanId: 'scan_1',
+      reportPath: '/scans/scan_1',
+      partialReason: null,
+      requestLimit: 100,
+      finishedAt: null,
+      isVoid: false,
+      issues: null,
+    };
+    const lines = {
+      en: 'The scan could not read the site this month; see the scan report.',
+      uk: 'Цього місяця сканування не змогло прочитати сайт; дивіться звіт сканування.',
+      ru: 'В этом месяце сканирование не смогло прочитать сайт; см. отчёт сканирования.',
+    } as const;
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      const text = textOf(
+        await renderMonthlyPdf(reportData({ grantScan: failed }), null, language),
+      );
+      expect(text).toContain(lines[language]);
+      expect(text).not.toMatch(/Findings:|Знахідок:|Находок:/);
+      expect(text).toContain('/scans/scan_1');
+    }
+  });
+
+  it('notes that names are matched against the current site profile, in every language', async () => {
+    const notes = {
+      en: 'Names are matched against your current site profile.',
+      uk: 'Назви зіставляються з поточним профілем вашого сайту.',
+      ru: 'Названия сопоставляются с текущим профилем вашего сайта.',
+    } as const;
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      expect(textOf(await renderMonthlyPdf(reportData(), null, language))).toContain(
+        notes[language],
+      );
+    }
+  });
+
+  it('states only what the final date pins', async () => {
+    const text = textOf(await renderMonthlyPdf(reportData(), null, 'en'));
+    expect(text).toContain(
+      'Final as of 2027-02-17: later weeks, question edits, plan changes, pauses, consent changes, health checks and action updates do not change its figures.',
+    );
+    expect(text).not.toMatch(/does not change afterwards|never changes/i);
+  });
+
+  it('strips control and bidi characters from the brand contact line', async () => {
+    const brand = {
+      displayName: 'Northwind Partners',
+      accent: null,
+      contactLine: 'hello@northwind.test\u202E\u0007 call us',
+      logo: null,
+    };
+    const bytes = await renderMonthlyPdf(reportData(), brand, 'en');
+    expect(textOf(bytes)).toContain(
+      'Prepared by Northwind Partners · hello@northwind.test call us',
+    );
+  });
+
+  it('is limited to exactly 12 pages and 2 MiB', () => {
+    expect(MONTHLY_PDF_LIMITS).toEqual({ maxPages: 12, maxBytes: 2_097_152 });
   });
 
   it('refuses a render past the page limit', async () => {

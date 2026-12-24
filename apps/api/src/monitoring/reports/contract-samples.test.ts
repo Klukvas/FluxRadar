@@ -27,6 +27,7 @@ describe('reports list sample', () => {
       'sm-2027-03-10',
       'sm-2027-02-10',
       'sm-2027-01-10',
+      'sm-2026-12-10',
     ]);
     expect(data.report).toBe('pdf');
     expect(data.firstReportDate).toBeNull();
@@ -49,6 +50,18 @@ describe('reports list sample', () => {
     expect(current?.unavailableReason).toBe('not-final');
     expect(current?.to).toBe('2027-04-10T11:59:59.999Z');
     expect(current?.finalAt).toBe('2027-04-17T11:59:59.999Z');
+  });
+
+  it('lists a scan that could not read the site as failed, with its scan link and no stop reason', () => {
+    const failed = sample().items.find((item) => item.grantScan?.status === 'failed');
+    expect(failed?.grantScan).toEqual({
+      status: 'failed',
+      plan: 'Complete',
+      scanId: 'scan_sample_0',
+      reportPath: '/scans/scan_sample_0',
+      partialReason: null,
+      requestLimit: 100,
+    });
   });
 });
 
@@ -79,6 +92,14 @@ describe('the reports contract refuses inconsistent items', () => {
   it('refuses a stop reason on a scan that is not partial', () => {
     expect(
       grantScanReportViewSchema.safeParse({ ...finished, partialReason: 'budget' }).success,
+    ).toBe(false);
+  });
+
+  it('accepts a failed scan and refuses a stop reason on it', () => {
+    const failed = { ...finished, status: 'failed' } as const;
+    expect(grantScanReportViewSchema.safeParse(failed).success).toBe(true);
+    expect(
+      grantScanReportViewSchema.safeParse({ ...failed, partialReason: 'budget' }).success,
     ).toBe(false);
   });
 

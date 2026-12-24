@@ -1,5 +1,8 @@
 {
-  "site": { "id": "site_sample_1", "domain": "https://clinic.example.com" },
+  "site": {
+    "id": "site_sample_1",
+    "domain": "https://clinic.example.com"
+  },
   "report": "pdf",
   "firstReportDate": null,
   "items": [
@@ -52,6 +55,23 @@
         "reportPath": "/scans/scan_sample_1",
         "partialReason": null,
         "requestLimit": 50
+      }
+    },
+    {
+      "periodKey": "sm-2026-12-10",
+      "from": "2026-12-10T12:00:00.000Z",
+      "to": "2027-01-10T11:59:59.999Z",
+      "finalAt": "2027-01-17T11:59:59.999Z",
+      "available": true,
+      "unavailableReason": null,
+      "branded": false,
+      "grantScan": {
+        "status": "failed",
+        "plan": "Complete",
+        "scanId": "scan_sample_0",
+        "reportPath": "/scans/scan_sample_0",
+        "partialReason": null,
+        "requestLimit": 100
       }
     }
   ]

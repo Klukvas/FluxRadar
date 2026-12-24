@@ -186,6 +186,54 @@ describeDb('monthly report routes', () => {
     expect((await getPdf(user, pdfPath(world.siteId))).status).toBe(404);
   });
 
+  it('lists a failed grant scan as failed with its scan link', async () => {
+    const { user, world } = await owner('owner@example.com');
+    const { scanId } = await seedMonthGrantScan(db.prisma, world, { scanStatus: 'Failed' });
+    const list = await request(app).get(listPath(world.siteId)).set('Cookie', user.cookie);
+    expect(monthlyReportsResponseSchema.parse(list.body.data).items[0]?.grantScan).toEqual({
+      status: 'failed',
+      plan: 'Complete',
+      scanId,
+      reportPath: `/scans/${scanId}`,
+      partialReason: null,
+      requestLimit: 100,
+    });
+  });
+
+  it("lists a void month's cancelled scan as none, with no scan to link to", async () => {
+    const { user, world } = await owner('owner@example.com');
+    await seedMonthGrantScan(db.prisma, world, { grantStatus: 'void', scanStatus: 'Cancelled' });
+    const list = await request(app).get(listPath(world.siteId)).set('Cookie', user.cookie);
+    expect(monthlyReportsResponseSchema.parse(list.body.data).items[0]).toMatchObject({
+      unavailableReason: 'void',
+      grantScan: { status: 'none', scanId: null, reportPath: null, partialReason: null },
+    });
+  });
+
+  // January's evidence window starts on Monday 2026-12-14 (three weeks before the ISO week of
+  // 2027-01-10), and retention keeps evidence 365 days: January is listed until 2027-12-14.
+  it('lists and serves a month while retention still keeps its whole evidence window', async () => {
+    now = new Date('2027-12-13T23:00:00Z');
+    const { user, world } = await owner('owner@example.com');
+    await seedJanuaryAnswers(db.prisma, world);
+    const list = await request(app).get(listPath(world.siteId)).set('Cookie', user.cookie);
+    expect(list.body.data.items.map((item: { periodKey: string }) => item.periodKey)).toEqual([
+      JANUARY.key,
+    ]);
+    expect((await getPdf(user, pdfPath(world.siteId))).status).toBe(200);
+  });
+
+  it('neither lists nor serves a month whose evidence window retention has started to clear', async () => {
+    now = new Date('2027-12-14T01:00:00Z');
+    const { user, world } = await owner('owner@example.com');
+    await seedJanuaryAnswers(db.prisma, world);
+    const list = await request(app).get(listPath(world.siteId)).set('Cookie', user.cookie);
+    expect(list.status).toBe(200);
+    expect(list.body.data.items).toEqual([]);
+    const pdf = await getPdf(user, pdfPath(world.siteId));
+    expect(pdf.status).toBe(404);
+  });
+
   it('reads a month after the subscription has ended', async () => {
     now = new Date('2027-04-01T09:00:00Z');
     const { user, world } = await owner('owner@example.com');

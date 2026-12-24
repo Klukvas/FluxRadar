@@ -11,19 +11,30 @@
 // One convention for a month's end everywhere (7a carry-over): `end` is the month's LAST
 // INCLUDED instant, the next service month's start minus 1 ms. The same Date is handed to
 // `actionsForReport`, `monthFinalAt`, `isMonthFinal` and the dashboard's clock.
+//
+// A month is listed, and its PDF offered, only while everything it reads is still kept (D-C75):
+// retention empties answers' evidence and deletes grant scans and health runs after 365 days, so a
+// month whose evidence window began earlier would silently lose sections. Such a month is neither
+// listed nor downloadable (404), never printed half empty.
 
 import type { MonthlyScanGrant, Prisma, PrismaClient, Subscription } from '@prisma/client';
-import type { SubscriptionBillingPeriod, SubscriptionTier } from '@fluxradar/contracts';
+import {
+  MONTHLY_REPORTS_MAX_ITEMS,
+  type SubscriptionBillingPeriod,
+  type SubscriptionTier,
+} from '@fluxradar/contracts';
 
 import { monthFinalAt } from '../actions/top-actions.ts';
+import { ROLLING_WEEKS } from '../metrics/visibility-metrics.ts';
+import { MONITORING_RETENTION_DAYS } from '../retention.ts';
 import {
   currentServiceMonthSlice,
   serviceMonthSlices,
   type ServiceMonthSlice,
 } from '../scheduler/billing-periods.ts';
 import { billingPeriodOf, openedServiceMonth } from '../scheduler/period-budgets.ts';
+import { DAY_MS, isoWeekStartOf } from '../scheduler/periods.ts';
 import { addUtcMonths, serviceMonthsPerPeriod } from '../service-month.ts';
-import { MONTHLY_REPORTS_MAX_ITEMS } from '@fluxradar/contracts';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -54,6 +65,27 @@ export interface ReportMonth {
 /** The last included instant of a month that runs until `nextStart`. */
 export function monthEndOf(nextStart: Date): Date {
   return new Date(nextStart.getTime() - 1);
+}
+
+/** The shortest time retention keeps anything a monthly report reads. */
+const EVIDENCE_KEPT_MS =
+  Math.min(
+    MONITORING_RETENTION_DAYS.answerText,
+    MONITORING_RETENTION_DAYS.grantScan,
+    MONITORING_RETENTION_DAYS.health,
+  ) * DAY_MS;
+
+/**
+ * The first instant a month's report reads: the month's first ISO week is a trend point that pools
+ * the rolling window ending with it, which begins `ROLLING_WEEKS - 1` weeks earlier.
+ */
+export function evidenceWindowStart(monthStart: Date): Date {
+  return new Date(isoWeekStartOf(monthStart).getTime() - (ROLLING_WEEKS - 1) * 7 * DAY_MS);
+}
+
+/** Whether retention still keeps the whole evidence window of a month that began at `monthStart`. */
+export function isEvidenceKept(monthStart: Date, now: Date): boolean {
+  return evidenceWindowStart(monthStart).getTime() >= now.getTime() - EVIDENCE_KEPT_MS;
 }
 
 interface PeriodCandidate {
@@ -127,7 +159,8 @@ function candidateSlices(
 
 /**
  * The site's finished service months, newest first, at most 12: each ended before `now`, began
- * after the site was switched on, and was opened (its frozen tier is known).
+ * after the site was switched on, still has its whole evidence window kept, and was opened (its
+ * frozen tier is known).
  */
 export async function finishedServiceMonths(
   db: Db,
@@ -137,7 +170,9 @@ export async function finishedServiceMonths(
   const slices = candidateSlices(await periodCandidates(db, site))
     .filter(
       ({ slice }) =>
-        slice.end.getTime() <= now.getTime() && site.activatedAt.getTime() < slice.end.getTime(),
+        slice.end.getTime() <= now.getTime() &&
+        site.activatedAt.getTime() < slice.end.getTime() &&
+        isEvidenceKept(slice.start, now),
     )
     .sort((a, b) => b.slice.start.getTime() - a.slice.start.getTime());
   const months: ReportMonth[] = [];

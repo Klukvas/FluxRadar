@@ -13,7 +13,7 @@ import { GRANT_SCAN_REQUEST_LABEL } from '../../export/pdf/copy.ts';
 
 export type ReportEngine = MonitoringEngine | 'headline';
 type Availability = 'measured' | 'no-data-yet' | 'not-in-plan' | 'not-consented';
-type GrantStatus = 'none' | 'running' | 'finished' | 'partial';
+type GrantStatus = 'none' | 'running' | 'finished' | 'partial' | 'failed';
 
 export interface MonthlyReportCopy {
   readonly documentTitle: (domain: string) => string;
@@ -44,6 +44,8 @@ export interface MonthlyReportCopy {
   readonly monthlyNone: string;
   readonly competitorsHeading: string;
   readonly competitorsLead: (window: string) => string;
+  /** Names are told apart with the site profile as it is now, not as it was in the month. */
+  readonly profileNote: string;
   readonly nameColumn: string;
   readonly competitorsNone: string;
   readonly domainsHeading: string;
@@ -122,6 +124,7 @@ const EN: MonthlyReportCopy = {
   monthlyNone: 'No monthly observation in this month.',
   competitorsHeading: 'Named instead of you',
   competitorsLead: (window) => `Businesses the assistants named, with answer counts, ${window}.`,
+  profileNote: 'Names are matched against your current site profile.',
   nameColumn: 'Name',
   competitorsNone: 'No other business was named in this window.',
   domainsHeading: 'Sources the answers cited',
@@ -136,6 +139,7 @@ const EN: MonthlyReportCopy = {
     running: 'Still running.',
     finished: 'Finished.',
     partial: 'Partial: some checks did not run.',
+    failed: 'The scan could not read the site this month; see the scan report.',
   },
   grantPartialBudget: 'Partial: monthly cost limit reached.',
   grantPartialNoReason: 'Partial: some checks did not run.',
@@ -161,7 +165,8 @@ const EN: MonthlyReportCopy = {
     'Gemini answers from model knowledge, with no web search.',
     'Every figure names the assistants and the weeks it covers. A monthly observation is one answer per question in that month.',
   ],
-  finalNote: (date) => `This report is final as of ${date} and does not change afterwards.`,
+  finalNote: (date) =>
+    `Final as of ${date}: later weeks, question edits, plan changes, pauses, consent changes, health checks and action updates do not change its figures.`,
   footer:
     'FluxRadar monthly report. Figures are observations of assistant answers, not guarantees.',
   brandedFooter: 'Monthly report. Figures are observations of assistant answers, not guarantees.',
@@ -212,6 +217,7 @@ const UK: MonthlyReportCopy = {
   competitorsHeading: 'Кого назвали замість вас',
   competitorsLead: (window) =>
     `Компанії, яких назвали асистенти, з кількістю відповідей, ${window}.`,
+  profileNote: 'Назви зіставляються з поточним профілем вашого сайту.',
   nameColumn: 'Назва',
   competitorsNone: 'У цьому вікні інших компаній не названо.',
   domainsHeading: 'Джерела, на які посилалися відповіді',
@@ -226,6 +232,7 @@ const UK: MonthlyReportCopy = {
     running: 'Ще триває.',
     finished: 'Завершено.',
     partial: 'Частково: деякі перевірки не виконано.',
+    failed: 'Цього місяця сканування не змогло прочитати сайт; дивіться звіт сканування.',
   },
   grantPartialBudget: 'Частково: досягнуто місячного ліміту витрат.',
   grantPartialNoReason: 'Частково: деякі перевірки не виконано.',
@@ -251,7 +258,8 @@ const UK: MonthlyReportCopy = {
     'Gemini відповідає зі знань моделі, без пошуку в інтернеті.',
     'Кожне число називає асистентів і тижні, які воно охоплює. Щомісячне спостереження — це одна відповідь на запитання за місяць.',
   ],
-  finalNote: (date) => `Цей звіт остаточний з ${date} і після цього не змінюється.`,
+  finalNote: (date) =>
+    `Остаточний з ${date}: пізніші тижні, зміни запитань, тарифу, паузи, згоди, перевірки сайту й оновлення дій не змінюють його чисел.`,
   footer:
     'Щомісячний звіт FluxRadar. Числа — спостереження за відповідями асистентів, а не гарантії.',
   brandedFooter: 'Щомісячний звіт. Числа — спостереження за відповідями асистентів, а не гарантії.',
@@ -301,6 +309,7 @@ const RU: MonthlyReportCopy = {
   monthlyNone: 'В этом месяце ежемесячного наблюдения нет.',
   competitorsHeading: 'Кого назвали вместо вас',
   competitorsLead: (window) => `Компании, которых назвали ассистенты, с числом ответов, ${window}.`,
+  profileNote: 'Названия сопоставляются с текущим профилем вашего сайта.',
   nameColumn: 'Название',
   competitorsNone: 'В этом окне других компаний не названо.',
   domainsHeading: 'Источники, на которые ссылались ответы',
@@ -315,6 +324,7 @@ const RU: MonthlyReportCopy = {
     running: 'Ещё идёт.',
     finished: 'Завершено.',
     partial: 'Частично: некоторые проверки не выполнены.',
+    failed: 'В этом месяце сканирование не смогло прочитать сайт; см. отчёт сканирования.',
   },
   grantPartialBudget: 'Частично: достигнут месячный лимит затрат.',
   grantPartialNoReason: 'Частично: некоторые проверки не выполнены.',
@@ -340,7 +350,8 @@ const RU: MonthlyReportCopy = {
     'Gemini отвечает из знаний модели, без поиска в интернете.',
     'Каждое число называет ассистентов и недели, которые оно охватывает. Ежемесячное наблюдение — это один ответ на вопрос за месяц.',
   ],
-  finalNote: (date) => `Этот отчёт окончательный с ${date} и после этого не меняется.`,
+  finalNote: (date) =>
+    `Окончательный с ${date}: более поздние недели, изменения вопросов, тарифа, паузы, согласия, проверки сайта и обновления действий не меняют его чисел.`,
   footer: 'Ежемесячный отчёт FluxRadar. Числа — наблюдения за ответами ассистентов, а не гарантии.',
   brandedFooter: 'Ежемесячный отчёт. Числа — наблюдения за ответами ассистентов, а не гарантии.',
   unsupportedGlyphs: (count) =>

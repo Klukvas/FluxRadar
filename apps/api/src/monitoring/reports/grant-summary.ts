@@ -1,7 +1,10 @@
 // A month's grant scan as the reports list and the monthly PDF state it (interface B facts).
 //
 // A grant scan is finished when its scan is terminal with a report that is ready, never by
-// `grant.status`. Only a stop on the customer's money is named ("monthly cost limit reached");
+// `grant.status`. A Completed scan is `finished`, a Partial one `partial`, and one that Failed or
+// was Cancelled is `failed`: it could not read the site, so it has no issue counts to report. A
+// void month's cancelled scan is the refund's doing, not a failed read, so it lists as `none`.
+// Only a stop on the customer's money is named ("monthly cost limit reached");
 // a pause or the cost safeguard's hold reads as a Partial with no reason, and that copy never
 // promises a retry (D-C71). The request limit is the one the scan ran with: the plan's, lowered
 // by the grant's own and by the operator's (D-C67), through 8a's helper.
@@ -10,7 +13,11 @@
 // recommendation or other engine-written text.
 
 import type { MonthlyScanGrant, Prisma, PrismaClient } from '@prisma/client';
-import { TARIFFS, type GrantScanReportView } from '@fluxradar/contracts';
+import {
+  TARIFFS,
+  type GrantScanReportStatus,
+  type GrantScanReportView,
+} from '@fluxradar/contracts';
 
 import { isReportSnapshotReady } from '../../scans/report-readiness.ts';
 import {
@@ -23,7 +30,6 @@ type Db = PrismaClient | Prisma.TransactionClient;
 
 /** The most issue titles the PDF lists. */
 export const GRANT_ISSUE_TITLES_SHOWN = 10;
-const SCAN_WITH_FULL_LIST = 'Completed';
 export const ISSUE_SEVERITIES = ['Critical', 'High', 'Medium', 'Low'] as const;
 
 export interface GrantScanFacts extends GrantScanReportView {
@@ -53,6 +59,31 @@ export function grantScanRequestLimit(
   );
 }
 
+/** The report status of a scan: its terminal status once its report is ready. */
+function reportStatusOf(scanStatus: string, isReady: boolean): GrantScanReportStatus {
+  if (!isReady) return 'running';
+  if (scanStatus === 'Completed') return 'finished';
+  if (scanStatus === 'Partial') return 'partial';
+  return 'failed';
+}
+
+/** Whether the PDF may load and print the scan's issue counts: only a Completed or Partial read. */
+export function hasIssueCounts(status: GrantScanReportStatus): boolean {
+  return status === 'finished' || status === 'partial';
+}
+
+function noScan(plan: GrantScanFacts['plan'], requestLimit: number | null): GrantScanFacts {
+  return {
+    status: 'none',
+    plan,
+    scanId: null,
+    reportPath: null,
+    partialReason: null,
+    requestLimit,
+    finishedAt: null,
+  };
+}
+
 /** What the list and the PDF say about a month's grant scan. */
 export async function grantScanFacts(
   db: Db,
@@ -78,31 +109,22 @@ export async function grantScanFacts(
     grant.aiRequestLimit,
     operatorAiRequestLimit,
   );
-  if (scan === null) {
-    return {
-      status: 'none',
-      plan,
-      scanId: null,
-      reportPath: null,
-      partialReason: null,
-      requestLimit,
-      finishedAt: null,
-    };
-  }
+  const isVoid = grant.status === 'void';
+  if (scan === null || (isVoid && scan.status === 'Cancelled')) return noScan(plan, requestLimit);
   const ready = isReportSnapshotReady(scan, scan.job);
-  const status = !ready ? 'running' : scan.status === SCAN_WITH_FULL_LIST ? 'finished' : 'partial';
+  const status = reportStatusOf(scan.status, ready);
   return {
     status,
     plan,
     scanId: scan.id,
     // A void month's scan report is refused (D-C6), so there is nothing to link to.
-    reportPath: grant.status === 'void' ? null : `/scans/${scan.id}`,
+    reportPath: isVoid ? null : `/scans/${scan.id}`,
     partialReason:
       status === 'partial'
         ? readGrantStop(scan.modules.map((module) => module.metadataJson))
         : null,
     requestLimit,
-    finishedAt: ready ? scan.completedAt : null,
+    finishedAt: hasIssueCounts(status) ? scan.completedAt : null,
   };
 }
 

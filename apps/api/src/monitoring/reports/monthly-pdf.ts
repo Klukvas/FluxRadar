@@ -91,9 +91,8 @@ function header(doc: ReportDocument, brand: ReportBrand | null, copy: MonthlyRep
     colour: 'structure',
     width,
   });
-  const contact = [copy.preparedBy(name), brand.contactLine ?? '']
-    .filter((part) => part !== '')
-    .join(' · ');
+  const contactLine = brand.contactLine === null ? '' : cleanText(brand.contactLine, LONG_TEXT_MAX);
+  const contact = [copy.preparedBy(name), contactLine].filter((part) => part !== '').join(' · ');
   const contactBottom = doc.textAt(contact, textX, nameBottom + 3, {
     size: 8,
     colour: 'muted',
@@ -184,6 +183,9 @@ function sourcesSection({ doc, copy, data }: Context): void {
   const window = weeks(data.sourcesWindow);
   doc.heading(copy.competitorsHeading, 2);
   doc.paragraph(copy.competitorsLead(window), { colour: 'muted', size: 9 });
+  // The dashboard tells the site's own name and its tracked rivals apart with the profile as it
+  // is now; the profile keeps no history to read it as of the month, so the page says so.
+  doc.paragraph(copy.profileNote, { colour: 'muted', size: 9 });
   if (data.competitors.length === 0) doc.paragraph(copy.competitorsNone, { size: 9 });
   else {
     doc.table(

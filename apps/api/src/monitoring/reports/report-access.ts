@@ -6,8 +6,9 @@
 // it is final (D-C70). Reads are allowed in any access state (D-C46): a paused or ended
 // subscription still reads the months it paid for.
 //
-// Branding: only a month opened on Agency (or whose grant is white-label) with the account's
-// branding switched on carries the brand. Pro keeps the plain FluxRadar cover even with branding
+// Branding: a month with a grant follows the grant's white-label flag, which was frozen with the
+// month's terms; a month without one follows the tier it was opened with (Agency). Either way the
+// account's branding must be switched on. Pro keeps the plain FluxRadar cover even with branding
 // enabled.
 
 import type { Prisma, PrismaClient } from '@prisma/client';
@@ -40,9 +41,9 @@ export function unavailableReasonOf(
   return null;
 }
 
-/** The month may carry a brand: it was opened on Agency, or its grant is white-label. */
+/** The month may carry a brand: its grant is white-label, or without a grant it was opened on Agency. */
 export function isWhiteLabelMonth(month: ReportMonth): boolean {
-  return month.tier === 'Agency' || month.grant?.whiteLabel === true;
+  return month.grant !== null ? month.grant.whiteLabel : month.tier === 'Agency';
 }
 
 /** Whether the account has switched its report branding on. */

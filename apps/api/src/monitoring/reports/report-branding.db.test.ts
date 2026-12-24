@@ -1,5 +1,6 @@
-// The Agency brand on the monthly PDF (D-C71): only a month opened on Agency, with the account's
-// branding switched on, carries it; Pro gets the plain FluxRadar PDF even with branding enabled.
+// The Agency brand on the monthly PDF (D-C71, D-C75): a month with a grant follows the grant's
+// white-label flag, a month without one the tier it was opened with, and only with the account's
+// branding switched on; Pro gets the plain FluxRadar PDF even with branding enabled.
 
 import request from 'supertest';
 import type { Express } from 'express';
@@ -87,12 +88,24 @@ describeDb('the branded monthly report', () => {
     expect(textOf(response.body)).not.toContain('Northwind Partners');
   });
 
-  it('brands a Pro month whose grant is white-label', async () => {
-    const { user, world } = await owner('grant@example.com', 'Pro');
-    await enableBranding(user.accountId);
-    await seedMonthGrantScan(db.prisma, world, { whiteLabel: true });
-    const response = await getPdf(user, pdfPath(world.siteId));
-    expect(response.headers['content-disposition']).toContain('filename="report-');
-    expect(textOf(response.body)).toContain('Northwind Partners');
+  it('follows the grant when it disagrees with the tier the month was opened with', async () => {
+    const agency = await owner('agency-grant@example.com', 'Agency');
+    await enableBranding(agency.user.accountId);
+    await seedMonthGrantScan(db.prisma, agency.world, { whiteLabel: false });
+    const plain = await getPdf(agency.user, pdfPath(agency.world.siteId));
+    expect(plain.status).toBe(200);
+    expect(plain.headers['content-disposition']).toContain('filename="fluxradar-');
+    expect(textOf(plain.body)).not.toContain('Northwind Partners');
+    const agencyList = await request(app)
+      .get(listPath(agency.world.siteId))
+      .set('Cookie', agency.user.cookie);
+    expect(agencyList.body.data.items[0].branded).toBe(false);
+
+    const pro = await owner('pro-grant@example.com', 'Pro');
+    await enableBranding(pro.user.accountId);
+    await seedMonthGrantScan(db.prisma, pro.world, { whiteLabel: true });
+    const branded = await getPdf(pro.user, pdfPath(pro.world.siteId));
+    expect(branded.headers['content-disposition']).toContain('filename="report-');
+    expect(textOf(branded.body)).toContain('Northwind Partners');
   });
 });

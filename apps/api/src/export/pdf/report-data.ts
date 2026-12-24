@@ -186,7 +186,7 @@ async function loadGrantRequestLimit(
   prisma: PrismaClient,
   scan: Pick<Scan, 'plan' | 'monitoringGrantKey'>,
 ): Promise<number | null> {
-  // Fixtures built before the grant key existed leave it out altogether: read that as no grant.
+  // null means a one-time scan; a fixture written before the key existed has none and reads the same.
   if (typeof scan.monitoringGrantKey !== 'string') return null;
   const grant = await prisma.monthlyScanGrant.findUnique({
     where: { id: scan.monitoringGrantKey },

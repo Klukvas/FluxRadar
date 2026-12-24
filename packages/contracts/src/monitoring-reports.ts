@@ -38,10 +38,18 @@ export const MONTHLY_REPORT_UNAVAILABLE_REASONS = ['void', 'not-in-plan', 'not-f
 export type MonthlyReportUnavailableReason = (typeof MONTHLY_REPORT_UNAVAILABLE_REASONS)[number];
 
 /**
- * The month's grant scan: `running` until its report is ready, then `finished` for a scan whose
- * modules all completed and `partial` for any other terminal scan.
+ * The month's grant scan: `running` until its report is ready, then `finished` for a Completed
+ * scan, `partial` for a Partial one and `failed` for a scan that Failed or was Cancelled (it could
+ * not read the site, so it has no issue counts). `none` when the month has no scan to show,
+ * including a void month whose scan was cancelled.
  */
-export const GRANT_SCAN_REPORT_STATUSES = ['none', 'running', 'finished', 'partial'] as const;
+export const GRANT_SCAN_REPORT_STATUSES = [
+  'none',
+  'running',
+  'finished',
+  'partial',
+  'failed',
+] as const;
 export type GrantScanReportStatus = (typeof GRANT_SCAN_REPORT_STATUSES)[number];
 
 /** `sm-2027-01-10`: the service month's start date. */

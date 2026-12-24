@@ -37,6 +37,7 @@ import {
 import {
   grantScanFacts,
   grantScanIssueRules,
+  hasIssueCounts,
   type GrantScanFacts,
   type GrantScanIssueRules,
 } from './grant-summary.ts';
@@ -70,7 +71,7 @@ export interface ReportWeeklyPoint {
 
 export interface ReportGrantScan extends GrantScanFacts {
   readonly isVoid: boolean;
-  /** Counts and rule ids of a scan whose report is ready; null otherwise. */
+  /** Counts and rule ids of a Completed or Partial scan; null otherwise (a failed read has none). */
   readonly issues: GrantScanIssueRules | null;
 }
 
@@ -246,12 +247,11 @@ async function reportGrantScan(
 ): Promise<ReportGrantScan | null> {
   if (month.grant === null) return null;
   const facts = await grantScanFacts(deps.prisma, month.grant, deps.operatorAiRequestLimit);
-  const isReady = facts.status === 'finished' || facts.status === 'partial';
   return {
     ...facts,
     isVoid: month.grant.status === 'void',
     issues:
-      isReady && facts.scanId !== null
+      hasIssueCounts(facts.status) && facts.scanId !== null
         ? await grantScanIssueRules(deps.prisma, facts.scanId)
         : null,
   };
