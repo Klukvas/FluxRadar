@@ -1,4 +1,4 @@
-import type { AiRequest, GeoModuleResult } from '@fluxradar/ai';
+import type { AiRequest } from '@fluxradar/ai';
 import { CURRENT_MONITORING_PROCESSING_NOTICE_VERSION } from '@fluxradar/ai';
 import { TARIFFS } from '@fluxradar/contracts';
 import { describe, expect, it } from 'vitest';
@@ -15,13 +15,18 @@ import {
   checkGrantScanBounds,
   clampGrantScanRequest,
   grantRequestLimit,
+  grantScanRequestShapes,
   grantScanAiLanguage,
   grantScanConsentFor,
   grantScanPlanFor,
+  grantStopOfGeoStage,
+  grantStopOfUxReview,
   grantStopReason,
   grantWhiteLabelFor,
+  readGrantStop,
   smallestGrantBudgetMicroUsd,
-  withGrantStopReason,
+  worstGrantStop,
+  writeGrantStop,
 } from './grant-capabilities.ts';
 
 const CLAUDE_MODEL = 'claude-sonnet-5';
@@ -132,6 +137,13 @@ describe('plan, white label and request limit', () => {
     expect(grantRequestLimit(50, 100)).toBe(50);
   });
 
+  it('also takes the operator limit when one is set, and never raises the others', () => {
+    expect(grantRequestLimit(50, 100, 7)).toBe(7);
+    expect(grantRequestLimit(50, 20, 30)).toBe(20);
+    expect(grantRequestLimit(50, 100, null)).toBe(50);
+    expect(grantRequestLimit(50, 100, 1000)).toBe(50);
+  });
+
   it('asks a Polish-market site in English', () => {
     expect(grantScanAiLanguage('pl')).toBe('en');
     expect(grantScanAiLanguage('uk')).toBe('uk');
@@ -174,6 +186,45 @@ describe('the build-time bound check', () => {
       tiers,
     });
     expect(check).toEqual({ ok: true, worstRequestMicroUsd: GRANT_SCAN_REQUEST_BOUND_MICRO_USD });
+  });
+
+  it('prices the evaluator and the UX review as well as the search answer', () => {
+    expect(grantScanRequestShapes().map((shape) => shape.label)).toEqual([
+      'search answer',
+      'evaluation',
+      'evaluation in Ukrainian or Russian',
+      'UX/Conversion review',
+    ]);
+  });
+
+  it('turns grant scans off when an evaluator or UX cap grows past an eighth of the smallest budget', () => {
+    const smallest = smallestGrantBudgetMicroUsd(tiers);
+    const options = { models: { anthropic: CLAUDE_MODEL, openai: OPENAI_MODEL }, prices, tiers };
+    // Enough input to cost more than budget / 8 on Claude, with no search at all.
+    const inputTokens = Math.ceil(((smallest / 8) * 1_000_000) / 2_000_000) + 10_000;
+    for (const label of ['evaluation', 'UX/Conversion review']) {
+      const shapes = grantScanRequestShapes().map((shape) =>
+        shape.label === label ? { ...shape, caps: { maxInputTokens: inputTokens } } : shape,
+      );
+      const check = checkGrantScanBounds({ ...options, shapes });
+      expect(check, label).toMatchObject({ ok: false });
+      expect(check.ok ? '' : check.reason).toContain(label);
+      expect(check.ok ? '' : check.reason).toContain('an eighth');
+    }
+  });
+
+  it('turns grant scans off when an evaluator cap passes what a grant keeps back, under an eighth', () => {
+    const check = checkGrantScanBounds({
+      models: { anthropic: CLAUDE_MODEL, openai: OPENAI_MODEL },
+      prices,
+      tiers,
+      shapes: [
+        ...grantScanRequestShapes(),
+        { label: 'evaluation, bigger', webSearch: false, caps: { maxOutputTokens: 9_500 } },
+      ],
+    });
+    expect(check).toMatchObject({ ok: false });
+    expect(check.ok ? '' : check.reason).toContain('98000');
   });
 
   it('turns grant scans off for a model the price table does not know', () => {
@@ -225,44 +276,95 @@ describe('the build-time bound check', () => {
 
 describe('why a grant scan stopped spending', () => {
   const unavailable = (detail: string) => ({ kind: 'unavailable' as const, detail });
-  const geo = (...details: string[]) =>
+  const geoStage = (details: readonly string[], verdictDetails: readonly (string | null)[] = []) =>
     ({
-      status: 'Partial',
-      statusReason: 'ProviderUnavailable',
       outcomes: details.map(unavailable),
-    }) as unknown as GeoModuleResult;
+      evaluationOutcomes: [],
+      answerEvaluations: new Map(
+        verdictDetails.map((detail, index) => [`answer-${index}`, { detail }]),
+      ),
+    }) as unknown as Parameters<typeof grantStopOfGeoStage>[0];
   const refused = (limit: string) =>
     `ai: provider unavailable — monthly cost limit reached (${limit}): the scan grant's own budget is spent`;
+  const stopOf = (details: readonly string[]) =>
+    grantStopReason(grantStopOfGeoStage(geoStage(details), null));
 
   it('says "monthly cost limit reached" for a budget refusal only', () => {
-    expect(grantStopReason(geo(refused('budget')))).toBe(GRANT_BUDGET_STOP_REASON);
+    expect(stopOf([refused('budget')])).toBe(GRANT_BUDGET_STOP_REASON);
     expect(GRANT_BUDGET_STOP_REASON).toBe('monthly cost limit reached');
   });
 
   it('says "paused, retry later" for the service cap and for an unreachable ledger', () => {
-    expect(grantStopReason(geo(refused('service-cap')))).toBe(GRANT_PAUSED_REASON);
-    expect(grantStopReason(geo(refused('ledger-unavailable')))).toBe(GRANT_PAUSED_REASON);
+    expect(stopOf([refused('service-cap')])).toBe(GRANT_PAUSED_REASON);
+    expect(stopOf([refused('ledger-unavailable')])).toBe(GRANT_PAUSED_REASON);
   });
 
   it('lets a budget refusal win over a pause in the same scan', () => {
-    expect(grantStopReason(geo(refused('service-cap'), refused('budget')))).toBe(
-      GRANT_BUDGET_STOP_REASON,
-    );
+    expect(stopOf([refused('service-cap'), refused('budget')])).toBe(GRANT_BUDGET_STOP_REASON);
   });
 
   it('does not blame the budget for another failure', () => {
-    expect(grantStopReason(geo('ai: provider unavailable — HTTP 503'))).toBeNull();
-    expect(grantStopReason(geo(refused('blocked')))).toBeNull();
+    expect(stopOf(['ai: provider unavailable — HTTP 503'])).toBeNull();
+    expect(stopOf([refused('blocked')])).toBeNull();
   });
 
-  it('rewrites the reason of an unfinished GEO result and leaves a finished one alone', () => {
-    expect(withGrantStopReason(geo(refused('budget'))).statusReason).toBe(GRANT_BUDGET_STOP_REASON);
-    const completed = {
-      ...geo(refused('budget')),
-      status: 'Completed',
-    } as unknown as GeoModuleResult;
-    expect(withGrantStopReason(completed)).toBe(completed);
-    const other = geo('HTTP 503');
-    expect(withGrantStopReason(other)).toBe(other);
+  it('reads the question generator, the evaluators and the UX review as well as the answers', () => {
+    const none = geoStage([]);
+    expect(grantStopOfGeoStage(none, unavailable(refused('budget')) as never)).toBe('budget');
+    expect(grantStopOfGeoStage(geoStage([], [null, refused('service-cap')]), null)).toBe('paused');
+    expect(
+      grantStopOfGeoStage(
+        { ...none, evaluationOutcomes: [unavailable(refused('budget'))] } as never,
+        null,
+      ),
+    ).toBe('budget');
+    expect(grantStopOfUxReview(unavailable(refused('budget')) as never)).toBe('budget');
+    expect(grantStopOfUxReview(unavailable(refused('ledger-unavailable')) as never)).toBe('paused');
+    expect(grantStopOfUxReview(null)).toBeNull();
+  });
+
+  it('keeps the worse stop of two stages', () => {
+    expect(worstGrantStop('paused', 'budget')).toBe('budget');
+    expect(worstGrantStop('budget', null)).toBe('budget');
+    expect(worstGrantStop(null, 'paused')).toBe('paused');
+    expect(worstGrantStop(null, null)).toBeNull();
+  });
+});
+
+describe('writing a stop on a module row', () => {
+  const row = (runtimeStatus: string) => ({
+    runtimeStatus,
+    statusReason: runtimeStatus === 'Completed' ? null : 'ProviderUnavailable',
+    metadataJson: JSON.stringify({ keep: 1 }),
+  });
+
+  it('rewrites the reason of an unfinished row and records the marker beside what was there', () => {
+    const written = writeGrantStop(row('Partial'), { reason: 'budget', marker: 'budget' });
+    expect(written.statusReason).toBe(GRANT_BUDGET_STOP_REASON);
+    expect(JSON.parse(written.metadataJson)).toEqual({ keep: 1, grantStop: 'budget' });
+  });
+
+  it("keeps a finished row's reason but still records the marker", () => {
+    const written = writeGrantStop(row('Completed'), { reason: 'budget', marker: 'budget' });
+    expect(written.statusReason).toBeNull();
+    expect(JSON.parse(written.metadataJson).grantStop).toBe('budget');
+  });
+
+  it("words a row by its own stop and marks it with the scan's", () => {
+    const written = writeGrantStop(row('Partial'), { reason: null, marker: 'paused' });
+    expect(written.statusReason).toBe('ProviderUnavailable');
+    expect(JSON.parse(written.metadataJson).grantStop).toBe('paused');
+  });
+
+  it('changes nothing for no stop', () => {
+    const original = row('Partial');
+    expect(writeGrantStop(original, { reason: null, marker: null })).toEqual(original);
+  });
+
+  it('reads the worst marker across the rows of a scan', () => {
+    const marked = (stop: string) => JSON.stringify({ grantStop: stop });
+    expect(readGrantStop(['{}', marked('paused')])).toBe('paused');
+    expect(readGrantStop([marked('paused'), marked('budget')])).toBe('budget');
+    expect(readGrantStop(['{}', 'not json', marked('nonsense')])).toBeNull();
   });
 });

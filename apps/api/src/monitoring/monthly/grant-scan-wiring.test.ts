@@ -66,6 +66,14 @@ describe('grantScanWorkerDeps', () => {
     expect(deps.grantSpend?.estimator.boundMicroUsd).toBeTypeOf('function');
   });
 
+  it('carries the operator request limit to the scan, and none when it is not set', () => {
+    expect(grantScanWorkerDeps(wiring(ENABLED)).grantSpend?.requestLimit).toBeNull();
+    expect(
+      grantScanWorkerDeps(wiring({ ...ENABLED, MONITORING_SCAN_AI_REQUEST_LIMIT: '7' })).grantSpend
+        ?.requestLimit,
+    ).toBe(7);
+  });
+
   it('gives nothing, and tells the owner, when a scan model has no price', async () => {
     const { prisma, createMany } = prismaWithMarkerCount([1]);
     const mailer = new MockMailer();
@@ -110,6 +118,45 @@ describe('grantScanWorkerDeps', () => {
       expect(crawl?.dangerouslyAllowLoopback).toBe(true);
       expect(crawl?.originOverride?.(grantScan)).toBe('http://127.0.0.1:4545');
       expect(crawl?.originOverride?.(oneTimeScan)).toBe('https://shop.example.com');
+    });
+
+    it('maps the www and the bare form of a host to the same fixture', () => {
+      const bareEntry = grantScanWorkerDeps(wiring(map)).crawl;
+      const wwwScan = { ...grantScan, domain: 'https://www.shop.example.com' } as Scan;
+      expect(bareEntry?.originOverride?.(wwwScan)).toBe('http://127.0.0.1:4545');
+
+      const wwwMap = {
+        ...ENABLED,
+        MONITORING_QA_ORIGIN_MAP: 'www.shop.example.com=http://127.0.0.1:4545',
+      };
+      const wwwEntry = grantScanWorkerDeps(wiring(wwwMap)).crawl;
+      expect(wwwEntry?.originOverride?.(grantScan)).toBe('http://127.0.0.1:4545');
+      expect(wwwEntry?.originOverride?.(wwwScan)).toBe('http://127.0.0.1:4545');
+    });
+
+    it('falls back to the domain of the execution profile once the scan domain was rewritten', () => {
+      const crawl = grantScanWorkerDeps(wiring(map)).crawl;
+      const executionConfigJson = JSON.stringify({
+        schemaVersion: 1,
+        source: 'launch',
+        profileConfigVersion: 1,
+        plan: 'Complete',
+        scope: { includeSubdomains: false },
+        profile: { name: 'Shop', domain: 'https://shop.example.com' },
+      });
+      // After a run the scan's domain is the crawled origin, which maps to nothing.
+      const rewritten = {
+        ...grantScan,
+        domain: 'http://127.0.0.1:4545',
+        executionConfigJson,
+      } as Scan;
+      expect(crawl?.originOverride?.(rewritten)).toBe('http://127.0.0.1:4545');
+      const unmapped = {
+        ...rewritten,
+        domain: 'http://127.0.0.1:9999',
+        executionConfigJson: executionConfigJson.replace('shop.example.com', 'other.example.org'),
+      } as Scan;
+      expect(crawl?.originOverride?.(unmapped)).toBe('http://127.0.0.1:9999');
     });
 
     it('leaves a domain that is not mapped where it is', () => {

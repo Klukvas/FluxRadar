@@ -7,12 +7,13 @@
 // paid call. A grant scan can therefore never spend through a process that was not asked to.
 
 import { mockRoutingProvider, type AiProvider } from '@fluxradar/ai';
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient, Scan } from '@prisma/client';
 
 import { createMailer, type Mailer } from '../../email/mailer.ts';
 import { describeError, type ApiLogger } from '../../http/logger.ts';
 import { readIntegrationConfig } from '../../integrations/config.ts';
 import type { WorkerCrawlOptions, WorkerDeps } from '../../orchestrator/deps.ts';
+import { storedExecutionConfig } from '../../profiles/execution-config.ts';
 import { defaultGeoFixtures, GEO_VISIBILITY_PROVIDERS } from '../../orchestrator/geo.ts';
 import type { GrantSpendDeps } from '../ai-factory.ts';
 import { monitoringPrices, monitoringTiers } from '../config.ts';
@@ -62,15 +63,28 @@ export function grantScanModelsOf(
   return { anthropic: config.anthropicModel, openai: config.openAiModel };
 }
 
-/** Whether grant scans may run with the models the environment configures (M9). */
+/**
+ * Whether grant scans may run with the models the environment configures (M9).
+ *
+ * A tier or price file that cannot be read is an answer too: grant scans are off, with the
+ * reason. It must never throw, because the server builds its worker (and the handler asks)
+ * on a path that has to keep booting when the monitoring files are damaged.
+ */
 export function currentGrantScanBoundCheck(
   environment?: NodeJS.ProcessEnv | undefined,
 ): GrantScanBoundCheck {
-  return checkGrantScanBounds({
-    models: grantScanModelsOf(environment),
-    prices: createPriceTable(monitoringPrices().models),
-    tiers: monitoringTiers(),
-  });
+  try {
+    return checkGrantScanBounds({
+      models: grantScanModelsOf(environment),
+      prices: createPriceTable(monitoringPrices().models),
+      tiers: monitoringTiers(),
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `the monitoring tier or price files cannot be read: ${describeError(error)}`,
+    };
+  }
 }
 
 export const GRANT_SCANS_OFF_ALERT_KIND = 'grant-scans-off-alert';
@@ -128,6 +142,37 @@ function fakeGrantScanProvider(
   );
 }
 
+/** A host name of an origin or domain string, lower-cased; null when it is not a URL. */
+function hostnameOf(raw: string | undefined): string | null {
+  if (raw === undefined) return null;
+  try {
+    return new URL(raw).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** The host as written, then without and with a leading `www.`: a map entry may use either. */
+function hostnameVariants(hostname: string): readonly string[] {
+  const bare = hostname.replace(/^www\./, '');
+  return [...new Set([hostname, bare, `www.${bare}`])];
+}
+
+/**
+ * The hosts a grant scan's site may be known by: its recorded domain, then the domain of
+ * the profile it was launched with. The scan's own domain is rewritten to the crawled origin
+ * once it has run, so a retry of a QA scan would otherwise lose the mapping.
+ */
+function scanHostnames(scan: Scan): readonly string[] {
+  const profileDomain = storedExecutionConfig(scan.executionConfigJson)?.profile.domain;
+  const hostnames = [hostnameOf(scan.domain), hostnameOf(profileDomain)];
+  return [
+    ...new Set(
+      hostnames.flatMap((hostname) => (hostname === null ? [] : hostnameVariants(hostname))),
+    ),
+  ];
+}
+
 function qaCrawlOptions(
   plan: MonitoringRuntimePlan,
   environment: NodeJS.ProcessEnv | undefined,
@@ -141,9 +186,11 @@ function qaCrawlOptions(
     dangerouslyAllowLoopback: true,
     originOverride: (scan) => {
       if (scan.monitoringGrantKey === null) return scan.domain;
-      const mapped =
-        health.originOverride(new URL(scan.domain).hostname) ?? health.originOverride(scan.domain);
-      return mapped ?? scan.domain;
+      for (const hostname of scanHostnames(scan)) {
+        const mapped = health.originOverride(hostname);
+        if (mapped !== null) return mapped;
+      }
+      return scan.domain;
     },
   };
 }
@@ -183,6 +230,7 @@ export function grantScanWorkerDeps(options: GrantScanWiringOptions): GrantScanW
       tiers: monitoringTiers(),
     }),
     estimator: createSpendEstimator(),
+    requestLimit: env.scanAiRequestLimit,
     onEvent: (event) => {
       // A settlement that failed leaves the money at its reserved bound: safe, and worth a look.
       if (event.type === 'settle-failed') {

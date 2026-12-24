@@ -8,18 +8,22 @@
 // still have left before any more work starts (grants/grant-access.ts).
 
 import {
+  GEO_EVALUATION_CAPS,
+  geoEvaluationCapsFor,
   grantScanAiConsent,
   type AiConsent,
   type AiProvider,
   type AiProviderConfig,
   type AiProviderName,
   type AiRequest,
+  type AiRequestOutcome,
   type GeoModuleResult,
   type NormalizedAiResponse,
   type StoredMonitoringConsent,
 } from '@fluxradar/ai';
 import {
   MONITORING_GRANT_SCAN_PLANS,
+  type AiRequestCapsShape,
   scanScopeSchema,
   type MonitoringGrantScanPlan,
   type MonitoringMarketLanguage,
@@ -123,9 +127,21 @@ export function assertGrantScanPlan(plan: string): MonitoringGrantScanPlan {
   return plan;
 }
 
-/** The request count of a grant scan: the plan's limit, reduced by the grant's own (D-C67). */
-export function grantRequestLimit(planAiRequestLimit: number, grantAiRequestLimit: number): number {
-  return Math.min(planAiRequestLimit, grantAiRequestLimit);
+/**
+ * The request count of a grant scan: the plan's limit, reduced by the grant's own (D-C67)
+ * and by the operator's `MONITORING_SCAN_AI_REQUEST_LIMIT` when one is set. It only ever
+ * lowers: no setting can lift a scan above what its plan allows.
+ */
+export function grantRequestLimit(
+  planAiRequestLimit: number,
+  grantAiRequestLimit: number,
+  operatorAiRequestLimit: number | null = null,
+): number {
+  return Math.min(
+    planAiRequestLimit,
+    grantAiRequestLimit,
+    operatorAiRequestLimit ?? Number.POSITIVE_INFINITY,
+  );
 }
 
 /** The default providers only; null means the customer has not consented to a grant scan. */
@@ -159,8 +175,35 @@ export type GrantScanBoundCheck =
   | { readonly ok: true; readonly worstRequestMicroUsd: number }
   | { readonly ok: false; readonly reason: string };
 
-/** The request that costs most under the clamp: one search, the module's default input caps. */
-function worstClampedRequest(provider: AiProviderName): AiRequest {
+/** One kind of request a grant scan sends, as far as its price is concerned. */
+export interface GrantScanRequestShape {
+  readonly label: string;
+  readonly webSearch: boolean;
+  /** The caps the request builder sets itself; the shared module caps fill the rest. */
+  readonly caps?: Partial<AiRequestCapsShape>;
+}
+
+/**
+ * Every request a grant scan sends: the search answer (shared caps), the evaluator that
+ * judges an answer against the site (its own, larger input cap, and a larger output cap
+ * for Ukrainian and Russian), and the UX/Conversion review (shared caps, no search). A
+ * change to any of those caps reaches the bound check here, not only the answer's.
+ */
+export function grantScanRequestShapes(): readonly GrantScanRequestShape[] {
+  return [
+    { label: 'search answer', webSearch: true },
+    { label: 'evaluation', webSearch: false, caps: GEO_EVALUATION_CAPS },
+    {
+      label: 'evaluation in Ukrainian or Russian',
+      webSearch: false,
+      caps: geoEvaluationCapsFor(GEO_EVALUATION_CAPS, 'uk'),
+    },
+    { label: 'UX/Conversion review', webSearch: false },
+  ];
+}
+
+/** The most one request of this shape can cost under the clamp: caps in, searches at most one. */
+function worstClampedRequest(provider: AiProviderName, shape: GrantScanRequestShape): AiRequest {
   return clampGrantScanRequest({
     scanId: 'bound-check',
     provider,
@@ -170,7 +213,8 @@ function worstClampedRequest(provider: AiProviderName): AiRequest {
     brandFacts: [],
     pageTitles: [],
     systemInstructions: '',
-    webSearch: true,
+    ...(shape.webSearch ? { webSearch: true as const } : {}),
+    ...(shape.caps === undefined ? {} : { caps: shape.caps }),
   });
 }
 
@@ -185,16 +229,20 @@ export function smallestGrantBudgetMicroUsd(tiers: MonitoringTiersConfig): numbe
 /**
  * Whether grant scans may run with the scan models this deployment is configured with.
  * They are off when a model has no price (a request that cannot be priced cannot be
- * reserved), when one request's bound exceeds an eighth of the smallest grant budget (a
- * scan would be a handful of requests), or when it exceeds the 98,000 that the retry rule
- * keeps back (a grant could then be "not spent" and still too poor for one more request).
+ * reserved), when any request kind's bound exceeds an eighth of the smallest grant budget
+ * (a scan would be a handful of requests), or when it exceeds the 98,000 that the retry
+ * rule keeps back (a grant could then be "not spent" and still too poor for one more
+ * request). The answer, the evaluator and the UX review are all checked.
  */
 export function checkGrantScanBounds(options: {
   readonly models: GrantScanModels;
   readonly prices: PriceTable;
   readonly tiers: MonitoringTiersConfig;
+  /** The request kinds to price; every kind a grant scan sends when omitted. */
+  readonly shapes?: readonly GrantScanRequestShape[];
 }): GrantScanBoundCheck {
   const { models, prices, tiers } = options;
+  const shapes = options.shapes ?? grantScanRequestShapes();
   const eighth = smallestGrantBudgetMicroUsd(tiers) / 8;
   let worst = 0;
   const providers: readonly (readonly [AiProviderName, string])[] = [
@@ -206,20 +254,23 @@ export function checkGrantScanBounds(options: {
     if (price === null) {
       return { ok: false, reason: `the ${provider} scan model "${modelId}" has no price` };
     }
-    const bound = requestBoundMicroUsd(worstClampedRequest(provider), price);
-    if (bound > eighth) {
-      return {
-        ok: false,
-        reason: `one ${provider} request can cost ${bound} micro-USD, above ${eighth}, an eighth of the smallest grant budget`,
-      };
+    for (const shape of shapes) {
+      const bound = requestBoundMicroUsd(worstClampedRequest(provider, shape), price);
+      const what = `one ${provider} ${shape.label} request can cost ${bound} micro-USD`;
+      if (bound > eighth) {
+        return {
+          ok: false,
+          reason: `${what}, above ${eighth}, an eighth of the smallest grant budget`,
+        };
+      }
+      if (bound > GRANT_SCAN_REQUEST_BOUND_MICRO_USD) {
+        return {
+          ok: false,
+          reason: `${what}, above the ${GRANT_SCAN_REQUEST_BOUND_MICRO_USD} a grant must keep back`,
+        };
+      }
+      worst = Math.max(worst, bound);
     }
-    if (bound > GRANT_SCAN_REQUEST_BOUND_MICRO_USD) {
-      return {
-        ok: false,
-        reason: `one ${provider} request can cost ${bound} micro-USD, above the ${GRANT_SCAN_REQUEST_BOUND_MICRO_USD} a grant must keep back`,
-      };
-    }
-    worst = Math.max(worst, bound);
   }
   return { ok: true, worstRequestMicroUsd: worst };
 }
@@ -233,29 +284,137 @@ export const GRANT_BUDGET_STOP_REASON = 'monthly cost limit reached';
 /** What they read when the service paused the call: nothing is lost, a retry may go on. */
 export const GRANT_PAUSED_REASON = 'paused, retry later';
 
+/**
+ * Why a grant scan's paid calls stopped: the grant's or the account's money (`budget`), or
+ * the service pausing the call (`paused`: the daily cap or an unreachable ledger).
+ */
+export type GrantStop = 'budget' | 'paused';
+
 const SPEND_LIMIT_IN_DETAIL =
   /monthly cost limit reached \((budget|service-cap|ledger-unavailable)\)/;
 
-/**
- * The reason a grant scan's GEO module gives for stopping on a spend refusal, or null when
- * its unavailable answers have another cause. A `budget` refusal on the grant or the
- * account row is the only one that reads as money; the service cap and an unreachable
- * ledger say "paused", because retrying later is allowed and costs nothing now.
- */
-export function grantStopReason(geo: Pick<GeoModuleResult, 'outcomes'>): string | null {
-  let paused = false;
-  for (const outcome of geo.outcomes) {
-    if (outcome.kind !== 'unavailable') continue;
-    const limit = SPEND_LIMIT_IN_DETAIL.exec(outcome.detail)?.[1];
-    if (limit === 'budget') return GRANT_BUDGET_STOP_REASON;
-    if (limit !== undefined) paused = true;
-  }
-  return paused ? GRANT_PAUSED_REASON : null;
+/** The key a stop is stored under in a scan module row's `metadataJson`, for the report. */
+export const GRANT_STOP_METADATA_KEY = 'grantStop';
+
+/** What one unavailable answer's detail says about money; null when it is about anything else. */
+function stopOfDetail(detail: string | null | undefined): GrantStop | null {
+  const limit =
+    detail === null || detail === undefined ? undefined : SPEND_LIMIT_IN_DETAIL.exec(detail)?.[1];
+  if (limit === undefined) return null;
+  return limit === 'budget' ? 'budget' : 'paused';
 }
 
-/** The GEO result with the stop reason written where the report reads it; unchanged otherwise. */
-export function withGrantStopReason(geo: GeoModuleResult): GeoModuleResult {
-  if (geo.status === 'Completed') return geo;
-  const reason = grantStopReason(geo);
-  return reason === null ? geo : { ...geo, statusReason: reason };
+/** Money outranks a pause: a scan that hit both is reported as the money running out. */
+export function worstGrantStop(
+  first: GrantStop | null,
+  second: GrantStop | null,
+): GrantStop | null {
+  if (first === 'budget' || second === 'budget') return 'budget';
+  return first ?? second;
+}
+
+/** The stop in a set of unavailable details; null when none of them is about money. */
+export function grantStopOfDetails(details: Iterable<string | null | undefined>): GrantStop | null {
+  let stop: GrantStop | null = null;
+  for (const detail of details) stop = worstGrantStop(stop, stopOfDetail(detail));
+  return stop;
+}
+
+function unavailableDetails(outcomes: Iterable<AiRequestOutcome | null | undefined>): string[] {
+  const details: string[] = [];
+  for (const outcome of outcomes) {
+    if (outcome?.kind === 'unavailable') details.push(outcome.detail);
+  }
+  return details;
+}
+
+/**
+ * The stop of the GEO stage, from everything that stage asks: the question generator, the
+ * answers, and the evaluators that judge them. A refusal in any of the three is the same
+ * grant running out of money.
+ */
+export function grantStopOfGeoStage(
+  geo: Pick<GeoModuleResult, 'outcomes' | 'evaluationOutcomes' | 'answerEvaluations'>,
+  generationOutcome: AiRequestOutcome | null,
+): GrantStop | null {
+  const verdictDetails = [...geo.answerEvaluations.values()].map((verdict) => verdict.detail);
+  return grantStopOfDetails([
+    ...unavailableDetails([generationOutcome, ...geo.outcomes, ...geo.evaluationOutcomes]),
+    ...verdictDetails,
+  ]);
+}
+
+/** The stop of the UX/Conversion review's one request. */
+export function grantStopOfUxReview(outcome: AiRequestOutcome | null): GrantStop | null {
+  return grantStopOfDetails(unavailableDetails([outcome]));
+}
+
+/** The words the customer reads for a stop; null for none. */
+export function grantStopReason(stop: GrantStop | null): string | null {
+  if (stop === null) return null;
+  return stop === 'budget' ? GRANT_BUDGET_STOP_REASON : GRANT_PAUSED_REASON;
+}
+
+/** A module row's `metadataJson` with the stop recorded; unchanged for no stop. */
+export function withGrantStopMarker(metadataJson: string, stop: GrantStop | null): string {
+  if (stop === null) return metadataJson;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(metadataJson);
+  } catch {
+    parsed = {};
+  }
+  const base =
+    typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : {};
+  return JSON.stringify({ ...base, [GRANT_STOP_METADATA_KEY]: stop });
+}
+
+/**
+ * The stop a finished grant scan carries, read from its module rows (package 8b's reader).
+ * Budget outranks pause, so a scan that was paused and then ran out reads as the latter.
+ */
+export function readGrantStop(metadataJsons: Iterable<string>): GrantStop | null {
+  let stop: GrantStop | null = null;
+  for (const json of metadataJsons) {
+    let value: unknown;
+    try {
+      value = (JSON.parse(json) as Record<string, unknown> | null)?.[GRANT_STOP_METADATA_KEY];
+    } catch {
+      continue;
+    }
+    if (value === 'budget' || value === 'paused') stop = worstGrantStop(stop, value);
+  }
+  return stop;
+}
+
+/** What goes on a module row: the words the customer reads, and the marker the report reads. */
+export interface GrantStopWrite {
+  /** The stop this row's own failure is worded by; the row's reason is left alone for null. */
+  readonly reason: GrantStop | null;
+  /** The stop recorded in the row's metadata: this stage's, or the scan's so far. */
+  readonly marker: GrantStop | null;
+}
+
+/**
+ * The row with a grant scan's stop written on it. The reason replaces the row's own only
+ * when the row did not complete, so a finished module never reads as a cost limit; the
+ * marker goes on whatever the status, because a scan whose judges were refused still
+ * finished short of its full number of checks.
+ */
+export function writeGrantStop<
+  Row extends {
+    readonly runtimeStatus: string;
+    readonly statusReason?: string | null | undefined;
+    readonly metadataJson?: string | undefined;
+  },
+>(row: Row, write: GrantStopWrite): Row {
+  const reason = grantStopReason(write.reason);
+  return {
+    ...row,
+    statusReason: row.runtimeStatus !== 'Completed' && reason !== null ? reason : row.statusReason,
+    metadataJson:
+      write.marker === null
+        ? row.metadataJson
+        : withGrantStopMarker(row.metadataJson ?? '{}', write.marker),
+  };
 }

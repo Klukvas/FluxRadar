@@ -71,6 +71,11 @@ export interface GrantSpendDeps {
   readonly ledger: SpendLedger;
   readonly estimator: SpendEstimator;
   readonly onEvent?: (event: SpendGuardEvent) => void;
+  /**
+   * The operator's own ceiling on a grant scan's requests (`MONITORING_SCAN_AI_REQUEST_LIMIT`),
+   * or null for none. It joins the plan's and the grant's limits in a minimum.
+   */
+  readonly requestLimit?: number | null;
 }
 
 /** Without the wiring's database ledger (monitoring off, or models that do not fit the grant budgets) a grant scan cannot spend. */

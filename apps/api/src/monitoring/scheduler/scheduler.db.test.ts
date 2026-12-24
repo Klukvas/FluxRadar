@@ -242,7 +242,7 @@ describe('weekly runs', () => {
 
   it('creates visibility runs and nothing for the kinds whose handlers are still stubs', async () => {
     await world();
-    expect([...scheduledKinds()]).toEqual(['visibility-run']);
+    expect([...scheduledKinds()]).toEqual(['visibility-run', 'monthly-scan']);
     const result = await schedulerOf(undefined, scheduledKinds()).tick();
     expect(result?.weeklyRunsCreated).toBe(1);
     expect(await db.prisma.visibilityRun.count({ where: { cadence: 'weekly' } })).toBe(1);

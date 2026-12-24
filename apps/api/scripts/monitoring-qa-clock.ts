@@ -27,9 +27,10 @@
 // `<n>.txt`, `<n>.html`), so a QA run can read what a customer would have received.
 // Every step also runs the notification retry sweeps, as the server's tick does.
 //
-// `--drain-scans` also runs the scan queue after each step, so the monthly grant scans the
+// `--drain-scans` also runs the queued monthly grant scans after each step, so the scans the
 // scheduler creates are really run (by the fake provider, against the fixture origins in
-// MONITORING_QA_ORIGINS) instead of waiting in the queue. It is for this QA process only:
+// MONITORING_QA_ORIGIN_MAP) instead of waiting in the queue. Only grant scans: any other
+// scan in the database is somebody's real work and is left alone. It is for this QA process only:
 // the grant scans it runs crawl loopback origins, which no server process may do.
 //
 // Providers follow MONITORING_PROVIDERS (QA uses `fake`); the budgets and the
@@ -44,7 +45,7 @@ import { join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 
 import { silentLogger } from '../src/http/logger.ts';
-import { processPendingJobs } from '../src/orchestrator/worker.ts';
+import { processScan } from '../src/orchestrator/worker.ts';
 import { withGrantScanWorkerDeps } from '../src/monitoring/server-wiring.ts';
 import { monitoringRuntimePlan } from '../src/monitoring/runtime-plan.ts';
 
@@ -247,7 +248,25 @@ function scanDrainer(
     },
     { plan: monitoringRuntimePlan(process.env), prisma, now, logger: silentLogger, mailer },
   );
-  return async () => (await processPendingJobs(deps)).length;
+  return async () => {
+    // Only the queued jobs of grant scans: the queue drain would claim anyone's scan, and a
+    // QA clock must never run one that is not its own. Each scan is named, once.
+    const ran = new Set<string>();
+    for (;;) {
+      const next = await prisma.job.findFirst({
+        where: {
+          status: 'Pending',
+          scanId: { notIn: [...ran] },
+          scan: { monitoringGrantKey: { not: null } },
+        },
+        orderBy: { createdAt: 'asc' },
+        select: { scanId: true },
+      });
+      if (next === null) return ran.size;
+      ran.add(next.scanId);
+      await processScan(deps, next.scanId);
+    }
+  };
 }
 
 async function runWeeks(

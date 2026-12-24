@@ -1,9 +1,16 @@
 // What a monthly grant scan may spend while it runs: one search per request, the smaller
 // of the plan's and the grant's request limit, and a stop that is worded by its cause.
 
-import { SpendLimitReachedError, type SpendLedger } from '@fluxradar/ai';
+import {
+  SpendLimitReachedError,
+  type SpendLedger,
+  type SpendLimitKind,
+  type SpendReservationRequest,
+} from '@fluxradar/ai';
+import { TARIFFS } from '@fluxradar/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { readGrantStop } from '../monitoring/monthly/grant-capabilities.ts';
 import {
   grantRunDeps,
   queueGrantScan,
@@ -26,6 +33,37 @@ async function geoRow(scanId: string) {
   return db.prisma.scanModule.findUniqueOrThrow({
     where: { scanId_module: { scanId, module: 'AI SEO / GEO' } },
   });
+}
+
+async function uxRow(scanId: string) {
+  return db.prisma.scanModule.findUniqueOrThrow({
+    where: { scanId_module: { scanId, module: 'UX/Conversion' } },
+  });
+}
+
+const markerOf = (row: { metadataJson: string }): unknown =>
+  (JSON.parse(row.metadataJson) as { grantStop?: unknown }).grantStop;
+
+// Request sequences, as the modules number them: answers 1..n, the UX review 1001, the
+// evaluators from 2000. A ledger can refuse one stage by the label `provider:sequence`.
+const UX_SEQUENCE = 1001;
+const EVALUATION_SEQUENCE = 2000;
+
+/** Approves every reservation except the ones `refuse` names; no database, no violations. */
+function stagedLedger(refuse: (sequence: number) => SpendLimitKind | null): SpendLedger {
+  let reservations = 0;
+  return {
+    reserve: async (request: SpendReservationRequest) => {
+      const limit = refuse(Number(request.label.split(':')[1]));
+      if (limit !== null) {
+        throw new SpendLimitReachedError(limit, 'refused by the test ledger');
+      }
+      reservations += 1;
+      return { id: `reservation-${reservations}`, amountMicroUsd: 0, scope: request.scope };
+    },
+    settle: async () => ({ boundViolation: false }),
+    release: async () => {},
+  };
 }
 
 describe('a grant scan that runs to the end', () => {
@@ -94,6 +132,58 @@ describe('the request limit', () => {
   });
 });
 
+describe('the request limit at the call site', () => {
+  it('is the plan limit when the plan allows fewer requests than the grant does', async () => {
+    const { month, scanId } = await queueGrantScan(db.prisma, { tier: 'Monitor' });
+    await db.prisma.monthlyScanGrant.update({
+      where: { id: month.grant.id },
+      data: { aiRequestLimit: 1000 },
+    });
+    const basic = TARIFFS.Basic as { aiRequestLimit: number };
+    const original = basic.aiRequestLimit;
+    basic.aiRequestLimit = 3;
+    const provider = new RecordingProvider();
+    try {
+      await processScan(grantRunDeps(db.prisma, provider), scanId);
+    } finally {
+      basic.aiRequestLimit = original;
+    }
+
+    // A scan of this fixture asks eight requests; only the plan's three may go out.
+    expect(provider.requests.length).toBeGreaterThan(0);
+    expect(provider.requests.length).toBeLessThanOrEqual(3);
+  });
+
+  it('is the operator limit when MONITORING_SCAN_AI_REQUEST_LIMIT is the smallest', async () => {
+    const { month, scanId } = await queueGrantScan(db.prisma);
+    await db.prisma.monthlyScanGrant.update({
+      where: { id: month.grant.id },
+      data: { aiRequestLimit: 100 },
+    });
+    const provider = new RecordingProvider();
+    const deps = grantRunDeps(db.prisma, provider);
+
+    await processScan({ ...deps, grantSpend: { ...deps.grantSpend!, requestLimit: 2 } }, scanId);
+
+    expect(provider.requests.length).toBeGreaterThan(0);
+    expect(provider.requests.length).toBeLessThanOrEqual(2);
+  });
+
+  it('never lets an operator limit above the grant limit raise it', async () => {
+    const { month, scanId } = await queueGrantScan(db.prisma);
+    await db.prisma.monthlyScanGrant.update({
+      where: { id: month.grant.id },
+      data: { aiRequestLimit: 2 },
+    });
+    const provider = new RecordingProvider();
+    const deps = grantRunDeps(db.prisma, provider);
+
+    await processScan({ ...deps, grantSpend: { ...deps.grantSpend!, requestLimit: 500 } }, scanId);
+
+    expect(provider.requests.length).toBeLessThanOrEqual(2);
+  });
+});
+
 describe('why a grant scan stopped', () => {
   it('says "monthly cost limit reached" when the grant ran out of money', async () => {
     // Less than one search request can be reserved against: every search call is refused.
@@ -104,6 +194,10 @@ describe('why a grant scan stopped', () => {
 
     expect(result.outcome).toBe('Partial');
     expect((await geoRow(scanId)).statusReason).toMatch(/^monthly cost limit reached(;|$)/);
+    expect(markerOf(await geoRow(scanId))).toBe('budget');
+    // The review's own request is cheaper than a search answer and fits what is left, so the
+    // scan's marker rides on the UX row without the review having been refused.
+    expect(markerOf(await uxRow(scanId))).toBe('budget');
     // The one-search Claude requests need 98,000 and the grant holds less: none reached Claude.
     expect(
       provider.requests.filter(
@@ -123,6 +217,8 @@ describe('why a grant scan stopped', () => {
     await processScan(grantRunDeps(db.prisma, provider, { dailyCapMicroUsd: 1_000 }), scanId);
 
     expect((await geoRow(scanId)).statusReason).toMatch(/^paused, retry later(;|$)/);
+    expect(markerOf(await geoRow(scanId))).toBe('paused');
+    expect((await uxRow(scanId)).statusReason).toBe('paused, retry later');
     expect(provider.requests).toHaveLength(0);
   });
 
@@ -159,6 +255,8 @@ describe('why a grant scan stopped', () => {
     const reason = (await geoRow(scanId)).statusReason;
     expect(reason).not.toMatch(/monthly cost limit reached/);
     expect(reason).not.toMatch(/paused, retry later/);
+    expect(markerOf(await geoRow(scanId))).toBeUndefined();
+    expect(markerOf(await uxRow(scanId))).toBeUndefined();
   });
 
   it('spends nothing on a grant that has none left, and still ends the scan', async () => {
@@ -176,5 +274,66 @@ describe('why a grant scan stopped', () => {
       where: { id: month.grant.id },
     });
     expect(grant.committedMicroUsd).toBe(1_300_000n);
+  });
+});
+
+describe('a stop that comes in a later stage than the answers', () => {
+  async function runStaged(refuse: (sequence: number) => SpendLimitKind | null) {
+    const { scanId } = await queueGrantScan(db.prisma);
+    const provider = new RecordingProvider();
+    const deps = grantRunDeps(db.prisma, provider);
+    await processScan(
+      { ...deps, grantSpend: { ...deps.grantSpend!, ledger: stagedLedger(refuse) } },
+      scanId,
+    );
+    return scanId;
+  }
+
+  it('words the UX row and marks the scan when the budget runs out during UX', async () => {
+    const scanId = await runStaged((sequence) => (sequence === UX_SEQUENCE ? 'budget' : null));
+
+    // The GEO stage finished before the money ran out: it says nothing about it.
+    expect(markerOf(await geoRow(scanId))).toBeUndefined();
+    expect((await geoRow(scanId)).statusReason ?? '').not.toMatch(/monthly cost limit reached/);
+    const ux = await uxRow(scanId);
+    expect(ux.runtimeStatus).toBe('Partial');
+    expect(ux.statusReason).toBe('monthly cost limit reached');
+    expect(markerOf(ux)).toBe('budget');
+    const rows = await db.prisma.scanModule.findMany({ where: { scanId } });
+    expect(readGrantStop(rows.map((row) => row.metadataJson))).toBe('budget');
+  });
+
+  it('marks the scan when only the evaluators were refused for money', async () => {
+    const scanId = await runStaged((sequence) =>
+      sequence >= EVALUATION_SEQUENCE ? 'budget' : null,
+    );
+
+    const geo = await geoRow(scanId);
+    expect(markerOf(geo)).toBe('budget');
+    expect(geo.runtimeStatus).not.toBe('Completed');
+    expect(geo.statusReason).toBe('monthly cost limit reached');
+  });
+
+  it('keeps a pause in GEO and the money running out in UX apart, and the scan reads as money', async () => {
+    const scanId = await runStaged((sequence) => {
+      if (sequence === UX_SEQUENCE) return 'budget';
+      return sequence < UX_SEQUENCE ? 'service-cap' : null;
+    });
+
+    expect(markerOf(await geoRow(scanId))).toBe('paused');
+    expect((await geoRow(scanId)).statusReason).toBe('paused, retry later');
+    expect(markerOf(await uxRow(scanId))).toBe('budget');
+    expect((await uxRow(scanId)).statusReason).toBe('monthly cost limit reached');
+  });
+
+  it('does not word a UX failure that is not about money as a stop, even after a GEO stop', async () => {
+    const scanId = await runStaged((sequence) => (sequence < UX_SEQUENCE ? 'budget' : null));
+    const rows = await db.prisma.scanModule.findMany({ where: { scanId } });
+
+    expect(markerOf(await geoRow(scanId))).toBe('budget');
+    // Whatever the UX review did, it was not refused for money, so its own reason stays its own.
+    const ux = rows.find((row) => row.module === 'UX/Conversion')!;
+    expect(ux.statusReason ?? '').not.toMatch(/monthly cost limit reached|paused, retry later/);
+    expect(markerOf(ux)).toBe('budget');
   });
 });
