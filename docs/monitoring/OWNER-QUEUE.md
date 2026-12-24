@@ -119,3 +119,7 @@ After a per-request bound violation the account's grant-scan budget row is held 
 ## 29. Stored "paused, retry later" after the month ends (recommended: accept; optional later display-time fix)
 
 A scan row stores its stop wording when written. If the service month ends (or the subscription lapses) before the customer retries, the row still says "retry later" while retry answers 409 with its own clear reason ("service month is over" / "subscription is not active"). Reports never promise a retry (8b reads such stops as no reason). Optional later fix: hide "retry later" at display time when the grant is no longer current.
+
+## 30. Russian titles of scan issues in the monitoring "What to fix" list (recommended: keep as is)
+
+On a Russian page, an action that points at a monthly scan issue shows the issue title in Ukrainian ("Пошуковики заблоковані в robots.txt"). This follows the existing rule in `report-language.ts`: Russian chrome, Ukrainian content, and `rule-titles.ts` has only en and uk. Default: keep it, consistent with the scan report itself. Alternative: add ru rule titles and send ru content to ru, which changes the scan report as well (a product decision, not part of this delivery).

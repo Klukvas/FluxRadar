@@ -1773,6 +1773,8 @@ Problem: action history is evidence-dated (D-C59), so a refresh after the month 
 - In-app navigation from an action to its monthly-scan issue: the SPA opens scans through `screen` state, `/scans/<id>/issues` is the API's JSON route. Add an `onOpenScan(scanId)` path (SiteDashboard → ActionsPanel) and turn the plain-text pointer back into a button.
 - Dismissed items use the present-tense description in both the API (`actions/action-copy.ts`) and the web (`actions-copy.ts`); decide one wording and change both.
 - `apps/web/src/monitoring/actions-copy.ts` mirrors API wording by hand: add a cross-check test (same plurals and phrases for a fixed sample) to stop drift.
+- From the 7c round-2 verify: a test for a 404 with a code other than NOT_FOUND on an item command in ActionsPanel (the mapping at ActionsPanel.tsx ~428 is right but untested).
+- L2 (ru scan-issue titles fall back to uk) follows `report-language.ts`; left to the owner, OWNER-QUEUE 30.
 
 ### 8a carry-overs for the 678 integration step (8a final review, 2026-12-24; 8a approved, no blocking)
 
@@ -1790,6 +1792,8 @@ After a per-request bound violation the account's grant-scan budget is held unti
 - A `paused` stop whose retry would be refused is escalated to the refusing reason's wording at the end of the attempt.
 - Interface H stays `partialReason: 'budget' | null` (the monitoring-results contract is frozen): 8b maps every other marker to null, and report/dashboard copy for a null-reason Partial never promises a retry.
 - `apps/api/src/billing/report-access.ts` is accepted into 8a's owned paths (grant-scan include only); the budget rule lives once in `costs/period-budget-rows.ts` (no second copy).
+
+- **D-C73 (orchestrator, 2026-12-25):** 7c fix round 3 may change only `FOCUSABLE` in `apps/web/src/use-modal-dialog.ts` (add `textarea:not([disabled])`, plus input/select/[tabindex] if equally safe), because Shift+Tab from the draft textarea left the modal. The hook is shared by Integrations, ReportBrandingPanel and DowngradeKeepDialog; the change only widens the trap, and their tests must stay green. Why: a modal that leaks focus fails keyboard use; fixing it in the one shared place is smaller and safer than a 7c-local trap.
 
 ## 8. Risks and the cut plan
 
