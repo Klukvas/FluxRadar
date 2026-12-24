@@ -54,4 +54,55 @@ describe('transactional email adapters', () => {
     const init = fetcher.mock.calls[0]?.[1];
     expect(String(init?.body)).not.toContain('secret-key');
   });
+
+  describe('custom headers', () => {
+    const base = { to: 'user@example.com', subject: 'Hello', html: '<p>x</p>', text: 'x' };
+    const unsubscribeHeaders = {
+      'List-Unsubscribe':
+        '<https://app.example.com/api/monitoring/unsubscribe?token=t&kind=alerts>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    };
+
+    it('sends the one-click unsubscribe headers to Resend as `headers`', async () => {
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(new Response(JSON.stringify({ id: 'email-2' }), { status: 200 }));
+      const mailer = new ResendMailer({ apiKey: 'k', from: 'F <f@example.com>', fetcher });
+      await mailer.send({ ...base, headers: unsubscribeHeaders });
+      const body: unknown = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body));
+      expect(body).toMatchObject({ headers: unsubscribeHeaders });
+    });
+
+    it('adds no headers key when the message has none', async () => {
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(new Response(JSON.stringify({ id: 'email-3' }), { status: 200 }));
+      await new ResendMailer({ apiKey: 'k', from: 'F <f@example.com>', fetcher }).send(base);
+      expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).not.toHaveProperty('headers');
+    });
+
+    it('keeps them on the mock mailbox', async () => {
+      const mailer = new MockMailer();
+      await mailer.send({ ...base, headers: unsubscribeHeaders });
+      expect(mailer.messages[0]?.headers).toEqual(unsubscribeHeaders);
+    });
+
+    it.each([
+      ['a line break', { 'List-Unsubscribe': '<https://a.example>\r\nBcc: x@example.com' }],
+      ['a bare newline', { 'List-Unsubscribe': '<https://a.example>\nBcc: x@example.com' }],
+      ['a name off the allow-list', { Bcc: 'x@example.com' }],
+      ['a name that is only close to an allowed one', { 'list-unsubscribe-x': 'y' }],
+    ])(
+      'refuses a header with %s on both mailers, before anything is sent',
+      async (_name, headers) => {
+        const fetcher = vi.fn<typeof fetch>();
+        const resend = new ResendMailer({ apiKey: 'k', from: 'F <f@example.com>', fetcher });
+        await expect(resend.send({ ...base, headers })).rejects.toThrow(/email header/);
+        expect(fetcher).not.toHaveBeenCalled();
+        const mock = new MockMailer();
+        await expect(mock.send({ ...base, headers })).rejects.toThrow(/email header/);
+        expect(mock.messages).toHaveLength(0);
+      },
+    );
+  });
 });

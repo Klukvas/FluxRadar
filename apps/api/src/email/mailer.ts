@@ -8,6 +8,31 @@ export interface EmailMessage {
   readonly subject: string;
   readonly html: string;
   readonly text: string;
+  /** Only the names in `ALLOWED_EMAIL_HEADERS`, with values free of line breaks. */
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+/**
+ * The custom headers a message may carry: the two of RFC 8058 one-click unsubscribe. A
+ * closed list, so a value that came from data can never add `Bcc`, `From` or any other
+ * header to a message.
+ */
+export const ALLOWED_EMAIL_HEADERS: readonly string[] = [
+  'List-Unsubscribe',
+  'List-Unsubscribe-Post',
+];
+
+/** Throws unless every header is on the allow-list and its value cannot split the header block. */
+export function assertSafeEmailHeaders(headers: EmailMessage['headers']): void {
+  if (headers === undefined) return;
+  for (const [name, value] of Object.entries(headers)) {
+    if (!ALLOWED_EMAIL_HEADERS.includes(name)) {
+      throw new Error(`email header is not allowed: ${name}`);
+    }
+    if (/[\r\n\0]/.test(value)) {
+      throw new Error(`email header value contains a line break: ${name}`);
+    }
+  }
 }
 
 export type EmailDeliveryStatus = 'sent' | 'not-configured' | 'provider-error';
@@ -25,6 +50,7 @@ export class MockMailer implements Mailer {
   readonly messages: EmailMessage[] = [];
 
   async send(message: EmailMessage): Promise<{ readonly status: 'sent'; readonly id: string }> {
+    assertSafeEmailHeaders(message.headers);
     this.messages.push(message);
     return { status: 'sent', id: `mock-${randomUUID()}` };
   }
@@ -58,6 +84,7 @@ export class ResendMailer implements Mailer {
   }
 
   async send(message: EmailMessage): Promise<{ readonly status: 'sent'; readonly id: string }> {
+    assertSafeEmailHeaders(message.headers);
     const response = await this.fetcher('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -72,6 +99,7 @@ export class ResendMailer implements Mailer {
         html: message.html,
         text: message.text,
         ...(this.replyTo === undefined ? {} : { reply_to: this.replyTo }),
+        ...(message.headers === undefined ? {} : { headers: message.headers }),
       }),
     });
     if (!response.ok) {
