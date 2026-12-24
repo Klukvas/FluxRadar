@@ -1759,6 +1759,31 @@ Problem: action history is evidence-dated (D-C59), so a refresh after the month 
 - Rank-relevant params (`citations`, `daysLeft`, `question`, `priority`) are snapshotted into each open/reopen entry; a past month ranks and renders from the snapshot, never from current params.
 - 8b's pin test downloads a final month twice with refreshes, health runs, question edits and an action resolved in between and asserts identical bytes. 8c shows "final on <date>" for the most recent month.
 
+### 7a carry-overs (7a re-review, 2026-12-24; 7a merged at approve-with-changes, no blocking)
+
+- **For 8b's brief:** `actionsForReport(…, { start, end })` and `monthFinalAt(end)` / `isMonthFinal(end, now)` take `end` as the LAST INCLUDED instant (next service-month start − 1 ms); 8b passes that same Date everywhere (never the exclusive next start). Interface H's report response carries `finalAt` (ISO) so 8c never imports API code. The D-C65 pin test runs after `monthFinalAt` (or with the PDF gated), because evidence dated in the month and recorded within 7 days legitimately changes it. `actionDescription` needs `status`; dismissed items are never listed in the PDF.
+- **For the 678 integration step (§6.3):** (1) store `params` on an open/reopen history entry only when they differ from the last stored snapshot, and cap reopen spam (history growth); (2) the digest's "new or changed" uses `max(at, recordedAt)` so a reopen dated by an older first sighting is still flagged; (3) once 6a produces `linked-from-site`, an OPEN directory item keeps deriving its candidate (params refresh) instead of sticking open with a frozen count — test on the merged result.
+
+### D-C72 (orchestrator ruling, 2026-12-24): 7c may adjust one frozen test assertion
+
+`ActionsPanel` fetches its own list, so the dashboard now makes two requests. 7c edits ONLY the request-paths assertion in `apps/web/src/monitoring/SiteDashboard.test.tsx` (~line 95): order-independent, including `/monitoring/sites/<id>/actions`.
+
+### 7c carry-overs for the 678 integration step (7c review, 2026-12-24)
+
+- In-app navigation from an action to its monthly-scan issue: the SPA opens scans through `screen` state, `/scans/<id>/issues` is the API's JSON route. Add an `onOpenScan(scanId)` path (SiteDashboard → ActionsPanel) and turn the plain-text pointer back into a button.
+- Dismissed items use the present-tense description in both the API (`actions/action-copy.ts`) and the web (`actions-copy.ts`); decide one wording and change both.
+- `apps/web/src/monitoring/actions-copy.ts` mirrors API wording by hand: add a cross-check test (same plurals and phrases for a fixed sample) to stop drift.
+
+### D-C71 (orchestrator ruling, 2026-12-24, after the 8a re-review): a cost-safeguard hold is its own reason and never promises a retry
+
+After a per-request bound violation the account's grant-scan budget is held until the owner reviews it. Ruling:
+- Grant stop reasons are `budget` > `safeguard` > `paused` (worst wins). `safeguard` wording: "paused by our cost safeguard while we review it" — no retry promise, no "not charged" claim.
+- Retry and process of a grant scan on a held account answer their own 409 (`MONITORING_GRANT_PAUSED`: "this monthly scan is paused by our cost safeguard while we review it; it can run again this month once the review is done"); `budget-spent` stays for a row that is really short.
+- The monthly handler defers (grace re-check interval) instead of skipping while the row is held, so clearing the row brings the month's scans back; after the service month it skips as `wrong-period`.
+- A `paused` stop whose retry would be refused is escalated to the refusing reason's wording at the end of the attempt.
+- Interface H stays `partialReason: 'budget' | null` (the monitoring-results contract is frozen): 8b maps every other marker to null, and report/dashboard copy for a null-reason Partial never promises a retry.
+- `apps/api/src/billing/report-access.ts` is accepted into 8a's owned paths (grant-scan include only); the budget rule lives once in `costs/period-budget-rows.ts` (no second copy).
+
 ## 8. Risks and the cut plan
 
 | Risk | Effect | Handling |

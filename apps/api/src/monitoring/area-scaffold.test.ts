@@ -14,13 +14,6 @@ import {
 } from '../test-utils/test-db.ts';
 import { seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-seed.ts';
 import type { WorkerDeps } from '../orchestrator/deps.ts';
-import {
-  actionDescription,
-  actionsForReport,
-  actionTitle,
-  topActionsForDigest,
-} from './actions/top-actions.ts';
-import { monitoringActionsRouter } from './actions/routes.ts';
 import type { MonitoringAreaDeps } from './area-deps.ts';
 import { readMonitoringEnv } from './config.ts';
 import { draftAvailability } from './drafts/availability.ts';
@@ -356,15 +349,6 @@ describe('stubs stay inert', () => {
     });
   });
 
-  it('returns no actions and a title that is the kind', async () => {
-    await expect(topActionsForDigest(actionDeps, 'account', 3)).resolves.toEqual([]);
-    await expect(
-      actionsForReport(actionDeps, 'site', { start: now(), end: now() }),
-    ).resolves.toEqual({ open: [], done: [], resolved: [] });
-    expect(actionTitle({ kind: 'add-llms-txt', params: {} }, 'uk')).toBe('add-llms-txt');
-    expect(actionDescription({ kind: 'add-llms-txt', params: {} }, 'en')).toBe('');
-  });
-
   it('has no Telegram sender and no grant-scan wiring, so grant spend stays fail-closed', () => {
     const env = readMonitoringEnv({
       MONITORING_TELEGRAM_BOT_TOKEN: 't',
@@ -390,7 +374,6 @@ describe('stubs stay inert', () => {
     };
     const routers: readonly Router[] = [
       monitoringTelegramRouter(area),
-      monitoringActionsRouter(area),
       monitoringDraftsRouter(area),
       monitoringReportsRouter(area),
     ];
