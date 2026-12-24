@@ -21,14 +21,28 @@ export interface AlertEmailDeps {
   readonly frontendOrigin: string;
 }
 
-/** The alerts that name a health run in their payload, with their parsed payload. */
+/**
+ * The alerts that name a health run in their payload, with their parsed payload.
+ *
+ * `payloadJson` is free text, so the database cannot match on the run id. It narrows by what is
+ * indexed instead: the run's site, and the alerts created since the run started (an alert is
+ * written inside the run, so none is older). The payload's own run id then decides. A run that is
+ * not stored has no alerts to name.
+ */
 export async function alertsOfRun(
   prisma: PrismaClient,
   healthRunId: string,
 ): Promise<{ row: Alert; payload: ReturnType<typeof readAlertPayload> }[]> {
-  // `payloadJson` is free text, so the database can only narrow by substring; the payload decides.
+  const run = await prisma.healthRun.findUnique({
+    where: { id: healthRunId },
+    select: { monitoredSiteId: true, startedAt: true, createdAt: true },
+  });
+  if (run === null) return [];
   const rows = await prisma.alert.findMany({
-    where: { payloadJson: { contains: healthRunId } },
+    where: {
+      monitoredSiteId: run.monitoredSiteId,
+      createdAt: { gte: run.startedAt ?? run.createdAt },
+    },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
   return rows

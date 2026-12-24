@@ -275,6 +275,26 @@ describe('weekly digest job', () => {
     expect(await digestRows()).toEqual([]);
   });
 
+  it('still sends the digest to an account in its payment grace window, and not once it ends', async () => {
+    const owner = await seedAccountWithSite(db.prisma);
+    await withFinishedWeek(owner, '2027-W03');
+    await db.prisma.subscription.updateMany({
+      where: { accountId: owner.account.accountId },
+      data: { status: 'past_due', pastDueSince: new Date(AFTER_W03.getTime() - 2 * 24 * HOUR_MS) },
+    });
+    const mailer = new ScriptedMailer();
+    expect(await handle(jobFor(owner.account.accountId, '2027-W03'), contextOf(mailer))).toEqual({
+      outcome: 'done',
+    });
+    expect(mailer.messages.map((message) => message.to)).toEqual([owner.email]);
+
+    // Past the 7 days the context allows, the same account is no longer served.
+    const later = { now: new Date(AFTER_W03.getTime() + 6 * 24 * HOUR_MS) };
+    expect(
+      await handle(jobFor(owner.account.accountId, '2027-W04'), contextOf(mailer, later)),
+    ).toEqual({ outcome: 'skipped', reason: 'no-access' });
+  });
+
   it('skips a malformed payload, and an account that is not in the job', async () => {
     const owner = await seedAccountWithSite(db.prisma);
     const context = contextOf(new ScriptedMailer());

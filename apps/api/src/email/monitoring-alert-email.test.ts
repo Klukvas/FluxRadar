@@ -100,6 +100,28 @@ describe('alert email', () => {
     expect(email.text).toContain('620 ms');
   });
 
+  it.each([
+    ['en', 'was unavailable to our weekly check (HTTP 503)'],
+    ['uk', 'був недоступний для нашої щотижневої перевірки (HTTP 503)'],
+    ['ru', 'был недоступен для нашей еженедельной проверки (HTTP 503)'],
+  ] as const)(
+    'says a site that answered with an error status was unavailable (%s)',
+    (language, phrase) => {
+      const text = describeAlert(
+        { kind: 'site-unavailable', metric: [{ name: 'httpStatus', value: 503 }], returned: false },
+        language,
+      );
+      expect(text).toContain(phrase);
+      expect(text).not.toContain('did not answer');
+    },
+  );
+
+  it('says a site with no status did not answer', () => {
+    expect(
+      describeAlert({ kind: 'site-unavailable', metric: [], returned: false }, 'en'),
+    ).toContain('did not answer our weekly check.');
+  });
+
   it('says the check was blocked, never that the site is down, for checker-blocked', () => {
     const text = describeAlert(
       { kind: 'checker-blocked', metric: [{ name: 'httpStatus', value: 403 }], returned: false },

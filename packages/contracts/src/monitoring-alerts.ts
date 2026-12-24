@@ -39,11 +39,17 @@ function isKnownTimeZone(value: string): boolean {
   }
 }
 
+/** The runtime's spelling of a known zone: `europe/kyiv` is stored as `Europe/Kyiv`. */
+function canonicalTimeZone(value: string): string {
+  return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
+}
+
 export const timeZoneSchema = z
   .string()
   .min(1)
   .max(64)
-  .refine(isKnownTimeZone, { message: 'unknown IANA time zone' });
+  .refine(isKnownTimeZone, { message: 'unknown IANA time zone' })
+  .transform(canonicalTimeZone);
 
 export interface TelegramStatusView {
   /** Whether the bot is set up on this server at all; the web hides the block when it is not. */

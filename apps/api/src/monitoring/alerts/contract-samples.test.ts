@@ -70,6 +70,21 @@ describe('notification contract', () => {
     }
   });
 
+  it('stores the runtime spelling of a zone, whatever case the customer typed', () => {
+    const stored = (timezone: string) =>
+      notificationSettingsUpdateSchema.parse({ ...update, timezone }).timezone;
+    // The runtime's ICU decides some names (Kyiv is `Europe/Kiev` on older tables), so those are
+    // compared with what the runtime itself resolves; the others are the same everywhere.
+    const resolved = (timezone: string) =>
+      new Intl.DateTimeFormat('en', { timeZone: timezone }).resolvedOptions().timeZone;
+    expect(stored('europe/kyiv')).toBe(resolved('Europe/Kyiv'));
+    expect(stored('europe/kyiv')).toBe(stored('EUROPE/KYIV'));
+    expect(stored('AMERICA/NEW_YORK')).toBe('America/New_York');
+    expect(stored('america/new_york')).toBe('America/New_York');
+    expect(stored('utc')).toBe('UTC');
+    expect(stored('Europe/Berlin')).toBe('Europe/Berlin');
+  });
+
   it('takes a 43-character base64url token and a known kind', () => {
     const token = 'A'.repeat(43);
     expect(unsubscribeBodySchema.safeParse({ token, kind: 'all' }).success).toBe(true);

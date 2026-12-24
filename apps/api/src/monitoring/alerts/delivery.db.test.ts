@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { NotConfiguredMailer } from '../../email/mailer.ts';
+import { NotConfiguredMailer, type EmailMessage, type SendOptions } from '../../email/mailer.ts';
 import { createTestDb, type TestDb } from '../../test-utils/test-db.ts';
+import { alertsOfRun } from './alert-email-build.ts';
 import { createAlertNotifier, runNotificationSweeps } from './delivery.ts';
 import {
   EMAIL_LEASE_MS,
   EMAIL_MAX_ATTEMPTS,
   EMAIL_RETRY_BASE_MS,
   alertEventKey,
-  claimDueRows,
+  claimNextDueRow,
   enqueueOutboxRows,
 } from './email-outbox.ts';
 import {
@@ -19,6 +20,22 @@ import {
   seedAccountWithSite,
   seedAlert,
 } from './test-support.ts';
+
+/** A mailer whose first send takes as long as `beforeFirstSend` does, as a slow provider would. */
+class SlowFirstSendMailer extends ScriptedMailer {
+  private slow = true;
+  constructor(private readonly beforeFirstSend: () => Promise<void>) {
+    super();
+  }
+
+  override async send(message: EmailMessage, options?: SendOptions) {
+    if (this.slow) {
+      this.slow = false;
+      await this.beforeFirstSend();
+    }
+    return super.send(message, options);
+  }
+}
 
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -272,7 +289,7 @@ describe('alert delivery', () => {
       },
     });
     const mailer = new ScriptedMailer();
-    expect(await claimDueRows(db.prisma, TEST_NOW)).toEqual([]);
+    expect(await claimNextDueRow(db.prisma, TEST_NOW)).toBeNull();
     await runNotificationSweeps(deliveryDeps(db.prisma, { mailer }));
     expect(mailer.attempts).toHaveLength(0);
     expect(
@@ -301,15 +318,15 @@ describe('alert delivery', () => {
       ],
       TEST_NOW,
     );
-    const [claimed] = await claimDueRows(db.prisma, TEST_NOW);
+    const claimed = await claimNextDueRow(db.prisma, TEST_NOW);
     expect(claimed?.attemptCount).toBe(1);
     expect((await rowOf('run-lease'))?.leaseUntil?.getTime()).toBe(
       TEST_NOW.getTime() + EMAIL_LEASE_MS,
     );
     // The worker that holds it dies. Inside the lease nobody else sends it.
     expect(
-      await claimDueRows(db.prisma, new Date(TEST_NOW.getTime() + EMAIL_LEASE_MS - 1)),
-    ).toEqual([]);
+      await claimNextDueRow(db.prisma, new Date(TEST_NOW.getTime() + EMAIL_LEASE_MS - 1)),
+    ).toBeNull();
     const clock = { now: new Date(TEST_NOW.getTime() + EMAIL_LEASE_MS) };
     const mailer = new ScriptedMailer();
     expect(await runNotificationSweeps(deliveryDeps(db.prisma, { mailer, clock }))).toEqual({
@@ -361,6 +378,144 @@ describe('alert delivery', () => {
     expect(await rowOf('run-optout')).toMatchObject({
       status: 'skipped',
       lastError: 'email-alerts-disabled',
+    });
+  });
+
+  it('claims each row right before its send: a slow send leaves no later row on a stale lease', async () => {
+    const owners = [];
+    for (const runId of ['slow-1', 'slow-2', 'slow-3']) owners.push(await seedRun(runId));
+    const clock = { now: TEST_NOW };
+    const secondMailer = new ScriptedMailer();
+    const secondSweep = () =>
+      runNotificationSweeps(deliveryDeps(db.prisma, { mailer: secondMailer, clock })).then(
+        () => undefined,
+      );
+    // While the first send hangs, longer than a lease, another worker sweeps.
+    const firstMailer = new SlowFirstSendMailer(async () => {
+      clock.now = new Date(TEST_NOW.getTime() + EMAIL_LEASE_MS + 1000);
+      await secondSweep();
+    });
+    await runNotificationSweeps(deliveryDeps(db.prisma, { mailer: firstMailer, clock }));
+
+    const mailed = [...firstMailer.messages, ...secondMailer.messages].map((message) => message.to);
+    // The row whose send hung may go out twice (its lease did run out); no other row does.
+    expect(firstMailer.messages).toHaveLength(1);
+    expect(mailed).toHaveLength(4);
+    for (const owner of owners) {
+      expect(mailed.filter((to) => to === owner.email).length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('sends the row’s event key to the mailer as the idempotency key, on the first try and on retries', async () => {
+    await seedRun('run-idem');
+    const clock = { now: TEST_NOW };
+    const mailer = new ScriptedMailer(['provider-error']);
+    await createAlertNotifier(deliveryDeps(db.prisma, { mailer, clock })).notifyNewAlerts(
+      'run-idem',
+    );
+    clock.now = new Date(TEST_NOW.getTime() + EMAIL_RETRY_BASE_MS);
+    await runNotificationSweeps(deliveryDeps(db.prisma, { mailer, clock }));
+    expect(mailer.idempotencyKeys).toEqual([alertEventKey('run-idem'), alertEventKey('run-idem')]);
+  });
+
+  it('takes a monitoring row even when more than a batch of other-kind rows is pending before it', async () => {
+    const owner = await seedRun('run-behind-others');
+    await db.prisma.emailNotification.createMany({
+      data: Array.from({ length: 25 }, (_, index) => ({
+        accountId: owner.account.accountId,
+        eventKey: `subscription-renewal-reminder:flood-${index}`,
+        kind: 'subscription-renewal-reminder',
+        status: 'pending',
+        nextAttemptAt: new Date(TEST_NOW.getTime() - 5 * HOUR_MS),
+      })),
+    });
+    await enqueueOutboxRows(
+      db.prisma,
+      [
+        {
+          accountId: owner.account.accountId,
+          eventKey: alertEventKey('run-behind-others'),
+          kind: 'monitoring-alert',
+          detail: 'run-behind-others',
+        },
+      ],
+      TEST_NOW,
+    );
+    const claimed = await claimNextDueRow(db.prisma, TEST_NOW);
+    expect(claimed?.eventKey).toBe(alertEventKey('run-behind-others'));
+    expect(await claimNextDueRow(db.prisma, TEST_NOW)).toBeNull();
+    expect(
+      await db.prisma.emailNotification.count({
+        where: { kind: 'subscription-renewal-reminder', attemptCount: 0, leaseUntil: null },
+      }),
+    ).toBe(25);
+  });
+
+  describe('what the sweep reads', () => {
+    const floodOf = (
+      owner: Awaited<ReturnType<typeof seedAccountWithSite>>,
+      runId: string,
+      count: number,
+      notify: boolean,
+    ) =>
+      db.prisma.alert.createMany({
+        data: Array.from({ length: count }, (_, index) => ({
+          accountId: owner.account.accountId,
+          monitoredSiteId: owner.site.id,
+          kind: 'certificate-expiring',
+          dedupKey: `flood:${runId}:${index}`,
+          severity: 'warning',
+          createdAt: new Date(TEST_NOW.getTime() - 5 * HOUR_MS),
+          payloadJson: JSON.stringify({ domain: 'smile.example', healthRunId: runId, notify }),
+        })),
+      });
+
+    it('is not hidden by a busy day: the newest notified run is read first', async () => {
+      const owner = await seedAccountWithSite(db.prisma);
+      await floodOf(owner, 'flood-run', 501, true);
+      await seedAlert(db.prisma, {
+        accountId: owner.account.accountId,
+        siteId: owner.site.id,
+        healthRunId: 'fresh-run',
+      });
+      const mailer = new ScriptedMailer();
+      await runNotificationSweeps(deliveryDeps(db.prisma, { mailer }));
+      expect(await rowOf('fresh-run')).toMatchObject({ status: 'sent' });
+    });
+
+    it('reads only alerts that may be sent: held-back alerts cannot crowd a run out', async () => {
+      const owner = await seedAccountWithSite(db.prisma);
+      await floodOf(owner, 'held-run', 505, false);
+      await seedAlert(db.prisma, {
+        accountId: owner.account.accountId,
+        siteId: owner.site.id,
+        healthRunId: 'sendable-run',
+        createdAt: new Date(TEST_NOW.getTime() - 6 * HOUR_MS),
+      });
+      await runNotificationSweeps(deliveryDeps(db.prisma, { mailer: new ScriptedMailer() }));
+      expect(await rowOf('sendable-run')).toMatchObject({ status: 'sent' });
+      expect(await rowOf('held-run')).toBeNull();
+    });
+
+    it('finds a run’s alerts by its site and start, not by scanning every alert', async () => {
+      const owner = await seedAccountWithSite(db.prisma);
+      const other = await seedAccountWithSite(db.prisma);
+      const base = { accountId: owner.account.accountId, siteId: owner.site.id };
+      const inRun = await seedAlert(db.prisma, { ...base, healthRunId: 'scoped' });
+      // Same run id in the payload, but another site's alert, and one older than the run's start.
+      await seedAlert(db.prisma, {
+        accountId: other.account.accountId,
+        siteId: other.site.id,
+        healthRunId: 'scoped',
+      });
+      await seedAlert(db.prisma, {
+        ...base,
+        healthRunId: 'scoped',
+        createdAt: new Date(TEST_NOW.getTime() - 3 * HOUR_MS),
+      });
+      const found = await alertsOfRun(db.prisma, 'scoped');
+      expect(found.map(({ row }) => row.id)).toEqual([inRun.id]);
+      expect(await alertsOfRun(db.prisma, 'no-such-run')).toEqual([]);
     });
   });
 

@@ -35,13 +35,33 @@ export function assertSafeEmailHeaders(headers: EmailMessage['headers']): void {
   }
 }
 
+const MAX_IDEMPOTENCY_KEY_LENGTH = 256;
+
+/** The provider accepts up to 256 characters; a key is data-derived, so line breaks are refused. */
+function assertSafeIdempotencyKey(key: string): string {
+  if (key === '' || key.length > MAX_IDEMPOTENCY_KEY_LENGTH || /[^\x21-\x7e]/.test(key)) {
+    throw new Error('email idempotency key is not valid');
+  }
+  return key;
+}
+
 export type EmailDeliveryStatus = 'sent' | 'not-configured' | 'provider-error';
 export const RESEND_TIMEOUT_MS = 10_000;
+
+export interface SendOptions {
+  /**
+   * A key the provider uses to drop a repeated request: a retry of a send that did arrive but whose
+   * answer was lost then mails nobody twice. It travels as a request header to the provider, never
+   * as a header of the email.
+   */
+  readonly idempotencyKey?: string;
+}
 
 export interface Mailer {
   readonly configured: boolean;
   send(
     message: EmailMessage,
+    options?: SendOptions,
   ): Promise<{ readonly status: EmailDeliveryStatus; readonly id?: string }>;
 }
 
@@ -83,13 +103,19 @@ export class ResendMailer implements Mailer {
     this.fetcher = options.fetcher ?? fetch;
   }
 
-  async send(message: EmailMessage): Promise<{ readonly status: 'sent'; readonly id: string }> {
+  async send(
+    message: EmailMessage,
+    options: SendOptions = {},
+  ): Promise<{ readonly status: 'sent'; readonly id: string }> {
     assertSafeEmailHeaders(message.headers);
     const response = await this.fetcher('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
         'Content-Type': 'application/json',
+        ...(options.idempotencyKey === undefined
+          ? {}
+          : { 'Idempotency-Key': assertSafeIdempotencyKey(options.idempotencyKey) }),
       },
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
       body: JSON.stringify({

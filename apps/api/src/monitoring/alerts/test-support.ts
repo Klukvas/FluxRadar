@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Alert, MonitoredSite, PrismaClient } from '@prisma/client';
 
-import type { EmailDeliveryStatus, EmailMessage, Mailer } from '../../email/mailer.ts';
+import type { EmailDeliveryStatus, EmailMessage, Mailer, SendOptions } from '../../email/mailer.ts';
 import { silentLogger } from '../../http/logger.ts';
 import { seedMonitoredSite, seedSubscription } from '../../test-utils/monitoring-seed.ts';
 import { seedAccountWithProfile, type SeededAccount } from '../../test-utils/test-db.ts';
@@ -60,8 +60,36 @@ export interface AlertSeed {
   readonly severity?: string;
 }
 
+const HEALTH_RUN_HEAD_START_MS = 60 * 60 * 1000;
+
+/**
+ * The run an alert names, written the first time a test uses its id: the notification reads look
+ * the run up for its site and start. It starts an hour before the alert, so an alert seeded for
+ * the same run later still falls inside it.
+ */
+async function ensureHealthRun(
+  prisma: PrismaClient,
+  seed: AlertSeed,
+  alertCreatedAt: Date,
+): Promise<void> {
+  const startedAt = new Date(alertCreatedAt.getTime() - HEALTH_RUN_HEAD_START_MS);
+  await prisma.healthRun.upsert({
+    where: { id: seed.healthRunId },
+    update: {},
+    create: {
+      id: seed.healthRunId,
+      monitoredSiteId: seed.siteId,
+      periodKey: `2027-W03-${seed.healthRunId}`,
+      status: 'completed',
+      startedAt,
+      finishedAt: alertCreatedAt,
+    },
+  });
+}
+
 /** An alert episode as the health package stores it (Interface E). */
-export function seedAlert(prisma: PrismaClient, seed: AlertSeed): Promise<Alert> {
+export async function seedAlert(prisma: PrismaClient, seed: AlertSeed): Promise<Alert> {
+  await ensureHealthRun(prisma, seed, seed.createdAt ?? TEST_NOW);
   return prisma.alert.create({
     data: {
       accountId: seed.accountId,
@@ -90,14 +118,20 @@ export class ScriptedMailer implements Mailer {
   readonly configured = true;
   readonly messages: EmailMessage[] = [];
   readonly attempts: EmailMessage[] = [];
+  /** The idempotency key of every attempt, in order; undefined where a caller gave none. */
+  readonly idempotencyKeys: (string | undefined)[] = [];
   constructor(
     private readonly script: ReadonlyArray<EmailDeliveryStatus | 'throw'> = [],
     private readonly fallback: EmailDeliveryStatus = 'sent',
   ) {}
 
-  async send(message: EmailMessage): Promise<{ readonly status: EmailDeliveryStatus }> {
+  async send(
+    message: EmailMessage,
+    options?: SendOptions,
+  ): Promise<{ readonly status: EmailDeliveryStatus }> {
     const step = this.script[this.attempts.length] ?? this.fallback;
     this.attempts.push(message);
+    this.idempotencyKeys.push(options?.idempotencyKey);
     if (step === 'throw') throw new Error('provider exploded for user@example.com');
     if (step === 'sent') this.messages.push(message);
     return { status: step };

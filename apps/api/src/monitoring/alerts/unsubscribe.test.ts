@@ -53,6 +53,15 @@ describe('one-click unsubscribe', () => {
         expect(await settings()).toMatchObject({ digestEnabled: false, emailAlertsEnabled: true });
       });
 
+      it('takes a multipart/form-data POST too, with token and kind from the query', async () => {
+        const response = await request(build())
+          .post(`/monitoring/unsubscribe?token=${TOKEN}&kind=digest`)
+          .field('List-Unsubscribe', 'One-Click');
+        expect(response.status).toBe(200);
+        expect(response.body).toMatchObject({ data: { unsubscribed: true, kind: 'digest' } });
+        expect(await settings()).toMatchObject({ digestEnabled: false, emailAlertsEnabled: true });
+      });
+
       it('takes the web page JSON body: alerts, then all', async () => {
         const app = build();
         expect(
@@ -196,6 +205,15 @@ describe('one-click unsubscribe', () => {
     expect(
       (await request(app).post('/monitoring/notifications').type('form').send('a=b')).status,
     ).toBe(404);
+    // The 1 KiB form limit belongs to the unsubscribe route only: a big body elsewhere is not
+    // refused by it (a router-wide parser would answer 413 before the route is even matched).
+    const bigBody = `a=${'b'.repeat(64 * 1024)}`;
+    expect(
+      (await request(app).post('/monitoring/notifications').type('form').send(bigBody)).status,
+    ).toBe(404);
+    expect((await request(app).post('/unrelated-path').type('form').send(bigBody)).status).toBe(
+      404,
+    );
   });
 
   it('keeps every other notification path behind the flag and the session', async () => {

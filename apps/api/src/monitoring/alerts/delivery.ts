@@ -12,14 +12,15 @@ import type { Mailer } from '../../email/mailer.ts';
 import { describeError, type ApiLogger } from '../../http/logger.ts';
 import { topActionsForDigest, type ActionSummary } from '../actions/top-actions.ts';
 import type { TelegramSender } from '../telegram/sender.ts';
-import { prepareAlertEmail } from './alert-email-build.ts';
+import { alertsOfRun, prepareAlertEmail } from './alert-email-build.ts';
 import { readAlertPayload } from './alert-payload.ts';
 import { DIGEST_ACTIONS } from './digest-content.ts';
 import { prepareDigestEmail } from './digest-data.ts';
 import {
   EMAIL_SWEEP_BATCH,
   alertEventKey,
-  claimDueRows,
+  claimNextDueRow,
+  closeExhaustedRows,
   claimRow,
   enqueueOutboxRows,
   markFailed,
@@ -61,6 +62,8 @@ const DEFAULT_GRACE_DAYS = 7;
 /** Alerts older than this are never mailed by a sweep: a day-old problem is the digest's to tell. */
 const MISSED_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MISSED_ALERTS_READ = 500;
+/** How `JSON.stringify` writes a payload that may be sent; the payload read still decides. */
+const NOTIFY_TRUE_MARKER = '"notify":true';
 
 export type DeliveryResult = 'sent' | 'skipped' | 'failed';
 
@@ -111,7 +114,7 @@ async function mailerStatus(
   message: Extract<PreparedEmail, { outcome: 'ready' }>['message'],
 ): Promise<'sent' | 'not-configured' | 'provider-error'> {
   try {
-    return (await deps.mailer.send(message)).status;
+    return (await deps.mailer.send(message, { idempotencyKey: row.eventKey })).status;
   } catch (error) {
     deps.logger.warn('monitoring.email-send-failed', {
       eventKey: row.eventKey,
@@ -156,9 +159,12 @@ export async function sendClaimedRow(
 
 async function sendDueRows(deps: NotificationDeps): Promise<number> {
   const readActions = actionsReader(deps);
-  const rows = await claimDueRows(deps.prisma, deps.now(), EMAIL_SWEEP_BATCH);
+  await closeExhaustedRows(deps.prisma, deps.now());
   let sent = 0;
-  for (const row of rows) {
+  for (let handled = 0; handled < EMAIL_SWEEP_BATCH; handled += 1) {
+    // One row at a time, claimed right before its send: see `claimNextDueRow`.
+    const row = await claimNextDueRow(deps.prisma, deps.now());
+    if (row === null) break;
     if ((await sendClaimedRow(deps, row, readActions)) === 'sent') sent += 1;
   }
   return sent;
@@ -169,12 +175,20 @@ interface NotifiedRun {
   readonly accountId: string;
 }
 
-/** Runs with an unresolved alert that may be sent (notify = true), opened in the last 24 hours. */
+/**
+ * Runs with an unresolved alert that may be sent (notify = true), opened in the last 24 hours. Only
+ * alerts that may be sent are read, newest first, so a busy day of held-back or old alerts cannot
+ * push the newest runs out of the read.
+ */
 async function recentNotifiedRuns(deps: NotificationDeps): Promise<NotifiedRun[]> {
   const since = new Date(deps.now().getTime() - MISSED_ALERT_WINDOW_MS);
   const alerts = await deps.prisma.alert.findMany({
-    where: { createdAt: { gte: since }, resolvedAt: null },
-    orderBy: { createdAt: 'asc' },
+    where: {
+      createdAt: { gte: since },
+      resolvedAt: null,
+      payloadJson: { contains: NOTIFY_TRUE_MARKER },
+    },
+    orderBy: { createdAt: 'desc' },
     take: MISSED_ALERTS_READ,
     select: { accountId: true, payloadJson: true },
   });
@@ -192,16 +206,8 @@ async function notifiedRunOf(
   deps: NotificationDeps,
   healthRunId: string,
 ): Promise<NotifiedRun | null> {
-  // `payloadJson` is free text, so the database narrows by substring and the payload decides.
-  const rows = await deps.prisma.alert.findMany({
-    where: { payloadJson: { contains: healthRunId } },
-    select: { accountId: true, payloadJson: true },
-  });
-  const match = rows.find((row) => {
-    const payload = readAlertPayload(row.payloadJson);
-    return payload.healthRunId === healthRunId && payload.notify;
-  });
-  return match === undefined ? null : { healthRunId, accountId: match.accountId };
+  const match = (await alertsOfRun(deps.prisma, healthRunId)).find(({ payload }) => payload.notify);
+  return match === undefined ? null : { healthRunId, accountId: match.row.accountId };
 }
 
 async function accountsWithEmailAlertsOff(

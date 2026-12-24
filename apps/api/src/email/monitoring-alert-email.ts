@@ -117,7 +117,9 @@ interface KindCopy {
 const KIND_COPY: Record<EmailLanguage, KindCopy> = {
   en: {
     unavailable: (status) =>
-      `Your site did not answer our weekly check${status === null ? '' : ` (HTTP ${status})`}.`,
+      status === null
+        ? 'Your site did not answer our weekly check.'
+        : `Your site was unavailable to our weekly check (HTTP ${status}).`,
     blocked: (status) =>
       `Our weekly check was blocked${status === null ? '' : ` (HTTP ${status})`}. Visitors may be fine, but assistant crawlers may be blocked too.`,
     robots: (agents) =>
@@ -135,7 +137,9 @@ const KIND_COPY: Record<EmailLanguage, KindCopy> = {
   },
   uk: {
     unavailable: (status) =>
-      `Ваш сайт не відповів на нашу щотижневу перевірку${status === null ? '' : ` (HTTP ${status})`}.`,
+      status === null
+        ? 'Ваш сайт не відповів на нашу щотижневу перевірку.'
+        : `Ваш сайт був недоступний для нашої щотижневої перевірки (HTTP ${status}).`,
     blocked: (status) =>
       `Нашу щотижневу перевірку заблоковано${status === null ? '' : ` (HTTP ${status})`}. Відвідувачі можуть заходити без проблем, але краулери асистентів теж можуть бути заблоковані.`,
     robots: (agents) =>
@@ -153,7 +157,9 @@ const KIND_COPY: Record<EmailLanguage, KindCopy> = {
   },
   ru: {
     unavailable: (status) =>
-      `Ваш сайт не ответил на нашу еженедельную проверку${status === null ? '' : ` (HTTP ${status})`}.`,
+      status === null
+        ? 'Ваш сайт не ответил на нашу еженедельную проверку.'
+        : `Ваш сайт был недоступен для нашей еженедельной проверки (HTTP ${status}).`,
     blocked: (status) =>
       `Нашу еженедельную проверку заблокировали${status === null ? '' : ` (HTTP ${status})`}. Посетители могут заходить без проблем, но краулеры ассистентов тоже могут быть заблокированы.`,
     robots: (agents) =>

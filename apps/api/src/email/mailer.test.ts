@@ -55,6 +55,40 @@ describe('transactional email adapters', () => {
     expect(String(init?.body)).not.toContain('secret-key');
   });
 
+  describe('idempotency key', () => {
+    const base = { to: 'user@example.com', subject: 'Hello', html: '<p>x</p>', text: 'x' };
+    const okResponse = () => new Response(JSON.stringify({ id: 'email-9' }), { status: 200 });
+
+    it('sends the key as the Idempotency-Key request header, not as an email header', async () => {
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(() => Promise.resolve(okResponse()));
+      const mailer = new ResendMailer({ apiKey: 'k', from: 'F <f@example.com>', fetcher });
+      await mailer.send(base, { idempotencyKey: 'monitoring-alert:run-1' });
+      const init = fetcher.mock.calls[0]?.[1];
+      expect(init?.headers).toMatchObject({ 'Idempotency-Key': 'monitoring-alert:run-1' });
+      const body: { headers?: unknown } = JSON.parse(String(init?.body));
+      expect(body.headers).toBeUndefined();
+      expect(String(init?.body)).not.toContain('Idempotency-Key');
+    });
+
+    it('sends no Idempotency-Key without one', async () => {
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(() => Promise.resolve(okResponse()));
+      await new ResendMailer({ apiKey: 'k', from: 'F <f@example.com>', fetcher }).send(base);
+      expect(fetcher.mock.calls[0]?.[1]?.headers).not.toHaveProperty('Idempotency-Key');
+    });
+
+    it('refuses a key with a line break or past 256 characters before any request', async () => {
+      const fetcher = vi.fn<typeof fetch>();
+      const mailer = new ResendMailer({ apiKey: 'k', from: 'F <f@example.com>', fetcher });
+      await expect(
+        mailer.send(base, { idempotencyKey: 'a\r\nBcc: x@example.com' }),
+      ).rejects.toThrow('idempotency key');
+      await expect(mailer.send(base, { idempotencyKey: 'a'.repeat(257) })).rejects.toThrow(
+        'idempotency key',
+      );
+      expect(fetcher).not.toHaveBeenCalled();
+    });
+  });
+
   describe('custom headers', () => {
     const base = { to: 'user@example.com', subject: 'Hello', html: '<p>x</p>', text: 'x' };
     const unsubscribeHeaders = {

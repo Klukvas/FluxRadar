@@ -6,7 +6,8 @@
 //    that relied on it would read as delivered;
 //  - the claim takes only the two monitoring kinds, so it can never touch the verification or
 //    renewal rows that share the table;
-//  - a claim is a lease of 2 minutes; a worker that dies leaves a row the next sweep takes over;
+//  - a claim is a lease of 2 minutes, taken on one row right before it is sent; a worker that dies
+//    leaves a row the next sweep takes over;
 //  - at most 5 attempts, with a backoff of 15 minutes doubled each time.
 
 import type { PrismaClient } from '@prisma/client';
@@ -17,7 +18,7 @@ export type MonitoringEmailKind = (typeof MONITORING_EMAIL_KINDS)[number];
 export const EMAIL_MAX_ATTEMPTS = 5;
 export const EMAIL_LEASE_MS = 2 * 60 * 1000;
 export const EMAIL_RETRY_BASE_MS = 15 * 60 * 1000;
-/** Rows one sweep takes; the next tick takes the rest. */
+/** The most rows one sweep sends; the next tick takes the rest. */
 export const EMAIL_SWEEP_BATCH = 20;
 const LAST_ERROR_MAX_LENGTH = 200;
 
@@ -127,7 +128,7 @@ async function claim(
 }
 
 /** Rows that ran out of attempts while a lease was held (a crash on the last one) end as failed. */
-async function closeExhaustedRows(prisma: PrismaClient, now: Date): Promise<void> {
+export async function closeExhaustedRows(prisma: PrismaClient, now: Date): Promise<void> {
   await prisma.emailNotification.updateMany({
     where: {
       kind: { in: [...MONITORING_EMAIL_KINDS] },
@@ -139,38 +140,40 @@ async function closeExhaustedRows(prisma: PrismaClient, now: Date): Promise<void
   });
 }
 
-/** The due rows of the monitoring kinds, each claimed with a lease. */
-export async function claimDueRows(
-  prisma: PrismaClient,
-  now: Date,
-  limit: number = EMAIL_SWEEP_BATCH,
-): Promise<OutboxRow[]> {
-  await closeExhaustedRows(prisma, now);
-  const candidates = await prisma.emailNotification.findMany({
-    where: {
-      kind: { in: [...MONITORING_EMAIL_KINDS] },
-      status: { in: SENDABLE_STATUSES },
-      attemptCount: { lt: EMAIL_MAX_ATTEMPTS },
-      nextAttemptAt: { lte: now },
-      OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
-    },
-    orderBy: [{ nextAttemptAt: 'asc' }, { createdAt: 'asc' }],
-    take: limit,
-    select: {
-      id: true,
-      accountId: true,
-      eventKey: true,
-      kind: true,
-      detail: true,
-      attemptCount: true,
-    },
-  });
-  const claimed: OutboxRow[] = [];
-  for (const candidate of candidates) {
+/** A lost compare-and-swap means another worker took that row; the next one is looked up anew. */
+const CLAIM_RACE_RETRIES = 5;
+
+/**
+ * Claims the first due row of the monitoring kinds, or null when none is due. A caller claims one
+ * row right before it sends it, never a batch up front: the lease is 2 minutes, and a row that
+ * waited in a batch behind a slow send would be sent after another worker could already have
+ * taken it over.
+ */
+export async function claimNextDueRow(prisma: PrismaClient, now: Date): Promise<OutboxRow | null> {
+  for (let race = 0; race < CLAIM_RACE_RETRIES; race += 1) {
+    const candidate = await prisma.emailNotification.findFirst({
+      where: {
+        kind: { in: [...MONITORING_EMAIL_KINDS] },
+        status: { in: SENDABLE_STATUSES },
+        attemptCount: { lt: EMAIL_MAX_ATTEMPTS },
+        nextAttemptAt: { lte: now },
+        OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
+      },
+      orderBy: [{ nextAttemptAt: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        accountId: true,
+        eventKey: true,
+        kind: true,
+        detail: true,
+        attemptCount: true,
+      },
+    });
+    if (candidate === null) return null;
     const row = await claim(prisma, candidate, now);
-    if (row !== null) claimed.push(row);
+    if (row !== null) return row;
   }
-  return claimed;
+  return null;
 }
 
 /** Claims one named row if it is due and free: the fast path of a row it has just written. */
