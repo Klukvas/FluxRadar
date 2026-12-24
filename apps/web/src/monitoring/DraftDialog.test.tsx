@@ -1,0 +1,255 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { ActionDraftKind, ActionDraftView } from './actions-api';
+import { DraftDialog, draftCopy } from './DraftDialog';
+
+// The API's own sample is the payload the real draft route sends; the dialog is tested against it.
+const SAMPLE_PATH = '../api/src/monitoring/actions/fixtures/draft.sample.json';
+const sample = JSON.parse(
+  readFileSync(resolve(process.cwd(), SAMPLE_PATH), 'utf8'),
+) as ActionDraftView;
+const en = draftCopy.en;
+
+function envelope(data: unknown): Response {
+  return new Response(JSON.stringify({ success: true, data, error: null }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function refusal(status: number, code: string): Response {
+  return new Response(
+    JSON.stringify({ success: false, data: null, error: { code, message: 'server text' } }),
+    { status, headers: { 'content-type': 'application/json' } },
+  );
+}
+
+interface Sent {
+  readonly path: string;
+  readonly body: unknown;
+}
+
+function stubDraftApi(respond: () => Response): Sent[] {
+  const sent: Sent[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      sent.push({
+        path: new URL(url).pathname,
+        body: JSON.parse(String(init?.body ?? 'null')),
+      });
+      return respond();
+    }),
+  );
+  return sent;
+}
+
+function Dialog(props: {
+  readonly kind?: ActionDraftKind;
+  readonly left?: number;
+  readonly nextSlot?: string | null;
+  readonly language?: 'en' | 'uk' | 'ru';
+  readonly onCreated?: (kind: ActionDraftKind) => void;
+  readonly onClose?: () => void;
+}) {
+  return (
+    <DraftDialog
+      language={props.language ?? 'en'}
+      siteId="site_1"
+      actionId="act_question"
+      itemTitle="Add a page that answers: How much do dental implants cost in Kyiv?"
+      kind={props.kind ?? 'schema'}
+      draftsLeftThisMonth={props.left ?? 8}
+      nextDraftSlotDate={props.nextSlot ?? null}
+      displayTimeZone="Europe/Kyiv"
+      onClose={props.onClose ?? (() => undefined)}
+      onCreated={props.onCreated ?? (() => undefined)}
+    />
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the draft sample', () => {
+  it('shows the banner and what the kind is before anything is generated', () => {
+    render(<Dialog kind="schema" />);
+    const dialog = screen.getByRole('dialog', { name: en.dialogTitle('schema') });
+    expect(within(dialog).getByText('Draft: check every fact before publishing')).toBeTruthy();
+    expect(within(dialog).getByText(en.kindHelp.schema)).toBeTruthy();
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+  });
+
+  it('generates the draft of the chosen kind and shows its text read only', async () => {
+    const sent = stubDraftApi(() => envelope(sample));
+    const onCreated = vi.fn();
+    render(<Dialog kind="schema" onCreated={onCreated} />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    const field = (await screen.findByRole('textbox', {
+      name: en.resultLabel,
+    })) as HTMLTextAreaElement;
+    expect(field.readOnly).toBe(true);
+    expect(field.value).toBe(sample.contentText);
+    expect(sent).toEqual([
+      { path: '/monitoring/sites/site_1/actions/act_question/drafts', body: { kind: 'schema' } },
+    ]);
+    expect(onCreated).toHaveBeenCalledWith('schema');
+    // The banner stays on the screen next to the text.
+    expect(screen.getByText(en.banner)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(screen.getByRole('button', { name: en.generateAgain })).toBeTruthy();
+  });
+
+  it('says each kind in the interface language and keeps the banner words', () => {
+    render(<Dialog kind="llms-txt" language="uk" />);
+    expect(screen.getByText(draftCopy.uk.banner)).toBeTruthy();
+    expect(draftCopy.uk.banner).toBe('Чернетка: перевірте кожен факт перед публікацією');
+    expect(draftCopy.ru.banner).toBe('Черновик: проверьте каждый факт перед публикацией');
+    // llms.txt is never presented as improving visibility (section 3 I, statement 1).
+    expect(screen.getByText(draftCopy.uk.kindHelp['llms-txt'])).toBeTruthy();
+    expect(en.kindHelp['llms-txt']).toMatch(/no answer engine has confirmed/);
+    expect(en.kindHelp.faq).toMatch(/no promise of a rich result/);
+  });
+});
+
+describe('text with markup in it', () => {
+  const hostile: ActionDraftView = {
+    ...sample,
+    kind: 'llms-txt',
+    contentText: '# <script>alert(1)</script> Clinic\n<img src=x onerror=alert(2)> <b>bold</b>',
+  };
+
+  it('is shown as text, never as HTML', async () => {
+    stubDraftApi(() => envelope(hostile));
+    const { baseElement } = render(<Dialog kind="llms-txt" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    const field = (await screen.findByRole('textbox')) as HTMLTextAreaElement;
+    expect(field.value).toBe(hostile.contentText);
+    expect(baseElement.querySelector('script')).toBeNull();
+    expect(baseElement.querySelector('img')).toBeNull();
+    expect(baseElement.querySelector('b')).toBeNull();
+    expect(field.textContent).toContain('<script>alert(1)</script>');
+  });
+});
+
+describe('the FAQ counter', () => {
+  it('says how many FAQ drafts are left and counts one down once a draft is made', async () => {
+    stubDraftApi(() => envelope({ ...sample, kind: 'faq' }));
+    const onCreated = vi.fn();
+    render(<Dialog kind="faq" left={8} onCreated={onCreated} />);
+    expect(screen.getByText('8 of 10 FAQ drafts left this month')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    await screen.findByRole('textbox');
+    expect(screen.getByText('7 of 10 FAQ drafts left this month')).toBeTruthy();
+    expect(onCreated).toHaveBeenCalledWith('faq');
+  });
+
+  it('is not shown for the free kinds, which say they use none', () => {
+    render(<Dialog kind="schema" left={8} />);
+    expect(screen.queryByText(/FAQ drafts left/)).toBeNull();
+    expect(screen.getByText(en.freeNote)).toBeTruthy();
+  });
+
+  it('stops Generate when none is left and says when the next one comes', () => {
+    render(<Dialog kind="faq" left={0} nextSlot="2027-02-01T00:00:00.000Z" />);
+    expect(screen.getByText(/0 of 10 FAQ drafts left this month/)).toBeTruthy();
+    expect(screen.getByText(/The next FAQ draft is available from 1 Feb 2027\./)).toBeTruthy();
+    expect((screen.getByRole('button', { name: en.generate }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+});
+
+describe('a refusal', () => {
+  it('stays inside the dialog as an alert and puts focus back on Generate to try again', async () => {
+    let answer = refusal(409, 'DRAFT_LIMIT');
+    stubDraftApi(() => answer);
+    render(<Dialog kind="faq" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    const dialog = screen.getByRole('dialog');
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain(en.errors.DRAFT_LIMIT);
+    const generate = screen.getByRole('button', { name: en.generate });
+    await waitFor(() => expect(document.activeElement).toBe(generate));
+    // The slot is not counted down by a refusal.
+    expect(screen.getByText('8 of 10 FAQ drafts left this month')).toBeTruthy();
+    answer = envelope({ ...sample, kind: 'faq' });
+    fireEvent.click(generate);
+    await screen.findByRole('textbox');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says something plain for a refusal it has no sentence for', async () => {
+    stubDraftApi(() => refusal(500, 'SOMETHING_NEW'));
+    render(<Dialog kind="schema" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    expect((await screen.findByRole('alert')).textContent).toContain(en.genericError);
+  });
+});
+
+describe('copy', () => {
+  it('copies the text and says so', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    stubDraftApi(() => envelope(sample));
+    render(<Dialog kind="schema" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    fireEvent.click(await screen.findByRole('button', { name: en.copy }));
+    await screen.findByText(en.copied);
+    expect(writeText).toHaveBeenCalledWith(sample.contentText);
+  });
+
+  it('says so when the browser refuses, instead of staying silent', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    stubDraftApi(() => envelope(sample));
+    render(<Dialog kind="schema" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    fireEvent.click(await screen.findByRole('button', { name: en.copy }));
+    await screen.findByText(en.copyFailed);
+  });
+});
+
+describe('focus', () => {
+  function Harness() {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setIsOpen(true)}>
+          open draft
+        </button>
+        {isOpen ? <Dialog onClose={() => setIsOpen(false)} /> : null}
+      </>
+    );
+  }
+
+  it('moves into the dialog on the Generate button and returns to the trigger on Close', async () => {
+    render(<Harness />);
+    const trigger = screen.getByRole('button', { name: 'open draft' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const generate = await screen.findByRole('button', { name: en.generate });
+    await waitFor(() => expect(document.activeElement).toBe(generate));
+    fireEvent.click(screen.getByRole('button', { name: en.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes with Escape and returns to the trigger', async () => {
+    render(<Harness />);
+    const trigger = screen.getByRole('button', { name: 'open draft' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+  });
+});

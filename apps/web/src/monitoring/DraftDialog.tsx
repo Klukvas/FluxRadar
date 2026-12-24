@@ -1,0 +1,316 @@
+// The draft dialog of an action: pick nothing, press Generate, read the text, copy it.
+//
+// A draft is a suggestion to check before it is published, so the banner is always on the
+// screen. The text is plain text and is shown in a read-only field, never as HTML: a brand
+// name with a script tag in it reads as text. The dialog keeps its own refusals inside
+// itself, because the page behind it is out of reach while it is open.
+
+import { useEffect, useRef, useState } from 'react';
+
+import { ApiRequestError } from '../api';
+import type { Language } from '../i18n';
+import { useModalDialogBehavior } from '../use-modal-dialog';
+import { createDraft, type ActionDraftKind, type ActionDraftView } from './actions-api';
+import { formatActionDay } from './actions-copy';
+
+export interface DraftCopy {
+  readonly dialogTitle: (kind: ActionDraftKind) => string;
+  readonly forItem: (title: string) => string;
+  readonly banner: string;
+  readonly kindHelp: Readonly<Record<ActionDraftKind, string>>;
+  readonly faqLeft: (left: number) => string;
+  readonly faqNextSlot: (date: string) => string;
+  readonly freeNote: string;
+  readonly generate: string;
+  readonly generateAgain: string;
+  readonly generating: string;
+  readonly resultLabel: string;
+  readonly copy: string;
+  readonly copied: string;
+  readonly copyFailed: string;
+  readonly close: string;
+  readonly errors: Readonly<Record<string, string>>;
+  readonly genericError: string;
+  readonly dismissError: string;
+}
+
+const EN: DraftCopy = {
+  dialogTitle: (kind) =>
+    ({ faq: 'FAQ draft', schema: 'Schema markup draft', 'llms-txt': 'llms.txt draft' })[kind],
+  forItem: (title) => `For: ${title}`,
+  banner: 'Draft: check every fact before publishing',
+  kindHelp: {
+    faq: 'Questions and answers for a page of yours. Facts we do not know are marked [like this]: fill them in or remove them. FAQ markup comes with no promise of a rich result in search.',
+    schema:
+      'Structured data (JSON-LD) for a page of yours. Facts we do not know are marked [like this]. Have it checked before it goes on your site.',
+    'llms-txt':
+      'A draft llms.txt file. llms.txt is a proposed convention that no answer engine has confirmed using, so adding it is optional and may change nothing.',
+  },
+  faqLeft: (left) => `${left} of 10 FAQ drafts left this month`,
+  faqNextSlot: (date) => `The next FAQ draft is available from ${date}.`,
+  freeNote: 'This draft does not use one of your FAQ drafts.',
+  generate: 'Generate draft',
+  generateAgain: 'Generate again',
+  generating: 'Generating…',
+  resultLabel: 'Draft text (read only)',
+  copy: 'Copy text',
+  copied: 'Copied.',
+  copyFailed: 'Copying did not work. Select the text and copy it yourself.',
+  close: 'Close',
+  errors: {
+    DRAFT_LIMIT: 'All 10 FAQ drafts of this month are used.',
+    BUDGET_STOPPED: 'Drafts are paused for now because of your plan’s cost limit.',
+    CONSENT_REQUIRED: 'Drafts need your consent to process your site data, and it is missing now.',
+    DRAFT_KIND_NOT_APPLICABLE: 'This kind of draft does not fit this item.',
+    MONITORING_NOT_AVAILABLE: 'Drafts need an active subscription.',
+  },
+  genericError: 'The draft could not be made. Try again.',
+  dismissError: 'Dismiss this message',
+};
+
+const UK: DraftCopy = {
+  dialogTitle: (kind) =>
+    ({
+      faq: 'Чернетка FAQ',
+      schema: 'Чернетка розмітки schema',
+      'llms-txt': 'Чернетка llms.txt',
+    })[kind],
+  forItem: (title) => `Для: ${title}`,
+  banner: 'Чернетка: перевірте кожен факт перед публікацією',
+  kindHelp: {
+    faq: 'Запитання й відповіді для вашої сторінки. Факти, яких ми не знаємо, позначено [так]: заповніть їх або видаліть. Розмітка FAQ не обіцяє розширеного результату в пошуку.',
+    schema:
+      'Структуровані дані (JSON-LD) для вашої сторінки. Факти, яких ми не знаємо, позначено [так]. Перевірте їх, перш ніж додавати на сайт.',
+    'llms-txt':
+      'Чернетка файлу llms.txt. llms.txt — запропонована конвенція, використання якої жоден рушій відповідей не підтвердив, тож додавати його необов’язково, і він може нічого не змінити.',
+  },
+  faqLeft: (left) => `Залишилось ${left} з 10 чернеток FAQ цього місяця`,
+  faqNextSlot: (date) => `Наступна чернетка FAQ буде доступна з ${date}.`,
+  freeNote: 'Ця чернетка не витрачає чернеток FAQ.',
+  generate: 'Створити чернетку',
+  generateAgain: 'Створити ще раз',
+  generating: 'Створюємо…',
+  resultLabel: 'Текст чернетки (лише читання)',
+  copy: 'Скопіювати текст',
+  copied: 'Скопійовано.',
+  copyFailed: 'Не вдалося скопіювати. Виділіть текст і скопіюйте самі.',
+  close: 'Закрити',
+  errors: {
+    DRAFT_LIMIT: 'Усі 10 чернеток FAQ цього місяця використано.',
+    BUDGET_STOPPED: 'Чернетки поки призупинено через ліміт вартості вашого тарифу.',
+    CONSENT_REQUIRED: 'Для чернеток потрібна ваша згода на обробку даних сайту, її зараз немає.',
+    DRAFT_KIND_NOT_APPLICABLE: 'Такий вид чернетки не підходить до цього пункту.',
+    MONITORING_NOT_AVAILABLE: 'Для чернеток потрібна активна підписка.',
+  },
+  genericError: 'Не вдалося створити чернетку. Спробуйте ще раз.',
+  dismissError: 'Закрити це повідомлення',
+};
+
+const RU: DraftCopy = {
+  dialogTitle: (kind) =>
+    ({
+      faq: 'Черновик FAQ',
+      schema: 'Черновик разметки schema',
+      'llms-txt': 'Черновик llms.txt',
+    })[kind],
+  forItem: (title) => `Для: ${title}`,
+  banner: 'Черновик: проверьте каждый факт перед публикацией',
+  kindHelp: {
+    faq: 'Вопросы и ответы для вашей страницы. Факты, которых мы не знаем, отмечены [так]: заполните их или удалите. Разметка FAQ не обещает расширенного результата в поиске.',
+    schema:
+      'Структурированные данные (JSON-LD) для вашей страницы. Факты, которых мы не знаем, отмечены [так]. Проверьте их, прежде чем добавлять на сайт.',
+    'llms-txt':
+      'Черновик файла llms.txt. llms.txt — предложенная конвенция, использование которой ни один движок ответов не подтвердил, поэтому добавлять его необязательно, и он может ничего не изменить.',
+  },
+  faqLeft: (left) => `Осталось ${left} из 10 черновиков FAQ в этом месяце`,
+  faqNextSlot: (date) => `Следующий черновик FAQ будет доступен с ${date}.`,
+  freeNote: 'Этот черновик не расходует черновики FAQ.',
+  generate: 'Создать черновик',
+  generateAgain: 'Создать ещё раз',
+  generating: 'Создаём…',
+  resultLabel: 'Текст черновика (только чтение)',
+  copy: 'Скопировать текст',
+  copied: 'Скопировано.',
+  copyFailed: 'Скопировать не получилось. Выделите текст и скопируйте сами.',
+  close: 'Закрыть',
+  errors: {
+    DRAFT_LIMIT: 'Все 10 черновиков FAQ этого месяца использованы.',
+    BUDGET_STOPPED: 'Черновики пока приостановлены из-за лимита стоимости вашего тарифа.',
+    CONSENT_REQUIRED:
+      'Для черновиков нужно ваше согласие на обработку данных сайта, сейчас его нет.',
+    DRAFT_KIND_NOT_APPLICABLE: 'Такой вид черновика не подходит к этому пункту.',
+    MONITORING_NOT_AVAILABLE: 'Для черновиков нужна активная подписка.',
+  },
+  genericError: 'Не удалось создать черновик. Попробуйте ещё раз.',
+  dismissError: 'Закрыть это сообщение',
+};
+
+/** The dialog's own words: the panel never needs them, so they live beside the dialog. */
+export const draftCopy: Readonly<Record<Language, DraftCopy>> = { en: EN, uk: UK, ru: RU };
+
+type CopyState = 'idle' | 'copied' | 'failed';
+
+export function DraftDialog(props: {
+  readonly language: Language;
+  readonly siteId: string;
+  readonly actionId: string;
+  readonly itemTitle: string;
+  readonly kind: ActionDraftKind;
+  readonly draftsLeftThisMonth: number;
+  readonly nextDraftSlotDate: string | null;
+  readonly displayTimeZone: string;
+  readonly onClose: () => void;
+  /** Told once a draft exists, so the list can keep its own FAQ counter in step. */
+  readonly onCreated: (kind: ActionDraftKind) => void;
+}) {
+  const { language, kind } = props;
+  const copy = draftCopy[language];
+  const dialogRef = useModalDialogBehavior(true, props.onClose);
+  const generateRef = useRef<HTMLButtonElement>(null);
+  const resultRef = useRef<HTMLTextAreaElement>(null);
+  const isOpenRef = useRef(true);
+  const [draft, setDraft] = useState<ActionDraftView | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+  const [faqLeft, setFaqLeft] = useState(props.draftsLeftThisMonth);
+
+  useEffect(
+    () => () => {
+      isOpenRef.current = false;
+    },
+    [],
+  );
+  // A new text is read from its start; a refusal puts the customer back on the button to retry.
+  useEffect(() => {
+    if (draft !== null) resultRef.current?.focus();
+  }, [draft]);
+  useEffect(() => {
+    if (problem !== null) generateRef.current?.focus();
+  }, [problem]);
+
+  const isFaq = kind === 'faq';
+  const hasNoSlot = isFaq && faqLeft <= 0;
+
+  async function generate() {
+    setIsBusy(true);
+    setProblem(null);
+    setCopyState('idle');
+    try {
+      const created = await createDraft(props.siteId, props.actionId, kind);
+      if (!isOpenRef.current) return;
+      setDraft(created);
+      if (isFaq) setFaqLeft((left) => Math.max(0, left - 1));
+      props.onCreated(kind);
+    } catch (caught) {
+      if (!isOpenRef.current) return;
+      const code = caught instanceof ApiRequestError ? caught.code : null;
+      setProblem((code !== null ? copy.errors[code] : undefined) ?? copy.genericError);
+    } finally {
+      if (isOpenRef.current) setIsBusy(false);
+    }
+  }
+
+  async function copyText() {
+    if (draft === null) return;
+    try {
+      await navigator.clipboard.writeText(draft.contentText);
+      setCopyState('copied');
+    } catch {
+      // No clipboard permission: leave the text selected so the customer can copy it by hand.
+      resultRef.current?.select();
+      setCopyState('failed');
+    }
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        // Without this the browser moves focus to the page after the dialog is gone,
+        // undoing the return of focus to the button that opened it.
+        event.preventDefault();
+        props.onClose();
+      }}
+    >
+      <section
+        ref={dialogRef}
+        className="window window--dialog actions-draft"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="actions-draft-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="window__content stack">
+          <h2 id="actions-draft-title" className="section-heading">
+            {copy.dialogTitle(kind)}
+          </h2>
+          <p className="muted actions-draft__for">{copy.forItem(props.itemTitle)}</p>
+          <p className="actions-draft__banner" role="note">
+            {copy.banner}
+          </p>
+          <p>{copy.kindHelp[kind]}</p>
+          {isFaq ? (
+            <p className="technical" data-draft-counter="faq">
+              {copy.faqLeft(faqLeft)}
+              {hasNoSlot && props.nextDraftSlotDate !== null
+                ? ` ${copy.faqNextSlot(formatActionDay(props.nextDraftSlotDate, props.displayTimeZone, language))}`
+                : ''}
+            </p>
+          ) : (
+            <p className="muted">{copy.freeNote}</p>
+          )}
+          {problem === null ? null : (
+            <div className="alert actions__error" role="alert">
+              <p>{problem}</p>
+              <button className="button" type="button" onClick={() => setProblem(null)}>
+                {copy.dismissError}
+              </button>
+            </div>
+          )}
+          {draft === null ? null : (
+            <div className="actions-draft__result">
+              <label htmlFor="actions-draft-text">{copy.resultLabel}</label>
+              <textarea
+                id="actions-draft-text"
+                ref={resultRef}
+                className="control technical actions-draft__text"
+                readOnly
+                rows={12}
+                spellCheck={false}
+                value={draft.contentText}
+              />
+              <div className="button-row">
+                <button className="button" type="button" onClick={() => void copyText()}>
+                  {copy.copy}
+                </button>
+              </div>
+              <p className="muted" role="status">
+                {copyState === 'copied'
+                  ? copy.copied
+                  : copyState === 'failed'
+                    ? copy.copyFailed
+                    : ''}
+              </p>
+            </div>
+          )}
+          <div className="button-row">
+            <button
+              ref={generateRef}
+              className="button button--primary"
+              type="button"
+              disabled={isBusy || hasNoSlot}
+              aria-busy={isBusy}
+              onClick={() => void generate()}
+            >
+              {isBusy ? copy.generating : draft === null ? copy.generate : copy.generateAgain}
+            </button>
+            <button className="button" type="button" onClick={props.onClose}>
+              {copy.close}
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

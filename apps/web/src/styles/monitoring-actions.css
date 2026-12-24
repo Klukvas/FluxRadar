@@ -1,0 +1,148 @@
+/* The "What to fix" panel and its draft dialog. Builds on monitoring-base.css and the
+   base.css tokens. Phone first: one column, every long title, host or question wraps
+   instead of pushing the page sideways, every control is at least 44px tall. */
+
+#monitoring-actions {
+  scroll-margin-top: var(--sp-4);
+}
+#monitoring-actions:focus,
+.actions__status:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+
+.actions {
+  overflow-wrap: anywhere;
+}
+.actions__group-title {
+  margin: var(--sp-3) 0 0;
+  font-size: 13px;
+}
+.actions__list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.actions__item {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--plat-300);
+  background: #fff;
+}
+.actions__item[data-status='done'],
+.actions__item[data-status='dismissed'],
+.actions__item[data-status='resolved'] {
+  background: var(--plat-50);
+}
+.actions__item[data-severity='critical'][data-status='open'] {
+  border-left: 3px solid var(--plat-600);
+}
+.actions__item p {
+  margin: 0;
+}
+.actions__source {
+  font-size: 12px;
+}
+/* The status line is the focus target after a change; it is not a control, so it
+   carries a ring only while it holds focus. */
+.actions__status {
+  font-weight: 700;
+}
+.actions__impact {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border-left: 3px solid var(--plat-400);
+  background: var(--plat-50);
+}
+.actions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+.actions__buttons .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.actions__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.actions__link:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+.alert.actions__error {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.actions__closed {
+  margin-top: var(--sp-3);
+}
+.actions__closed > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+.actions__closed > summary::-webkit-details-marker {
+  display: none;
+}
+.actions__closed > summary::before {
+  content: '\25b8';
+  margin-right: var(--sp-1);
+  color: var(--selection);
+}
+.actions__closed[open] > summary::before {
+  content: '\25be';
+}
+.actions__closed > summary:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+
+/* The draft dialog. The window is 520px at most; on a phone it is the screen's width. */
+.actions-draft {
+  width: min(100%, 520px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.actions-draft__banner {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-fill);
+  color: var(--warn-text);
+  font-weight: 700;
+}
+.actions-draft__result {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.actions-draft__text {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  resize: vertical;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+.actions-draft .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
