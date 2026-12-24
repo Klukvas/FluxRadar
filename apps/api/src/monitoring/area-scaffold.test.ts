@@ -6,8 +6,6 @@ import type { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { silentLogger } from '../http/logger.ts';
-import { MockMailer } from '../email/mailer.ts';
-import { RequestRateLimiter } from '../auth/rate-limit.ts';
 import {
   createTestDb,
   describeDb,
@@ -23,9 +21,6 @@ import {
   topActionsForDigest,
 } from './actions/top-actions.ts';
 import { monitoringActionsRouter } from './actions/routes.ts';
-import { createAlertNotifier, runNotificationSweeps } from './alerts/delivery.ts';
-import { monitoringPublicRouter } from './alerts/public-routes.ts';
-import { monitoringAlertsRouter } from './alerts/routes.ts';
 import type { MonitoringAreaDeps } from './area-deps.ts';
 import { readMonitoringEnv } from './config.ts';
 import { draftAvailability } from './drafts/availability.ts';
@@ -370,21 +365,6 @@ describe('stubs stay inert', () => {
     expect(actionDescription({ kind: 'add-llms-txt', params: {} }, 'en')).toBe('');
   });
 
-  it('notifies and sweeps nothing, and never throws', async () => {
-    const mailer = new MockMailer();
-    const deps = {
-      prisma,
-      now,
-      mailer,
-      logger: silentLogger,
-      frontendOrigin: 'http://x',
-      telegram: null,
-    };
-    await expect(createAlertNotifier(deps).notifyNewAlerts('run')).resolves.toBeUndefined();
-    await expect(runNotificationSweeps(deps)).resolves.toEqual({ email: 0, telegram: 0 });
-    expect(mailer.messages).toEqual([]);
-  });
-
   it('has no Telegram sender and no grant-scan wiring, so grant spend stays fail-closed', () => {
     const env = readMonitoringEnv({
       MONITORING_TELEGRAM_BOT_TOKEN: 't',
@@ -400,7 +380,7 @@ describe('stubs stay inert', () => {
     ).toEqual({});
   });
 
-  it('mounts no route in any area router and none in the public router', () => {
+  it('mounts no route in the area routers that are still stubs', () => {
     const area: MonitoringAreaDeps = {
       prisma,
       now,
@@ -409,17 +389,10 @@ describe('stubs stay inert', () => {
       frontendOrigin: 'http://x',
     };
     const routers: readonly Router[] = [
-      monitoringAlertsRouter(area),
       monitoringTelegramRouter(area),
       monitoringActionsRouter(area),
       monitoringDraftsRouter(area),
       monitoringReportsRouter(area),
-      monitoringPublicRouter({
-        prisma,
-        now,
-        requestRateLimiter: new RequestRateLimiter(),
-        logger: silentLogger,
-      }),
     ];
     for (const router of routers) expect(router.stack).toHaveLength(0);
   });

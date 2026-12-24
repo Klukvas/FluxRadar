@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "id": "alert-open-1",
+      "siteId": "site-1",
+      "domain": "example.com",
+      "kind": "robots-blocks-ai",
+      "severity": "critical",
+      "metric": [{ "name": "agents", "value": "GPTBot, PerplexityBot" }],
+      "returned": true,
+      "openedAt": "2027-01-12T09:30:00.000Z",
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-open-2",
+      "siteId": "site-1",
+      "domain": "example.com",
+      "kind": "certificate-expiring",
+      "severity": "warning",
+      "metric": [{ "name": "daysLeft", "value": 9 }],
+      "returned": false,
+      "openedAt": "2027-01-11T07:00:00.000Z",
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-open-3",
+      "siteId": "site-1",
+      "domain": "example.com",
+      "kind": "checker-blocked",
+      "severity": "warning",
+      "metric": [{ "name": "httpStatus", "value": 403 }],
+      "returned": false,
+      "openedAt": "2027-01-10T07:00:00.000Z",
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-closed-1",
+      "siteId": "site-1",
+      "domain": "example.com",
+      "kind": "ttfb-regressed",
+      "severity": "warning",
+      "metric": [
+        { "name": "ttfbMs", "value": 1450 },
+        { "name": "medianMs", "value": 620 }
+      ],
+      "returned": false,
+      "openedAt": "2026-12-28T07:00:00.000Z",
+      "resolvedAt": "2027-01-04T07:00:00.000Z"
+    }
+  ],
+  "displayTimeZone": "Europe/Kyiv"
+}

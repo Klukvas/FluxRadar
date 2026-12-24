@@ -1,0 +1,201 @@
+import { readFileSync } from 'node:fs';
+
+import { siteDashboardResponseSchema } from '@fluxradar/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { buildDigestContent, type DigestSource } from '../monitoring/alerts/digest-content.ts';
+import { renderMonitoringDigestEmail } from './monitoring-digest-email.ts';
+
+const TOKEN = 'D'.repeat(43);
+const LINKS = {
+  siteUrl: 'https://app.example.com/monitoring/sites/site_sample_1',
+  settingsUrl: 'https://app.example.com/monitoring/notifications',
+  unsubscribePageUrl: `https://app.example.com/unsubscribe?token=${TOKEN}&kind=digest`,
+  unsubscribeApiUrl: `https://app.example.com/api/monitoring/unsubscribe?token=${TOKEN}&kind=digest`,
+} as const;
+
+function dashboard() {
+  return siteDashboardResponseSchema.parse(
+    JSON.parse(
+      readFileSync(
+        new URL('../monitoring/dashboard/fixtures/site-dashboard.sample.json', import.meta.url),
+        'utf8',
+      ),
+    ),
+  );
+}
+
+function source(overrides: Partial<DigestSource> = {}): DigestSource {
+  return {
+    language: 'en',
+    timeZone: 'Europe/Kyiv',
+    week: '2027-W03',
+    weekStart: new Date('2027-01-18T00:00:00Z'),
+    weekEnd: new Date('2027-01-25T00:00:00Z'),
+    frontendOrigin: 'https://app.example.com',
+    sites: [
+      {
+        dashboard: dashboard(),
+        tallies: [
+          { questionId: 'q_sample_1', mentioned: 6, answered: 8 },
+          { questionId: 'q_sample_2', mentioned: 0, answered: 8 },
+        ],
+        alerts: [
+          {
+            kind: 'certificate-expiring',
+            metric: [{ name: 'daysLeft', value: 9 }],
+            returned: false,
+            openedAt: new Date('2027-01-19T09:00:00Z'),
+            heldBack: false,
+          },
+          {
+            kind: 'ttfb-regressed',
+            metric: [
+              { name: 'ttfbMs', value: 1400 },
+              { name: 'medianMs', value: 600 },
+            ],
+            returned: true,
+            openedAt: new Date('2027-01-19T10:00:00Z'),
+            heldBack: true,
+          },
+        ],
+      },
+    ],
+    actions: [],
+    ...overrides,
+  };
+}
+
+function render(overrides: Partial<DigestSource> = {}) {
+  const input = source(overrides);
+  return renderMonitoringDigestEmail({
+    language: input.language,
+    timeZone: input.timeZone,
+    content: buildDigestContent(input),
+    links: LINKS,
+  });
+}
+
+describe('digest email', () => {
+  it.each(['en', 'uk', 'ru'] as const)(
+    'renders in %s with engines, n, the week and the change',
+    (language) => {
+      const email = render({ language });
+      expect(email.text).toContain('2027-W03');
+      expect(email.text).toContain('ChatGPT, Perplexity');
+      expect(email.text).toContain('182');
+      expect(email.text).toContain('2026-W53 – 2027-W03');
+      expect(email.text).toContain('38%');
+      expect(email.html).toContain(`lang="${language}"`);
+    },
+  );
+
+  it('carries the digest unsubscribe headers and visible links in every body', () => {
+    const email = render();
+    expect(email.headers['List-Unsubscribe']).toBe(`<${LINKS.unsubscribeApiUrl}>`);
+    expect(email.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    for (const body of [email.text, email.html]) {
+      expect(body).toContain(`/unsubscribe?token=${TOKEN}&`);
+      expect(body).toContain('/monitoring/notifications');
+    }
+  });
+
+  it('uses the customer question texts, and no answer text, entity names or cited URLs', () => {
+    const email = render();
+    expect(email.text).toContain('Which dental clinic in Kyiv would you recommend for an implant?');
+    for (const body of [email.text, email.html]) {
+      for (const canary of [
+        'Dentalux',
+        'Stomatolog Plus',
+        'Dobryi Dentyst',
+        'dentalux.example',
+        'doc.example',
+      ]) {
+        expect(body).not.toContain(canary);
+      }
+    }
+  });
+
+  it('shows alert dates in the account time zone, marking the ones the daily cap held back', () => {
+    // 2027-01-19T22:30Z is 20 January in Kyiv.
+    const late = source();
+    const email = render({
+      sites: [
+        {
+          ...late.sites[0]!,
+          alerts: [
+            {
+              kind: 'certificate-invalid',
+              metric: [],
+              returned: false,
+              openedAt: new Date('2027-01-19T22:30:00Z'),
+              heldBack: true,
+            },
+          ],
+        },
+      ],
+    });
+    expect(email.text).toContain('January 20, 2027');
+    expect(email.text).toContain('not emailed because the daily alert limit was reached');
+  });
+
+  it('leaves the actions section out when there are none and prints new and repeated ones', () => {
+    expect(render().text).not.toContain('What to do first');
+    const email = render({
+      actions: [
+        {
+          id: 'a1',
+          siteId: 'site_sample_1',
+          domain: 'x',
+          kind: 'fix-health',
+          severity: 'critical',
+          status: 'open',
+          params: {},
+          appPath: '/monitoring/sites/site_sample_1',
+          createdAt: '2027-01-19T00:00:00Z',
+          doneAt: null,
+          resolvedAt: null,
+          isNewOrChanged: false,
+          openSince: '2027-01-05T10:00:00Z',
+        },
+        {
+          id: 'a2',
+          siteId: 'site_sample_1',
+          domain: 'x',
+          kind: 'add-llms-txt',
+          severity: 'info',
+          status: 'open',
+          params: {},
+          appPath: '/monitoring/sites/site_sample_1',
+          createdAt: '2027-01-19T00:00:00Z',
+          doneAt: null,
+          resolvedAt: null,
+          isNewOrChanged: true,
+          openSince: null,
+        },
+      ],
+    });
+    const lines = email.text
+      .split('\n')
+      .filter((line) => line.startsWith('- ') && /fix-health|add-llms-txt/.test(line));
+    expect(lines[0]).toContain('add-llms-txt (new)');
+    expect(lines[1]).toContain('fix-health (open since January 5, 2027)');
+  });
+
+  it('says "not enough data" when the headline has none', () => {
+    const base = dashboard();
+    const email = render({
+      sites: [
+        {
+          dashboard: {
+            ...base,
+            headline: { ...base.headline, share: null, availability: 'no-data-yet', window: null },
+          },
+          tallies: [],
+          alerts: [],
+        },
+      ],
+    });
+    expect(email.text).toContain('Not enough data yet');
+  });
+});
