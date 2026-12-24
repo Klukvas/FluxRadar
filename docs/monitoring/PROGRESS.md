@@ -16,9 +16,9 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 3 | Queue, scheduler, budgets | M | merged: verify PASS ×3, review approve-with-changes after 2 fix rounds (lows moved to the integration step), live QA PASS (caps, W53, grace, catch-up, entitlement, 30% rule) | feat/monitoring-3 | fbb291a7 | green (151ff653) |
 | 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | green (86fa6bb1) |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | done: 5f, 5a, 5c, 5d, integration step, 5b, 5e merged; package-5 integration verify PASS, review approve-with-changes → integration fix in 3 rounds (run question count stored, D-C57, migration 20261224140000 adds one nullable column; stop cause; where-to-appear; plurals; focus timer CI error), each round verify PASS and re-review approve; live QA PASS 9/9 (evidence/p5/qa.md); design PASS, spot check PASS with 1 MEDIUM carried (status chip clipped at 360 px) | feat/monitoring-p5fix-api | 93e3dd95 (merge 85cef1d2) | green 13/13 (6eb5fabe) |
-| 6 | Site health, alerts, digest, Telegram bot | M | pending | — | — | — |
-| 7 | What to fix and draft generator | M | pending | — | — | — |
-| 8 | Monthly grant scans, PDF, Agency branding and extra sites | M | pending | — | — | — |
+| 6 | Site health, alerts, digest, Telegram bot | M | planned: PLAN-678 v2, council approve-with-changes ×3 applied (D-C58…D-C69) | — | — | — |
+| 7 | What to fix and draft generator | M | planned: PLAN-678 v2, council approve-with-changes ×3 applied (D-C58…D-C69) | — | — | — |
+| 8 | Monthly grant scans, PDF, Agency branding and extra sites | M | planned: PLAN-678 v2, council approve-with-changes ×3 applied (D-C58…D-C69) | — | — | — |
 | 9 | Pricing, free snapshot, methodology, legal DRAFT | M | pending | — | — | — |
 | QA | QA report and PR description | - | pending | — | — | — |
 
@@ -38,4 +38,4 @@ Status notes (2026-12-23):
 
 - Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
 
-Next step: confirm CI green on the package 5 merge, then plan and build packages 6, 7, 8 (in parallel, disjoint files), carrying the status-chip MEDIUM into whichever edits monitoring web styles.
+Next step: build 678-0 (shared-file scaffold, PLAN-678 §1) alone; then wave 2 = 6b, 7a, 8a in parallel, 6a next free slot; then 6c, 7c, 8b, 8c, 7b, 6d; then the 678 integration step (§6.3).
