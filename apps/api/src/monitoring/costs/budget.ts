@@ -182,8 +182,35 @@ const BUDGET_KIND_OF_CADENCE: Readonly<Record<string, AccountBudgetKind>> = {
   monthly: 'monthly-runs',
 };
 
-function refuse(limit: SpendLimitKind, detail: string): never {
+function refuse(limit: Exclude<SpendLimitKind, 'blocked'>, detail: string): never {
   throw new SpendLimitReachedError(limit, detail);
+}
+
+/**
+ * Why the ledger said `blocked`. Only `bound-violation` means a settled call cost more
+ * than its bound and the budget was shut because of it; the others are refusals of
+ * the scope, the run, the grant or the account's access, which say nothing about money.
+ */
+export type BlockedCause =
+  'bound-violation' | 'no-access' | 'invalid-scope' | 'void-grant' | 'finished-run';
+
+/** A `blocked` refusal that carries its cause; what is refused, and when, is the same as before. */
+export class LedgerBlockedError extends SpendLimitReachedError {
+  readonly blockedCause: BlockedCause;
+
+  constructor(blockedCause: BlockedCause, detail: string) {
+    super('blocked', detail);
+    this.blockedCause = blockedCause;
+  }
+}
+
+/** True for the one `blocked` refusal that is a bound violation. */
+export function isBoundViolation(error: unknown): boolean {
+  return error instanceof LedgerBlockedError && error.blockedCause === 'bound-violation';
+}
+
+function refuseBlocked(cause: BlockedCause, detail: string): never {
+  throw new LedgerBlockedError(cause, detail);
 }
 
 function assertWholeAmount(value: number, what: string, minimum: number): void {
@@ -345,17 +372,20 @@ export class DbSpendLedger implements SpendLedger {
         scope.runId !== undefined ||
         scope.grantId !== undefined
       ) {
-        refuse('blocked', 'a snapshot scope names no account, subscription, run or grant');
+        refuseBlocked(
+          'invalid-scope',
+          'a snapshot scope names no account, subscription, run or grant',
+        );
       }
       return { scope: { kind: 'snapshot' }, cadenceRunBoundMicroUsd: null };
     }
     if (scope.grantId !== undefined && scope.runId !== undefined) {
-      refuse('blocked', 'a scope names a grant or a run, not both');
+      refuseBlocked('invalid-scope', 'a scope names a grant or a run, not both');
     }
     // Only generation and the free snapshot are not tied to a row of their own. Any
     // other kind without a run or a grant could draw on a pool it has no claim to.
     if (scope.grantId === undefined && scope.runId === undefined && scope.kind !== 'generation') {
-      refuse('blocked', `a ${scope.kind} scope must name its run or its grant`);
+      refuseBlocked('invalid-scope', `a ${scope.kind} scope must name its run or its grant`);
     }
     const { prisma } = this.options;
     let { kind, accountId, subscriptionId, billingPeriodStart } = scope;
@@ -367,7 +397,7 @@ export class DbSpendLedger implements SpendLedger {
         select: { accountId: true, subscriptionId: true, billingPeriodStart: true, status: true },
       });
       if (grant === null) refuse('budget', 'the scan grant no longer exists');
-      if (grant.status === 'void') refuse('blocked', 'the scan grant is void');
+      if (grant.status === 'void') refuseBlocked('void-grant', 'the scan grant is void');
       kind = 'grant-scans';
       accountId = grant.accountId;
       subscriptionId = grant.subscriptionId ?? undefined;
@@ -385,9 +415,10 @@ export class DbSpendLedger implements SpendLedger {
         },
       });
       if (run === null) refuse('budget', 'the run no longer exists');
-      if (FINISHED_RUN_STATUSES.has(run.status)) refuse('blocked', 'the run is already finished');
+      if (FINISHED_RUN_STATUSES.has(run.status))
+        refuseBlocked('finished-run', 'the run is already finished');
       const runKind = BUDGET_KIND_OF_CADENCE[run.cadence];
-      if (runKind === undefined) refuse('blocked', 'the run has an unknown cadence');
+      if (runKind === undefined) refuseBlocked('invalid-scope', 'the run has an unknown cadence');
       kind = runKind;
       accountId = run.accountId;
       subscriptionId = run.subscriptionId ?? undefined;
@@ -411,13 +442,19 @@ export class DbSpendLedger implements SpendLedger {
       }
       const owner = await this.requireAccess(subscriptionId);
       if (accountId !== undefined && accountId !== owner.subscription.accountId) {
-        refuse('blocked', 'the scope names an account that does not own the subscription');
+        refuseBlocked(
+          'invalid-scope',
+          'the scope names an account that does not own the subscription',
+        );
       }
       if (
         billingPeriodStart !== undefined &&
         new Date(billingPeriodStart).getTime() !== owner.subscription.currentPeriodStart.getTime()
       ) {
-        refuse('blocked', "the scope names a period other than the subscription's current one");
+        refuseBlocked(
+          'invalid-scope',
+          "the scope names a period other than the subscription's current one",
+        );
       }
       accountId = owner.subscription.accountId;
       billingPeriodStart = owner.subscription.currentPeriodStart.toISOString();
@@ -461,7 +498,7 @@ export class DbSpendLedger implements SpendLedger {
       graceDays: this.options.graceDays,
     });
     if (subscription === null || !hasMonitoringAccess(access)) {
-      refuse('blocked', 'the subscription has no monitoring access');
+      refuseBlocked('no-access', 'the subscription has no monitoring access');
     }
     return { subscription, access };
   }
@@ -566,7 +603,10 @@ export class DbSpendLedger implements SpendLedger {
     });
     if (row === null) refuse('budget', `no ${scope.kind} budget is open for this period`);
     if (row.boundViolationAt !== null) {
-      refuse('blocked', `the ${scope.kind} budget is blocked after a bound violation`);
+      refuseBlocked(
+        'bound-violation',
+        `the ${scope.kind} budget is blocked after a bound violation`,
+      );
     }
     refuse('budget', `the ${scope.kind} budget is spent`);
   }

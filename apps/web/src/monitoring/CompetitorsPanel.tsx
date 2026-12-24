@@ -27,7 +27,11 @@ export function CompetitorsPanel(props: {
         </p>
         <p className="dash-figure">{formatShare(shareOfVoice.share)}</p>
         <p>{copy.ownShareLabel}</p>
-        <p>{copy.shareOfVoice(shareOfVoice.brandMentions, shareOfVoice.totalMentions)}</p>
+        <p>
+          {shareOfVoice.totalMentions === 0
+            ? copy.noAnswersYet
+            : copy.shareOfVoice(shareOfVoice.brandMentions, shareOfVoice.totalMentions)}
+        </p>
         <h4 className="dash-subtitle">{copy.instead}</h4>
         {shareOfVoice.recommendedInstead.length === 0 ? (
           <p className="muted">{copy.noCompetitors}</p>

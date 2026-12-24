@@ -176,6 +176,47 @@ describe('the site dashboard on the sample from the API', () => {
     expect(within(chatgpt).getByText(en.searchModes['web-search'])).toBeTruthy();
   });
 
+  it('labels a monthly Gemini figure as model knowledge without search, like its weekly card', async () => {
+    const gemini = {
+      engine: 'gemini' as const,
+      searchMode: 'model-knowledge' as const,
+      serviceMonth: 'sm-2027-01-10',
+      share: 0.2,
+      mentioned: 5,
+      answered: 25,
+      method: 'single-observation' as const,
+    };
+    await renderSample(with_({ monthly: [...sample.monthly, gemini] }));
+    const monthly = document.querySelector('[data-metric="monthly-gemini"]') as HTMLElement;
+    expect(within(monthly).getByText(en.searchModes['model-knowledge'])).toBeTruthy();
+    const claude = document.querySelector('[data-metric="monthly-claude"]') as HTMLElement;
+    expect(within(claude).getByText(en.searchModes['web-search'])).toBeTruthy();
+  });
+
+  it('shows no "0 of 0" sentence for a monthly figure or a share of voice with no answers', async () => {
+    const [claude] = sample.monthly;
+    await renderSample(
+      with_({
+        monthly: [
+          { ...(claude as NonNullable<typeof claude>), share: null, mentioned: 0, answered: 0 },
+        ],
+        shareOfVoice: {
+          ...sample.shareOfVoice,
+          share: null,
+          brandMentions: 0,
+          totalMentions: 0,
+          recommendedInstead: [],
+        },
+      }),
+    );
+    const voice = document.querySelector('[data-metric="share-of-voice"]') as HTMLElement;
+    expect(within(voice).getByText(en.noAnswersYet)).toBeTruthy();
+    expect(voice.textContent).not.toMatch(/named 0 times/);
+    const monthly = document.querySelector('[data-metric="monthly-claude"]') as HTMLElement;
+    expect(within(monthly).getByText(en.noAnswersYet)).toBeTruthy();
+    expect(monthly.textContent).not.toMatch(/0 of 0/);
+  });
+
   it('shows the monthly Claude figure as a single observation outside the headline', async () => {
     await renderSample();
     const monthly = document.querySelector('[data-metric="monthly-claude"]') as HTMLElement;
@@ -252,7 +293,32 @@ describe('the site dashboard on the sample from the API', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     const missing = Array.from(document.querySelectorAll('[data-presence="not-found-in-answers"]'));
     expect(missing).toHaveLength(2);
-    expect(within(missing[0] as HTMLElement).getByText(en.directoryHowTo)).toBeTruthy();
+    // The next step is said once for the panel, not under every row.
+    expect(screen.getAllByText(en.directoryHowTo)).toHaveLength(1);
+    expect(within(missing[0] as HTMLElement).queryByText(en.directoryHowTo)).toBeNull();
+  });
+
+  it('shows each place once: its domain as the link, and its name only when it differs', async () => {
+    await renderSample();
+    const rows = Array.from(document.querySelectorAll('li[data-presence]')) as HTMLElement[];
+    const byDomain = (domain: string) =>
+      rows.find((row) => within(row).queryByRole('link', { name: new RegExp(domain) }) !== null);
+    const clinicGuide = byDomain('clinic-guide.example') as HTMLElement;
+    expect(clinicGuide.textContent?.match(/clinic-guide\.example/g)).toHaveLength(1);
+    const link = within(clinicGuide).getByRole('link', { name: /clinic-guide\.example/ });
+    expect(link.getAttribute('href')).toBe('https://clinic-guide.example/');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    const google = byDomain('google.com') as HTMLElement;
+    expect(within(google).getByText('Google Business Profile')).toBeTruthy();
+  });
+
+  it('puts "where to appear" before the question list, so the fixes are in the first screens', async () => {
+    await renderSample();
+    const directories = screen.getByRole('region', { name: en.directoriesTitle });
+    const questions = screen.getByRole('region', { name: en.questionsTitle });
+    expect(
+      directories.compareDocumentPosition(questions) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('does not offer a link for an evidence address that is not https', async () => {
@@ -477,6 +543,56 @@ describe('the states of the dashboard', () => {
     );
   });
 
+  it('says how far a running check is, and does not say its questions "were asked"', async () => {
+    const latest = sample.usage.latestRun as NonNullable<typeof sample.usage.latestRun>;
+    await renderSample(
+      with_({
+        usage: {
+          ...sample.usage,
+          latestRun: { ...latest, status: 'running', askedQuestions: 7, stopReason: null },
+        },
+      }),
+    );
+    const usage = screen.getByRole('region', { name: en.usageTitle });
+    expect(within(usage).getByText(/In progress: 7 of 25 questions so far\./)).toBeTruthy();
+    expect(usage.querySelector('[data-run="latest"]')?.textContent).not.toContain('were asked');
+  });
+
+  it('says a check that is open and has no plan yet has not started, not "0 of 0"', async () => {
+    const latest = sample.usage.latestRun as NonNullable<typeof sample.usage.latestRun>;
+    await renderSample(
+      with_({
+        usage: {
+          ...sample.usage,
+          latestRun: {
+            ...latest,
+            status: 'pending',
+            plannedQuestions: 0,
+            askedQuestions: 0,
+            stopReason: null,
+          },
+        },
+      }),
+    );
+    const usage = screen.getByRole('region', { name: en.usageTitle });
+    const line = usage.querySelector('[data-run="latest"]')?.textContent ?? '';
+    expect(line).toContain('Not started yet.');
+    expect(line).not.toContain('0 of 0');
+  });
+
+  it('says a provider answer cost more than expected, without blaming the plan', async () => {
+    const latest = sample.usage.latestRun as NonNullable<typeof sample.usage.latestRun>;
+    await renderSample(
+      with_({
+        usage: { ...sample.usage, latestRun: { ...latest, stopReason: 'bound-violation' } },
+      }),
+    );
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toContain("a provider's answer cost more than expected");
+    expect(notice.textContent).toContain('protect the budget');
+    expect(notice.textContent).not.toContain('allowance');
+  });
+
   it('says a postponed check is not in the results yet', async () => {
     await renderSample(
       with_({
@@ -552,6 +668,15 @@ describe('loading the dashboard', () => {
     render(<SiteDashboard language="en" siteId="gone" />);
     expect((await screen.findByRole('alert')).textContent).toContain(en.loadNotFound);
     expect(screen.queryByRole('button', { name: en.retry })).toBeNull();
+    // A site that is not the customer's has no questions to manage.
+    expect(screen.queryByRole('link', { name: en.questionsLink })).toBeNull();
+  });
+
+  it('keeps the link to the questions while the site loads and when a load only failed', async () => {
+    stubDashboard(() => failure(500));
+    render(<SiteDashboard language="en" siteId="site_sample_1" />);
+    await screen.findByRole('alert');
+    expect(screen.getByRole('link', { name: en.questionsLink })).toBeTruthy();
   });
 
   it('answers a rate limit in words', async () => {

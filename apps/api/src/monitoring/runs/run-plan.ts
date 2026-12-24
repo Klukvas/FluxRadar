@@ -38,6 +38,8 @@ export interface PlanItem {
 export interface RunPlan {
   readonly items: readonly PlanItem[];
   readonly plannedAnswers: number;
+  /** The distinct questions the items ask: a monthly question on two engine groups counts once. */
+  readonly plannedQuestions: number;
   /** Retries after possibly billed failures plus re-asks, over every engine. */
   readonly extraRequestsCap: number;
 }
@@ -222,5 +224,6 @@ export async function buildRunPlan(options: {
     (sum, count) => sum + poolSize(fraction, count),
     0,
   );
-  return { items, plannedAnswers: items.length, extraRequestsCap };
+  const plannedQuestions = new Set(items.map((item) => item.questionId)).size;
+  return { items, plannedAnswers: items.length, plannedQuestions, extraRequestsCap };
 }

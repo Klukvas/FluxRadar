@@ -61,6 +61,7 @@ import {
   loadPlan,
   type SiteWithProfile,
 } from '../questions/store.ts';
+import { competitorsFromJson } from '../../profiles/competitors.ts';
 import { detectNiche } from '../questions/templates.ts';
 import { isoWeekKey } from '../scheduler/periods.ts';
 import { countCountedQuestions } from '../sites/limits.ts';
@@ -69,10 +70,12 @@ import { buildSources, competitorHostsOf } from '../sources/sources.ts';
 import {
   FINISHED_RUN_STATUSES,
   isFinished,
+  pickLatestRun,
   stateOf,
   summariseRun,
   windowOf,
   type DashboardWindow,
+  type ItemReach,
   type ResultRow,
   type RunRow,
 } from './run-window.ts';
@@ -146,6 +149,8 @@ async function loadRuns(db: Db, siteId: string, currentWeek: string): Promise<Ru
     finishedAt: true,
     modelIdsJson: true,
     plannedAnswers: true,
+    plannedQuestions: true,
+    statusReason: true,
   } as const;
   const [weekly, monthly] = await Promise.all([
     db.visibilityRun.findMany({
@@ -185,6 +190,26 @@ async function loadResultRows(
     JOIN "VisibilityRun" ru ON ru."id" = r."runId"
     LEFT JOIN "VisibilityAnswer" a ON a."id" = r."chosenAnswerId" AND a."accountId" = ${accountId}
     WHERE r."monitoredSiteId" = ${siteId} AND r."runId" = ANY(${runIds as string[]})`);
+}
+
+/**
+ * Per item of the given runs: whether a stored answer or a budget-skipped row exists.
+ * Reads the answer rows, not the results, because a run that is still open has no
+ * results yet and a job-failed one only for the items it reached.
+ */
+async function loadItemReach(
+  db: Db,
+  accountId: string,
+  runIds: readonly string[],
+): Promise<ItemReach[]> {
+  if (runIds.length === 0) return [];
+  return db.$queryRaw<ItemReach[]>(Prisma.sql`
+    SELECT "runId", "questionId", "engine",
+           bool_or("status" IN ('ok', 'failed', 'refused')) AS "hasStoredAnswer",
+           bool_or("status" = 'budget-skipped') AS "hasSkippedAnswer"
+    FROM "VisibilityAnswer"
+    WHERE "accountId" = ${accountId} AND "runId" = ANY(${runIds as string[]})
+    GROUP BY "runId", "questionId", "engine"`);
 }
 
 /** The derived JSON of the settling answers of some runs: read only for the rolling window. */
@@ -365,6 +390,33 @@ async function hasAnyFinishedRun(db: Db, siteId: string): Promise<boolean> {
   return run !== null;
 }
 
+/**
+ * The runs table (the newest of either cadence) and the latest run, which is
+ * the one whose notice the usage panel shows (see `pickLatestRun`).
+ */
+async function summariseRuns(
+  db: Db,
+  accountId: string,
+  runs: readonly RunRow[],
+  eligibility: Readonly<Record<MonitoringEngine, EngineEligibility>>,
+): Promise<{ shown: RunSummaryView[]; latestRun: RunSummaryView | null }> {
+  const newestFirst = [...runs].sort((a, b) => b.scheduledFor.getTime() - a.scheduledFor.getTime());
+  const shown = newestFirst.slice(0, RUNS_SHOWN);
+  const latest = pickLatestRun(newestFirst);
+  const reach = await loadItemReach(
+    db,
+    accountId,
+    [...new Set([...shown, ...(latest === null ? [] : [latest])])].map((run) => run.id),
+  );
+  const consentedEngines = WEEKLY_ENGINES.filter((engine) => eligibility[engine] === 'in-plan');
+  const summarise = (run: RunRow): RunSummaryView =>
+    summariseRun(run, reach, consentedEngines.length);
+  return {
+    shown: shown.map(summarise),
+    latestRun: latest === null ? null : summarise(latest),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The site dashboard
 // ---------------------------------------------------------------------------
@@ -424,6 +476,7 @@ function profileViews(
       results: answered,
       brand: own,
       competitorHosts: competitorHostsOf(answered),
+      trackedCompetitors: competitorsFromJson(site.siteProfile.competitorsJson) ?? [],
     }),
   };
 }
@@ -470,10 +523,7 @@ async function buildSiteDashboard(
   // The headline pools only the engines consented and in the plan now, so a reader can
   // name them from `engines[].availability`.
   const headlineEngines = HEADLINE_ENGINES.filter((engine) => eligibility[engine] === 'in-plan');
-  const summaries = [...runs]
-    .sort((a, b) => b.scheduledFor.getTime() - a.scheduledFor.getTime())
-    .slice(0, RUNS_SHOWN)
-    .map((run) => summariseRun(run, allRows));
+  const { shown, latestRun } = await summariseRuns(db, accountId, runs, eligibility);
   const hasFinishedRun = finishedIds.size > 0 || (await hasAnyFinishedRun(db, site.id));
 
   return {
@@ -524,8 +574,8 @@ async function buildSiteDashboard(
     ),
     ...profileViews(site, settled, window.weeks, headlineEngines),
     questions: await buildQuestionRows(db, accountId, site.id, finishedRows),
-    usage: await buildUsage(db, accountId, site, plan, tier, summaries[0] ?? null),
-    runs: summaries,
+    usage: await buildUsage(db, accountId, site, plan, tier, latestRun),
+    runs: shown,
   };
 }
 

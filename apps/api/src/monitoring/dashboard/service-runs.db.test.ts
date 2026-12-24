@@ -108,6 +108,160 @@ describe('dashboard service', () => {
     });
   });
 
+  describe('"N of M" from the question count the run stored', () => {
+    const noModels = {} as const;
+
+    it('reads a job-failed weekly run as 3 of 6 even when the consent widened after the plan', async () => {
+      // Planned on two engines (12 items = 6 questions); all three are consented today.
+      const f = await fixture();
+      const qs = (await questions(f)) as MonitoredQuestion[];
+      const failed = await seedRun(db.prisma, {
+        site: f.ids,
+        periodKey: f.dueWeek,
+        status: 'failed',
+        statusReason: 'job-failed',
+        modelIds: noModels,
+        plannedAnswers: 12,
+        plannedQuestions: 6,
+      });
+      for (const question of qs) {
+        for (const engine of ['chatgpt', 'perplexity'] as const) {
+          await seedResult(db.prisma, { run: failed, question, engine, mentioned: false });
+        }
+      }
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(dashboard.usage.latestRun).toMatchObject({ plannedQuestions: 6, askedQuestions: 3 });
+    });
+
+    it('reads a run written before the count was stored by the engines that answered, not by the consent of today', async () => {
+      const f = await fixture();
+      const qs = (await questions(f)) as MonitoredQuestion[];
+      const failed = await seedRun(db.prisma, {
+        site: f.ids,
+        periodKey: f.dueWeek,
+        status: 'failed',
+        statusReason: 'job-failed',
+        modelIds: noModels,
+        plannedAnswers: 12,
+        plannedQuestions: null,
+      });
+      for (const question of qs) {
+        for (const engine of ['chatgpt', 'perplexity'] as const) {
+          await seedResult(db.prisma, { run: failed, question, engine, mentioned: false });
+        }
+      }
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(dashboard.usage.latestRun).toMatchObject({ plannedQuestions: 6, askedQuestions: 3 });
+    });
+
+    it('reads a job-failed monthly run as 5 of 10', async () => {
+      const f = await fixture();
+      const reached = await Promise.all(
+        Array.from({ length: 5 }, (_unused, index) =>
+          seedQuestion(db.prisma, { site: f.ids, isPriority: true, priorityRank: index + 1 }),
+        ),
+      );
+      const failed = await seedRun(db.prisma, {
+        site: f.ids,
+        cadence: 'monthly',
+        periodKey: SERVICE_MONTH_KEY,
+        status: 'failed',
+        statusReason: 'job-failed',
+        modelIds: noModels,
+        plannedAnswers: 10,
+        plannedQuestions: 10,
+      });
+      for (const question of reached) {
+        await seedResult(db.prisma, { run: failed, question, engine: 'claude', mentioned: false });
+      }
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      const monthly = dashboard.runs.find((run) => run.cadence === 'monthly');
+      expect(monthly).toMatchObject({ plannedQuestions: 10, askedQuestions: 5 });
+    });
+
+    it('reads an open monthly run as its stored count', async () => {
+      const f = await fixture();
+      await seedRun(db.prisma, {
+        site: f.ids,
+        cadence: 'monthly',
+        periodKey: SERVICE_MONTH_KEY,
+        status: 'running',
+        modelIds: noModels,
+        plannedAnswers: 40,
+        plannedQuestions: 25,
+        finishedAt: null,
+      });
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      const monthly = dashboard.runs.find((run) => run.cadence === 'monthly');
+      expect(monthly).toMatchObject({ status: 'running', plannedQuestions: 25, askedQuestions: 0 });
+    });
+  });
+
+  describe('the latest run', () => {
+    it('is a newer monthly run that stopped on its budget, with the allowance as its reason', async () => {
+      const f = await fixture();
+      const qs = await questions(f);
+      await finishedWeek(f, 0, qs);
+      await seedRun(db.prisma, {
+        site: f.ids,
+        cadence: 'monthly',
+        periodKey: SERVICE_MONTH_KEY,
+        status: 'budget-stopped',
+        statusReason: 'budget',
+        scheduledFor: new Date('2027-01-19T09:00:00Z'),
+      });
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(dashboard.usage.latestRun).toMatchObject({
+        cadence: 'monthly',
+        status: 'budget-stopped',
+        stopReason: 'allowance',
+      });
+    });
+
+    it('is a newer monthly run that is deferred', async () => {
+      const f = await fixture();
+      const qs = await questions(f);
+      await finishedWeek(f, 0, qs);
+      await seedRun(db.prisma, {
+        site: f.ids,
+        cadence: 'monthly',
+        periodKey: SERVICE_MONTH_KEY,
+        status: 'deferred',
+        finishedAt: null,
+        scheduledFor: new Date('2027-01-19T09:00:00Z'),
+      });
+      const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(dashboard.usage.latestRun).toMatchObject({ cadence: 'monthly', status: 'deferred' });
+    });
+
+    it('stays the weekly run when the newer monthly run is only running, or the budget-stopped one is older', async () => {
+      const f = await fixture();
+      const qs = await questions(f);
+      await finishedWeek(f, 0, qs);
+      await seedRun(db.prisma, {
+        site: f.ids,
+        cadence: 'monthly',
+        periodKey: SERVICE_MONTH_KEY,
+        status: 'running',
+        finishedAt: null,
+        scheduledFor: new Date('2027-01-19T09:00:00Z'),
+      });
+      const running = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(running.usage.latestRun).toMatchObject({ cadence: 'weekly', status: 'completed' });
+
+      await db.prisma.visibilityRun.updateMany({
+        where: { monitoredSiteId: f.site.id, cadence: 'monthly' },
+        data: {
+          status: 'budget-stopped',
+          statusReason: 'budget',
+          scheduledFor: new Date('2027-01-05T09:00:00Z'),
+        },
+      });
+      const older = await f.service.siteDashboard(f.account.accountId, f.site.id);
+      expect(older.usage.latestRun).toMatchObject({ cadence: 'weekly', status: 'completed' });
+    });
+  });
+
   it('counts the run plan in questions, not in question-and-engine items, when every engine answered', async () => {
     const f = await fixture();
     const qs = await questions(f);

@@ -154,7 +154,10 @@ describe('DbSpendLedger', () => {
           scope: { ...f.scope(), accountId: other.accountId },
           label: 'wrong account',
         }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
+      ).rejects.toMatchObject({
+        limit: 'blocked',
+        blockedCause: 'invalid-scope',
+      });
       expect(await committed(f)).toBe(0);
       expect(await committed(other)).toBe(0);
       expect(await dayCommitted('2027-01-12')).toBe(0);
@@ -179,7 +182,10 @@ describe('DbSpendLedger', () => {
           scope: { ...f.scope(), billingPeriodStart: earlier.toISOString() },
           label: 'stale period',
         }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
+      ).rejects.toMatchObject({
+        limit: 'blocked',
+        blockedCause: 'invalid-scope',
+      });
       expect(await committed(f)).toBe(0);
     });
   });
@@ -195,7 +201,10 @@ describe('DbSpendLedger', () => {
       });
       await expect(
         ledgerOf().reserve({ amountMicroUsd: 100, scope: f.scope(kind), label: 'row-less' }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
+      ).rejects.toMatchObject({
+        limit: 'blocked',
+        blockedCause: 'invalid-scope',
+      });
       expect(await committed(f, kind)).toBe(0);
     },
   );

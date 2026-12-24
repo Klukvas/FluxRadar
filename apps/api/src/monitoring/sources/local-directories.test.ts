@@ -340,6 +340,99 @@ describe('buildLocalDirectories', () => {
     ]);
   });
 
+  describe('where to appear leaves out the site and its competitors', () => {
+    const suggestionsFor = (
+      urls: readonly string[],
+      options: { competitorHosts?: ReadonlySet<string>; trackedCompetitors?: readonly string[] },
+    ) =>
+      buildLocalDirectories({
+        catalog: [],
+        results: [
+          answer(urls.map((url) => ({ url: `${url}/a` }))),
+          answer(urls.map((url) => ({ url: `${url}/b` }))),
+        ],
+        brand: BRAND,
+        competitorHosts: options.competitorHosts ?? new Set(),
+        ...(options.trackedCompetitors === undefined
+          ? {}
+          : { trackedCompetitors: options.trackedCompetitors }),
+      }).map((view) => view.domain);
+
+    it('leaves out a subdomain of the site and of a competitor named in the answers, and the parent of the site', () => {
+      const domains = suggestionsFor(
+        [
+          'https://guide.example',
+          'https://blog.smile.example',
+          'https://smile.example',
+          'https://shop.rival.example',
+        ],
+        { competitorHosts: new Set(['rival.example']) },
+      );
+      expect(domains).toEqual(['guide.example']);
+    });
+
+    it('leaves out the site when the customer registered a subdomain of it and an answer cites the parent', () => {
+      const domains = buildLocalDirectories({
+        catalog: [],
+        results: [
+          answer([{ url: 'https://smile.example/a' }]),
+          answer([{ url: 'https://smile.example/b' }]),
+        ],
+        brand: { names: ['Smile Clinic'], host: 'shop.smile.example' },
+        competitorHosts: new Set(),
+      }).map((view) => view.domain);
+      expect(domains).toEqual([]);
+    });
+
+    it('leaves out a tracked competitor the answers named without an address, by its address or its name', () => {
+      const domains = suggestionsFor(
+        ['https://guide.example', 'https://rival.example', 'https://dental-rival.example'],
+        { trackedCompetitors: ['rival.example', 'Dental Rival'] },
+      );
+      expect(domains).toEqual(['guide.example']);
+    });
+
+    it('keeps the parent of a competitor that lives on a subdomain: rival.zocdoc.com does not hide zocdoc.com', () => {
+      const urls = ['https://guide.example', 'https://rival.zocdoc.com', 'https://zocdoc.com'];
+      expect(suggestionsFor(urls, { competitorHosts: new Set(['rival.zocdoc.com']) })).toEqual([
+        'guide.example',
+        'zocdoc.com',
+      ]);
+      expect(suggestionsFor(urls, { trackedCompetitors: ['rival.zocdoc.com'] })).toEqual([
+        'guide.example',
+        'zocdoc.com',
+      ]);
+    });
+
+    it('still leaves out the competitor host itself and its subdomains', () => {
+      const urls = ['https://guide.example', 'https://zocdoc.com', 'https://shop.zocdoc.com'];
+      expect(suggestionsFor(urls, { competitorHosts: new Set(['zocdoc.com']) })).toEqual([
+        'guide.example',
+      ]);
+    });
+
+    it('compares a competitor name with the registrable label only, never a public suffix', () => {
+      const urls = ['https://guide.example', 'https://x.com.ua', 'https://kyiv.1551.ua'];
+      expect(suggestionsFor(urls, { trackedCompetitors: ['Com', 'Kyiv'] })).toEqual([
+        'guide.example',
+        'kyiv.1551.ua',
+        'x.com.ua',
+      ]);
+    });
+
+    it('still leaves out a host whose registrable label is the competitor name, whatever its suffix', () => {
+      const urls = ['https://guide.example', 'https://rival.com.ua', 'https://www.rival.co.uk'];
+      expect(suggestionsFor(urls, { trackedCompetitors: ['Rival'] })).toEqual(['guide.example']);
+    });
+
+    it('does not take a host for a competitor because its name only contains the competitor name', () => {
+      const domains = suggestionsFor(['https://guide.example', 'https://rivalry-news.example'], {
+        trackedCompetitors: ['Rival'],
+      });
+      expect(domains).toEqual(['guide.example', 'rivalry-news.example']);
+    });
+  });
+
   it('matches the brand as a whole word, not as part of another word', () => {
     const views = buildLocalDirectories({
       catalog: CATALOG,

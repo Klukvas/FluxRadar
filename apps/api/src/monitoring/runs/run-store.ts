@@ -118,12 +118,17 @@ export async function claimRun(
 export async function writePlan(
   prisma: PrismaClient,
   runId: string,
-  plan: { readonly plannedAnswers: number; readonly extraRequestsCap: number },
+  plan: {
+    readonly plannedAnswers: number;
+    readonly plannedQuestions: number;
+    readonly extraRequestsCap: number;
+  },
 ): Promise<boolean> {
   const { count } = await prisma.visibilityRun.updateMany({
     where: { id: runId, plannedAnswers: 0 },
     data: {
       plannedAnswers: plan.plannedAnswers,
+      plannedQuestions: plan.plannedQuestions,
       extraRequestsCap: plan.extraRequestsCap,
       modelIdsJson: '{}',
     },

@@ -3,6 +3,7 @@
 // fails the type check.
 
 import type { DashboardCopy } from './dashboard-copy';
+import { counted } from './subscription-plural';
 
 /** The change in percentage points the server needs before it calls a trend up or down. */
 export const TREND_CHANGE_POINTS = 10;
@@ -61,8 +62,10 @@ export const uk: DashboardCopy = {
   subscriptionLink: 'Відкрити сторінку підписки',
   resumeLink: 'Відновіть його у списку сайтів.',
   noPooledEngines: 'Жодного асистента ще не виміряно',
+  boundViolationStopped: (asked, planned, period) =>
+    `Останню перевірку (${period}) призупинено раніше: відповідь одного з постачальників коштувала дорожче, ніж очікувалося, тому перевірки зупинено, щоб захистити бюджет. Поставлено ${asked} із ${counted('uk', planned, ['запитання', 'запитань', 'запитань'])}, тому цей період охоплює менше запитань.`,
   budgetStopped: (asked, planned, period) =>
-    `Останню перевірку (${period}) зупинено раніше: поставлено ${asked} із ${planned} запитань. Решту пропущено, щоб вкластися в ліміт перевірок вашого тарифу, тому цей період охоплює менше запитань.`,
+    `Останню перевірку (${period}) зупинено раніше: поставлено ${asked} із ${counted('uk', planned, ['запитання', 'запитань', 'запитань'])}. Решту пропущено, щоб вкластися в ліміт перевірок вашого тарифу, тому цей період охоплює менше запитань.`,
   deferred:
     'Останню перевірку відкладено, вона виконається пізніше. У результатах нижче її ще немає.',
   headlineTitle: 'Чи рекомендують вас асистенти ШІ?',
@@ -110,7 +113,7 @@ export const uk: DashboardCopy = {
     'Частка відповідей, у яких названо вас, усереднена за чотири тижні до кожного тижня. Шкала від 0% до 100%.',
   chartLabel: 'Частка відповідей, у яких названо вас, по тижнях',
   chartSummary: (weeks, gaps) =>
-    `Лінійний графік за ${weeks} тижнів. Тижнів без даних: ${gaps}. Нижче таблиця з тими самими цифрами.`,
+    `Лінійний графік за ${counted('uk', weeks, ['тиждень', 'тижні', 'тижнів'])}. Тижнів без даних: ${gaps}. Нижче таблиця з тими самими цифрами.`,
   yAxis: 'Частка',
   gapLegend:
     'Штрихована смуга: за цей тиждень немає завершеної перевірки. Це відсутність даних, а не 0%.',
@@ -124,7 +127,9 @@ export const uk: DashboardCopy = {
     `${engine} перейшов з ${from} на ${to}: ${withoutFinalStop(week)}. Цифри до і після зміни можуть бути непорівнянними.`,
   competitorsTitle: 'Кого ШІ рекомендує замість вас',
   ownShareLabel: 'Ваша частка згадок',
-  shareOfVoice: (brand, total) => `Ваш бренд названо ${brand} разів із ${total} згадок компаній.`,
+  // "із" asks for the genitive: 1 and 21 take the singular, every other count the plural.
+  shareOfVoice: (brand, total) =>
+    `Ваш бренд названо ${counted('uk', brand, ['раз', 'рази', 'разів'])} із ${counted('uk', total, ['згадки', 'згадок', 'згадок'])} компаній.`,
   instead: 'Названі в тих самих відповідях',
   noCompetitors: 'У цих відповідях не названо інших компаній.',
   answersNaming: (count) => `Відповідей, де її названо: ${count}`,
@@ -138,11 +143,12 @@ export const uk: DashboardCopy = {
   competitorChip: 'Конкурент',
   directoriesTitle: 'Де з’явитися',
   directoriesIntro:
-    '«Знайдено у відповідях» означає, що асистент послався на сторінку там, де названо вас. Для решти наступний крок: додати або доповнити свій профіль.',
+    '«Знайдено у відповідях» означає, що асистент послався на сторінку там, де названо вас.',
   noDirectories: 'Каталогів для показу ще немає.',
   directoryFound: 'Знайдено у відповідях',
   directoryMissing: 'Не знайдено у відповідях',
-  directoryHowTo: 'Додайте або доповніть тут профіль вашого бізнесу.',
+  directoryHowTo:
+    'Відкрийте посилання місця нижче, де вас ще не названо, і додайте або доповніть там профіль вашого бізнесу.',
   directoryEvidence: (name) => `Дивитися сторінку, на яку послалися: ${name}`,
   usageTitle: 'Використання та ліміти',
   usageRows: {
@@ -154,8 +160,12 @@ export const uk: DashboardCopy = {
     competitors: 'Відстежувані конкуренти',
   },
   usedOf: (used, limit) => `${used} із ${limit}`,
-  latestRun: (period, status, asked, planned) =>
-    `Остання перевірка, ${period}: ${status}. Поставлено ${asked} із ${planned} запитань.`,
+  latestRun: (period, status, progress) => `Остання перевірка, ${period}: ${status}. ${progress}`,
+  questionsAsked: (asked, planned) =>
+    `Поставлено ${asked} із ${counted('uk', planned, ['запитання', 'запитань', 'запитань'])}.`,
+  questionsSoFar: (asked, planned) =>
+    `У процесі: поки що ${asked} із ${counted('uk', planned, ['запитання', 'запитань', 'запитань'])}.`,
+  notStarted: 'Ще не розпочато',
   runsTitle: 'Останні перевірки',
   runColumns: {
     period: 'Період',
@@ -173,6 +183,7 @@ export const uk: DashboardCopy = {
     failed: 'Невдало',
     skipped: 'Пропущено',
   },
+  runStoppedByCost: 'Призупинено раніше (захист бюджету)',
   notFinished: 'Не завершено',
   questionsTitle: 'Запитання й останні відповіді',
   noQuestions: 'Запитань ще немає. Додайте їх на екрані запитань.',
@@ -264,8 +275,10 @@ export const ru: DashboardCopy = {
   subscriptionLink: 'Открыть страницу подписки',
   resumeLink: 'Возобновите его в списке сайтов.',
   noPooledEngines: 'Ни один ассистент пока не измерен',
+  boundViolationStopped: (asked, planned, period) =>
+    `Последняя проверка (${period}) приостановлена раньше: ответ одного из поставщиков обошёлся дороже ожидаемого, поэтому проверки остановлены, чтобы защитить бюджет. Задано ${asked} из ${counted('ru', planned, ['вопроса', 'вопросов', 'вопросов'])}, поэтому этот период охватывает меньше вопросов.`,
   budgetStopped: (asked, planned, period) =>
-    `Последняя проверка (${period}) остановлена раньше: задано ${asked} из ${planned} вопросов. Остальные пропущены, чтобы уложиться в лимит проверок вашего тарифа, поэтому этот период охватывает меньше вопросов.`,
+    `Последняя проверка (${period}) остановлена раньше: задано ${asked} из ${counted('ru', planned, ['вопроса', 'вопросов', 'вопросов'])}. Остальные пропущены, чтобы уложиться в лимит проверок вашего тарифа, поэтому этот период охватывает меньше вопросов.`,
   deferred: 'Последняя проверка отложена и выполнится позже. В результатах ниже её пока нет.',
   headlineTitle: 'Рекомендуют ли вас ИИ-ассистенты?',
   shareLabel: 'Ответы, в которых назван ваш сайт',
@@ -312,7 +325,7 @@ export const ru: DashboardCopy = {
     'Доля ответов, в которых назвали вас, усреднённая за четыре недели до каждой недели. Шкала от 0% до 100%.',
   chartLabel: 'Доля ответов, в которых назвали вас, по неделям',
   chartSummary: (weeks, gaps) =>
-    `Линейный график за ${weeks} недель. Недель без данных: ${gaps}. Ниже таблица с теми же цифрами.`,
+    `Линейный график за ${counted('ru', weeks, ['неделю', 'недели', 'недель'])}. Недель без данных: ${gaps}. Ниже таблица с теми же цифрами.`,
   yAxis: 'Доля',
   gapLegend:
     'Штрихованная полоса: за эту неделю нет завершённой проверки. Это отсутствие данных, а не 0%.',
@@ -326,7 +339,9 @@ export const ru: DashboardCopy = {
     `${engine} перешёл с ${from} на ${to}: ${withoutFinalStop(week)}. Цифры до и после смены могут быть несопоставимы.`,
   competitorsTitle: 'Кого ИИ рекомендует вместо вас',
   ownShareLabel: 'Ваша доля упоминаний',
-  shareOfVoice: (brand, total) => `Ваш бренд назван ${brand} раз из ${total} упоминаний компаний.`,
+  // "из" asks for the genitive: 1 and 21 take the singular, every other count the plural.
+  shareOfVoice: (brand, total) =>
+    `Ваш бренд назван ${counted('ru', brand, ['раз', 'раза', 'раз'])} из ${counted('ru', total, ['упоминания', 'упоминаний', 'упоминаний'])} компаний.`,
   instead: 'Названы в тех же ответах',
   noCompetitors: 'В этих ответах не названо других компаний.',
   answersNaming: (count) => `Ответов, где её назвали: ${count}`,
@@ -340,11 +355,12 @@ export const ru: DashboardCopy = {
   competitorChip: 'Конкурент',
   directoriesTitle: 'Где появиться',
   directoriesIntro:
-    '«Найдено в ответах» значит, что ассистент сослался на страницу там, где названы вы. Для остальных следующий шаг: добавить или дополнить свой профиль.',
+    '«Найдено в ответах» значит, что ассистент сослался на страницу там, где названы вы.',
   noDirectories: 'Каталогов для показа пока нет.',
   directoryFound: 'Найдено в ответах',
   directoryMissing: 'Не найдено в ответах',
-  directoryHowTo: 'Добавьте или дополните здесь профиль вашего бизнеса.',
+  directoryHowTo:
+    'Откройте ссылку места ниже, где вас ещё не назвали, и добавьте или дополните там профиль вашего бизнеса.',
   directoryEvidence: (name) => `Смотреть страницу, на которую сослались: ${name}`,
   usageTitle: 'Использование и лимиты',
   usageRows: {
@@ -356,8 +372,12 @@ export const ru: DashboardCopy = {
     competitors: 'Отслеживаемые конкуренты',
   },
   usedOf: (used, limit) => `${used} из ${limit}`,
-  latestRun: (period, status, asked, planned) =>
-    `Последняя проверка, ${period}: ${status}. Задано ${asked} из ${planned} вопросов.`,
+  latestRun: (period, status, progress) => `Последняя проверка, ${period}: ${status}. ${progress}`,
+  questionsAsked: (asked, planned) =>
+    `Задано ${asked} из ${counted('ru', planned, ['вопроса', 'вопросов', 'вопросов'])}.`,
+  questionsSoFar: (asked, planned) =>
+    `В процессе: пока ${asked} из ${counted('ru', planned, ['вопроса', 'вопросов', 'вопросов'])}.`,
+  notStarted: 'Ещё не начато',
   runsTitle: 'Последние проверки',
   runColumns: {
     period: 'Период',
@@ -375,6 +395,7 @@ export const ru: DashboardCopy = {
     failed: 'Неудачно',
     skipped: 'Пропущено',
   },
+  runStoppedByCost: 'Приостановлено раньше (защита бюджета)',
   notFinished: 'Не завершено',
   questionsTitle: 'Вопросы и последние ответы',
   noQuestions: 'Вопросов пока нет. Добавьте их на экране вопросов.',

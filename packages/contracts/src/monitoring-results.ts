@@ -209,15 +209,35 @@ export const localDirectoryViewSchema = z.strictObject({
 });
 export type LocalDirectoryView = z.infer<typeof localDirectoryViewSchema>;
 
-export const runSummaryViewSchema = z.strictObject({
-  cadence: cadenceSchema,
-  periodKey: periodKeySchema,
-  status: z.enum(VISIBILITY_RUN_STATUSES),
-  /** "N of M questions were asked": M = planned questions, N = planned questions with no budget-skipped item. */
-  plannedQuestions: count,
-  askedQuestions: count,
-  finishedAt: isoTimestampSchema.nullable(),
-});
+/**
+ * Why a budget-stopped run stopped: `allowance` = the plan's budget ran out;
+ * `bound-violation` = an answer cost more than its bound and the ledger blocked the budget.
+ */
+export const RUN_STOP_REASONS = ['allowance', 'bound-violation'] as const;
+export type RunStopReason = (typeof RUN_STOP_REASONS)[number];
+
+export const runSummaryViewSchema = z
+  .strictObject({
+    cadence: cadenceSchema,
+    periodKey: periodKeySchema,
+    status: z.enum(VISIBILITY_RUN_STATUSES),
+    /**
+     * "N of M questions were asked": M = the plan's question count as the run stored it when it
+     * was planned (for a run written before that was stored: derived from its plan and rows),
+     * N = planned questions with no budget-skipped item. While the run is pending, running or
+     * deferred, N = the questions reached so far (any item has an answer row). M is 0 for a run
+     * that is still open and has no plan yet: it has not started.
+     */
+    plannedQuestions: count,
+    askedQuestions: count,
+    /** Non-null only when `status` is 'budget-stopped'. */
+    stopReason: z.enum(RUN_STOP_REASONS).nullable(),
+    finishedAt: isoTimestampSchema.nullable(),
+  })
+  .refine((run) => (run.status === 'budget-stopped') === (run.stopReason !== null), {
+    message: 'stopReason is set exactly when the run is budget-stopped',
+    path: ['stopReason'],
+  });
 export type RunSummaryView = z.infer<typeof runSummaryViewSchema>;
 
 const usedOfLimitSchema = z.strictObject({ used: count, limit: count });

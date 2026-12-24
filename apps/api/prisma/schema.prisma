@@ -1557,6 +1557,8 @@ model VisibilityRun {
   status             String    @default("pending")
   statusReason       String?
   plannedAnswers     Int       @default(0)
+  /// The plan's distinct questions, written with plannedAnswers; null on runs written before it existed.
+  plannedQuestions   Int?
   completedAnswers   Int       @default(0)
   extraRequestsUsed  Int       @default(0)
   extraRequestsCap   Int       @default(0)

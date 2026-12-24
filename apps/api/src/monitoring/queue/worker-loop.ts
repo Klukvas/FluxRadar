@@ -87,13 +87,15 @@ export function createMonitoringWorker(options: MonitoringWorkerOptions): Monito
       await deferJob(prisma, job, outcome.notBefore, outcome.reason);
       return;
     }
-    await finishJob(
+    const isSkipped = outcome.outcome === 'skipped';
+    const isFinished = await finishJob(
       prisma,
       job,
       now(),
-      outcome.outcome === 'skipped' ? 'skipped' : 'done',
-      outcome.outcome === 'skipped' ? outcome.reason : undefined,
+      isSkipped ? 'skipped' : 'done',
+      isSkipped ? outcome.reason : undefined,
     );
+    if (isFinished && !isSkipped) await clearStatusReason(prisma, job);
   }
 
   /** A handler that lets the service cap escape is deferred a day, not failed. */
@@ -221,6 +223,17 @@ export function createMonitoringWorker(options: MonitoringWorkerOptions): Monito
       await Promise.allSettled(active.map((entry) => entry.promise));
     },
   };
+}
+
+/**
+ * A deferred job keeps the reason of its wait ('service-cap') when it is claimed again;
+ * a job that is done has no reason left to give.
+ */
+async function clearStatusReason(prisma: PrismaClient, job: ClaimedJob): Promise<void> {
+  await prisma.monitoringJob.updateMany({
+    where: { id: job.id, status: 'done', statusReason: { not: null } },
+    data: { statusReason: null },
+  });
 }
 
 /** A run whose job was skipped is over; it says why on its own row. */

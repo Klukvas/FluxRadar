@@ -40,6 +40,7 @@ describe('DbSpendLedger', () => {
         }),
       ).rejects.toMatchObject({
         limit: 'blocked',
+        blockedCause: 'invalid-scope',
         message: expect.stringContaining('snapshot scope names no account'),
       });
       expect(await dayCommitted('2027-01-12', 'snapshot')).toBe(0);
@@ -141,7 +142,10 @@ describe('DbSpendLedger', () => {
       expect(await committed(f)).toBe(15_000);
       await expect(
         ledger.reserve({ amountMicroUsd: 1, scope: f.scope(), label: 'c' }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
+      ).rejects.toMatchObject({
+        limit: 'blocked',
+        blockedCause: 'bound-violation',
+      });
       expect(alerter.alerts).toHaveLength(1);
       expect(alerter.alerts[0]?.key).toBe('bound-violation');
       expect(await budgetRemaining(db.prisma, f.subscriptionId, PERIOD_START, 'generation')).toBe(
@@ -295,7 +299,10 @@ describe('DbSpendLedger', () => {
           scope: { kind: 'grant-scans', grantId: grant.id },
           label: 'scan',
         }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
+      ).rejects.toMatchObject({
+        limit: 'blocked',
+        blockedCause: 'void-grant',
+      });
     });
 
     it.each(ENDED_ACCESS)('refuses a grant of a subscription that is %s', async (_name, change) => {
@@ -307,7 +314,10 @@ describe('DbSpendLedger', () => {
           scope: { kind: 'grant-scans', grantId: grant.id },
           label: 'scan',
         }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
+      ).rejects.toMatchObject({
+        limit: 'blocked',
+        blockedCause: 'no-access',
+      });
       expect(await committed(f, 'grant-scans')).toBe(0);
     });
 

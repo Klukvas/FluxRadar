@@ -11,6 +11,7 @@ import { monitoringRoutesCopy } from './monitoring-routes-copy';
 import { SubscriptionButton } from './SubscriptionButton';
 import { pathForScreen } from '../app-routes';
 import { MonitoredSitesScreen } from './MonitoredSitesScreen';
+import { useCancelScreenStartFocusOnUnmount } from './MonitoringLink';
 import { QuestionDetailScreen } from './QuestionDetailScreen';
 import { QuestionsScreen } from './QuestionsScreen';
 import { SiteDashboard } from './SiteDashboard';
@@ -94,6 +95,7 @@ function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
   const [view, setView] = useState<MonitoringView>(() =>
     monitoringViewFor(window.location.pathname),
   );
+  useCancelScreenStartFocusOnUnmount();
   useEffect(() => {
     const onPopState = () => setView(monitoringViewFor(window.location.pathname));
     window.addEventListener('popstate', onPopState);

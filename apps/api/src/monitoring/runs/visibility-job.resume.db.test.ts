@@ -8,6 +8,7 @@ import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import type { TestDb } from '../../test-utils/test-db.ts';
 import {
   answersOf,
+  blockedError,
   cleanExtraction,
   contextOf,
   mentions,
@@ -119,6 +120,45 @@ describe('a spent budget stops the run (budget-stopped)', () => {
     expect(stored.status).toBe('budget-stopped');
     expect(stored.statusReason).toBe('blocked');
     expect(stored.completedAnswers).toBe(0);
+  });
+
+  it('stores bound-violation only when the ledger blocked the budget after a bound violation', async () => {
+    const { world } = await proWorld(5);
+    const run = await runOf(world);
+    const engines = new ScriptedEngines(() => blockedError('bound-violation'));
+    await runHandler(run, contextOf(engines));
+    const stored = await storedRun(run.id);
+    expect(stored.status).toBe('budget-stopped');
+    expect(stored.statusReason).toBe('bound-violation');
+  });
+
+  it.each(['no-access', 'invalid-scope', 'void-grant', 'finished-run'] as const)(
+    'keeps the reason blocked when the ledger refused for %s',
+    async (cause) => {
+      const { world } = await proWorld(5);
+      const run = await runOf(world);
+      const engines = new ScriptedEngines(() => blockedError(cause));
+      await runHandler(run, contextOf(engines));
+      const stored = await storedRun(run.id);
+      expect(stored.status).toBe('budget-stopped');
+      expect(stored.statusReason).toBe('blocked');
+    },
+  );
+
+  it("stores the plan's question count with the plan, for a weekly and for a monthly run", async () => {
+    const { world } = await proWorld(5);
+    const weekly = await runOf(world);
+    await runHandler(weekly, contextOf(new ScriptedEngines((call) => mentions(call.engine, true))));
+    expect(await storedRun(weekly.id)).toMatchObject({ plannedAnswers: 15, plannedQuestions: 5 });
+
+    const monthly = await runOf(world, 0, 'monthly');
+    await runHandler(
+      monthly,
+      contextOf(new ScriptedEngines((call) => mentions(call.engine, true))),
+    );
+    const stored = await storedRun(monthly.id);
+    expect(stored.plannedQuestions).toBe(5);
+    expect(stored.plannedAnswers).toBe(5);
   });
 
   it('keeps the paid answer of an item whose extraction the budget refused', async () => {

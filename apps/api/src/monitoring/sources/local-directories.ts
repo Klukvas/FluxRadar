@@ -15,6 +15,7 @@ import {
 import { z } from 'zod';
 
 import { foldName, hostOf, type SettledResult } from '../metrics/visibility-metrics.ts';
+import { isTrackedCompetitorHost, isWithinDomain, sameSite } from './sources.ts';
 
 const DIRECTORY_FILE = new URL(
   '../../../config/monitoring/local-directories.json',
@@ -238,7 +239,9 @@ function citedPages(results: readonly SettledResult[]): {
 
 /**
  * The directory table of one site: every catalogue entry for its market, plus the
- * domains the answers keep citing that are neither the site, a competitor nor
+ * domains the answers keep citing that are neither the site (or a subdomain or parent
+ * of it), a competitor (named in the answers or tracked by the customer; its own host or
+ * a subdomain of it, never its parent) nor
  * already in the catalogue. A directory is "found in answers" only when a cited
  * page on it names the brand; otherwise it is a place to appear, not a verdict
  * that the business is missing from it.
@@ -248,6 +251,8 @@ export function buildLocalDirectories(input: {
   readonly results: readonly SettledResult[];
   readonly brand: DirectoryBrand;
   readonly competitorHosts: ReadonlySet<string>;
+  /** The competitor names the customer tracks: their sites are no place to list the business either. */
+  readonly trackedCompetitors?: readonly string[];
 }): LocalDirectoryView[] {
   const { pages, answersByHost } = citedPages(input.results);
   const presenceOn = (
@@ -267,9 +272,13 @@ export function buildLocalDirectories(input: {
     };
   });
 
+  const trackedCompetitors = input.trackedCompetitors ?? [];
+  const isCompetitor = (host: string): boolean =>
+    [...input.competitorHosts].some((competitor) => isWithinDomain(host, competitor)) ||
+    isTrackedCompetitorHost(host, trackedCompetitors);
   const known = (host: string): boolean =>
-    onDomain(host, input.brand.host) ||
-    input.competitorHosts.has(host) ||
+    sameSite(host, input.brand.host) ||
+    isCompetitor(host) ||
     isSearchPlatformHost(host) ||
     input.catalog.some((entry) => onDomain(host, entry.domain)) ||
     pages.some(
