@@ -272,6 +272,17 @@ async function installJourneyFixture(page: Page): Promise<Fixture> {
     if (activatedAt !== null && path === `/monitoring/sites/${SITE_ID}/dashboard`) {
       return json(route, dashboard);
     }
+    if (activatedAt !== null && path === `/monitoring/sites/${SITE_ID}/actions`) {
+      // The dashboard's "What to fix" panel; an empty list is enough for the journey.
+      return json(route, {
+        items: [],
+        writable: true,
+        draftsAvailable: true,
+        draftsLeftThisMonth: 3,
+        nextDraftSlotDate: null,
+        displayTimeZone: 'UTC',
+      });
+    }
     if (
       activatedAt !== null &&
       path === `/monitoring/sites/${SITE_ID}/questions/${QUESTION_ID}/results`
@@ -404,6 +415,7 @@ test.describe('monitoring journey', () => {
       page.getByRole('heading', { name: 'Do AI assistants recommend you?' }),
     ).toBeVisible();
 
+    await expect(page.getByRole('heading', { name: 'What to fix' })).toBeVisible();
     await expectNoSidewaysScroll(page);
     const chart = page.getByRole('img', { name: 'Share of answers that name you, by week' });
     await chart.scrollIntoViewIfNeeded();
