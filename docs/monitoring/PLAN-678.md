@@ -291,6 +291,7 @@ Rules:
 - **Pages leaving the key-page set (678-0 review N4).** A `page-rule` or `structured-data-missing` subject whose page left the key-page set (`keyPagesChanged` drops it) or answers 404/410 is closed as `retired` (not "resolved", no "fixed" wording, no reopen), so it never stays open forever. 7a retires the matching action silently.
 - **Loopback only behind the QA map (678-0 review N7).** `HealthCrawlOptions.dangerouslyAllowLoopback` is applied only to requests whose `originOverride` returned non-null.
 - **Resolution rules fixed in 678-0:** `structured-data-missing` is re-checked only when the page was fetched OK and has markup again; `ttfb-regressed` recovers only when home TTFB ≤ 700 ms or ≤ 1.3 × the median stored when the episode OPENED (hysteresis against the > 800 ms and > 1.5 × open rule). `openHealthFindings` and 6a's `diff.ts` both resolve against the episode's opening detail (the Alert payload stored at open), never the latest occurrence.
+- **Pinned for 6b's readers (6b review, 2026-12-24):** `openOrKeepAlert` writes `Alert.createdAt = input.now` (never the database default) and stamps `HealthRun.startedAt` from the same injected clock before episodes are written; the Alert payload is written with compact `JSON.stringify(payload)` (6b's sweep pre-filters on `"notify":true`).
 - **From the 678-0 re-review:** `diff.ts` reuses the opening-detail logic of `openHealthFindings` (export a shared helper rather than a second copy); the opening (> 800 ms, > 1.5×) and recovery (≤ 700 ms, ≤ 1.3×) TTFB constants live side by side in one module; add a DB test for close → reopen with a new median (judged against the new opening median).
 - **Linked-only directories (678-0 deviation from item 30).** `LocalDirectoriesPanel` shows a `linked-from-site` row as "Not found in answers", because answers win and the row was not seen in answers; 6c adds its own wording for "linked from your site" and must not relabel it as found.
 
@@ -411,6 +412,8 @@ Rules:
 - The unsubscribe page never needs a session, never shows the account email, and never places anything but `token` and `kind` in the URL.
 - The settings time zone is a searchable list of IANA zones. The default is the browser's zone, offered but not saved until the customer saves.
 - Errors appear inline with `role="alert"` next to the control (the 2c pattern). Focus returns after save. Targets are ≥ 44 px.
+
+- **Time-zone picker (6b review, 2026-12-24).** The API keeps the zone name the customer chose (case corrected only; `Europe/Kyiv` stays `Europe/Kyiv`). Chrome's `Intl.supportedValuesOf('timeZone')` lists `Europe/Kiev`: the picker shows `Europe/Kyiv` in place of `Europe/Kiev` (and adds the stored value when the list lacks it). If the view is parsed in the browser with `notificationSettingsViewSchema`, a parse failure on an old browser without the zone falls back to showing the raw stored value, never an empty form. The `/unsubscribe` page says "all emails" and points to Telegram settings, and sets `Referrer-Policy: no-referrer`.
 
 ### 6d — Telegram bot (API + web; cut item 3)
 
@@ -744,6 +747,9 @@ Rules:
 - **Branding (last commit).** Branded only when the service month's frozen tier is Agency (or `grant.whiteLabel` where a grant exists) **and** `ReportBranding.enabled`. Pro gets the plain PDF even with an enabled `ReportBranding` (test). The filename is via `brandedFilename`.
   - Recorded: "PDF without brand" for Pro means the FluxRadar standard cover.
 - **Size.** ≤ 12 pages and ≤ 2 MiB; a larger render answers 413. Rendered on demand, never stored (no new table, no archive).
+
+- **Reduced-limit label on the grant-scan PDF (moved from 8a by the orchestrator, 2026-12-24).** 8b owns `apps/api/src/export/pdf/report-data.ts`, `export/pdf/cover.ts` and `export/pdf/copy.ts` for this item only: when `scan.monitoringGrantKey` is set, load `min(plan, grant, env)` request limit and print "Subscription monthly scan: up to N assistant requests, 1 search each" (en/uk/ru) on its own line under the cover meta row (not in the Plan cell, which branded covers drop). Turn `pdf-routes.grant.test.ts`'s `it.todo` into a real test. This must land before grant scans are switched on in production.
+- **Grant stop reason for the report.** 8a stores `metadataJson.grantStop: 'budget' | 'paused'` on the scan; Interface H `partialReason` reads it.
 
 ### 8c — Reports screen and Agency (web + e2e)
 
@@ -1525,6 +1531,8 @@ Every work package goes through verify → review → design (UI only), with at 
 | 8b | `monitoring/reports` | **Opus**: access, branding gate, PDF content, the D-C65 pin, §3 I copy | — |
 | 8c | web reports files, e2e spec | Sonnet | yes (reports screen, Monitor upsell, first-report state, Agency 10 sites) |
 
+- **Integration items found in wave-2 reviews (2026-12-24):** `scheduler/timers.ts` passes `graceDays: env.graceDays` to the notification deps; `retention.ts` purges monitoring email rows in `failed`/`skipped` older than 90 days; `monitoring-disabled.integration.test.ts` tightened to exactly 200/303; the scheduler emergency stop leaves queued/running grant scans Partial "paused, retry later" (record in OWNER-QUEUE and the runbook line).
+
 ### 6.3 Live QA (local harness, fake providers, synthetic data)
 
 Common setup:
@@ -1741,6 +1749,15 @@ Every decision below is **RULED**. The council was unanimous, and the options it
 - Interface C pins both `actionTitle` and `actionDescription`. The digest uses titles only.
 - The PDF without a brand for Pro is the FluxRadar standard cover.
 - The COSTS §10 egress line is written in the 678 integration step.
+
+### D-C70 (orchestrator ruling, 2026-12-24, after the 7a re-review): a month's report is final 7 days after the month ends
+
+Problem: action history is evidence-dated (D-C59), so a refresh after the month end can write an entry dated inside a finished month (a closing run on Jan 30 noticed on Feb 3), and a past-month PDF could differ between two downloads (breaks the D-C65 pin). Ruling (the most cautious option that keeps both honesty and stability):
+- Every history entry also stores `recordedAt` (when it was written).
+- A month's report (PDF and the reports screen) becomes available on month end + 7 days ("final"); before that the month shows as "being finalised". The weekly digest refresh and weekly health runs guarantee evidence dated in the month is recorded within that window.
+- `actionsForReport` for a finished month uses only entries with `at` inside the month AND `recordedAt <= month end + 7 days`; later-recorded entries never change that month.
+- Rank-relevant params (`citations`, `daysLeft`, `question`, `priority`) are snapshotted into each open/reopen entry; a past month ranks and renders from the snapshot, never from current params.
+- 8b's pin test downloads a final month twice with refreshes, health runs, question edits and an action resolved in between and asserts identical bytes. 8c shows "final on <date>" for the most recent month.
 
 ## 8. Risks and the cut plan
 

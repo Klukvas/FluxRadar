@@ -99,3 +99,15 @@ Several per-answer cost bounds rest on provider behaviour that cannot be measure
 ## 24. Review the local-directories list before launch (recommended: yes, about 15 minutes)
 
 `apps/api/config/monitoring/local-directories.json` lists the directories the dashboard suggests under "Where to appear" for Ukrainian and Polish sites. It was compiled without your review. 2GIS has been removed. Please check the remaining domains (for example doc.ua, helsi.me, panoramafirm.pl), and consider adding Rozetka, DOU, Booksy, Ceneo and Opineo, and dropping Yelp and Bing Places for UA and PL, where they matter little. Directories that the dashboard finds in answers can also be news, wiki or video sites; the screen labels them as found in answers.
+
+## 25. Watch per-request bound violations in the first month of grant scans (recommended: yes, read the owner alerts weekly)
+
+A grant-scan request is clamped to one web search, but a real provider can exceed it: OpenAI reports `max_tool_calls` as ignored on some models, and a Claude request that hits `max_uses` can take a third step that the 98,000 micro-USD bound does not price. Money stays safe — the overspend is recorded against the grant and account rows, and the account's grant-scan budget is blocked for the rest of the period after the first violation, so at most one in-flight request per scan overshoots — but a blocked account gets no further monthly scans that period (the scan reads "paused, retry later"). Watch the bound-violation owner alerts in the first month; if they appear, raise the per-request bound in `grant-capabilities.ts` within the 30% rule. Also confirm with OpenAI billing whether `open_page` / `find` actions of web search are billed as searches (the adapter counts every `web_search_call`, which may overstate searches and cause false violations).
+
+## 26. Resend DKIM and the List-Unsubscribe headers (recommended: check once after the first real send, 5 minutes)
+
+One-click unsubscribe (RFC 8058) needs `List-Unsubscribe` and `List-Unsubscribe-Post` covered by the DKIM signature. Whether Resend signs these headers is not measurable locally. After the first real alert or digest, open the raw message in Gmail ("Show original") and check that both headers appear in the `h=` list of the DKIM signature.
+
+## 27. Scheduler emergency stop and grant scans in flight (recommended: accept; retry by hand after lifting the stop)
+
+`MONITORING_SCHEDULER_ENABLED=false` also removes grant-scan spending, so monthly scans already queued or running end Partial with "paused, retry later". After lifting the stop, the customer (or support) retries them from the scan page within the same service month.
