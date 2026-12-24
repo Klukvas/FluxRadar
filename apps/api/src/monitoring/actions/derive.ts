@@ -121,7 +121,7 @@ export interface Rankable {
   /** When the item first appeared: older first within equal evidence. */
   readonly since: Date;
   readonly sourceRef: string;
-  /** Position of the question in the customer's priority order; ranks last before `sourceRef`. */
+  /** Position of the question in the customer's priority order; ranks before the age. */
   readonly priority?: number;
   /** A certificate about to expire: ranks with the critical fixes. */
   readonly urgent?: boolean;
@@ -188,16 +188,17 @@ const SEVERITY_ORDER: Readonly<Record<HealthSeverity, number>> = {
 };
 
 /**
- * Within a kind: severity, then evidence count, then age (older first), then the question's
- * priority (so the 5 kept of many are the customer's top ones), then the ref for a stable order.
+ * Within a kind: severity, then evidence count, then the question's priority (0 for every other
+ * kind), then age (older first), then the ref for a stable order. The priority comes before the age
+ * so that the 5 questions kept of many are the customer's top ones, not the 5 oldest.
  */
 export function compareRankable(a: Rankable, b: Rankable): number {
   return (
     rankGroupOf(a) - rankGroupOf(b) ||
     SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
     b.evidenceCount - a.evidenceCount ||
-    a.since.getTime() - b.since.getTime() ||
     (a.priority ?? 0) - (b.priority ?? 0) ||
+    a.since.getTime() - b.since.getTime() ||
     a.sourceRef.localeCompare(b.sourceRef)
   );
 }

@@ -83,7 +83,7 @@ function keyOf(kind: string, sourceRef: string): string {
   return `${kind}\u0000${sourceRef}`;
 }
 
-type Resolution =
+export type Resolution =
   | { readonly kind: 'resolve'; readonly at: Date; readonly evidenceRunId: string | null }
   | { readonly kind: 'retire' };
 
@@ -98,11 +98,17 @@ function fingerprintOf(row: ActionItem, params: ActionParamMap): string {
   return row.kind === 'add-llms-txt' ? String(params.fingerprint ?? '') : row.sourceRef;
 }
 
-function directoryResolution(row: ActionItem, context: RefreshContext): Resolution | null {
+/** What a directory item resolves by; exported so a test can feed it a presence the sources cannot yet produce. */
+export function directoryResolution(
+  row: Pick<ActionItem, 'sourceRef'>,
+  context: { readonly loaded: Pick<LoadedSources, 'sources' | 'answersRun'> },
+): Resolution | null {
   const directory = context.loaded.sources.directories.find((entry) => entry.key === row.sourceRef);
   if (directory === undefined) return { kind: 'retire' };
   const { answersRun } = context.loaded;
-  if (directory.presence === 'not-found-in-answers' || answersRun === null) return null;
+  // Only answers that cite the business's own listing prove the fix: a link from the customer's
+  // site proves nothing about the answers, so that item stays open.
+  if (directory.presence !== 'found-in-answers' || answersRun === null) return null;
   return { kind: 'resolve', at: answersRun.finishedAt, evidenceRunId: answersRun.id };
 }
 
@@ -182,7 +188,7 @@ function hasBeenDone(state: ItemState): boolean {
 /** True when a check after the item was closed (done or resolved) still sees its source. */
 function sourceIsBack(row: ActionItem, state: ItemState, candidate: ActionCandidate): boolean {
   if (ANSWER_DEPENDENT_KINDS.has(row.kind) && hasBeenDone(state)) return false;
-  const closedAt = row.status === 'done' ? row.doneAt : lastEntryTime(state);
+  const closedAt = closedAtOf(row, state);
   return closedAt === null || candidate.lastSeenAt.getTime() > closedAt.getTime();
 }
 
@@ -194,13 +200,34 @@ function lastEntryTime(state: ItemState): Date | null {
 type ItemUpdate = Pick<ActionItem, 'status' | 'paramsJson'> &
   Partial<Pick<ActionItem, 'doneAt' | 'baselineJson'>>;
 
-function reopened(row: ActionItem, state: ItemState, candidate: ActionCandidate): ItemUpdate {
+/**
+ * When a returned source counts as open again: the new episode's first sighting, not the later
+ * check that happened to read it (N2). A source that never went away (a done item whose finding
+ * stayed) has no new episode, so it is the check that saw it still there.
+ */
+function reopenedAt(closedAt: Date | null, candidate: ActionCandidate): Date {
+  return closedAt !== null && candidate.firstSeenAt.getTime() > closedAt.getTime()
+    ? candidate.firstSeenAt
+    : candidate.lastSeenAt;
+}
+
+function closedAtOf(row: ActionItem, state: ItemState): Date | null {
+  return row.status === 'done' ? row.doneAt : lastEntryTime(state);
+}
+
+function reopened(
+  row: ActionItem,
+  state: ItemState,
+  candidate: ActionCandidate,
+  now: Date,
+): ItemUpdate {
   const baseline =
     row.baselineJson === null ? undefined : (JSON.parse(row.baselineJson) as unknown);
-  // Dated by the check that saw the source again, not by this refresh (N2).
   const next = appendHistory(withParams(state, candidate.params), {
     status: 'open',
-    at: candidate.lastSeenAt.toISOString(),
+    at: reopenedAt(closedAtOf(row, state), candidate).toISOString(),
+    recordedAt: now.toISOString(),
+    params: candidate.params,
     ...(candidate.evidenceRunId === null ? {} : { evidenceRunId: candidate.evidenceRunId }),
     reason: 'source-returned',
     ...(baseline === undefined ? {} : { baseline }),
@@ -216,10 +243,16 @@ function closedBy(
 ): ItemUpdate {
   const entry =
     resolution.kind === 'retire'
-      ? { status: 'resolved' as const, at: now.toISOString(), reason: 'retired' as const }
+      ? {
+          status: 'resolved' as const,
+          at: now.toISOString(),
+          recordedAt: now.toISOString(),
+          reason: 'retired' as const,
+        }
       : {
           status: 'resolved' as const,
           at: resolution.at.toISOString(),
+          recordedAt: now.toISOString(),
           ...(resolution.evidenceRunId === null ? {} : { evidenceRunId: resolution.evidenceRunId }),
         };
   return { status: 'resolved', paramsJson: writeItemState(appendHistory(state, entry)) };
@@ -243,10 +276,10 @@ function updateFor(
   }
   const retired = snapshotAsOf(state.history, now)?.isRetired === true;
   if (row.status === 'resolved' && (retired || sourceIsBack(row, state, candidate))) {
-    return reopened(row, state, candidate);
+    return reopened(row, state, candidate, now);
   }
   if (row.status === 'done' && sourceIsBack(row, state, candidate)) {
-    return reopened(row, state, candidate);
+    return reopened(row, state, candidate, now);
   }
   if (
     row.status !== 'resolved' &&
@@ -263,7 +296,11 @@ function updateFor(
  * `open` history entry and so `source.date` and "open since" are the run's or scan's date, never the
  * moment a refresh got round to it.
  */
-function newItemData(candidate: ActionCandidate, site: { id: string; accountId: string }) {
+function newItemData(
+  candidate: ActionCandidate,
+  site: { id: string; accountId: string },
+  now: Date,
+) {
   return {
     monitoredSiteId: site.id,
     accountId: site.accountId,
@@ -276,6 +313,8 @@ function newItemData(candidate: ActionCandidate, site: { id: string; accountId: 
         {
           status: 'open' as const,
           at: candidate.firstSeenAt.toISOString(),
+          recordedAt: now.toISOString(),
+          params: candidate.params,
           ...(candidate.evidenceRunId === null ? {} : { evidenceRunId: candidate.evidenceRunId }),
         },
       ],
@@ -330,7 +369,7 @@ async function runRefresh(deps: SourceDeps, accountId: string, siteId: string): 
   const existing = new Set(rows.map((row) => keyOf(row.kind, row.sourceRef)));
   const created = selected
     .filter((candidate) => !existing.has(keyOf(candidate.kind, candidate.sourceRef)))
-    .map((candidate) => newItemData(candidate, { id: site.id, accountId }));
+    .map((candidate) => newItemData(candidate, { id: site.id, accountId }, now));
   await deps.prisma.$transaction([
     ...updates,
     deps.prisma.actionItem.createMany({ data: created, skipDuplicates: true }),
@@ -379,7 +418,7 @@ function reportRefreshError(
 
 /**
  * Refresh that never fails its reader: a list, a digest or a report still has the stored items. The
- * failure is reported through `onRefreshError` (stderr when there is none), and the site is left
+ * failure is reported through `onRefreshError` (the stdout logger when there is none), and the site is left
  * alone for a minute so a broken source is not retried on every read.
  */
 export async function refreshActionsSafely(
@@ -604,7 +643,12 @@ async function statusUpdateFor(
 ): Promise<ItemUpdate> {
   const state = readItemState(row.paramsJson);
   const target = TARGET_STATUS[command];
-  const entry = { status: target, at: now.toISOString(), reason: 'customer' as const };
+  const entry = {
+    status: target,
+    at: now.toISOString(),
+    recordedAt: now.toISOString(),
+    reason: 'customer' as const,
+  };
   if (command === 'done') {
     const observations = await loadImpactObservations(deps, accountId, row.monitoredSiteId);
     const baseline = baselineOf(observations, now, baselineScope(row, state.params));
@@ -620,6 +664,7 @@ async function statusUpdateFor(
       row.baselineJson === null ? undefined : (JSON.parse(row.baselineJson) as unknown);
     const next = appendHistory(state, {
       ...entry,
+      params: state.params,
       ...(baseline === undefined ? {} : { baseline }),
     });
     return { status: target, doneAt: null, baselineJson: null, paramsJson: writeItemState(next) };

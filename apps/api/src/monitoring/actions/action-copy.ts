@@ -107,6 +107,54 @@ const HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
   },
 };
 
+/**
+ * What a closed (done or resolved) health item may say: past tense, and nothing that is a present
+ * warning, because the finding may no longer hold.
+ */
+const CLOSED_HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
+  'site-unavailable': {
+    en: 'Our weekly check could not open your home page at the time.',
+    uk: 'Наша щотижнева перевірка тоді не змогла відкрити головну сторінку.',
+    ru: 'Наша еженедельная проверка тогда не смогла открыть главную страницу.',
+  },
+  'checker-blocked': {
+    en: 'Our check was blocked at the time, so we could not read your pages.',
+    uk: 'Нашу перевірку тоді було заблоковано, тож ми не змогли прочитати сторінки.',
+    ru: 'Нашу проверку тогда заблокировали, поэтому мы не смогли прочитать страницы.',
+  },
+  'robots-blocks-ai': {
+    en: 'Your robots.txt asked some AI crawlers to stay away.',
+    uk: 'Ваш robots.txt просив частину ШІ-краулерів не заходити.',
+    ru: 'Ваш robots.txt просил часть ИИ-краулеров не заходить.',
+  },
+  'certificate-expiring': {
+    en: 'The certificate was close to its expiry date when it was checked.',
+    uk: 'Під час перевірки сертифікат був близько до завершення терміну.',
+    ru: 'Во время проверки сертификат был близок к окончанию срока.',
+  },
+  'certificate-invalid': {
+    en: 'A check found this certificate invalid.',
+    uk: 'Перевірка виявила, що цей сертифікат недійсний.',
+    ru: 'Проверка обнаружила, что этот сертификат недействителен.',
+  },
+  'ttfb-regressed': {
+    en: 'The first byte of your home page took noticeably longer than before.',
+    uk: 'Перший байт головної сторінки приходив помітно довше, ніж раніше.',
+    ru: 'Первый байт главной страницы приходил заметно дольше, чем раньше.',
+  },
+  'structured-data-missing': {
+    en: 'A page that had structured data in earlier checks had none.',
+    uk: 'Сторінка, яка мала структуровані дані в попередніх перевірках, їх не мала.',
+    ru: 'Страница, у которой были структурированные данные в прошлых проверках, их не имела.',
+  },
+};
+
+const GENERIC_CLOSED_HEALTH_DESCRIPTION: Localized = {
+  en: 'The weekly check found a problem here.',
+  uk: 'Щотижнева перевірка знайшла тут проблему.',
+  ru: 'Еженедельная проверка нашла здесь проблему.',
+};
+
 const GENERIC_HEALTH_TITLE: Localized = {
   en: 'Fix a problem found by the weekly check',
   uk: 'Виправте проблему, знайдену щотижневою перевіркою',
@@ -169,10 +217,10 @@ function directoryDescription(
   language: ActionCopyLanguage,
   name: string,
   answers: number,
-  status: ActionCopyStatus | undefined,
+  status: ActionCopyStatus,
 ): string {
   // A closed item must not say the business "was not seen there": that may no longer hold.
-  if (status === 'done' || status === 'resolved') {
+  if (isClosed(status)) {
     switch (language) {
       case 'en':
         return `${name} is a directory for your market.`;
@@ -216,13 +264,24 @@ const QUESTION_DESCRIPTION: Localized = {
   ru: 'Вашего бизнеса не упомянули по этому вопросу за последние 4 недели, и ни одна страница сайта, похоже, не отвечает на него.',
 };
 
+const CLOSED_QUESTION_DESCRIPTION: Localized = {
+  en: 'This item was opened because your business was not mentioned for this question in the answers.',
+  uk: 'Цей пункт створено, бо вашого бізнесу не згадали за цим запитанням у відповідях.',
+  ru: 'Этот пункт создан, потому что вашего бизнеса не упомянули по этому вопросу в ответах.',
+};
+
 export type ActionCopyStatus = 'open' | 'done' | 'dismissed' | 'resolved';
 type TitledAction = {
   readonly kind: ActionKind;
   readonly params: ActionCopyParams;
-  /** Only the description reads it: what a closed item may say differs from an open one. */
-  readonly status?: ActionCopyStatus;
 };
+/** The description reads the status: what a closed item may say differs from an open one. */
+type DescribedAction = TitledAction & { readonly status: ActionCopyStatus };
+
+/** Done and resolved items must not state a finding that may no longer hold. */
+function isClosed(status: ActionCopyStatus): boolean {
+  return status === 'done' || status === 'resolved';
+}
 
 /** Title in the account's language. Scan issues use the rule catalogue. */
 export function actionTitle(action: TitledAction, language: ActionCopyLanguage): string {
@@ -248,13 +307,16 @@ export function actionTitle(action: TitledAction, language: ActionCopyLanguage):
 }
 
 /** One sentence for the PDF. The digest shows titles only. */
-export function actionDescription(action: TitledAction, language: ActionCopyLanguage): string {
+export function actionDescription(action: DescribedAction, language: ActionCopyLanguage): string {
   const { params } = action;
+  const closed = isClosed(action.status);
   switch (action.kind) {
-    case 'fix-health':
-      return (HEALTH_DESCRIPTIONS[String(params.findingKind ?? '')] ?? GENERIC_HEALTH_TITLE)[
-        language
-      ];
+    case 'fix-health': {
+      const findingKind = String(params.findingKind ?? '');
+      return closed
+        ? (CLOSED_HEALTH_DESCRIPTIONS[findingKind] ?? GENERIC_CLOSED_HEALTH_DESCRIPTION)[language]
+        : (HEALTH_DESCRIPTIONS[findingKind] ?? GENERIC_HEALTH_TITLE)[language];
+    }
     case 'add-llms-txt':
       return LLMS_DESCRIPTION[language];
     case 'fix-scan-issue':
@@ -264,6 +326,6 @@ export function actionDescription(action: TitledAction, language: ActionCopyLang
       return directoryDescription(language, name, Number(params.citations ?? 0), action.status);
     }
     case 'page-for-question':
-      return QUESTION_DESCRIPTION[language];
+      return (closed ? CLOSED_QUESTION_DESCRIPTION : QUESTION_DESCRIPTION)[language];
   }
 }

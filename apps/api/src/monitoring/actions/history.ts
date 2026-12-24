@@ -27,9 +27,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function toParamMap(raw: unknown): ActionParamMap | undefined {
+  if (!isRecord(raw)) return undefined;
+  const params: Record<string, ActionParamValue> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string' || typeof value === 'number') params[key] = value;
+  }
+  return params;
+}
+
 function toEntry(raw: unknown): ActionHistoryEntry | null {
   if (!isRecord(raw)) return null;
-  const { status, at, evidenceRunId, reason, baseline } = raw;
+  const { status, at, evidenceRunId, reason, baseline, recordedAt } = raw;
+  const storedParams = toParamMap(raw.params);
   if (typeof status !== 'string' || !(STATUSES as readonly string[]).includes(status)) return null;
   if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
   return {
@@ -40,6 +50,10 @@ function toEntry(raw: unknown): ActionHistoryEntry | null {
       ? { reason: reason as NonNullable<ActionHistoryEntry['reason']> }
       : {}),
     ...(baseline === undefined ? {} : { baseline }),
+    ...(typeof recordedAt === 'string' && !Number.isNaN(Date.parse(recordedAt))
+      ? { recordedAt }
+      : {}),
+    ...(storedParams === undefined ? {} : { params: storedParams }),
   };
 }
 
@@ -98,19 +112,38 @@ export interface ItemSnapshot {
   readonly openSince: string | null;
   /** The last entry that changed anything, for "new or changed". */
   readonly lastChangeAt: string | null;
+  /**
+   * The params stored with the last `open` entry that carries them; null for an item written before
+   * they were stored. What a finished month ranks and renders from (D-C70).
+   */
+  readonly openParams: ActionParamMap | null;
+}
+
+export interface SnapshotOptions {
+  /** Entries recorded after this are ignored; an entry without `recordedAt` counts as recorded at `at`. */
+  readonly recordedUntil?: Date;
+}
+
+/** When the entry was written; for an entry from before `recordedAt` existed, its evidence date. */
+export function recordedAtOf(entry: ActionHistoryEntry): number {
+  return Date.parse(entry.recordedAt ?? entry.at);
 }
 
 /**
  * What the item was at `asOf`: the last entry at or before it, in the order they were written
  * (a resolution carries the proving check's time, which can precede the entry before it).
- * Null when it had no entry yet.
+ * `recordedUntil` also drops entries written after that moment (D-C70). Null when no entry is left.
  */
 export function snapshotAsOf(
   history: readonly ActionHistoryEntry[],
   asOf: Date,
+  options: SnapshotOptions = {},
 ): ItemSnapshot | null {
   const limit = asOf.getTime();
-  const seen = history.filter((entry) => Date.parse(entry.at) <= limit);
+  const recordedLimit = options.recordedUntil?.getTime() ?? Number.POSITIVE_INFINITY;
+  const seen = history.filter(
+    (entry) => Date.parse(entry.at) <= limit && recordedAtOf(entry) <= recordedLimit,
+  );
   const last = seen[seen.length - 1];
   if (last === undefined) return null;
   const lastOf = (status: ActionSummaryStatus): ActionHistoryEntry | undefined =>
@@ -121,6 +154,9 @@ export function snapshotAsOf(
     resolvedAt: last.status === 'resolved' ? last.at : null,
     isRetired: last.status === 'resolved' && last.reason === 'retired',
     openSince: lastOf('open')?.at ?? null,
+    openParams:
+      [...seen].reverse().find((entry) => entry.status === 'open' && entry.params !== undefined)
+        ?.params ?? null,
     lastChangeAt: seen.reduce<string | null>(
       (latest, entry) =>
         latest === null || Date.parse(entry.at) > Date.parse(latest) ? entry.at : latest,

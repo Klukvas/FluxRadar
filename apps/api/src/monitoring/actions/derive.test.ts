@@ -15,6 +15,7 @@ import {
   skeletonOf,
   wordsMatch,
   type ActionSources,
+  type Rankable,
   type SourceDirectory,
   type SourceFinding,
   type SourceQuestion,
@@ -521,6 +522,27 @@ describe('question and page matching', () => {
 });
 
 describe('ranking details', () => {
+  it('ranks a question by its priority before its age (compareRankable)', () => {
+    const rankable = (priority: number, sinceIso: string, sourceRef: string): Rankable => ({
+      kind: 'page-for-question',
+      severity: 'warning',
+      evidenceCount: 0,
+      since: new Date(sinceIso),
+      sourceRef,
+      priority,
+    });
+    const older = rankable(7, '2027-01-02T00:00:00Z', 'old');
+    const newer = rankable(1, '2027-02-02T00:00:00Z', 'new');
+    expect(compareRankable(newer, older)).toBeLessThan(0);
+    // equal priority: the older one first
+    expect(
+      compareRankable(
+        rankable(3, '2027-01-02T00:00:00Z', 'a'),
+        rankable(3, '2027-02-02T00:00:00Z', 'b'),
+      ),
+    ).toBeLessThan(0);
+  });
+
   it('keeps the 5 questions of the highest priority when more are eligible (N4)', () => {
     // A priority list in the customer's order; none of the pages answers any of them.
     const questions = Array.from({ length: 8 }, (_, index) =>

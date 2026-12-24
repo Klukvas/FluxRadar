@@ -103,8 +103,15 @@ describeDb('action list service', () => {
     expect(await rows()).toHaveLength(3);
     for (const row of await rows()) {
       // dated by the run that showed it, not by the refresh (N2)
-      expect(readItemState(row.paramsJson).history).toEqual([
-        { status: 'open', at: '2027-01-18T09:00:00.000Z', evidenceRunId: seeded.id },
+      const state = readItemState(row.paramsJson);
+      expect(state.history).toEqual([
+        {
+          status: 'open',
+          at: '2027-01-18T09:00:00.000Z',
+          recordedAt: '2027-01-20T10:00:00.000Z',
+          params: state.params,
+          evidenceRunId: seeded.id,
+        },
       ]);
       expect(row.createdAt.toISOString()).toBe('2027-01-18T09:00:00.000Z');
     }
@@ -146,8 +153,19 @@ describeDb('action list service', () => {
     expect(resolved?.resolvedAt).toBe('2027-01-18T09:00:00.000Z');
     const history = await historyOf(open?.id ?? '');
     expect(history).toEqual([
-      { status: 'open', at: '2027-01-11T09:00:00.000Z', evidenceRunId: run1.id },
-      { status: 'resolved', at: '2027-01-18T09:00:00.000Z', evidenceRunId: run2.id },
+      {
+        status: 'open',
+        at: '2027-01-11T09:00:00.000Z',
+        recordedAt: '2027-01-20T10:00:00.000Z',
+        params: { findingKind: 'certificate-expiring', daysLeft: 10 },
+        evidenceRunId: run1.id,
+      },
+      {
+        status: 'resolved',
+        at: '2027-01-18T09:00:00.000Z',
+        recordedAt: '2027-01-20T10:11:00.000Z',
+        evidenceRunId: run2.id,
+      },
     ]);
     expect(run1.id).not.toBe(run2.id);
   });

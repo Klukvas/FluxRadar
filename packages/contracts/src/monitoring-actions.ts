@@ -5,10 +5,15 @@
 // from its own copy by kind and params. Nothing here carries answer text, an
 // engine-written excerpt or a competitor's name.
 //
-// Dates are evidence dates. `source.date`, `openSince`, `resolvedAt` and every status change in the
-// history are the finish time of the health run, grant scan or answers run that showed the change,
-// never the moment a refresh noticed it. So a finished month's report can change only through
-// evidence dated inside that month (for example a check of that month recorded late).
+// Dates: the history of an item opened, resolved or reopened by a check is dated by that check's
+// own finish time (a health run, a grant scan or an answers run), never by the refresh that noticed
+// it. `source.date`, `openSince` and `resolvedAt` follow from those. The exceptions are the ones a
+// check cannot date: an item retired because its question or page went away is dated by the refresh
+// that retired it, and the customer's done, dismiss and reopen are dated by the click.
+//
+// Each history entry also records when it was written. A finished month's report is final 7 days
+// after the month ends: until then a check of that month recorded late can still change it, and
+// after that nothing recorded later does (D-C70).
 
 import { z } from 'zod';
 

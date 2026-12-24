@@ -342,6 +342,8 @@ describeDb('action list evidence and dates', () => {
       expect((await historyOf(view?.id ?? '')).at(-1)).toEqual({
         status: 'open',
         at: '2027-01-25T09:00:00.000Z',
+        recordedAt: '2027-01-27T10:11:00.000Z',
+        params: { findingKind: 'certificate-expiring', daysLeft: 10 },
         evidenceRunId: back.id,
         reason: 'source-returned',
       });
@@ -354,7 +356,10 @@ describeDb('action list evidence and dates', () => {
         finishedAt: at('2027-01-11T09:00:00Z'),
         findings: [ROBOTS],
       });
-      await list(); // the first refresh happens on the 20th
+      // the first refresh happens on the 15th, within the 7 days a month still listens for late checks
+      clock.set(at('2027-01-15T10:00:00Z'));
+      await list();
+      clock.set(at('2027-01-20T10:00:00Z'));
       const month = { start: at('2027-01-10T12:00:00Z'), end: at('2027-01-12T12:00:00Z') };
       const report = await actionsForReport(deps(), world.siteId, month);
       expect(report.open.map((summary) => summary.params.findingKind)).toEqual([

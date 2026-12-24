@@ -20,7 +20,10 @@ describe('action copy', () => {
     for (const kind of ACTION_KINDS) {
       for (const language of LANGUAGES) {
         const title = actionTitle({ kind, params: PARAMS[kind] }, language);
-        const description = actionDescription({ kind, params: PARAMS[kind] }, language);
+        const description = actionDescription(
+          { kind, params: PARAMS[kind], status: 'open' },
+          language,
+        );
         expect(title.length, `${kind}/${language} title`).toBeGreaterThan(3);
         expect(description.length, `${kind}/${language} description`).toBeGreaterThan(10);
         expect(title).not.toMatch(/[{}]|undefined|NaN/);
@@ -35,7 +38,7 @@ describe('action copy', () => {
     ).toContain('Doc.ua');
     expect(
       actionDescription(
-        { kind: 'appear-in-directory', params: PARAMS['appear-in-directory'] },
+        { kind: 'appear-in-directory', params: PARAMS['appear-in-directory'], status: 'open' },
         'uk',
       ),
     ).toContain('7');
@@ -75,32 +78,39 @@ describe('action copy', () => {
       recommendation: 'ADVICE',
     };
     for (const language of LANGUAGES) {
-      const text = `${actionTitle({ kind: 'fix-scan-issue', params }, language)} ${actionDescription({ kind: 'fix-scan-issue', params }, language)}`;
+      const text = `${actionTitle({ kind: 'fix-scan-issue', params }, language)} ${actionDescription({ kind: 'fix-scan-issue', params, status: 'open' }, language)}`;
       expect(text).not.toMatch(/ENGINE-WRITTEN|ADVICE/);
     }
   });
 
   it('keeps the promised statements true: llms.txt makes no promise, a directory is not-seen, a blocked check is ours', () => {
     for (const language of LANGUAGES) {
-      const llms = actionDescription({ kind: 'add-llms-txt', params: {} }, language).toLowerCase();
+      const llms = actionDescription(
+        { kind: 'add-llms-txt', params: {}, status: 'open' },
+        language,
+      ).toLowerCase();
       expect(llms).not.toMatch(/improv|boost|increase|покращ|підвищ|улучш|повыш/);
     }
-    expect(actionDescription({ kind: 'add-llms-txt', params: {} }, 'en')).toContain(
+    expect(actionDescription({ kind: 'add-llms-txt', params: {}, status: 'open' }, 'en')).toContain(
       'no answer engine has confirmed',
     );
     expect(
       actionDescription(
-        { kind: 'appear-in-directory', params: PARAMS['appear-in-directory'] },
+        { kind: 'appear-in-directory', params: PARAMS['appear-in-directory'], status: 'open' },
         'en',
       ),
     ).toContain('was not seen');
     expect(
       actionDescription(
-        { kind: 'appear-in-directory', params: PARAMS['appear-in-directory'] },
+        { kind: 'appear-in-directory', params: PARAMS['appear-in-directory'], status: 'open' },
         'en',
       ),
     ).not.toMatch(/not listed/i);
-    const blocked = { kind: 'fix-health' as const, params: { findingKind: 'checker-blocked' } };
+    const blocked = {
+      kind: 'fix-health' as const,
+      params: { findingKind: 'checker-blocked' },
+      status: 'open' as const,
+    };
     expect(actionTitle(blocked, 'en')).toContain('Our check was blocked');
     expect(actionDescription(blocked, 'en')).toContain('visitors may be fine');
     expect(`${actionTitle(blocked, 'en')} ${actionDescription(blocked, 'en')}`).not.toMatch(
@@ -115,10 +125,59 @@ describe('action copy', () => {
     ).toBeLessThan(200);
   });
 
+  describe('closed items state no present finding (status is required)', () => {
+    const CLOSED = ['done', 'resolved'] as const;
+
+    it('says no page seems to address the question only while the item is open', () => {
+      const question = { kind: 'page-for-question' as const, params: PARAMS['page-for-question'] };
+      for (const language of LANGUAGES) {
+        const open = actionDescription({ ...question, status: 'open' }, language);
+        expect(open).toMatch(
+          /no page of your site seems|жодна сторінка сайту|ни одна страница сайта/,
+        );
+        for (const status of CLOSED) {
+          const closed = actionDescription({ ...question, status }, language);
+          expect(closed).not.toMatch(
+            /no page|seems to address|жодна сторінка|ни одна страница|схоже|похоже/i,
+          );
+          expect(closed.length).toBeGreaterThan(10);
+        }
+      }
+    });
+
+    it('describes every health finding kind in the past tense once closed, with no present warning', () => {
+      const kinds = HEALTH_FINDING_KINDS.filter(
+        (kind) => kind !== 'llms-txt-missing' && kind !== 'page-rule',
+      );
+      for (const findingKind of kinds) {
+        for (const language of LANGUAGES) {
+          const params = { findingKind };
+          const open = actionDescription({ kind: 'fix-health', params, status: 'open' }, language);
+          for (const status of CLOSED) {
+            const closed = actionDescription({ kind: 'fix-health', params, status }, language);
+            expect(closed, `${findingKind}/${language}/${status}`).not.toBe(open);
+            expect(closed).not.toMatch(
+              /will warn|warn visitors|Renew|Ask your hosting|Open it yourself|Check that this|попереджатимуть|будут предупреждать|Поновіть|Продлите|Попросіть|Попросите|Відкрийте|Откройте|Перевірте|Проверьте/,
+            );
+          }
+        }
+      }
+    });
+
+    it('falls back to a past-tense sentence for an unknown finding kind when closed', () => {
+      const text = actionDescription(
+        { kind: 'fix-health', params: { findingKind: 'something-new' }, status: 'resolved' },
+        'en',
+      );
+      expect(text).toBe('The weekly check found a problem here.');
+    });
+  });
+
   describe('directory evidence and names', () => {
     const directory = (extra: Record<string, string | number> = {}) => ({
       kind: 'appear-in-directory' as const,
       params: { directoryName: 'host-from-answers.example', citations: 3, ...extra },
+      status: 'open' as const,
     });
 
     it('says "cited in N answers in the last 4 weeks" with the plural each language needs (B2)', () => {
@@ -171,7 +230,7 @@ describe('action copy', () => {
 
     it('does not say the business was not seen there once the item is done or resolved (N10)', () => {
       for (const language of LANGUAGES) {
-        const open = actionDescription({ ...directory(), status: 'open' }, language);
+        const open = actionDescription(directory(), language);
         expect(open).toMatch(/was not seen|не побачили|не увидели/);
         for (const status of ['done', 'resolved'] as const) {
           const closed = actionDescription({ ...directory(), status }, language);

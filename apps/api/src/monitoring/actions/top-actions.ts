@@ -9,16 +9,21 @@
 // into or out of a month. A past month can still change only through evidence dated inside it, for
 // instance a check that finished within the month and was recorded late.
 //
-// Interface C addition (N10): `actionDescription` takes the item's `status` as well. An item that is
-// `done` or `resolved` never says "your business was not seen there" about a directory, because a
-// description of a closed item must not state a finding that no longer holds. The status is
-// optional; without it the open wording is used.
+// Interface C addition (N10): `actionDescription` takes the item's `status` as well, and it is
+// required. An item that is `done` or `resolved` never says "your business was not seen there"
+// about a directory, nor that no page addresses a question, nor that visitors will be warned: a
+// description of a closed item must not state a finding that no longer holds.
+//
+// A finished month is final 7 days after it ends (D-C70): until then a check of that month recorded
+// late can still change it; after that, nothing does. It ranks and renders from the params stored
+// with its history entries, not from the current ones.
 
 import type { ActionItem, PrismaClient } from '@prisma/client';
 import type { ActionItemStatus, ActionKind } from '@fluxradar/contracts';
 
 import { capRanked, compareRankable, rankKeysOf, severityOfItem } from './derive.ts';
 import { readItemState, snapshotAsOf, type ActionParamMap } from './history.ts';
+import { monthFinalAt } from './month-finality.ts';
 import { refreshWhenAllowed } from './service.ts';
 
 export {
@@ -27,6 +32,7 @@ export {
   type ActionCopyLanguage as ActionLanguage,
 } from './action-copy.ts';
 export type { ActionKind } from '@fluxradar/contracts';
+export { isMonthFinal, monthFinalAt, MONTH_FINAL_AFTER_DAYS } from './month-finality.ts';
 
 /** The stored statuses, plus `resolved`: an item whose fix a later check proved. */
 export type ActionSummaryStatus = ActionItemStatus;
@@ -41,6 +47,17 @@ export interface ActionHistoryEntry {
   readonly reason?: 'retired' | 'source-returned' | 'customer';
   /** The baseline moved here on reopen; never deleted. */
   readonly baseline?: unknown;
+  /**
+   * When the entry was written (the injected clock), as opposed to `at`, the date of the evidence.
+   * A finished month stops listening to entries recorded after its final date (D-C70). Entries
+   * written before this field existed count as recorded at `at`.
+   */
+  readonly recordedAt?: string;
+  /**
+   * The item's params when an `open` entry (a new item, a returned source, a customer reopen) was
+   * written. A finished month ranks and renders from these, never from the current params (D-C70).
+   */
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 export interface ActionSummary {
@@ -71,7 +88,7 @@ export interface ActionReadDeps {
   readonly graceDays: number;
   /**
    * Told when refreshing a site's actions failed; the reader then carries on with the stored items.
-   * Optional so existing callers keep compiling; without it the failure goes to the stderr logger.
+   * Optional so existing callers keep compiling; without it the failure goes to the logger (stdout).
    */
   readonly onRefreshError?: (
     error: unknown,
@@ -81,29 +98,41 @@ export interface ActionReadDeps {
 
 const DIGEST_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
+interface SummaryView {
+  readonly asOf: Date;
+  readonly isNewOrChanged: boolean;
+  /** A finished month: only entries recorded by then, and the params stored with them (D-C70). */
+  readonly past?: { readonly recordedUntil: Date };
+}
+
 function summaryOf(
   row: ActionItem,
   site: { readonly id: string; readonly domain: string },
-  asOf: Date,
-  isNewOrChanged: boolean,
+  view: SummaryView,
 ): ActionSummary | null {
   const state = readItemState(row.paramsJson);
-  const snapshot = snapshotAsOf(state.history, asOf);
+  const snapshot = snapshotAsOf(
+    state.history,
+    view.asOf,
+    view.past === undefined ? {} : { recordedUntil: view.past.recordedUntil },
+  );
   if (snapshot === null || snapshot.isRetired) return null;
   const kind = row.kind as ActionKind;
+  // An item written before params were stored has nothing better than its current ones.
+  const params = view.past === undefined ? state.params : (snapshot.openParams ?? state.params);
   return {
     id: row.id,
     siteId: site.id,
     domain: site.domain,
     kind,
-    severity: severityOfItem(kind, state.params),
+    severity: severityOfItem(kind, params),
     status: snapshot.status,
-    params: state.params,
+    params,
     appPath: `/monitoring/sites/${site.id}`,
     createdAt: row.createdAt.toISOString(),
     doneAt: snapshot.doneAt,
     resolvedAt: snapshot.resolvedAt,
-    isNewOrChanged,
+    isNewOrChanged: view.isNewOrChanged,
     openSince: snapshot.status === 'open' ? snapshot.openSince : null,
   };
 }
@@ -152,12 +181,10 @@ export async function topActionsForDigest(
       const lastChange = snapshotAsOf(readItemState(row.paramsJson).history, now)?.lastChangeAt;
       const changedAt =
         lastChange === null || lastChange === undefined ? row.createdAt : new Date(lastChange);
-      const summary = summaryOf(
-        row,
-        site,
-        now,
-        now.getTime() - changedAt.getTime() < DIGEST_WEEK_MS,
-      );
+      const summary = summaryOf(row, site, {
+        asOf: now,
+        isNewOrChanged: now.getTime() - changedAt.getTime() < DIGEST_WEEK_MS,
+      });
       return summary === null ? [] : [summary];
     });
     perSite.push(
@@ -186,6 +213,10 @@ function withinMonth(iso: string | null, month: { start: Date; end: Date }): boo
 /**
  * Open at month end, done and resolved within the service month, rebuilt from paramsJson.history
  * as of serviceMonth.end. Never refreshes for a past month.
+ *
+ * A finished month uses only entries dated by its end AND recorded by `monthFinalAt(end)`, and
+ * ranks and renders from the params stored with them, so refreshes, edited questions and later
+ * runs never change it; after `monthFinalAt` nothing does (D-C70).
  */
 export async function actionsForReport(
   deps: ActionReadDeps,
@@ -210,7 +241,11 @@ export async function actionsForReport(
   });
   const isPastMonth = serviceMonth.end.getTime() <= deps.now().getTime();
   const entries = rows.flatMap((row) => {
-    const summary = summaryOf(row, site, serviceMonth.end, false);
+    const summary = summaryOf(row, site, {
+      asOf: serviceMonth.end,
+      isNewOrChanged: false,
+      ...(isPastMonth ? { past: { recordedUntil: monthFinalAt(serviceMonth.end) } } : {}),
+    });
     if (summary === null) return [];
     // Ranked by the stored count (it decides which group a directory is in), shown without it.
     const rank = rankableOf(summary);
