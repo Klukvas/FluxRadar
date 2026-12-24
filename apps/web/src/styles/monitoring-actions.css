@@ -1,0 +1,185 @@
+/* The "What to fix" panel and its draft dialog. Builds on monitoring-base.css and the
+   base.css tokens. Phone first: one column, every long title, host or question wraps
+   instead of pushing the page sideways, every control is at least 44px tall. */
+
+#monitoring-actions {
+  scroll-margin-top: var(--sp-4);
+}
+#monitoring-actions:focus,
+.actions__status:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+
+.actions {
+  overflow-wrap: anywhere;
+}
+.actions__group-title {
+  margin: var(--sp-3) 0 0;
+  font-size: 13px;
+}
+.actions__list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.actions__item {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--plat-300);
+  background: #fff;
+}
+.actions__item[data-status='done'],
+.actions__item[data-status='dismissed'],
+.actions__item[data-status='resolved'] {
+  background: var(--plat-50);
+}
+.actions__item[data-severity='critical'][data-status='open'] {
+  border-left: 3px solid var(--plat-600);
+}
+.actions__item p {
+  margin: 0;
+}
+.actions__source {
+  font-size: 12px;
+}
+/* The status line is the focus target after a change; it is not a control, so it
+   carries a ring only while it holds focus. */
+.actions__status {
+  font-weight: 700;
+}
+.actions__impact {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border-left: 3px solid var(--plat-400);
+  background: var(--plat-50);
+}
+.actions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+.actions__buttons .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.alert.actions__error {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+/* The dismiss button is as wide as its words, not as the alert (it was 946px at 1440). */
+.alert.actions__error .button {
+  justify-self: start;
+}
+/* The load-error retry button keeps its words whole: it drops under the message at 360px
+   instead of shrinking until a word breaks. */
+.actions .dash-load-error {
+  flex-wrap: wrap;
+}
+.actions .dash-load-error > .button {
+  flex: none;
+  overflow-wrap: normal;
+}
+.actions__closed {
+  margin-top: var(--sp-3);
+}
+.actions__closed > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+.actions__closed > summary::-webkit-details-marker {
+  display: none;
+}
+.actions__closed > summary::before {
+  content: '\25b8';
+  margin-right: var(--sp-1);
+  color: var(--selection);
+}
+.actions__closed[open] > summary::before {
+  content: '\25be';
+}
+.actions__closed > summary:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+
+/* The draft dialog. The window is 520px at most; on a phone it is the screen's width.
+   base.css loads last and gives .window--dialog a margin of 8vh at the same specificity,
+   so this selector names .window as well: the margin is dropped here, the backdrop already
+   centres the window and keeps it off the notch. The window never outgrows the screen: its
+   body scrolls (the one scroll area) and the footer buttons stay in view (360x640). */
+.window.actions-draft {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 520px);
+  margin: 0 auto;
+  max-height: calc(100vh - max(24px, var(--safe-top) + var(--safe-bottom)) - 24px);
+  max-height: calc(100dvh - max(24px, var(--safe-top) + var(--safe-bottom)) - 24px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.actions-draft__content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+.actions-draft__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Room for the 2px focus ring of the controls at the edge, which overflow would clip. */
+  padding: 3px;
+  overflow-y: auto;
+}
+.actions-draft__footer {
+  flex: none;
+}
+.actions-draft .button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.actions-draft__banner {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-fill);
+  color: var(--warn-text);
+  font-weight: 700;
+}
+.actions-draft__result {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.actions-draft__text {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  resize: vertical;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+.actions-draft__text:focus,
+.actions-draft__text:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+.actions-draft .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
