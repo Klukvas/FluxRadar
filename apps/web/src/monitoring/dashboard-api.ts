@@ -23,6 +23,8 @@ export type RunStatus =
   | 'deferred'
   | 'failed'
   | 'skipped';
+/** Why a run is `budget-stopped`: the plan's allowance, or an answer that cost more than the bound. */
+export type RunStopReason = 'allowance' | 'bound-violation';
 export type AnswerStatus = 'ok' | 'failed' | 'refused' | 'budget-skipped';
 export type Confirmation = 'single' | 'confirmed' | 'reverted' | 'unconfirmed' | 'no-answer';
 export type TrendDirection = 'up' | 'down' | 'stable' | 'not-enough-data';
@@ -114,9 +116,15 @@ export interface RunSummaryView {
   readonly cadence: RunCadence;
   readonly periodKey: string;
   readonly status: RunStatus;
-  /** "N of M questions were asked": M = planned questions, N = planned questions with no budget-skipped item. */
+  /**
+   * "N of M questions were asked": M = planned questions, N = planned questions with
+   * no budget-skipped item. While the run is pending, running or deferred, N is the
+   * number of questions reached so far.
+   */
   readonly plannedQuestions: number;
   readonly askedQuestions: number;
+  /** Non-null only for `budget-stopped`. */
+  readonly stopReason: RunStopReason | null;
   readonly finishedAt: string | null;
 }
 interface UsedOfLimit {
@@ -327,6 +335,12 @@ export function externalHttpsUrl(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** The https address of a directory's own site, only when the domain is a plain host name. */
+export function directoryUrl(domain: string): string | null {
+  const url = externalHttpsUrl(`https://${domain}`);
+  return url !== null && new URL(url).hostname === domain.toLowerCase() ? url : null;
 }
 
 /** The host of a page address, for a link's accessible name. */

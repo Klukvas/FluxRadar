@@ -173,22 +173,14 @@
 .dash-next-step a {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
+  /* A touch target at every width: a tablet is touched at 641 px and wider too. */
+  min-height: 44px;
 }
 .dash-list a:focus-visible,
 .dash-jump a:focus-visible,
 .dash-next-step a:focus-visible {
   outline: 2px dotted var(--selection);
   outline-offset: 1px;
-}
-@media (pointer: coarse) {
-  .dash-list a,
-  .dash-jump a,
-  .dash-next-step a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
 }
 
 .dash-cards {

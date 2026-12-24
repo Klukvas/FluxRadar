@@ -3,7 +3,12 @@
 // this is the "where to appear" checklist.
 
 import type { Language } from '../i18n';
-import { externalHttpsUrl, type LocalDirectoryView, type WeekRange } from './dashboard-api';
+import {
+  directoryUrl,
+  externalHttpsUrl,
+  type LocalDirectoryView,
+  type WeekRange,
+} from './dashboard-api';
 import { windowText, type DashboardCopy } from './dashboard-copy';
 
 /** The heading the in-page "Where to appear" links jump to. */
@@ -17,16 +22,25 @@ function DirectoryRow(props: {
   const isFound = directory.presence === 'found-in-answers';
   // The address comes from an answer; only an https page is offered as a link.
   const evidence = directory.evidenceUrl === null ? null : externalHttpsUrl(directory.evidenceUrl);
+  const siteUrl = directoryUrl(directory.domain);
+  // A place named only by its domain shows the domain once, as the link to it.
+  const hasOwnName = directory.name.toLowerCase() !== directory.domain.toLowerCase();
   return (
     <li className="dash-list__item" data-presence={directory.presence}>
       <div className="dash-list__main">
-        <strong>{directory.name}</strong>
-        <span className="technical muted">{directory.domain}</span>
+        {hasOwnName ? <strong>{directory.name}</strong> : null}
+        {siteUrl === null ? (
+          <span className="technical">{directory.domain}</span>
+        ) : (
+          <a className="technical" href={siteUrl} target="_blank" rel="noopener noreferrer">
+            {directory.domain}
+            <span className="sr-only"> ({copy.newTab})</span>
+          </a>
+        )}
         <span className={`status-chip status-chip--${isFound ? 'ok' : 'warning'}`}>
           {isFound ? copy.directoryFound : copy.directoryMissing}
         </span>
       </div>
-      {isFound ? null : <span>{copy.directoryHowTo}</span>}
       {isFound && evidence !== null ? (
         <a href={evidence} target="_blank" rel="noopener noreferrer">
           {copy.directoryEvidence(directory.name)}
@@ -44,6 +58,7 @@ export function LocalDirectoriesPanel(props: {
   readonly window: WeekRange | null;
 }) {
   const { language, copy, directories } = props;
+  const hasMissing = directories.some((directory) => directory.presence === 'not-found-in-answers');
   return (
     <section className="panel dash-panel" aria-labelledby={DIRECTORIES_ID}>
       <h3 id={DIRECTORIES_ID} tabIndex={-1} className="panel__label">
@@ -51,6 +66,7 @@ export function LocalDirectoriesPanel(props: {
       </h3>
       <div data-metric="directories">
         <p>{copy.directoriesIntro}</p>
+        {hasMissing ? <p>{copy.directoryHowTo}</p> : null}
         <p className="dash-scope">
           {copy.allEngines} · {windowText(copy, language, props.window)}
         </p>
