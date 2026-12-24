@@ -363,6 +363,37 @@ describeDb('health-check jobs', () => {
     );
   });
 
+  it('asks https on the default port, whatever port or scheme the stored domain has', async () => {
+    for (const [index, domain] of [
+      'https://smile.example:8443',
+      'http://smile.example',
+    ].entries()) {
+      const other = await seedAccountWithSite(db.prisma, { domain });
+      harness.requests.length = 0;
+      harness.tlsTargets.length = 0;
+      harness.clock.now = new Date(START.getTime() + index * 7 * DAY_MS);
+      expect(await handler()(jobFor(week(index), other), contextOf())).toEqual({
+        outcome: 'done',
+      });
+      expect(harness.requests.length).toBeGreaterThan(0);
+      expect(new Set(harness.requests.map((request) => new URL(request.url).origin))).toEqual(
+        new Set([SITE]),
+      );
+      expect(harness.tlsTargets.flat()).toEqual([{ hostname: 'smile.example', port: undefined }]);
+    }
+  });
+
+  it('a home behind redirects is never an unavailable site, within the limit or past it', async () => {
+    harness.site.routes = healthySite({ [HOME]: { ...html(HOME_HTML), redirectHops: 3 } });
+    await runWeek(0);
+    harness.site.routes = healthySite({ [HOME]: { ...html(HOME_HTML), redirectHops: 9 } });
+    await runWeek(1);
+    const runs = await db.prisma.healthRun.findMany({ orderBy: { periodKey: 'asc' } });
+    expect(runs.map((run) => run.status)).toEqual(['completed', 'partial']);
+    expect(await db.prisma.healthFinding.count({ where: { kind: 'site-unavailable' } })).toBe(0);
+    expect(await db.prisma.alert.count({ where: { kind: 'site-unavailable' } })).toBe(0);
+  });
+
   it('judges slow-response recovery against the median the episode opened with, not a later one', async () => {
     const timed = (ms: number) => {
       harness.site.routes = healthySite({ [HOME]: { ...html(HOME_HTML), timingMs: ms } });

@@ -154,8 +154,9 @@ interface Egress {
 }
 
 /**
- * A site as the checks address it. `origin` and `host` are the stored origin as it is, `www.` and
- * port kept: that is the server the customer runs. `displayHost` is the bare name messages show.
+ * A site as the checks address it. `origin` is https on the default port of the stored host,
+ * `www.` kept: that is the server the customer runs. `host` is the stored host with its port, as
+ * the QA origin map names it. `displayHost` is the bare name messages show.
  */
 interface SiteAddress {
   readonly origin: string;
@@ -163,10 +164,16 @@ interface SiteAddress {
   readonly displayHost: string;
 }
 
+/**
+ * A profile domain is validated as an https origin (`httpsOriginSchema` in
+ * packages/contracts/src/api.ts), which guarantees the scheme but allows any port. Outside the QA
+ * origin map the check asks https on the default port only, whatever the row holds, so a weekly
+ * check never probes another port of a host, nor plain http.
+ */
 function siteAddressOf(domain: string): SiteAddress {
   const trimmed = domain.trim();
   const url = new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`);
-  return { origin: url.origin, host: url.host, displayHost: hostOf(domain) };
+  return { origin: `https://${url.hostname}`, host: url.host, displayHost: hostOf(domain) };
 }
 
 /** The QA map's loopback origin for this site: by its host, else by its bare name. */

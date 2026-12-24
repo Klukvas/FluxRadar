@@ -1,0 +1,252 @@
+// What the home page says about the site in one weekly check: answered, refused, not read, or
+// failed. Only a network failure or a 5xx on two attempts is a failed home (P6); a refusal or a
+// bot challenge is a blocked check, and a home this run could not finish reading (the request
+// limit, or more redirects than one request may follow) is not read, never an unavailable site.
+
+import type { PageSnapshot } from '@fluxradar/crawler';
+import { normalizeUrl } from '@fluxradar/fingerprint';
+import {
+  RedirectLimitError,
+  RequestAbortedError,
+  SsrfBlockedError,
+  TimeoutError,
+  type SafeFetchResult,
+} from '@fluxradar/safe-fetch';
+
+import type { HealthFetch, HealthProbes } from './checks.ts';
+import type { HealthFindingDetail } from './finding-kinds.ts';
+
+export const UNAVAILABLE_RETRY_DELAY_MS = 30_000;
+export const PROBE_TIMEOUT_MS = 10_000;
+export const REQUEST_LIMIT_REACHED = 'health check request limit reached';
+/** The message safe-fetch's RedirectLimitError carries, as a crawl snapshot keeps it. */
+const REDIRECT_LIMIT_MESSAGE = /^safe-fetch: redirect limit of \d+ exceeded$/;
+const BLOCKED_STATUSES: readonly number[] = [403, 429, 451];
+const CHALLENGE_MARKERS: readonly string[] = [
+  '<title>just a moment...</title>',
+  '/cdn-cgi/challenge-platform/',
+  'cf-chl-',
+  '_incapsula_resource',
+  'captcha-delivery.com',
+  'px-captcha',
+];
+
+/** A failure on our side of the wire: the job is retried, the site is not blamed. */
+export class HealthCheckInterruptedError extends Error {
+  constructor(reason: string) {
+    super(`health check interrupted: ${reason}`);
+    this.name = 'HealthCheckInterruptedError';
+  }
+}
+
+type UnavailableDetail = Extract<HealthFindingDetail, { kind: 'site-unavailable' }>;
+type BlockedDetail = Extract<HealthFindingDetail, { kind: 'checker-blocked' }>;
+
+/** Throws for a failure that is ours; otherwise the network reason of the site's failure. */
+export function networkReason(error: unknown): UnavailableDetail['reason'] {
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof RequestAbortedError || /aborted by the caller/.test(message)) {
+    throw new HealthCheckInterruptedError('cancelled');
+  }
+  if (/egress proxy/i.test(message)) throw new HealthCheckInterruptedError('egress proxy');
+  if (error instanceof TimeoutError || /timed out/i.test(message)) return 'timeout';
+  if (error instanceof SsrfBlockedError || /blocked request to/.test(message)) {
+    return 'blocked-by-guard';
+  }
+  if (/DNS/.test(message)) return 'dns';
+  const code = String((error as { cause?: { code?: unknown } } | null)?.cause?.code ?? '');
+  if (/^(ERR_TLS|ERR_SSL|CERT_|UNABLE_TO_|DEPTH_ZERO|SELF_SIGNED|EPROTO)/.test(code)) return 'tls';
+  if (/certificate|ssl|tls/i.test(message)) return 'tls';
+  return 'connect';
+}
+
+/**
+ * A request this run stopped itself: over the request limit, or past the redirects one request may
+ * follow. The site answered every hop, so it says nothing about the site being down.
+ */
+function stoppedByUs(error: unknown): boolean {
+  if (error instanceof RedirectLimitError) return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return message === REQUEST_LIMIT_REACHED || REDIRECT_LIMIT_MESSAGE.test(message);
+}
+
+export function headerValue(headers: Readonly<Record<string, string>>, name: string): string {
+  const entry = Object.entries(headers).find(([key]) => key.toLowerCase() === name);
+  return entry?.[1] ?? '';
+}
+
+export function isBotChallenge(response: {
+  readonly headers: Readonly<Record<string, string>>;
+  readonly html: string | null;
+}): boolean {
+  if (headerValue(response.headers, 'cf-mitigated').toLowerCase() === 'challenge') return true;
+  if (response.html === null) return false;
+  const head = response.html.slice(0, 20_000).toLowerCase();
+  return CHALLENGE_MARKERS.some((marker) => head.includes(marker));
+}
+
+export type HomeVerdict =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'not-read' }
+  | { readonly kind: 'blocked'; readonly detail: BlockedDetail }
+  | { readonly kind: 'failed'; readonly detail: UnavailableDetail };
+
+/** What one answer of the home page says about the site. */
+export function verdictOfResponse(response: {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly html: string | null;
+}): HomeVerdict {
+  const { status } = response;
+  const blockedStatus = BLOCKED_STATUSES.includes(status) ? (status as 403 | 429 | 451) : null;
+  if (isBotChallenge(response)) {
+    return {
+      kind: 'blocked',
+      detail: { kind: 'checker-blocked', httpStatus: blockedStatus, reason: 'bot-challenge' },
+    };
+  }
+  if (blockedStatus !== null) {
+    return {
+      kind: 'blocked',
+      detail: { kind: 'checker-blocked', httpStatus: blockedStatus, reason: 'http-status' },
+    };
+  }
+  if (status >= 500 && status <= 599) {
+    return {
+      kind: 'failed',
+      detail: { kind: 'site-unavailable', httpStatus: status, reason: 'http-5xx' },
+    };
+  }
+  if (status === 0) {
+    return {
+      kind: 'failed',
+      detail: { kind: 'site-unavailable', httpStatus: null, reason: 'connect' },
+    };
+  }
+  return { kind: 'ok' };
+}
+
+function verdictOfSnapshot(page: PageSnapshot | null): HomeVerdict {
+  if (page === null) return { kind: 'not-read' };
+  if (page.fetchError !== undefined) {
+    if (stoppedByUs(new Error(page.fetchError))) return { kind: 'not-read' };
+    return {
+      kind: 'failed',
+      detail: {
+        kind: 'site-unavailable',
+        httpStatus: null,
+        reason: networkReason(new Error(page.fetchError)),
+      },
+    };
+  }
+  return verdictOfResponse(page);
+}
+
+export function looksLikeHtml(contentType: string, body: string): boolean {
+  return /html/i.test(contentType) || /^\s*<(!doctype|html)/i.test(body);
+}
+
+/** The home page as the re-try read it, in the crawler's shape so it reads like any page. */
+function snapshotOfRetry(url: string, result: SafeFetchResult): PageSnapshot {
+  const contentType = headerValue(result.headers, 'content-type');
+  return {
+    requestedUrl: url,
+    normalizedUrl: normalizeUrl(url),
+    depth: 0,
+    finalUrl: result.finalUrl,
+    status: result.status,
+    headers: result.headers,
+    redirectChain: result.redirectChain,
+    html: looksLikeHtml(contentType, result.body) ? result.body : null,
+    contentType: contentType === '' ? null : contentType,
+    timingMs: result.timingMs,
+    truncated: result.truncated,
+  };
+}
+
+function safeNormalize(url: string): string | null {
+  try {
+    return normalizeUrl(url);
+  } catch {
+    return null;
+  }
+}
+
+export function homeSnapshotOf(
+  pages: readonly PageSnapshot[],
+  origin: string,
+): PageSnapshot | null {
+  const home = normalizeUrl(origin);
+  return (
+    pages.find((page) => page.normalizedUrl === home || safeNormalize(page.finalUrl) === home) ??
+    null
+  );
+}
+
+/** Same site: the same host, `www.` aside, on the same port. */
+export function sameSite(left: URL, right: URL): boolean {
+  const bare = (url: URL): string => url.hostname.toLowerCase().replace(/^www\./, '');
+  return bare(left) === bare(right) && left.port === right.port;
+}
+
+/**
+ * Where the home page is actually served: the address its redirects ended at when that is still
+ * the same site, else the origin. Probing there spares the later probes the same redirects again.
+ */
+export function servedHomeUrl(home: PageSnapshot | null, origin: string): string {
+  if (home === null || home.fetchError !== undefined) return origin;
+  let served: URL;
+  try {
+    served = new URL(home.finalUrl);
+  } catch {
+    return origin;
+  }
+  const start = new URL(origin);
+  if (served.protocol !== start.protocol || !sameSite(served, start)) return origin;
+  served.hash = '';
+  return served.href;
+}
+
+/** The second attempt at an answer the first one did not get; not read when it may not be made. */
+async function retryHome(
+  input: { readonly origin: string; readonly signal?: AbortSignal; readonly retryDelayMs?: number },
+  probes: HealthProbes,
+  fetch: HealthFetch,
+): Promise<{ readonly verdict: HomeVerdict; readonly page: PageSnapshot | null }> {
+  await probes.sleep(input.retryDelayMs ?? UNAVAILABLE_RETRY_DELAY_MS, input.signal);
+  if (input.signal?.aborted === true) throw new HealthCheckInterruptedError('cancelled');
+  try {
+    const result = await fetch(input.origin, { method: 'GET', timeoutMs: PROBE_TIMEOUT_MS });
+    const page = snapshotOfRetry(input.origin, result);
+    return { verdict: verdictOfResponse(page), page };
+  } catch (error) {
+    if (stoppedByUs(error)) return { verdict: { kind: 'not-read' }, page: null };
+    return {
+      verdict: {
+        kind: 'failed',
+        detail: { kind: 'site-unavailable', httpStatus: null, reason: networkReason(error) },
+      },
+      page: null,
+    };
+  }
+}
+
+export interface HomeRead {
+  readonly page: PageSnapshot | null;
+  readonly verdict: HomeVerdict;
+  readonly retried: boolean;
+}
+
+/** The home page as the crawl read it, or as the one re-try read it after a failure. */
+export async function readHome(
+  input: { readonly origin: string; readonly signal?: AbortSignal; readonly retryDelayMs?: number },
+  probes: HealthProbes,
+  fetch: HealthFetch,
+  crawledPages: readonly PageSnapshot[],
+): Promise<HomeRead> {
+  const page = homeSnapshotOf(crawledPages, input.origin);
+  const verdict = verdictOfSnapshot(page);
+  if (verdict.kind !== 'failed') return { page, verdict, retried: false };
+  const retry = await retryHome(input, probes, fetch);
+  return { page: retry.page ?? page, verdict: retry.verdict, retried: true };
+}

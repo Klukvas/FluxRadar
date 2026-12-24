@@ -18,6 +18,8 @@ export interface FakeAnswer {
   readonly timingMs?: number;
   /** Redirects the transport followed before this answer; over `maxRedirects` it refuses. */
   readonly redirectHops?: number;
+  /** Where those redirects ended; the requested address when absent. */
+  readonly finalUrl?: string;
 }
 
 /** One answer, a sequence of answers (the last repeats), or an error to throw. */
@@ -102,7 +104,7 @@ export function fakeTransport(routes: Readonly<Record<string, FakeRoute>>) {
     }
     const body = init?.method === 'HEAD' ? '' : (step.body ?? '');
     return Promise.resolve({
-      finalUrl: url,
+      finalUrl: step.finalUrl ?? url,
       status: step.status,
       headers: step.headers ?? {},
       body,

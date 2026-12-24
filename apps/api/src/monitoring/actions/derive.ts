@@ -13,7 +13,7 @@ import {
   type HealthFindingKind,
   type HealthSeverity,
 } from '../health/finding-kinds.ts';
-import type { HealthRunView, HealthSummary } from '../health/summary.ts';
+import { pageOutsideKeySet, type HealthRunView, type HealthSummary } from '../health/summary.ts';
 import type { ActionParamMap } from './history.ts';
 
 export type ActionSourceType = 'health' | 'grant-scan' | 'answers' | 'questions';
@@ -225,15 +225,23 @@ export function capRanked<T extends Pick<Rankable, 'kind' | 'evidenceCount'>>(
 const PAGE_FINDING_KINDS: ReadonlySet<string> = new Set(['page-rule', 'structured-data-missing']);
 
 /**
- * A page-level finding whose page now answers 404/410, or is missing from the latest readable run
- * after the key-page set changed since the finding was last seen, is retired instead of kept open
- * for ever. A page that is merely not fetched this week stays open (P2): absence proves nothing.
+ * A page-level finding whose page is outside the key-page set the latest readable run settled on is
+ * retired instead of kept open for ever, for as long as the set leaves the page out: that holds
+ * however many weeks pass and survives the retention purge of the run that opened it.
+ *
+ * A page the run did read is retired only when it answers 404/410. A page the run did not read is
+ * retired only when the set changed since the finding was last seen, within the recent runs read:
+ * that is a page that came back into the set and is read from next week on, whose return must not
+ * reopen the item; and it is the whole rule for a summary written before the run kept a set of its
+ * own. A page in the set that is merely not fetched this week stays open (P2): absence proves
+ * nothing.
  */
 export function pageLeftKeySet(finding: SourceFinding, sources: ActionSources): boolean {
   const { detail } = finding;
   if (!PAGE_FINDING_KINDS.has(detail.kind) || !('url' in detail)) return false;
   const summary = sources.readableRun?.summary ?? null;
   if (summary === null) return false;
+  if (pageOutsideKeySet(summary, detail.url) === true) return true;
   const page = summary.pages.find((candidate) => candidate.url === detail.url);
   if (page !== undefined) return page.status === 404 || page.status === 410;
   return sources.keyPageChanges.some(

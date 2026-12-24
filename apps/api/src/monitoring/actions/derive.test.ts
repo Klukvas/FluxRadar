@@ -292,6 +292,37 @@ describe('candidates from each source', () => {
     );
     expect(quiet.sort()).toEqual(['fp-gone', 'fp-kept']);
   });
+
+  it('keeps a page finding retired while the key-page set leaves its page out, however long ago the set changed', () => {
+    const findings = [
+      finding('fp-dropped', {
+        kind: 'page-rule',
+        ruleId: 'SEO-ONPAGE-007',
+        url: 'https://example.com/old',
+      }),
+      finding('fp-unread', {
+        kind: 'structured-data-missing',
+        url: 'https://example.com/services',
+        previousTypes: ['Service'],
+      }),
+      finding('fp-home', {
+        kind: 'page-rule',
+        ruleId: 'SEO-ONPAGE-007',
+        url: 'https://example.com/',
+      }),
+    ];
+    // The set changed more than the recent runs read ago: no change is in the window any more.
+    const readable = run({
+      ...summary([page('https://example.com/', 'Home')]),
+      keyPages: ['https://example.com/services'],
+    });
+    const refs = deriveCandidates(
+      sources({ findings, readableRun: readable, keyPageChanges: [] }),
+      NOW,
+    ).eligible.map((c) => c.sourceRef);
+    // In the set but not fetched this week stays open (P2); the home page is always in the set.
+    expect(refs.sort()).toEqual(['fp-home', 'fp-unread']);
+  });
 });
 
 describe('ranking', () => {

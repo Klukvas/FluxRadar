@@ -228,6 +228,41 @@ describe('runHealthChecks: a refused check is checker-blocked, never unavailable
     ]);
   });
 
+  it('a 200 challenge on the home judges no page: no page rules, nothing listed as 200 + HTML', async () => {
+    const challenge = html(
+      '<html><head><title>Just a moment...</title></head><body><a href="/implants">x</a></body></html>',
+    );
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: [`${SITE}/implants`, `${SITE}/about`] }),
+      fakeProbes(healthySite({ [HOME]: challenge })),
+    );
+    expect(outcome.status).toBe('partial');
+    expect(kinds(outcome.findings)).not.toContain('page-rule');
+    expect(outcome.summary.pages.length).toBeGreaterThan(0);
+    expect(outcome.summary.pages.every((page) => !page.isHtml)).toBe(true);
+    expect(outcome.summary.pages.every((page) => page.structuredDataTypes.length === 0)).toBe(true);
+    expect(outcome.summary.keyPages).toEqual([`${SITE}/implants`, `${SITE}/about`]);
+  });
+
+  it('a key page that is a challenge is not judged, while the others are', async () => {
+    const challenge = html(
+      '<html><head><title>Just a moment...</title></head><body></body></html>',
+    );
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: [`${SITE}/implants`, `${SITE}/about`] }),
+      fakeProbes(healthySite({ [`${SITE}/implants`]: challenge })),
+    );
+    const implants = outcome.summary.pages.find((page) => page.url === `${SITE}/implants`);
+    const about = outcome.summary.pages.find((page) => page.url === `${SITE}/about`);
+    expect(implants).toMatchObject({ status: 200, isHtml: false, title: null });
+    expect(about).toMatchObject({ status: 200, isHtml: true, title: 'Page' });
+    const ruleUrls = outcome.findings.flatMap((finding) =>
+      finding.kind === 'page-rule' ? [finding.url] : [],
+    );
+    expect(ruleUrls).not.toContain(`${SITE}/implants`);
+    expect(outcome.summary.keyPages).toEqual([`${SITE}/implants`, `${SITE}/about`]);
+  });
+
   it('keeps the pinned wording', () => {
     expect(checkerBlockedWording(403)).toBe(
       'Our weekly check was blocked (HTTP 403). Visitors may be fine, but assistant crawlers may be blocked too.',
@@ -401,6 +436,56 @@ describe('homeTiming', () => {
   });
 });
 
+describe('runHealthChecks: redirects on the home page', () => {
+  it('reads a home behind 3 redirects (http, https, www, a language path)', async () => {
+    const probes = fakeProbes(healthySite({ [HOME]: { ...html(HOME_HTML), redirectHops: 3 } }));
+    const outcome = await runHealthChecks(checkInput(), probes);
+    expect(outcome.status).toBe('completed');
+    expect(kinds(outcome.findings)).not.toContain('site-unavailable');
+    expect(outcome.summary.pages[0]).toMatchObject({ url: HOME, status: 200, isHtml: true });
+    expect(probes.sleeps).toEqual([]);
+  });
+
+  it('a home past the redirect limit is not read and the run partial, never unavailable', async () => {
+    const probes = fakeProbes(healthySite({ [HOME]: { ...html(HOME_HTML), redirectHops: 9 } }));
+    const outcome = await runHealthChecks(checkInput(), probes);
+    expect(outcome.status).toBe('partial');
+    expect(kinds(outcome.findings)).not.toContain('site-unavailable');
+    expect(kinds(outcome.findings)).not.toContain('page-rule');
+    expect(probes.sleeps).toEqual([]);
+    expect(outcome.summary.requestCount).toBeLessThanOrEqual(MAX_HEALTH_REQUESTS);
+  });
+
+  it('a re-try that runs past the redirect limit is not read either', async () => {
+    const probes = fakeProbes(
+      healthySite({ [HOME]: [text(503, 'busy'), { ...html(HOME_HTML), redirectHops: 9 }] }),
+    );
+    const outcome = await runHealthChecks(checkInput(), probes);
+    expect(probes.sleeps).toEqual([30_000]);
+    expect(outcome.status).toBe('partial');
+    expect(kinds(outcome.findings)).not.toContain('site-unavailable');
+  });
+
+  it('times the home and asks llms.txt where an apex site is served from www', async () => {
+    const WWW = 'https://www.smile.example';
+    const probes = fakeProbes(
+      healthySite({
+        [HOME]: { ...html(HOME_HTML), redirectHops: 1, finalUrl: `${WWW}/` },
+        [`${WWW}/`]: { ...html(HOME_HTML), timingMs: 250 },
+        [`${WWW}/llms.txt`]: text(200, '# Smile\n'),
+        [`${SITE}/llms.txt`]: { ...text(200, '# Smile\n'), redirectHops: 9 },
+      }),
+    );
+    const outcome = await runHealthChecks(checkInput(), probes);
+    const timed = probes.calls.filter((call) => call.url === `${WWW}/` && call.method === 'GET');
+    expect(timed).toHaveLength(3);
+    expect(outcome.summary.homeTtfbMs).toBe(250);
+    expect(outcome.summary.llmsTxt).toBe('present');
+    expect(probes.calls.some((call) => call.url === `${SITE}/llms.txt`)).toBe(false);
+    expect(outcome.summary.requestCount).toBeLessThanOrEqual(MAX_HEALTH_REQUESTS);
+  });
+});
+
 describe('the request limit', () => {
   it('counts every request and refuses the 26th', async () => {
     const meter = new RequestMeter();
@@ -422,7 +507,7 @@ describe('the request limit', () => {
     await expect(fetch(HOME)).rejects.toBeInstanceOf(RedirectLimitError);
     expect(meter.count).toBe(25);
     expect(meter.limitReached).toBe(true);
-    expect(transport.calls.map((call) => call.maxRedirects)).toEqual([2, 2, 2, 2, 2, 2, 2, 2, 0]);
+    expect(transport.calls.map((call) => call.maxRedirects)).toEqual([5, 5, 5, 5, 5, 5, 5, 3, 0]);
     await expect(fetch(HOME)).rejects.toThrow(REQUEST_LIMIT_REACHED);
   });
 

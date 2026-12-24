@@ -310,12 +310,16 @@ export interface OpenEpisode {
 
 /**
  * `resolved`: the subject was re-checked and passed. `retired`: the page the finding was about
- * left the key-page set or answers 404/410, so it can no longer be re-checked. A retired episode
- * was not fixed, and nothing reopens it.
+ * left the key-page set (a key page answering 404 or 410 is dropped from it), so it can no longer
+ * be re-checked. A retired episode was not fixed, and nothing reopens it.
  */
 export type EpisodeClosure = 'resolved' | 'retired';
 
-/** A page finding whose page this run dropped from the key-page set, or found gone. */
+/**
+ * A page finding whose page this run dropped from the key-page set. A current run drops a key page
+ * that answers 404 or 410 and lists it in `retiredPages`, so the status check below only matters
+ * for a summary written before the run kept a key-page set of its own (no `retiredPages`).
+ */
 function pageRetired(
   detail: HealthFindingDetail,
   run: { readonly status: HealthRunStatus; readonly summary: HealthSummary | null },
@@ -327,6 +331,17 @@ function pageRetired(
   return summary.pages.some(
     (page) => page.url === detail.url && (page.status === 404 || page.status === 410),
   );
+}
+
+/**
+ * Whether a page is outside the key-page set this summary settled on: neither the home page it
+ * checked nor one of its key pages. Null for a summary written before the run kept a set of its
+ * own, which cannot tell. A page outside the set is never read again, so a finding about it can
+ * never be re-checked: the action list retires it for as long as the set leaves it out.
+ */
+export function pageOutsideKeySet(summary: HealthSummary, url: string): boolean | null {
+  if (summary.keyPages === undefined) return null;
+  return url !== summary.checkedUrl && !summary.keyPages.includes(url);
 }
 
 /**
