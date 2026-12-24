@@ -190,6 +190,19 @@ describe('the planned count of a run agrees with its noun in Ukrainian and Russi
   });
 });
 
+describe('the planned count of a run agrees with its noun in English', () => {
+  it('uses the singular for one planned question and the plural otherwise', () => {
+    const { en } = dashboardCopy;
+    expect(en.questionsAsked(1, 1)).toBe('1 of 1 question was asked.');
+    expect(en.questionsAsked(1, 2)).toBe('1 of 2 questions were asked.');
+    expect(en.questionsSoFar(1, 1)).toBe('In progress: 1 of 1 question so far.');
+    expect(en.questionsSoFar(1, 3)).toBe('In progress: 1 of 3 questions so far.');
+    expect(en.budgetStopped(1, 1, 'p')).toContain('1 of 1 question was asked.');
+    expect(en.boundViolationStopped(1, 1, 'p')).toContain('1 of 1 question was asked,');
+    expect(en.budgetStopped(1, 4, 'p')).toContain('1 of 4 questions were asked.');
+  });
+});
+
 describe('a check that is open and has no plan yet', () => {
   it.each(['pending', 'running', 'deferred'] as const)(
     'says a %s check has not started, in every language, instead of "0 of 0"',

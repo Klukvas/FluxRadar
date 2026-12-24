@@ -71,6 +71,21 @@ describe('buildSources', () => {
     expect(byDomain['rival.example']).toMatchObject({ ownSite: false, competitor: true });
   });
 
+  it('does not label the parent of a competitor subdomain as a competitor', () => {
+    const sources = buildSources({
+      results: [
+        answer(['https://zocdoc.com/a', 'https://rival.zocdoc.com/b'], {
+          competitors: [{ name: 'Rival', source: 'extracted', domain: 'rival.zocdoc.com' }],
+        }),
+      ],
+      weeks: WEEKS,
+      ownHost: 'smile.example',
+    });
+    const byDomain = Object.fromEntries(sources.map((source) => [source.domain, source]));
+    expect(byDomain['zocdoc.com']).toMatchObject({ competitor: false });
+    expect(byDomain['rival.zocdoc.com']).toMatchObject({ competitor: true });
+  });
+
   it('reads only answers that settled, in the window, from the weekly engines', () => {
     const sources = buildSources({
       results: [

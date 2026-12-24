@@ -109,6 +109,6 @@ export function buildSources(input: {
       answers: tally.answers,
       citations: tally.urls.size,
       ownSite: sameSite(domain, input.ownHost),
-      competitor: [...competitorHosts].some((host) => sameSite(domain, host)),
+      competitor: [...competitorHosts].some((host) => isWithinDomain(domain, host)),
     }));
 }

@@ -322,28 +322,45 @@ describe('pickLatestRun', () => {
     expect(pickLatestRun([monthly({ status: 'completed' }), weekly()])?.id).toBe('weekly');
   });
 
-  it.each(['budget-stopped', 'deferred'] as const)(
-    'is a newer monthly run that is %s',
-    (status) => {
-      expect(pickLatestRun([monthly({ status }), weekly({ status: 'budget-stopped' })])?.id).toBe(
-        'monthly',
-      );
-    },
-  );
+  it('is a newer monthly run that is budget-stopped, over any weekly run', () => {
+    expect(
+      pickLatestRun([monthly({ status: 'budget-stopped' }), weekly({ status: 'budget-stopped' })])
+        ?.id,
+    ).toBe('monthly');
+    expect(pickLatestRun([monthly({ status: 'budget-stopped' }), weekly()])?.id).toBe('monthly');
+  });
+
+  it('keeps a budget-stopped weekly run over a newer monthly run that is only deferred', () => {
+    expect(
+      pickLatestRun([monthly({ status: 'deferred' }), weekly({ status: 'budget-stopped' })])?.id,
+    ).toBe('weekly');
+  });
+
+  it('is a newer deferred monthly run when the weekly run is not budget-stopped', () => {
+    expect(
+      pickLatestRun([monthly({ status: 'deferred' }), weekly({ status: 'completed' })])?.id,
+    ).toBe('monthly');
+  });
+
+  it('is a newer budget-stopped monthly run when the weekly run is still pending', () => {
+    expect(
+      pickLatestRun([monthly({ status: 'budget-stopped' }), weekly({ status: 'pending' })])?.id,
+    ).toBe('monthly');
+  });
 
   it('is the weekly run when the budget-stopped monthly run is the older one', () => {
     const older = monthly({ status: 'budget-stopped', scheduledFor: at('2027-01-05T08:00:00Z') });
     expect(pickLatestRun([weekly(), older])?.id).toBe('weekly');
   });
 
-  it('is the newest of several newer monthly runs that have a notice', () => {
+  it('is the budget-stopped monthly run over a newer deferred one', () => {
     const newest = monthly({ id: 'm2', status: 'deferred' });
     const earlier = monthly({
       id: 'm1',
       status: 'budget-stopped',
       scheduledFor: at('2027-01-12T01:00:00Z'),
     });
-    expect(pickLatestRun([newest, earlier, weekly()])?.id).toBe('m2');
+    expect(pickLatestRun([newest, earlier, weekly()])?.id).toBe('m1');
   });
 
   it('is a budget-stopped monthly run when the site has no weekly run, and null otherwise', () => {

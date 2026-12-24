@@ -172,6 +172,11 @@ export interface DashboardCopy {
   readonly namedBusinesses: string;
 }
 
+/** "5 questions were asked", but "1 question was asked". */
+function wereAskedEn(planned: number): string {
+  return planned === 1 ? '1 question was asked' : `${planned} questions were asked`;
+}
+
 const en: DashboardCopy = {
   windowTitle: 'Monitoring',
   pageTitle: 'AI visibility',
@@ -222,9 +227,9 @@ const en: DashboardCopy = {
   resumeLink: 'Resume it from the list of sites.',
   noPooledEngines: 'No assistant measured yet',
   budgetStopped: (asked, planned, period) =>
-    `The latest check (${period}) stopped early: ${asked} of ${planned} questions were asked. The rest were skipped to stay within your plan's checking allowance, so this period covers fewer questions.`,
+    `The latest check (${period}) stopped early: ${asked} of ${wereAskedEn(planned)}. The rest were skipped to stay within your plan's checking allowance, so this period covers fewer questions.`,
   boundViolationStopped: (asked, planned, period) =>
-    `The latest check (${period}) was paused early: a provider's answer cost more than expected, so checks were paused to protect the budget. ${asked} of ${planned} questions were asked, so this period covers fewer questions.`,
+    `The latest check (${period}) was paused early: a provider's answer cost more than expected, so checks were paused to protect the budget. ${asked} of ${wereAskedEn(planned)}, so this period covers fewer questions.`,
   deferred:
     'The latest check was postponed and will run later. The results below do not include it yet.',
   headlineTitle: 'Do AI assistants recommend you?',
@@ -318,8 +323,9 @@ const en: DashboardCopy = {
   },
   usedOf: (used, limit) => `${used} of ${limit}`,
   latestRun: (period, status, progress) => `Latest check, ${period}: ${status}. ${progress}`,
-  questionsAsked: (asked, planned) => `${asked} of ${planned} questions were asked.`,
-  questionsSoFar: (asked, planned) => `In progress: ${asked} of ${planned} questions so far.`,
+  questionsAsked: (asked, planned) => `${asked} of ${wereAskedEn(planned)}.`,
+  questionsSoFar: (asked, planned) =>
+    `In progress: ${asked} of ${planned} ${planned === 1 ? 'question' : 'questions'} so far.`,
   notStarted: 'Not started yet',
   runsTitle: 'Recent checks',
   runColumns: {

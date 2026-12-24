@@ -185,25 +185,26 @@ export function summariseRun(
   };
 }
 
-/** Monthly runs whose state the customer has to be told about, beside the weekly one. */
-const MONTHLY_NOTICE_STATUSES: readonly VisibilityRunStatus[] = ['budget-stopped', 'deferred'];
-
 /**
  * The run the usage panel speaks about: the newest weekly run, so that a monthly run that
  * is only pending or running does not hide the notice of a weekly run that stopped on
- * its budget. A monthly run newer than that which is budget-stopped or deferred is the
- * exception: it is the more recent news about the allowance. `newestFirst` is sorted by
- * `scheduledFor`, newest first.
+ * its budget. A monthly run newer than that overrides it when it is budget-stopped, or
+ * when it is deferred and the weekly run is not budget-stopped: a budget stop outranks a
+ * postponement. `newestFirst` is sorted by `scheduledFor`, newest first.
  */
 export function pickLatestRun(newestFirst: readonly RunRow[]): RunRow | null {
   const newestWeekly = newestFirst.find((run) => run.cadence === 'weekly');
-  const newerNotice = newestFirst.find(
-    (run) =>
-      run.cadence === 'monthly' &&
-      MONTHLY_NOTICE_STATUSES.includes(run.status) &&
-      (newestWeekly === undefined || run.scheduledFor > newestWeekly.scheduledFor),
-  );
-  return newerNotice ?? newestWeekly ?? null;
+  const newerMonthly = (status: VisibilityRunStatus) =>
+    newestFirst.find(
+      (run) =>
+        run.cadence === 'monthly' &&
+        run.status === status &&
+        (newestWeekly === undefined || run.scheduledFor > newestWeekly.scheduledFor),
+    );
+  const monthlyBudgetStopped = newerMonthly('budget-stopped');
+  if (monthlyBudgetStopped !== undefined) return monthlyBudgetStopped;
+  if (newestWeekly?.status === 'budget-stopped') return newestWeekly;
+  return newerMonthly('deferred') ?? newestWeekly ?? null;
 }
 
 // ---------------------------------------------------------------------------
