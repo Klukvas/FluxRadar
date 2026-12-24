@@ -150,7 +150,7 @@ describe('alert and notification routes', () => {
         digestEnabled: false,
         emailAlertsEnabled: false,
         notificationLanguage: 'uk',
-        timezone: 'europe/kyiv',
+        timezone: 'Europe/Kyiv',
         telegramAlertsEnabled: false,
       });
     expect(updated.status).toBe(200);
@@ -158,9 +158,8 @@ describe('alert and notification routes', () => {
       digestEnabled: false,
       emailAlertsEnabled: false,
       notificationLanguage: 'uk',
-      // Stored as the runtime spells the zone, not as typed.
-      timezone: new Intl.DateTimeFormat('en', { timeZone: 'Europe/Kyiv' }).resolvedOptions()
-        .timeZone,
+      // Stored and returned as submitted, whatever this runtime's ICU calls the zone.
+      timezone: 'Europe/Kyiv',
     });
     const other = await request(server)
       .get('/monitoring/notifications')

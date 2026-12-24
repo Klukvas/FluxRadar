@@ -46,6 +46,9 @@ function assertSafeIdempotencyKey(key: string): string {
 }
 
 export type EmailDeliveryStatus = 'sent' | 'not-configured' | 'provider-error';
+/** The `id` of a send the provider refused as a repeat of one it had already accepted. */
+export const IDEMPOTENT_DUPLICATE_ID = 'idempotent-duplicate';
+const RESEND_IDEMPOTENCY_CONFLICT = 'invalid_idempotent_request';
 export const RESEND_TIMEOUT_MS = 10_000;
 
 export interface SendOptions {
@@ -62,7 +65,12 @@ export interface Mailer {
   send(
     message: EmailMessage,
     options?: SendOptions,
-  ): Promise<{ readonly status: EmailDeliveryStatus; readonly id?: string }>;
+  ): Promise<{
+    readonly status: EmailDeliveryStatus;
+    readonly id?: string;
+    /** True when the provider said this idempotency key was already used: the first send stands. */
+    readonly idempotentDuplicate?: boolean;
+  }>;
 }
 
 export class MockMailer implements Mailer {
@@ -81,6 +89,21 @@ export class NotConfiguredMailer implements Mailer {
 
   async send(): Promise<{ readonly status: 'not-configured' }> {
     return { status: 'not-configured' };
+  }
+}
+
+/** Resend answers a reused key with another body with 409 and `name: invalid_idempotent_request`. */
+async function isIdempotencyConflict(response: Response): Promise<boolean> {
+  try {
+    const body: unknown = await response.json();
+    return (
+      typeof body === 'object' &&
+      body !== null &&
+      'name' in body &&
+      body.name === RESEND_IDEMPOTENCY_CONFLICT
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -106,7 +129,11 @@ export class ResendMailer implements Mailer {
   async send(
     message: EmailMessage,
     options: SendOptions = {},
-  ): Promise<{ readonly status: 'sent'; readonly id: string }> {
+  ): Promise<{
+    readonly status: 'sent';
+    readonly id: string;
+    readonly idempotentDuplicate?: true;
+  }> {
     assertSafeEmailHeaders(message.headers);
     const response = await this.fetcher('https://api.resend.com/emails', {
       method: 'POST',
@@ -128,6 +155,12 @@ export class ResendMailer implements Mailer {
         ...(message.headers === undefined ? {} : { headers: message.headers }),
       }),
     });
+    if (response.status === 409 && (await isIdempotencyConflict(response))) {
+      // The key was used by a send the provider accepted (this email's content has changed since,
+      // which is why it is a conflict and not a replay). Retrying can never succeed, and the first
+      // send stands, so the caller treats it as delivered.
+      return { status: 'sent', id: IDEMPOTENT_DUPLICATE_ID, idempotentDuplicate: true };
+    }
     if (!response.ok) {
       throw new Error(`Resend request failed with HTTP ${response.status}`);
     }

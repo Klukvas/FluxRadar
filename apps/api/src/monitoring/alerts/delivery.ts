@@ -8,7 +8,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 
-import type { Mailer } from '../../email/mailer.ts';
+import { IDEMPOTENT_DUPLICATE_ID, type Mailer } from '../../email/mailer.ts';
 import { describeError, type ApiLogger } from '../../http/logger.ts';
 import { topActionsForDigest, type ActionSummary } from '../actions/top-actions.ts';
 import type { TelegramSender } from '../telegram/sender.ts';
@@ -107,20 +107,26 @@ function prepare(
   );
 }
 
+interface MailerAnswer {
+  readonly status: 'sent' | 'not-configured' | 'provider-error';
+  readonly idempotentDuplicate: boolean;
+}
+
 /** What the mailer said. A throw is a provider error; the log never holds the address or a token. */
 async function mailerStatus(
   deps: NotificationDeps,
   row: OutboxRow,
   message: Extract<PreparedEmail, { outcome: 'ready' }>['message'],
-): Promise<'sent' | 'not-configured' | 'provider-error'> {
+): Promise<MailerAnswer> {
   try {
-    return (await deps.mailer.send(message, { idempotencyKey: row.eventKey })).status;
+    const answer = await deps.mailer.send(message, { idempotencyKey: row.eventKey });
+    return { status: answer.status, idempotentDuplicate: answer.idempotentDuplicate === true };
   } catch (error) {
     deps.logger.warn('monitoring.email-send-failed', {
       eventKey: row.eventKey,
       error: describeError(error),
     });
-    return 'provider-error';
+    return { status: 'provider-error', idempotentDuplicate: false };
   }
 }
 
@@ -148,9 +154,18 @@ export async function sendClaimedRow(
     await markSkipped(deps.prisma, row, prepared.reason);
     return 'skipped';
   }
-  const status = await mailerStatus(deps, row, prepared.message);
+  const { status, idempotentDuplicate } = await mailerStatus(deps, row, prepared.message);
   if (status === 'sent') {
-    await markSent(deps.prisma, row, deps.now());
+    if (idempotentDuplicate) {
+      // Logged once: the row leaves the retry queue as sent, so no later pass sees it again.
+      deps.logger.warn('monitoring.email-idempotent-duplicate', { eventKey: row.eventKey });
+    }
+    await markSent(
+      deps.prisma,
+      row,
+      deps.now(),
+      idempotentDuplicate ? IDEMPOTENT_DUPLICATE_ID : null,
+    );
     return 'sent';
   }
   await markFailed(deps.prisma, row, status, deps.now());

@@ -21,12 +21,16 @@ export interface AlertEmailDeps {
   readonly frontendOrigin: string;
 }
 
+/** How far before the run's start an alert may be stamped; the payload's run id still decides. */
+const CLOCK_SKEW_MARGIN_MS = 24 * 60 * 60 * 1000;
+
 /**
  * The alerts that name a health run in their payload, with their parsed payload.
  *
  * `payloadJson` is free text, so the database cannot match on the run id. It narrows by what is
  * indexed instead: the run's site, and the alerts created since the run started (an alert is
- * written inside the run, so none is older). The payload's own run id then decides. A run that is
+ * written inside the run, so none is older, give or take a day of clock skew between the writer and
+ * the run's own timestamp). The payload's own run id then decides. A run that is
  * not stored has no alerts to name.
  */
 export async function alertsOfRun(
@@ -41,7 +45,9 @@ export async function alertsOfRun(
   const rows = await prisma.alert.findMany({
     where: {
       monitoredSiteId: run.monitoredSiteId,
-      createdAt: { gte: run.startedAt ?? run.createdAt },
+      createdAt: {
+        gte: new Date((run.startedAt ?? run.createdAt).getTime() - CLOCK_SKEW_MARGIN_MS),
+      },
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });

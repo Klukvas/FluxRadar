@@ -55,6 +55,29 @@ describe('transactional email adapters', () => {
     expect(String(init?.body)).not.toContain('secret-key');
   });
 
+  describe('idempotency conflict', () => {
+    const message = { to: 'user@example.com', subject: 'Hi', html: '<p>Hi</p>', text: 'Hi' };
+    const mailerAnswering = (status: number, body: string) =>
+      new ResendMailer({
+        apiKey: 'k',
+        from: 'FluxRadar <mail@example.com>',
+        fetcher: vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status })),
+      });
+
+    it('treats 409 invalid_idempotent_request as already sent, flagged as a duplicate', async () => {
+      const body = JSON.stringify({ statusCode: 409, name: 'invalid_idempotent_request' });
+      await expect(
+        mailerAnswering(409, body).send(message, { idempotencyKey: 'monitoring-alert:run-1' }),
+      ).resolves.toEqual({ status: 'sent', id: 'idempotent-duplicate', idempotentDuplicate: true });
+    });
+
+    it('still fails on another 409 (a send in flight is retried later) and on an unreadable one', async () => {
+      const inFlight = JSON.stringify({ statusCode: 409, name: 'concurrent_idempotent_requests' });
+      await expect(mailerAnswering(409, inFlight).send(message)).rejects.toThrow('HTTP 409');
+      await expect(mailerAnswering(409, 'not json').send(message)).rejects.toThrow('HTTP 409');
+    });
+  });
+
   describe('idempotency key', () => {
     const base = { to: 'user@example.com', subject: 'Hello', html: '<p>x</p>', text: 'x' };
     const okResponse = () => new Response(JSON.stringify({ id: 'email-9' }), { status: 200 });

@@ -39,17 +39,26 @@ function isKnownTimeZone(value: string): boolean {
   }
 }
 
-/** The runtime's spelling of a known zone: `europe/kyiv` is stored as `Europe/Kyiv`. */
-function canonicalTimeZone(value: string): string {
-  return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
+/**
+ * Fixes the letter case of a known zone and nothing else: `america/new_york` becomes
+ * `America/New_York`. The runtime's resolved name is used only when it is the same name apart from
+ * case. Where the runtime resolves to another name (this one says `Europe/Kiev` for `Europe/Kyiv`,
+ * `Asia/Calcutta` for `Asia/Kolkata`) the submitted name is kept: it is already valid, and storing
+ * the alias would silently rename the customer's zone.
+ */
+function correctTimeZoneCase(value: string): string {
+  const resolved = new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
+  return resolved.toLowerCase() === value.toLowerCase() ? resolved : value;
 }
 
-export const timeZoneSchema = z
+const timeZoneNameSchema = z
   .string()
   .min(1)
   .max(64)
-  .refine(isKnownTimeZone, { message: 'unknown IANA time zone' })
-  .transform(canonicalTimeZone);
+  .refine(isKnownTimeZone, { message: 'unknown IANA time zone' });
+
+/** For input: the name is checked and its letter case corrected. */
+export const timeZoneSchema = timeZoneNameSchema.transform(correctTimeZoneCase);
 
 export interface TelegramStatusView {
   /** Whether the bot is set up on this server at all; the web hides the block when it is not. */
@@ -78,7 +87,8 @@ export const notificationSettingsUpdateSchema = z.strictObject({
 export type NotificationSettingsUpdate = z.infer<typeof notificationSettingsUpdateSchema>;
 
 export const notificationSettingsViewSchema = z.strictObject({
-  timezone: timeZoneSchema,
+  // Checked, never rewritten: reading a view must hand back what the server stored.
+  timezone: timeZoneNameSchema,
   notificationLanguage: z.enum(NOTIFICATION_LANGUAGES),
   digestEnabled: z.boolean(),
   emailAlertsEnabled: z.boolean(),

@@ -70,19 +70,43 @@ describe('notification contract', () => {
     }
   });
 
-  it('stores the runtime spelling of a zone, whatever case the customer typed', () => {
+  it('corrects only the letter case of a zone, never its name', () => {
     const stored = (timezone: string) =>
       notificationSettingsUpdateSchema.parse({ ...update, timezone }).timezone;
-    // The runtime's ICU decides some names (Kyiv is `Europe/Kiev` on older tables), so those are
-    // compared with what the runtime itself resolves; the others are the same everywhere.
-    const resolved = (timezone: string) =>
-      new Intl.DateTimeFormat('en', { timeZone: timezone }).resolvedOptions().timeZone;
-    expect(stored('europe/kyiv')).toBe(resolved('Europe/Kyiv'));
-    expect(stored('europe/kyiv')).toBe(stored('EUROPE/KYIV'));
+    // Kyiv is `Europe/Kiev` in the ICU tables of some runtimes; the submitted name must survive.
+    expect(stored('Europe/Kyiv')).toBe('Europe/Kyiv');
+    expect(stored('Asia/Kolkata')).toBe('Asia/Kolkata');
+    expect(stored('America/New_York')).toBe('America/New_York');
     expect(stored('AMERICA/NEW_YORK')).toBe('America/New_York');
     expect(stored('america/new_york')).toBe('America/New_York');
     expect(stored('utc')).toBe('UTC');
     expect(stored('Europe/Berlin')).toBe('Europe/Berlin');
+  });
+
+  it('stores a lower-case alias zone as a name the runtime still accepts', () => {
+    const value = notificationSettingsUpdateSchema.parse({
+      ...update,
+      timezone: 'europe/kyiv',
+    }).timezone;
+    // `Europe/Kyiv` where the runtime knows that spelling, otherwise the submitted `europe/kyiv`
+    // (this runtime resolves it to `Europe/Kiev`, which is a different name, so it is not used).
+    expect(['Europe/Kyiv', 'europe/kyiv']).toContain(value);
+    expect(() => new Intl.DateTimeFormat('en', { timeZone: value })).not.toThrow();
+  });
+
+  it('never rewrites a zone when a settings view is read', () => {
+    const view = {
+      timezone: 'Europe/Kyiv',
+      notificationLanguage: 'uk',
+      digestEnabled: true,
+      emailAlertsEnabled: false,
+      telegramAlertsEnabled: true,
+      telegram: { configured: false, status: 'none', username: null },
+    };
+    expect(notificationSettingsViewSchema.parse(view).timezone).toBe('Europe/Kyiv');
+    expect(
+      notificationSettingsViewSchema.parse({ ...view, timezone: 'Asia/Kolkata' }).timezone,
+    ).toBe('Asia/Kolkata');
   });
 
   it('takes a 43-character base64url token and a known kind', () => {

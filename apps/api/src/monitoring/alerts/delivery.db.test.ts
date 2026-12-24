@@ -1,6 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NotConfiguredMailer, type EmailMessage, type SendOptions } from '../../email/mailer.ts';
+import {
+  NotConfiguredMailer,
+  ResendMailer,
+  type EmailMessage,
+  type SendOptions,
+} from '../../email/mailer.ts';
+import type { ApiLogger } from '../../http/logger.ts';
 import { createTestDb, type TestDb } from '../../test-utils/test-db.ts';
 import { alertsOfRun } from './alert-email-build.ts';
 import { createAlertNotifier, runNotificationSweeps } from './delivery.ts';
@@ -418,6 +424,45 @@ describe('alert delivery', () => {
     expect(mailer.idempotencyKeys).toEqual([alertEventKey('run-idem'), alertEventKey('run-idem')]);
   });
 
+  it('marks a row sent, with a distinct reason, when the provider says its key was already used', async () => {
+    const owner = await seedRun('run-dup');
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          statusCode: 409,
+          name: 'invalid_idempotent_request',
+          message: 'Same idempotency key used with a different request payload.',
+        }),
+        { status: 409 },
+      ),
+    );
+    const mailer = new ResendMailer({
+      apiKey: 'test-key',
+      from: 'FluxRadar <m@example.com>',
+      fetcher,
+    });
+    const warnings: string[] = [];
+    const logger: ApiLogger = {
+      info: () => undefined,
+      warn: (message) => void warnings.push(message),
+      error: () => undefined,
+    };
+    const deps = deliveryDeps(db.prisma, { mailer, logger });
+    await createAlertNotifier(deps).notifyNewAlerts('run-dup');
+    await runNotificationSweeps(deps);
+
+    const row = await db.prisma.emailNotification.findFirstOrThrow({
+      where: { accountId: owner.account.accountId, eventKey: alertEventKey('run-dup') },
+    });
+    expect(row).toMatchObject({ status: 'sent', lastError: 'idempotent-duplicate' });
+    expect(row.sentAt).not.toBeNull();
+    // One request, never retried to failure; one log line.
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(
+      warnings.filter((message) => message === 'monitoring.email-idempotent-duplicate'),
+    ).toHaveLength(1);
+  });
+
   it('takes a monitoring row even when more than a batch of other-kind rows is pending before it', async () => {
     const owner = await seedRun('run-behind-others');
     await db.prisma.emailNotification.createMany({
@@ -502,7 +547,8 @@ describe('alert delivery', () => {
       const other = await seedAccountWithSite(db.prisma);
       const base = { accountId: owner.account.accountId, siteId: owner.site.id };
       const inRun = await seedAlert(db.prisma, { ...base, healthRunId: 'scoped' });
-      // Same run id in the payload, but another site's alert, and one older than the run's start.
+      // Same run id in the payload, but another site's alert, and one far older than the run's
+      // start (more than the day of clock-skew margin).
       await seedAlert(db.prisma, {
         accountId: other.account.accountId,
         siteId: other.site.id,
@@ -511,11 +557,26 @@ describe('alert delivery', () => {
       await seedAlert(db.prisma, {
         ...base,
         healthRunId: 'scoped',
-        createdAt: new Date(TEST_NOW.getTime() - 3 * HOUR_MS),
+        createdAt: new Date(TEST_NOW.getTime() - 3 * 24 * HOUR_MS),
       });
       const found = await alertsOfRun(db.prisma, 'scoped');
       expect(found.map(({ row }) => row.id)).toEqual([inRun.id]);
       expect(await alertsOfRun(db.prisma, 'no-such-run')).toEqual([]);
+    });
+
+    it('still finds an alert stamped slightly before the run started (clock skew)', async () => {
+      const owner = await seedAccountWithSite(db.prisma);
+      const base = { accountId: owner.account.accountId, siteId: owner.site.id };
+      const onTime = await seedAlert(db.prisma, { ...base, healthRunId: 'skewed' });
+      const run = await db.prisma.healthRun.findUniqueOrThrow({ where: { id: 'skewed' } });
+      const startedAt = run.startedAt ?? run.createdAt;
+      const early = await seedAlert(db.prisma, {
+        ...base,
+        healthRunId: 'skewed',
+        createdAt: new Date(startedAt.getTime() - 5 * MINUTE_MS),
+      });
+      const found = await alertsOfRun(db.prisma, 'skewed');
+      expect(found.map(({ row }) => row.id).sort()).toEqual([early.id, onTime.id].sort());
     });
   });
 

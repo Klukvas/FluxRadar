@@ -196,10 +196,16 @@ export async function claimRow(
   return candidate === null ? null : claim(prisma, candidate, now);
 }
 
-export async function markSent(prisma: PrismaClient, row: OutboxRow, now: Date): Promise<void> {
+export async function markSent(
+  prisma: PrismaClient,
+  row: OutboxRow,
+  now: Date,
+  /** Why this sent row needs a note, e.g. the provider already held the send under this key. */
+  note: string | null = null,
+): Promise<void> {
   await prisma.emailNotification.update({
     where: { id: row.id },
-    data: { status: 'sent', sentAt: now, leaseUntil: null, lastError: null },
+    data: { status: 'sent', sentAt: now, leaseUntil: null, lastError: note },
   });
 }
 
