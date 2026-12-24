@@ -125,6 +125,9 @@ async function accountWithTwoBrands() {
         periodKey: '2027-W02',
         billingPeriodStart: PERIOD_START,
         scheduledFor: new Date(NOW),
+        // A run with no plan has no money of its own (D-C35).
+        plannedAnswers: 100,
+        extraRequestsCap: 10,
       },
     });
     runs.push(run.id);

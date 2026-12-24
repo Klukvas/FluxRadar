@@ -22,6 +22,7 @@ import { fixedClock } from '../clock.ts';
 import { DbSpendLedger, ensureBudget } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { monitoringTiers } from '../config.ts';
+import type { VisibilityEngines } from '../runs/engines.ts';
 import type { MonitoringJobHandler } from './handler-types.ts';
 import {
   MONITORING_JOB_LEASE_MS,
@@ -37,6 +38,12 @@ import {
 } from './job-store.ts';
 import { providerRateLimiter } from './provider-limiter.ts';
 import { createMonitoringWorker } from './worker-loop.ts';
+
+/** The engines of a handler that never asks: a call fails the test that made it. */
+const ENGINES_NOT_USED: VisibilityEngines = {
+  ask: () => Promise.reject(new Error('a stub handler asked an engine')),
+  extract: () => Promise.reject(new Error('a stub handler extracted')),
+};
 
 let db: TestDb;
 const clock = fixedClock('2027-01-12T10:00:00Z');
@@ -283,6 +290,9 @@ describe('the worker loop', () => {
         ledger: {} as never,
         limiter: providerRateLimiter(monitoringTiers(), clock.now),
         alerter: new RecordingOwnerAlerter(),
+        // These handlers are stubs: nothing here may ask an engine.
+        engines: ENGINES_NOT_USED,
+        graceDays: 7,
       },
     });
   }
@@ -461,6 +471,9 @@ describe('a queued job after the access it was queued under', () => {
         ledger: {} as never,
         limiter: providerRateLimiter(monitoringTiers(), clock.now),
         alerter: new RecordingOwnerAlerter(),
+        // These handlers are stubs: nothing here may ask an engine.
+        engines: ENGINES_NOT_USED,
+        graceDays: 7,
       },
     }).drain();
   }

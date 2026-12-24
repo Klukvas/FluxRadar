@@ -11,7 +11,9 @@
 //
 // `ask` and `extract` never throw for a provider or contract failure: that is a
 // `failed` answer with its cost and its billing class, so the run can decide.
-// A spend limit, a cancellation and an infrastructure fault do throw, unchanged.
+// A spend limit, a cancellation before anything was reserved and an infrastructure
+// fault do throw, unchanged. A cancellation after the reservation throws
+// CancelledAfterReservationError, which carries what the guard committed.
 
 import type { PrismaClient } from '@prisma/client';
 import {
@@ -25,6 +27,7 @@ import {
   buildPrompt,
   enforceInputCap,
   ensureConsent,
+  isProviderRejection,
   capsFor,
   redact,
   validateNormalizedResponse,
@@ -91,6 +94,11 @@ export interface EngineAnswer {
   readonly searchUnits: number;
   readonly costMicroUsd: number;
   readonly failureClass: 'pre-billing' | 'maybe-billed' | null;
+  /**
+   * The provider rejected the request itself (a 4xx other than 429, before any
+   * billing). The same request is rejected again, so a caller never retries it (D-C52).
+   */
+  readonly rejectedByProvider?: boolean;
 }
 
 export interface ExtractionResult {
@@ -255,7 +263,49 @@ export type Road =
       readonly kind: 'failed';
       readonly failureClass: 'pre-billing' | 'maybe-billed';
       readonly costMicroUsd: number;
+      readonly rejectedByProvider?: boolean;
     };
+
+function isRejectedByProvider(
+  error: unknown,
+  failureClass: 'pre-billing' | 'maybe-billed',
+): boolean {
+  return (
+    failureClass === 'pre-billing' &&
+    error instanceof UnavailableError &&
+    isProviderRejection(error.reason)
+  );
+}
+
+/**
+ * A call was cancelled after its money was reserved: the request may have reached the
+ * provider, so the guard settled it at the reserved bound. Thrown in place of the
+ * cancellation itself (kept as `cause`) so the caller can record what was committed
+ * and retry the item through the pool. A cancellation before any reservation is
+ * thrown unchanged: nothing was sent and nothing is owed.
+ */
+export class CancelledAfterReservationError extends AiRequestCancelledError {
+  readonly modelId: string;
+  readonly webSearch: boolean;
+  readonly costMicroUsd: number;
+
+  constructor(
+    cancellation: unknown,
+    committed: {
+      readonly modelId: string;
+      readonly webSearch: boolean;
+      readonly costMicroUsd: number;
+    },
+  ) {
+    super(
+      { cause: cancellation },
+      cancellation instanceof Error ? cancellation.message : undefined,
+    );
+    this.modelId = committed.modelId;
+    this.webSearch = committed.webSearch;
+    this.costMicroUsd = committed.costMicroUsd;
+  }
+}
 
 function isCancellation(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || error instanceof AiRequestCancelledError;
@@ -320,11 +370,26 @@ export async function sendThroughRoad(
     if (error instanceof SpendLimitReachedError || error instanceof GeminiSearchRefusedError) {
       throw error;
     }
-    if (isCancellation(error, call.signal)) throw error;
+    if (isCancellation(error, call.signal)) {
+      // Nothing was sent or the reservation was already released (a 429 whose
+      // release the lease loss interrupted): nothing is owed, so the caller gets
+      // the raw cancellation and gives the slot back.
+      if (!trace.wasReserved || trace.failureClass === 'pre-billing') throw error;
+      throw new CancelledAfterReservationError(error, {
+        modelId: inner.config.modelId,
+        webSearch: request.webSearch === true,
+        costMicroUsd: trace.costMicroUsd,
+      });
+    }
     // A fault before any reservation that is not a provider's own refusal (the
     // ledger's database, a bug) must fail the job, not read as a failed answer.
     if (!trace.wasReserved && !(error instanceof UnavailableError)) throw error;
-    return { kind: 'failed', failureClass: trace.failureClass, costMicroUsd: trace.costMicroUsd };
+    return {
+      kind: 'failed',
+      failureClass: trace.failureClass,
+      costMicroUsd: trace.costMicroUsd,
+      ...(isRejectedByProvider(error, trace.failureClass) ? { rejectedByProvider: true } : {}),
+    };
   }
 
   // The call happened and was paid for. An answer outside the contract is still
@@ -361,6 +426,7 @@ function failedAnswer(
     readonly failureClass: 'pre-billing' | 'maybe-billed';
     readonly costMicroUsd: number;
     readonly response?: NormalizedAiResponse;
+    readonly rejectedByProvider?: boolean;
   },
 ): EngineAnswer {
   const usage = fields.response?.usage;
@@ -378,6 +444,7 @@ function failedAnswer(
     searchUnits: usage?.searchUnits ?? 0,
     costMicroUsd: fields.costMicroUsd,
     failureClass: fields.failureClass,
+    ...(fields.rejectedByProvider === true ? { rejectedByProvider: true } : {}),
   };
 }
 

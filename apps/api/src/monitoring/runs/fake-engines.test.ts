@@ -98,6 +98,10 @@ describe('fake scripts', () => {
       [...MONITORING_ENGINES].sort(),
     );
     expect(fakeScript('over-bound').usageFactor).toBeGreaterThan(1);
+    // The week a change starts from can be moved, and is still pure.
+    expect(fakeScript('flip', 'seed', '2027-W03').flipWeek).toBe('2027-W03');
+    expect(fakeScript('model-switch', 'seed', '2027-W03').modelSwitch?.fromPeriod).toBe('2027-W03');
+    expect(fakeScript('flip', 'seed', '2027-W03')).toEqual(fakeScript('flip', 'seed', '2027-W03'));
     expect(fakeScript('steady').usageFactor).toBeLessThan(1);
   });
 });

@@ -6,14 +6,18 @@
 // process (or `stop()`) clears the timers and aborts running handlers; their
 // claims are requeued by lease recovery on the next start.
 
+import { createHash } from 'node:crypto';
+
 import type { PrismaClient } from '@prisma/client';
 
 import { createMailer, type Mailer } from '../../email/mailer.ts';
 import { describeError, stdoutLogger, type ApiLogger } from '../../http/logger.ts';
 import { noopAccessRefresher, type AccessRefresher } from '../access-port.ts';
-import { monitoringTiers, type MonitoringEnv } from '../config.ts';
+import { MonitoringBoundsError, createVisibilityEngines } from '../ai-factory.ts';
+import { monitoringPrices, monitoringTiers, type MonitoringEnv } from '../config.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
-import { createOwnerAlerter } from '../costs/owner-alert.ts';
+import { createOwnerAlerter, type OwnerAlerter } from '../costs/owner-alert.ts';
+import { createPriceTable } from '../costs/pricing.ts';
 import { handlerRegistry, scheduledKinds, type HandlerModules } from '../queue/handlers.ts';
 import {
   providerRateLimiter,
@@ -21,6 +25,9 @@ import {
   type Sleep,
 } from '../queue/provider-limiter.ts';
 import { createMonitoringWorker, type MonitoringWorker } from '../queue/worker-loop.ts';
+import { checkEngineBounds, type EngineBounds } from '../runs/engine-requests.ts';
+import type { VisibilityEngines } from '../runs/engines.ts';
+import type { FakeEngineScript } from '../runs/fake-engines.ts';
 import { createScheduler, type Scheduler } from './scheduler.ts';
 
 export interface MonitoringTimersDeps {
@@ -35,9 +42,13 @@ export interface MonitoringTimersDeps {
    * providers' request rates are limits of the whole process, not of one caller.
    */
   readonly limiter?: ProviderRateLimiter;
+  /** The script the fake engines follow (`MONITORING_PROVIDERS=fake` only): the QA clock picks one. */
+  readonly fakeScript?: FakeEngineScript;
   /** Test seams. */
   readonly handlerModules?: HandlerModules;
   readonly sleep?: Sleep;
+  readonly alerter?: OwnerAlerter;
+  readonly engines?: VisibilityEngines;
 }
 
 export interface MonitoringTimers {
@@ -49,20 +60,107 @@ export interface MonitoringRuntime {
   readonly worker: MonitoringWorker;
 }
 
+export const BOUNDS_ALERT_KIND = 'monitoring-bounds-alert';
+
 /**
- * The scheduler and the worker wired to their ledger, limiter and alerts. The
- * timers below run it on the wall clock; the QA clock script runs the same
- * parts on an injected one.
+ * True for the first boot of a day with a given set of configured models: the marker
+ * is a finished job with no finish time (the sweep of finished jobs never matches it),
+ * unique by key, the pattern of the budget-stop marker. A restart loop therefore
+ * mails the owner once a day, not once a boot.
  */
-export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRuntime {
+export async function claimBoundsAlert(
+  prisma: PrismaClient,
+  models: MonitoringEnv['models'],
+  now: Date,
+): Promise<boolean> {
+  const modelSet = createHash('sha256')
+    .update(JSON.stringify(Object.entries(models).sort(([a], [b]) => (a < b ? -1 : 1))))
+    .digest('hex')
+    .slice(0, 16);
+  const { count } = await prisma.monitoringJob.createMany({
+    data: [
+      {
+        kind: BOUNDS_ALERT_KIND,
+        dedupKey: `${BOUNDS_ALERT_KIND}:${modelSet}:${now.toISOString().slice(0, 10)}`,
+        status: 'done',
+        statusReason: 'marker',
+        notBefore: now,
+      },
+    ],
+    skipDuplicates: true,
+  });
+  return count === 1;
+}
+
+/** Alerts the owner of a bounds failure once per model set and UTC day; never throws. */
+export async function alertBoundsFailureOnce(deps: {
+  readonly prisma: PrismaClient;
+  readonly now: () => Date;
+  readonly env: MonitoringEnv;
+  readonly alerter: OwnerAlerter;
+  readonly logger: ApiLogger;
+  readonly error: MonitoringBoundsError;
+}): Promise<void> {
+  const { prisma, now, env, alerter, logger, error } = deps;
+  let isFirst = true;
+  try {
+    isFirst = await claimBoundsAlert(prisma, env.models, now());
+  } catch (claimError) {
+    // A mail that may repeat is better than none: the alert is the only way the owner hears.
+    logger.warn('the bounds alert marker could not be written', {
+      error: describeError(claimError),
+    });
+  }
+  if (!isFirst) return;
+  await alerter.alert({
+    key: 'monitoring-bounds',
+    subject: 'Monitoring did not start: the configured models do not fit the tier budgets',
+    detail: { problems: error.problems.join(' | '), effect: 'no scheduler and no worker' },
+  });
+}
+
+/**
+ * The scheduler and the worker wired to their ledger, engines, limiter and alerts.
+ * The timers below run it on the wall clock; the QA clock script runs the same parts
+ * on an injected one.
+ *
+ * Null when the configured models cannot be priced or their worst case no longer fits
+ * the tier budgets (D-C55): nothing that spends is built then, the owner is told, and
+ * the API keeps serving.
+ */
+export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRuntime | null {
   const { prisma, now, env } = deps;
   const logger = deps.logger ?? stdoutLogger;
   const tiers = monitoringTiers();
-  const alerter = createOwnerAlerter({
-    logger,
-    mailer: deps.mailer ?? createMailer(),
-    ownerEmail: env.ownerAlertEmail,
-  });
+  const alerter =
+    deps.alerter ??
+    createOwnerAlerter({
+      logger,
+      mailer: deps.mailer ?? createMailer(),
+      ownerEmail: env.ownerAlertEmail,
+    });
+  let bounds: EngineBounds;
+  try {
+    bounds = checkEngineBounds({
+      models: env.models,
+      tiers,
+      prices: createPriceTable(monitoringPrices().models),
+    });
+  } catch (error) {
+    if (!(error instanceof MonitoringBoundsError)) throw error;
+    logger.error(
+      'monitoring did not start: its cost bounds do not fit the tier budgets',
+      { problems: error.problems },
+      error,
+    );
+    // Nothing waits for the mail, and nothing in it may throw into the boot.
+    void alertBoundsFailureOnce({ prisma, now, env, alerter, logger, error }).catch(
+      (alertError: unknown) => {
+        logger.error('the bounds alert failed', { error: describeError(alertError) }, alertError);
+      },
+    );
+    return null;
+  }
   const ledger = new DbSpendLedger({
     prisma,
     now,
@@ -71,11 +169,32 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     alerter,
     graceDays: env.graceDays,
     tiers,
+    runAnswerBounds: { weekly: bounds.costliestWeekly, monthly: bounds.costliestMonthly },
   });
   const limiter = deps.limiter ?? providerRateLimiter(tiers, now, deps.sleep);
+  const engines =
+    deps.engines ??
+    createVisibilityEngines({
+      prisma,
+      mode: env.providers,
+      models: env.models,
+      limiter,
+      ledger,
+      logger,
+      ...(deps.fakeScript === undefined ? {} : { fakeScript: deps.fakeScript }),
+      onSpendEvent: (event) => {
+        // A settlement that failed leaves the money at its reserved bound: safe, and worth a look.
+        if (event.type === 'settle-failed') {
+          logger.warn('monitoring.settle-failed', {
+            reservationId: event.reservation.id,
+            error: describeError(event.error),
+          });
+        }
+      },
+    });
   const worker = createMonitoringWorker({
     handlers: handlerRegistry(deps.handlerModules),
-    context: { prisma, now, logger, ledger, limiter, alerter },
+    context: { prisma, now, logger, ledger, limiter, alerter, engines, graceDays: env.graceDays },
     concurrency: env.workerConcurrency,
     logger,
     graceDays: env.graceDays,
@@ -94,7 +213,9 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
 
 export function startMonitoringTimers(deps: MonitoringTimersDeps): MonitoringTimers {
   const logger = deps.logger ?? stdoutLogger;
-  const { scheduler, worker } = buildMonitoringRuntime(deps);
+  const runtime = buildMonitoringRuntime(deps);
+  if (runtime === null) return { stop: () => undefined };
+  const { scheduler, worker } = runtime;
 
   const tick = (): void => {
     void scheduler

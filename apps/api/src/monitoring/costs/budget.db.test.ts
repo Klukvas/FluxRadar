@@ -3,24 +3,24 @@
 // per-kind budgets, grants, runs, midnight, alerts).
 
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { SpendLimitReachedError, type SpendLedger, type SpendScope } from '@fluxradar/ai';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SpendLedger, SpendScope } from '@fluxradar/ai';
+import { describe, expect, it, vi } from 'vitest';
 
+import { type TestDb } from '../../test-utils/test-db.ts';
+import { ensureBudget } from './budget.ts';
 import {
-  seedGrant,
-  seedMonitoredSite,
-  seedSubscription,
-} from '../../test-utils/monitoring-seed.ts';
-import {
-  createTestDb,
-  seedAccountWithProfile,
-  seedScan,
-  type TestDb,
-} from '../../test-utils/test-db.ts';
-import { fixedClock } from '../clock.ts';
-import { monitoringTiers } from '../config.ts';
-import { DbSpendLedger, budgetRemaining, ensureBudget, type AccountBudgetKind } from './budget.ts';
-import { RecordingOwnerAlerter } from './owner-alert.ts';
+  DAY_MS,
+  PERIOD_START,
+  alerter,
+  clock,
+  committed,
+  dayCommitted,
+  fixture,
+  ledgerOf,
+  runOf,
+  sleep,
+  useBudgetDb,
+} from './budget-test-support.ts';
 
 // The contract file imports the guard by relative path. Pointing the package at
 // the same sources keeps one SpendLimitReachedError class for both sides of
@@ -46,146 +46,12 @@ const { runSpendLedgerContract } = (await import(
   runSpendLedgerContract: (name: string, harness: LedgerContractHarness) => void;
 };
 
-const PERIOD_START = new Date('2027-01-10T12:00:00Z');
-const NOW = '2027-01-12T10:00:00Z';
-const DAILY_CAP = 50_000_000;
-const SNAPSHOT_CAP = 5_000_000;
-const GRACE_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Subscription states in which monitoring access is over at NOW. */
-const ENDED_ACCESS: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
-  ['refunded', { status: 'canceled' }],
-  [
-    'unpaid after the grace',
-    { status: 'past_due', pastDueSince: new Date(Date.parse(NOW) - 8 * DAY_MS) },
-  ],
-  [
-    'cancelled and ended',
-    { status: 'scheduled_cancel', currentPeriodEnd: new Date(Date.parse(NOW) - 3_600_000) },
-  ],
-  ['paused', { status: 'paused' }],
-];
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-let db: TestDb;
-const clock = fixedClock(NOW);
-const alerter = new RecordingOwnerAlerter();
-
-function ledgerOf(
-  overrides: { daily?: number; snapshot?: number; prisma?: PrismaClient } = {},
-): DbSpendLedger {
-  return new DbSpendLedger({
-    prisma: overrides.prisma ?? db.prisma,
-    now: clock.now,
-    dailyCapMicroUsd: overrides.daily ?? DAILY_CAP,
-    snapshotDailyCapMicroUsd: overrides.snapshot ?? SNAPSHOT_CAP,
-    alerter,
-    graceDays: GRACE_DAYS,
-    tiers: monitoringTiers(),
-  });
-}
-
-interface Fixture {
-  readonly accountId: string;
-  readonly siteId: string;
-  readonly subscriptionId: string;
-  readonly scope: (kind?: AccountBudgetKind) => SpendScope;
-}
-
-async function fixture(
-  budgets: Partial<Record<AccountBudgetKind, bigint>> = {
-    'weekly-runs': 10_000_000n,
-    generation: 10_000_000n,
-  },
-  tier: 'Monitor' | 'Pro' | 'Agency' = 'Pro',
-): Promise<Fixture> {
-  const account = await seedAccountWithProfile(db.prisma);
-  const subscription = await seedSubscription(db.prisma, {
-    accountId: account.accountId,
-    tier,
-    currentPeriodStart: PERIOD_START,
-  });
-  const site = await seedMonitoredSite(db.prisma, {
-    accountId: account.accountId,
-    siteProfileId: account.siteProfileId,
-    subscriptionId: subscription.id,
-  });
-  for (const [kind, cap] of Object.entries(budgets)) {
-    await ensureBudget(
-      db.prisma,
-      {
-        accountId: account.accountId,
-        subscriptionId: subscription.id,
-        billingPeriodStart: PERIOD_START,
-      },
-      kind as AccountBudgetKind,
-      cap,
-    );
-  }
-  return {
-    accountId: account.accountId,
-    siteId: site.id,
-    subscriptionId: subscription.id,
-    scope: (kind = 'generation') => ({
-      kind,
-      accountId: account.accountId,
-      subscriptionId: subscription.id,
-      billingPeriodStart: PERIOD_START.toISOString(),
-    }),
-  };
-}
-
-async function committed(f: Fixture, kind: AccountBudgetKind = 'generation'): Promise<number> {
-  const row = await db.prisma.monitoringBudget.findUniqueOrThrow({
-    where: {
-      subscriptionId_billingPeriodStart_kind: {
-        subscriptionId: f.subscriptionId,
-        billingPeriodStart: PERIOD_START,
-        kind,
-      },
-    },
-  });
-  return Number(row.committedMicroUsd);
-}
-
-async function runOf(f: Fixture, cadence: 'weekly' | 'monthly') {
-  return db.prisma.visibilityRun.create({
-    data: {
-      monitoredSiteId: f.siteId,
-      accountId: f.accountId,
-      subscriptionId: f.subscriptionId,
-      cadence,
-      periodKey: cadence === 'weekly' ? '2027-W02' : 'sm-2027-01-10',
-      billingPeriodStart: PERIOD_START,
-      scheduledFor: new Date(NOW),
-    },
-  });
-}
-
-async function dayCommitted(day: string, kind: 'all' | 'snapshot' = 'all'): Promise<number> {
-  const row = await db.prisma.serviceBudgetDay.findUnique({ where: { day_kind: { day, kind } } });
-  return Number(row?.committedMicroUsd ?? 0n);
-}
-
-beforeAll(async () => {
-  db = await createTestDb();
-});
-
-afterAll(async () => {
-  await db.cleanup();
-});
-
-beforeEach(async () => {
-  await db.prisma.serviceBudgetDay.deleteMany();
-  alerter.alerts.length = 0;
-  clock.set(NOW);
-});
+// The vitest config finds database-backed files by their import of the test-db harness.
+const db: TestDb = useBudgetDb();
 
 // -- the shared contract ---------------------------------------------------------
 
-let contractFixture: Fixture;
+let contractFixture: Awaited<ReturnType<typeof fixture>>;
 
 runSpendLedgerContract('DbSpendLedger on PostgreSQL', {
   get scope(): SpendScope {
@@ -200,7 +66,6 @@ runSpendLedgerContract('DbSpendLedger on PostgreSQL', {
 });
 
 // -- rules beyond the contract ---------------------------------------------------
-
 describe('DbSpendLedger', () => {
   it('refuses a reservation that is not a positive whole number', async () => {
     const f = await fixture();
@@ -513,412 +378,77 @@ describe('DbSpendLedger', () => {
     });
   });
 
-  describe('a snapshot scope that names a row', () => {
-    it.each([
-      ['an account', { accountId: 'acc' }],
-      ['a subscription', { subscriptionId: 'sub' }],
-      ['a run', { runId: 'run' }],
-      ['a grant', { grantId: 'grant' }],
-    ])('is refused when it also names %s, and commits nothing', async (_name, extra) => {
-      await expect(
-        ledgerOf().reserve({
-          amountMicroUsd: 100,
-          scope: { kind: 'snapshot', ...extra },
-          label: 'snapshot',
-        }),
-      ).rejects.toMatchObject({
-        limit: 'blocked',
-        message: expect.stringContaining('snapshot scope names no account'),
-      });
-      expect(await dayCommitted('2027-01-12', 'snapshot')).toBe(0);
-      expect(await dayCommitted('2027-01-12', 'all')).toBe(0);
-    });
-  });
-
-  describe('the snapshot sub-cap', () => {
-    const snapshotScope: SpendScope = { kind: 'snapshot' };
-
-    it('stops snapshots before the service cap is touched', async () => {
-      const ledger = ledgerOf({ daily: 10_000, snapshot: 1_000 });
-      await ledger.reserve({ amountMicroUsd: 600, scope: snapshotScope, label: 'snapshot' });
-      await expect(
-        ledger.reserve({ amountMicroUsd: 600, scope: snapshotScope, label: 'snapshot' }),
-      ).rejects.toMatchObject({ limit: 'budget' });
-      expect(await dayCommitted('2027-01-12', 'snapshot')).toBe(600);
-      expect(await dayCommitted('2027-01-12', 'all')).toBe(600);
-      expect(alerter.alerts).toHaveLength(0);
-    });
-
-    it('lets paid monitoring carry on when the snapshots are used up', async () => {
-      const f = await fixture();
-      const ledger = ledgerOf({ daily: 10_000, snapshot: 1_000 });
-      await ledger.reserve({ amountMicroUsd: 1_000, scope: snapshotScope, label: 'snapshot' });
-      await ledger.reserve({ amountMicroUsd: 5_000, scope: f.scope(), label: 'weekly' });
-      expect(await dayCommitted('2027-01-12', 'all')).toBe(6_000);
-    });
-
-    it('closes the snapshot day after a bound violation', async () => {
-      const ledger = ledgerOf({ daily: 100_000, snapshot: 50_000 });
-      const reservation = await ledger.reserve({
-        amountMicroUsd: 1_000,
-        scope: snapshotScope,
-        label: 'snapshot',
-      });
-      expect(await ledger.settle(reservation, 1_500)).toEqual({ boundViolation: true });
-      await expect(
-        ledger.reserve({ amountMicroUsd: 1, scope: snapshotScope, label: 'snapshot' }),
-      ).rejects.toBeInstanceOf(SpendLimitReachedError);
-      expect(alerter.alerts.map((alert) => alert.key)).toEqual(['bound-violation']);
-    });
-
-    it('closes the day by its cap and leaves ownerAlertedAt free for an alert of its own', async () => {
-      const ledger = ledgerOf({ daily: 100_000, snapshot: 50_000 });
-      const reservation = await ledger.reserve({
-        amountMicroUsd: 1_000,
-        scope: snapshotScope,
-        label: 'snapshot',
-      });
-      await ledger.settle(reservation, 1_500);
-      const row = await db.prisma.serviceBudgetDay.findUniqueOrThrow({
-        where: { day_kind: { day: '2027-01-12', kind: 'snapshot' } },
-      });
-      expect(row.capMicroUsd).toBe(0n);
-      expect(row.ownerAlertedAt).toBeNull();
-    });
-
-    it('is not closed by an alert-once stamp on the snapshot day', async () => {
-      const ledger = ledgerOf({ daily: 100_000, snapshot: 50_000 });
-      await ledger.reserve({ amountMicroUsd: 1_000, scope: snapshotScope, label: 'snapshot' });
-      await db.prisma.serviceBudgetDay.update({
-        where: { day_kind: { day: '2027-01-12', kind: 'snapshot' } },
-        data: { ownerAlertedAt: new Date(NOW) },
-      });
-      await ledger.reserve({ amountMicroUsd: 1_000, scope: snapshotScope, label: 'snapshot' });
-    });
-
-    it('keeps the day closed when a later release frees the room again', async () => {
-      const ledger = ledgerOf({ daily: 100_000, snapshot: 50_000 });
-      const violator = await ledger.reserve({
-        amountMicroUsd: 1_000,
-        scope: snapshotScope,
-        label: 'snapshot',
-      });
-      const other = await ledger.reserve({
-        amountMicroUsd: 2_000,
-        scope: snapshotScope,
-        label: 'snapshot',
-      });
-      await ledger.settle(violator, 1_500);
-      await ledger.release(other);
-      await expect(
-        ledger.reserve({ amountMicroUsd: 1, scope: snapshotScope, label: 'snapshot' }),
-      ).rejects.toBeInstanceOf(SpendLimitReachedError);
-      // A second violation on the same day does not alert the owner again.
-      expect(alerter.alerts.map((alert) => alert.key)).toEqual(['bound-violation']);
-    });
-  });
-
-  describe('a bound violation', () => {
-    it('books the actual cost, blocks the budget and alerts the owner exactly once', async () => {
-      const f = await fixture({ generation: 1_000_000n });
-      const ledger = ledgerOf();
-      const first = await ledger.reserve({ amountMicroUsd: 4_000, scope: f.scope(), label: 'a' });
-      const second = await ledger.reserve({ amountMicroUsd: 4_000, scope: f.scope(), label: 'b' });
-      await ledger.settle(first, 6_000);
-      await ledger.settle(second, 9_000);
-      expect(await committed(f)).toBe(15_000);
-      await expect(
-        ledger.reserve({ amountMicroUsd: 1, scope: f.scope(), label: 'c' }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
-      expect(alerter.alerts).toHaveLength(1);
-      expect(alerter.alerts[0]?.key).toBe('bound-violation');
-      expect(await budgetRemaining(db.prisma, f.subscriptionId, PERIOD_START, 'generation')).toBe(
-        0n,
-      );
-    });
-
-    it('blocks only the kind that overshot', async () => {
-      const f = await fixture({ 'weekly-runs': 1_000_000n, generation: 70_000n });
-      const ledger = ledgerOf();
-      const run = await runOf(f, 'weekly');
-      const reservation = await ledger.reserve({
-        amountMicroUsd: 1_000,
-        scope: { kind: 'weekly-runs', runId: run.id },
-        label: 'weekly',
-      });
-      await ledger.settle(reservation, 2_000);
-      await ledger.reserve({ amountMicroUsd: 1_000, scope: f.scope(), label: 'gen' });
-    });
-  });
-
-  it('stops a run on dollars before its request pool is used', async () => {
-    // Five retries are allowed on paper, but real costs sit at their bounds and
-    // the weekly budget runs out after three requests.
-    const f = await fixture({ generation: 100_000n });
-    const ledger = ledgerOf();
-    let asked = 0;
-    for (; asked < 8; asked += 1) {
-      try {
-        const reservation = await ledger.reserve({
-          amountMicroUsd: 30_000,
-          scope: f.scope(),
-          label: 'answer',
-        });
-        await ledger.settle(reservation, 30_000);
-      } catch (error) {
-        expect(error).toMatchObject({ limit: 'budget' });
-        break;
-      }
-    }
-    expect(asked).toBe(3);
-  });
-
-  describe('a scan grant', () => {
-    async function grantFixture(budgetMicroUsd: bigint) {
-      const f = await fixture({ 'grant-scans': 5_000_000n });
-      const account = await db.prisma.monitoredSite.findUniqueOrThrow({ where: { id: f.siteId } });
-      const { scan } = await seedScan(db.prisma, {
-        account: {
-          accountId: f.accountId,
-          siteProfileId: account.siteProfileId,
-          domain: account.domain,
-        },
-        status: 'Completed',
-        withPurchase: false,
-      });
-      const grant = await seedGrant(db.prisma, {
-        accountId: f.accountId,
-        monitoredSiteId: f.siteId,
-        subscriptionId: f.subscriptionId,
-        scanId: scan.id,
-        billingPeriodStart: PERIOD_START,
-        budgetMicroUsd,
-      });
-      return { f, grant };
-    }
-
-    it('draws on the grant and on the account budget, resolved from the grant id alone', async () => {
-      const { f, grant } = await grantFixture(10_000n);
-      const ledger = ledgerOf();
-      const reservation = await ledger.reserve({
-        amountMicroUsd: 4_000,
-        scope: { kind: 'grant-scans', grantId: grant.id },
-        label: 'scan',
-      });
-      expect(reservation.scope).toMatchObject({
-        accountId: f.accountId,
-        subscriptionId: f.subscriptionId,
-        billingPeriodStart: PERIOD_START.toISOString(),
-      });
-      await ledger.settle(reservation, 2_500);
-      const row = await db.prisma.monthlyScanGrant.findUniqueOrThrow({ where: { id: grant.id } });
-      expect(row.committedMicroUsd).toBe(2_500n);
-      expect(await committed(f, 'grant-scans')).toBe(2_500);
-    });
-
-    it('a spend racing the erasure of the account waits for it instead of deadlocking with it', async () => {
-      const { f, grant } = await grantFixture(10_000n);
+  describe('the lock timeout of the HTTP ledger (D-C53)', () => {
+    function holdAccountLock(accountId: string, holdMs: number) {
       let locked!: () => void;
-      const lockTaken = new Promise<void>((resolve) => (locked = resolve));
-      // The erasure's own order: the account row first, then the grants, then the budgets.
-      // The spend starts once the account is locked and before any row is deleted, so it
-      // resolves its scope from rows that still exist and then has to wait for the lock.
-      const erasure = db.prisma.$transaction(
+      const taken = new Promise<void>((resolve) => (locked = resolve));
+      const holder = db.prisma.$transaction(
         async (tx) => {
-          await tx.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${f.accountId} FOR UPDATE`;
+          await tx.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${accountId} FOR UPDATE`;
           locked();
-          await sleep(600);
-          await tx.monthlyScanGrant.deleteMany({ where: { accountId: f.accountId } });
-          await sleep(200);
-          await tx.monitoringBudget.deleteMany({ where: { accountId: f.accountId } });
+          await sleep(holdMs);
         },
         { timeout: 20_000, maxWait: 10_000 },
       );
-      await lockTaken;
-      const spend = ledgerOf().reserve({
-        amountMicroUsd: 4_000,
-        scope: { kind: 'grant-scans', grantId: grant.id },
-        label: 'scan',
-      });
-      const spendOutcome = spend.then(
-        () => 'reserved',
-        (error: unknown) => error,
-      );
-
-      const earlyOutcome = await Promise.race([spendOutcome, sleep(300).then(() => 'waiting')]);
-      const [erased, spent] = await Promise.all([erasure.then(() => 'erased'), spendOutcome]);
-
-      // It was still waiting for the account lock while the erasure held it.
-      expect(earlyOutcome).toBe('waiting');
-      expect(erased).toBe('erased');
-      // The budget is gone by the time the spend gets its turn: refused as a spend, not a
-      // deadlock (40P01), and nothing it took before the refusal stays committed.
-      expect(spent).toBeInstanceOf(SpendLimitReachedError);
-      expect(spent).toMatchObject({ limit: 'budget' });
-      expect(await dayCommitted('2027-01-12')).toBe(0);
-    });
-
-    it("refuses what does not fit the grant's own budget even if the account has room", async () => {
-      const { f, grant } = await grantFixture(5_000n);
-      const ledger = ledgerOf();
-      await expect(
-        ledger.reserve({
-          amountMicroUsd: 5_001,
-          scope: { kind: 'grant-scans', grantId: grant.id },
-          label: 'scan',
-        }),
-      ).rejects.toMatchObject({ limit: 'budget' });
-      expect(await committed(f, 'grant-scans')).toBe(0);
-    });
-
-    it('refuses a void grant', async () => {
-      const { grant } = await grantFixture(5_000n);
-      await db.prisma.monthlyScanGrant.update({
-        where: { id: grant.id },
-        data: { status: 'void', voidedAt: new Date(NOW) },
-      });
-      await expect(
-        ledgerOf().reserve({
-          amountMicroUsd: 1_000,
-          scope: { kind: 'grant-scans', grantId: grant.id },
-          label: 'scan',
-        }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
-    });
-
-    it.each(ENDED_ACCESS)('refuses a grant of a subscription that is %s', async (_name, change) => {
-      const { f, grant } = await grantFixture(5_000n);
-      await db.prisma.subscription.update({ where: { id: f.subscriptionId }, data: change });
-      await expect(
-        ledgerOf().reserve({
-          amountMicroUsd: 1_000,
-          scope: { kind: 'grant-scans', grantId: grant.id },
-          label: 'scan',
-        }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
-      expect(await committed(f, 'grant-scans')).toBe(0);
-    });
-
-    it('draws the grant from the grant-scan pool whatever kind the caller names', async () => {
-      const { f, grant } = await grantFixture(5_000n);
-      const reservation = await ledgerOf().reserve({
-        amountMicroUsd: 1_000,
-        scope: { kind: 'weekly-runs', grantId: grant.id },
-        label: 'scan',
-      });
-      expect(reservation.scope.kind).toBe('grant-scans');
-      expect(await committed(f, 'grant-scans')).toBe(1_000);
-    });
-  });
-
-  describe('a visibility run', () => {
-    async function runFixture(tier: 'Monitor' | 'Pro', cadence: 'weekly' | 'monthly') {
-      const f = await fixture({ 'weekly-runs': 100_000_000n, 'monthly-runs': 100_000_000n }, tier);
-      const run = await runOf(f, cadence);
-      return { f, run };
+      return { taken, released: holder };
     }
 
-    it("is bounded by the tier's run budget on top of the account budget", async () => {
-      const { run } = await runFixture('Monitor', 'weekly');
-      const ledger = ledgerOf();
-      const scope: SpendScope = { kind: 'weekly-runs', runId: run.id };
-      const bound = monitoringTiers().tiers.Monitor.weeklyRunBoundMicroUsd;
-      await ledger.reserve({ amountMicroUsd: bound - 10, scope, label: 'answers' });
+    it('gives up a reserve behind a long account lock with ledger-unavailable and takes nothing', async () => {
+      const f = await fixture();
+      const holder = holdAccountLock(f.accountId, 1_500);
+      await holder.taken;
+      const started = Date.now();
       await expect(
-        ledger.reserve({ amountMicroUsd: 11, scope, label: 'one more' }),
-      ).rejects.toMatchObject({ limit: 'budget' });
-      const stored = await db.prisma.visibilityRun.findUniqueOrThrow({ where: { id: run.id } });
-      expect(stored.costMicroUsd).toBe(bound - 10);
-    });
-
-    it('may not spend on a monthly run of a tier that has none', async () => {
-      const { run } = await runFixture('Monitor', 'monthly');
-      await expect(
-        ledgerOf().reserve({
-          amountMicroUsd: 1,
-          scope: { kind: 'monthly-runs', runId: run.id },
-          label: 'monthly',
-        }),
-      ).rejects.toBeInstanceOf(SpendLimitReachedError);
-    });
-
-    it('follows an upgrade at once: the run is bounded by the tier it has now', async () => {
-      const { f, run } = await runFixture('Monitor', 'weekly');
-      await db.prisma.subscription.update({
-        where: { id: f.subscriptionId },
-        data: { tier: 'Pro' },
-      });
-      const bound = monitoringTiers().tiers.Pro.weeklyRunBoundMicroUsd;
-      await ledgerOf().reserve({
-        amountMicroUsd: bound,
-        scope: { kind: 'weekly-runs', runId: run.id },
-        label: 'answers',
-      });
-    });
-
-    it.each(ENDED_ACCESS)('refuses a run of a subscription that is %s', async (_name, change) => {
-      const { f, run } = await runFixture('Pro', 'weekly');
-      await db.prisma.subscription.update({ where: { id: f.subscriptionId }, data: change });
-      await expect(
-        ledgerOf().reserve({
+        ledgerOf({ lockTimeoutMs: 300 }).reserve({
           amountMicroUsd: 1_000,
-          scope: { kind: 'weekly-runs', runId: run.id },
-          label: 'answers',
+          scope: f.scope(),
+          label: 'http',
         }),
-      ).rejects.toMatchObject({ limit: 'blocked' });
-      expect(await committed(f, 'weekly-runs')).toBe(0);
+      ).rejects.toMatchObject({ limit: 'ledger-unavailable' });
+      expect(Date.now() - started).toBeLessThan(1_300);
+      await holder.released;
+      expect(await committed(f)).toBe(0);
+      // The short timeout was transaction-local: the next reserve is not cut short.
+      await ledgerOf({ lockTimeoutMs: 300 }).reserve({
+        amountMicroUsd: 1_000,
+        scope: f.scope(),
+        label: 'http',
+      });
+      expect(await committed(f)).toBe(1_000);
     });
 
-    it('still lets a weekly run draw during the grace', async () => {
-      const { f, run } = await runFixture('Pro', 'weekly');
-      await db.prisma.subscription.update({
-        where: { id: f.subscriptionId },
-        data: { status: 'past_due', pastDueSince: new Date(Date.parse(NOW) - 2 * DAY_MS) },
-      });
-      await ledgerOf().reserve({
+    it('waits as long as a reserve with no timeout does when none is set (workers)', async () => {
+      const f = await fixture();
+      const holder = holdAccountLock(f.accountId, 800);
+      await holder.taken;
+      const outcome = ledgerOf().reserve({
         amountMicroUsd: 1_000,
-        scope: { kind: 'weekly-runs', runId: run.id },
-        label: 'answers',
+        scope: f.scope(),
+        label: 'worker',
       });
-      expect(await committed(f, 'weekly-runs')).toBe(1_000);
+      await holder.released;
+      await expect(outcome).resolves.toMatchObject({ amountMicroUsd: 1_000 });
     });
 
-    it("draws on the pool of the run's own cadence, not the one the caller names", async () => {
-      const { f, run } = await runFixture('Pro', 'monthly');
-      const reservation = await ledgerOf().reserve({
-        amountMicroUsd: 1_000,
-        scope: { kind: 'weekly-runs', runId: run.id },
-        label: 'answers',
+    it('does not apply to a settle or a release, which keep the long wait', async () => {
+      const f = await fixture();
+      const ledger = ledgerOf({ lockTimeoutMs: 200 });
+      const toSettle = await ledger.reserve({
+        amountMicroUsd: 5_000,
+        scope: f.scope(),
+        label: 'a',
       });
-      expect(reservation.scope.kind).toBe('monthly-runs');
-      expect(await committed(f, 'monthly-runs')).toBe(1_000);
-      expect(await committed(f, 'weekly-runs')).toBe(0);
-    });
-
-    it.each(['completed', 'partial', 'budget-stopped', 'failed', 'skipped'])(
-      'refuses a run that is already %s',
-      async (status) => {
-        const { f, run } = await runFixture('Pro', 'weekly');
-        await db.prisma.visibilityRun.update({ where: { id: run.id }, data: { status } });
-        await expect(
-          ledgerOf().reserve({
-            amountMicroUsd: 1_000,
-            scope: { kind: 'weekly-runs', runId: run.id },
-            label: 'answers',
-          }),
-        ).rejects.toMatchObject({ limit: 'blocked' });
-        expect(await committed(f, 'weekly-runs')).toBe(0);
-      },
-    );
-
-    it('still draws for a deferred run, which is waiting for its money', async () => {
-      const { run } = await runFixture('Pro', 'weekly');
-      await db.prisma.visibilityRun.update({ where: { id: run.id }, data: { status: 'deferred' } });
-      await ledgerOf().reserve({
-        amountMicroUsd: 1_000,
-        scope: { kind: 'weekly-runs', runId: run.id },
-        label: 'answers',
+      const toRelease = await ledger.reserve({
+        amountMicroUsd: 3_000,
+        scope: f.scope(),
+        label: 'b',
       });
+      const holder = holdAccountLock(f.accountId, 1_200);
+      await holder.taken;
+      const outcome = Promise.all([ledger.settle(toSettle, 1_000), ledger.release(toRelease)]);
+      await holder.released;
+      await expect(outcome).resolves.toEqual([{ boundViolation: false }, undefined]);
+      expect(await committed(f)).toBe(1_000);
     });
   });
 });
