@@ -1,0 +1,140 @@
+{
+  "items": [
+    {
+      "id": "act_robots",
+      "kind": "fix-health",
+      "severity": "critical",
+      "status": "open",
+      "source": { "type": "health", "date": "2027-01-18T09:00:00.000Z" },
+      "params": { "findingKind": "robots-blocks-ai", "agents": "GPTBot, PerplexityBot" },
+      "evidence": null,
+      "link": null,
+      "draftKinds": [],
+      "createdAt": "2027-01-18T09:05:00.000Z",
+      "openSince": "2027-01-18T09:05:00.000Z",
+      "doneAt": null,
+      "resolvedAt": null,
+      "notSeenInAnswersSince": null,
+      "impact": null
+    },
+    {
+      "id": "act_directory",
+      "kind": "appear-in-directory",
+      "severity": "warning",
+      "status": "open",
+      "source": { "type": "answers", "date": "2027-01-18T09:05:00.000Z" },
+      "params": {
+        "directoryKey": "doc-ua",
+        "directoryName": "Doc.ua",
+        "domain": "doc.ua",
+        "origin": "catalog",
+        "citations": 7
+      },
+      "evidence": { "citations": 7, "weeks": 4 },
+      "link": null,
+      "draftKinds": [],
+      "createdAt": "2027-01-18T09:05:00.000Z",
+      "openSince": "2027-01-18T09:05:00.000Z",
+      "doneAt": null,
+      "resolvedAt": null,
+      "notSeenInAnswersSince": null,
+      "impact": null
+    },
+    {
+      "id": "act_question",
+      "kind": "page-for-question",
+      "severity": "warning",
+      "status": "open",
+      "source": { "type": "questions", "date": "2027-01-18T09:05:00.000Z" },
+      "params": {
+        "questionId": "q_implants",
+        "question": "How much do dental implants cost in Kyiv?"
+      },
+      "evidence": null,
+      "link": null,
+      "draftKinds": ["faq", "schema"],
+      "createdAt": "2027-01-18T09:05:00.000Z",
+      "openSince": "2027-01-18T09:05:00.000Z",
+      "doneAt": null,
+      "resolvedAt": null,
+      "notSeenInAnswersSince": null,
+      "impact": null
+    },
+    {
+      "id": "act_scan",
+      "kind": "fix-scan-issue",
+      "severity": "critical",
+      "status": "open",
+      "source": { "type": "grant-scan", "date": "2027-01-12T09:00:00.000Z" },
+      "params": {
+        "scanId": "scan_jan",
+        "fingerprint": "fp-title-missing",
+        "ruleId": "SEO-TECH-015",
+        "module": "SEO",
+        "targetUrl": "https://example.com/",
+        "severityRank": 0
+      },
+      "evidence": null,
+      "link": "/scans/scan_jan/issues",
+      "draftKinds": [],
+      "createdAt": "2027-01-12T09:10:00.000Z",
+      "openSince": "2027-01-12T09:10:00.000Z",
+      "doneAt": null,
+      "resolvedAt": null,
+      "notSeenInAnswersSince": null,
+      "impact": null
+    },
+    {
+      "id": "act_llms",
+      "kind": "add-llms-txt",
+      "severity": "info",
+      "status": "done",
+      "source": { "type": "health", "date": "2027-01-04T09:00:00.000Z" },
+      "params": { "fingerprint": "fp-llms" },
+      "evidence": null,
+      "link": null,
+      "draftKinds": ["llms-txt"],
+      "createdAt": "2027-01-04T09:05:00.000Z",
+      "openSince": null,
+      "doneAt": "2027-01-11T10:00:00.000Z",
+      "resolvedAt": null,
+      "notSeenInAnswersSince": null,
+      "impact": {
+        "baseline": {
+          "share": 0.25,
+          "answered": 24,
+          "window": { "fromWeek": "2026-W50", "toWeek": "2027-W02" }
+        },
+        "after": {
+          "share": 0.375,
+          "answered": 16,
+          "window": { "fromWeek": "2027-W03", "toWeek": "2027-W04" },
+          "weeks": 2
+        },
+        "scope": "headline"
+      }
+    },
+    {
+      "id": "act_cert",
+      "kind": "fix-health",
+      "severity": "warning",
+      "status": "resolved",
+      "source": { "type": "health", "date": "2026-12-28T09:05:00.000Z" },
+      "params": { "findingKind": "certificate-expiring", "daysLeft": 5 },
+      "evidence": null,
+      "link": null,
+      "draftKinds": [],
+      "createdAt": "2026-12-28T09:05:00.000Z",
+      "openSince": null,
+      "doneAt": null,
+      "resolvedAt": "2027-01-11T09:00:00.000Z",
+      "notSeenInAnswersSince": null,
+      "impact": null
+    }
+  ],
+  "writable": true,
+  "draftsAvailable": true,
+  "draftsLeftThisMonth": 8,
+  "nextDraftSlotDate": null,
+  "displayTimeZone": "Europe/Kyiv"
+}

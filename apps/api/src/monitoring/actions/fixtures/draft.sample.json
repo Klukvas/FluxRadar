@@ -1,0 +1,7 @@
+{
+  "id": "draft_1",
+  "kind": "schema",
+  "contentText": "Draft: check every fact before publishing.\n\n{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Dentist\",\n  \"name\": \"[clinic name]\",\n  \"url\": \"https://example.com/\"\n}",
+  "createdAt": "2027-01-18T09:30:00.000Z",
+  "modelId": "deterministic"
+}
