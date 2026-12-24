@@ -17,7 +17,7 @@ Package branches: `feat/monitoring-<pkg>` from the working branch, each in its o
 | 4 | Question sets, templates, generation | M | merged: verify PASS ×3, review approve-with-changes, design PASS after 3 fix rounds, live QA PASS (ownership, validation, limits, generation spend, duplicates, access, rate limits) | feat/monitoring-4 | 792d46bf | green (86fa6bb1) |
 | 5 | Runs, metrics, sources, local directories, dashboard, trends | L | done: 5f, 5a, 5c, 5d, integration step, 5b, 5e merged; package-5 integration verify PASS, review approve-with-changes → integration fix in 3 rounds (run question count stored, D-C57, migration 20261224140000 adds one nullable column; stop cause; where-to-appear; plurals; focus timer CI error), each round verify PASS and re-review approve; live QA PASS 9/9 (evidence/p5/qa.md); design PASS, spot check PASS with 1 MEDIUM carried (status chip clipped at 360 px) | feat/monitoring-p5fix-api | 93e3dd95 (merge 85cef1d2) | green 13/13 (6eb5fabe) |
 | 6 | Site health, alerts, digest, Telegram bot | M | in progress: 6b (email alerts, digest, unsubscribe) merged — verify PASS ×3, review approve after 2 fix rounds (Europe/Kyiv kept, idempotent sends, one-row claims); 6a, 6c, 6d pending | feat/monitoring-6b | 1997c6c4 | see merge |
-| 7 | What to fix and draft generator | M | planned: PLAN-678 v2, council approve-with-changes ×3 applied (D-C58…D-C69) | — | — | — |
+| 7 | What to fix and draft generator | M | in progress: 7a (action list) merged — verify PASS ×3, review approve-with-changes after 2 fix rounds (resolution by the closing run, answers counted, no answer hosts in titles, D-C70 month finality); 7b, 7c pending | feat/monitoring-7a | 55613cd6 | see merge |
 | 8 | Monthly grant scans, PDF, Agency branding and extra sites | M | planned: PLAN-678 v2, council approve-with-changes ×3 applied (D-C58…D-C69) | — | — | — |
 | 9 | Pricing, free snapshot, methodology, legal DRAFT | M | pending | — | — | — |
 | QA | QA report and PR description | - | pending | — | — | — |
@@ -38,4 +38,4 @@ Status notes (2026-12-23):
 
 - Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
 
-Next step: 6b merged into the working branch (CI on the merge SHA pending). 7a in re-verify then fix round 2 (directory resolution, priority before age, D-C70 report finalisation); 8a in fix round 2 (fake provider clamp, bound-violation pause, account budget check). Then 6a in the free slot; then 6c, 7c, 8b, 8c, 7b, 6d; then the 678 integration step (§6.3).
+Next step: 6b and 7a merged (CI on the latest SHA pending). 8a in fix round 3 of 3 (D-C71 safeguard stop, defer while held, single budget rule); 6a built, now verify + review. Then 6c, 7c, 8b (carry-overs in PLAN-678 "7a carry-overs"), 8c, 7b, 6d; then the 678 integration step (§6.3).
