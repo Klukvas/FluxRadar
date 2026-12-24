@@ -197,6 +197,34 @@ describe('the build-time bound check', () => {
     ]);
   });
 
+  it('prices the evaluation shapes by default, not only the search answer (no shapes passed)', () => {
+    // Claude is priced by output alone: the search answer (2,000 output tokens) stays under
+    // 98,000, the Ukrainian or Russian evaluation (4,000) does not. A default that fell back
+    // to the search answer alone would pass this table.
+    const base = monitoringPrices().models[CLAUDE_MODEL]!;
+    const outputOnly = createPriceTable({
+      ...monitoringPrices().models,
+      [CLAUDE_MODEL]: {
+        ...base,
+        inputMicroUsdPerMillionTokens: 0,
+        searchMicroUsdPerCall: 0,
+        outputMicroUsdPerMillionTokens: 30_000_000,
+      },
+    });
+    const options = {
+      models: { anthropic: CLAUDE_MODEL, openai: OPENAI_MODEL },
+      prices: outputOnly,
+      tiers,
+    };
+
+    expect(
+      checkGrantScanBounds({ ...options, shapes: [{ label: 'search answer', webSearch: true }] }),
+    ).toMatchObject({ ok: true });
+    const byDefault = checkGrantScanBounds(options);
+    expect(byDefault).toMatchObject({ ok: false });
+    expect(byDefault.ok ? '' : byDefault.reason).toContain('evaluation in Ukrainian or Russian');
+  });
+
   it('turns grant scans off when an evaluator or UX cap grows past an eighth of the smallest budget', () => {
     const smallest = smallestGrantBudgetMicroUsd(tiers);
     const options = { models: { anthropic: CLAUDE_MODEL, openai: OPENAI_MODEL }, prices, tiers };
@@ -306,6 +334,24 @@ describe('why a grant scan stopped spending', () => {
   it('does not blame the budget for another failure', () => {
     expect(stopOf(['ai: provider unavailable — HTTP 503'])).toBeNull();
     expect(stopOf([refused('blocked')])).toBeNull();
+  });
+
+  it('says "paused, retry later" for a budget shut by a bound violation, and for no other blocked cause', () => {
+    const blocked = (detail: string) =>
+      `ai: provider unavailable — monthly cost limit reached (blocked): ${detail}`;
+    expect(stopOf([blocked('the grant-scans budget is blocked after a bound violation')])).toBe(
+      GRANT_PAUSED_REASON,
+    );
+    expect(stopOf([blocked('the grant is void')])).toBeNull();
+    expect(stopOf([blocked('the account has no monitoring access')])).toBeNull();
+    expect(stopOf([blocked('the scope is invalid')])).toBeNull();
+    expect(stopOf([refused('blocked')])).toBeNull();
+  });
+
+  it('lets a budget refusal win over a bound-violation pause', () => {
+    const violation =
+      'monthly cost limit reached (blocked): the grant-scans budget is blocked after a bound violation';
+    expect(stopOf([violation, refused('budget')])).toBe(GRANT_BUDGET_STOP_REASON);
   });
 
   it('reads the question generator, the evaluators and the UX review as well as the answers', () => {

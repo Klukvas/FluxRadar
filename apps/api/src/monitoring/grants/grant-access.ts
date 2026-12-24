@@ -18,14 +18,29 @@ import { monitoringAccess, type AccessSubscription } from '../../subscriptions/a
 import { GRANT_SCAN_REQUEST_BOUND_MICRO_USD } from '../monthly/grant-capabilities.ts';
 import { currentServiceMonthKey } from '../service-month.ts';
 
+/** The columns of the account's `grant-scans` budget row that say how much it can still spend. */
+export interface AccountBudgetRow {
+  readonly billingPeriodStart: Date;
+  readonly capMicroUsd: bigint;
+  readonly committedMicroUsd: bigint;
+  readonly boundViolationAt: Date | null;
+}
+
 export interface GrantSubscription extends AccessSubscription {
   readonly billingPeriod: string;
+  /**
+   * The subscription's `grant-scans` budget rows, newest period first. Loaded with the scan
+   * (billing/report-access.ts); when they are absent the account budget is not judged here.
+   */
+  readonly budgets?: readonly AccountBudgetRow[];
 }
 
 /** The columns the decision reads, loaded alongside the scan. */
 export interface GrantAccessInput {
   readonly status: string;
   readonly periodKey: string;
+  /** The grant's own billing period, which names its row among the account's budgets. */
+  readonly billingPeriodStart?: Date;
   readonly budgetMicroUsd: bigint;
   readonly committedMicroUsd: bigint;
   /** Null once the subscription row is gone: the grant can no longer do work. */
@@ -37,6 +52,30 @@ export type GrantDenial = 'void' | 'inactive' | 'wrong-period' | 'budget-spent';
 /** Reads outlive everything except a void: the customer paid for the report. */
 export function grantReadDenial(grant: GrantAccessInput): 'void' | null {
   return grant.status === 'void' ? 'void' : null;
+}
+
+/**
+ * What an account budget row can still spend. A row shut by a bound violation has nothing:
+ * the same answer as `budgetRemaining` (costs/period-budget-rows.ts), kept in step by a test.
+ */
+export function accountBudgetLeftMicroUsd(row: AccountBudgetRow): bigint {
+  if (row.boundViolationAt !== null) return 0n;
+  const left = row.capMicroUsd - row.committedMicroUsd;
+  return left > 0n ? left : 0n;
+}
+
+/** True when the account's row has less than one more request's worth left (or is blocked). */
+export function isAccountBudgetSpent(left: bigint | null): boolean {
+  return left !== null && left < BigInt(GRANT_SCAN_REQUEST_BOUND_MICRO_USD);
+}
+
+function accountBudgetLeftOfGrant(grant: GrantAccessInput): bigint | null {
+  const { billingPeriodStart, subscription } = grant;
+  if (billingPeriodStart === undefined || subscription?.budgets === undefined) return null;
+  const row = subscription.budgets.find(
+    (budget) => budget.billingPeriodStart.getTime() === billingPeriodStart.getTime(),
+  );
+  return row === undefined ? null : accountBudgetLeftMicroUsd(row);
 }
 
 export function grantWorkDenial(grant: GrantAccessInput, now: Date): GrantDenial | null {
@@ -58,5 +97,8 @@ export function grantWorkDenial(grant: GrantAccessInput, now: Date): GrantDenial
   if (grant.budgetMicroUsd - grant.committedMicroUsd < BigInt(GRANT_SCAN_REQUEST_BOUND_MICRO_USD)) {
     return 'budget-spent';
   }
+  // The account's own row can be poorer than the grant: another site's overshoot, or a bound
+  // violation that shut it. The ledger refuses every reservation then, whatever the grant holds.
+  if (isAccountBudgetSpent(accountBudgetLeftOfGrant(grant))) return 'budget-spent';
   return null;
 }

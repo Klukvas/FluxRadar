@@ -8,6 +8,9 @@
 //   - a grant of another service month, a void one, or one with no budget left for one more
 //     request is skipped, and a grant skipped for the month stays `granted`: a scan is never
 //     made for a past month;
+//   - the same goes for a grant whose ACCOUNT row cannot pay for one more request (another
+//     site overshot it, or a bound violation shut it): the scan would be refused on every
+//     call, so making it would spend the site's one grant on nothing;
 //   - a subscription in its grace period delays the month's scan, it does not forfeit it:
 //     the job is deferred a day at a time, and runs once access is active again within the
 //     same service month;
@@ -31,7 +34,12 @@ import {
 } from '../../scans/launch-egress.ts';
 import { monitoringAccess } from '../../subscriptions/access.ts';
 import { latestMonitoringConsent } from '../consent.ts';
-import { grantWorkDenial, type GrantAccessInput } from '../grants/grant-access.ts';
+import { budgetRemaining } from '../costs/period-budget-rows.ts';
+import {
+  grantWorkDenial,
+  isAccountBudgetSpent,
+  type GrantAccessInput,
+} from '../grants/grant-access.ts';
 import type { HandlerOutcome, JobContext, MonitoringJobHandler } from '../queue/handler-types.ts';
 import { currentServiceMonthKey } from '../service-month.ts';
 import { grantScanConsentFor, type GrantScanBoundCheck } from './grant-capabilities.ts';
@@ -50,6 +58,8 @@ const SKIPPED = {
   grantMissing: 'grant-missing',
   noConsent: 'no-consent',
   inactive: 'inactive',
+  /** The account's grant-scan row cannot pay for one more request (overshoot, or a bound violation). */
+  accountBudgetSpent: 'account-budget-spent',
 } as const;
 
 export interface MonthlyScanHandlerOptions {
@@ -62,6 +72,8 @@ export interface MonthlyScanHandlerOptions {
 interface LoadedGrant {
   readonly id: string;
   readonly accountId: string;
+  readonly subscriptionId: string | null;
+  readonly billingPeriodStart: Date;
   readonly plan: string;
   readonly status: string;
   readonly periodKey: string;
@@ -79,6 +91,8 @@ async function loadGrant(prisma: PrismaClient, grantId: string): Promise<LoadedG
     select: {
       id: true,
       accountId: true,
+      subscriptionId: true,
+      billingPeriodStart: true,
       plan: true,
       status: true,
       periodKey: true,
@@ -103,6 +117,8 @@ async function loadGrant(prisma: PrismaClient, grantId: string): Promise<LoadedG
   return {
     id: grant.id,
     accountId: grant.accountId,
+    subscriptionId: grant.subscriptionId,
+    billingPeriodStart: grant.billingPeriodStart,
     plan: grant.plan,
     status: grant.status,
     periodKey: grant.periodKey,
@@ -140,6 +156,18 @@ function inactiveOutcome(grant: LoadedGrant, context: JobContext, now: Date): Ha
     notBefore: new Date(now.getTime() + GRACE_RECHECK_MS),
     reason: 'grace-period',
   };
+}
+
+/** Whether the account's `grant-scans` row of this grant's period cannot pay for one more request. */
+async function isAccountBudgetSpentFor(prisma: PrismaClient, grant: LoadedGrant): Promise<boolean> {
+  if (grant.subscriptionId === null) return false;
+  const left = await budgetRemaining(
+    prisma,
+    grant.subscriptionId,
+    grant.billingPeriodStart,
+    'grant-scans',
+  );
+  return isAccountBudgetSpent(left);
 }
 
 function skippedFor(denial: 'void' | 'wrong-period' | 'budget-spent'): HandlerOutcome {
@@ -194,6 +222,9 @@ export function createMonthlyScanHandler(
     const denial = grantWorkDenial(grant.access, now);
     if (denial === 'inactive') return inactiveOutcome(grant, context, now);
     if (denial !== null) return skippedFor(denial);
+    if (await isAccountBudgetSpentFor(prisma, grant)) {
+      return { outcome: 'skipped', reason: SKIPPED.accountBudgetSpent };
+    }
 
     const stored = await latestMonitoringConsent(prisma, grant.accountId, context.logger);
     if (grantScanConsentFor('consent-check', stored) === null) {

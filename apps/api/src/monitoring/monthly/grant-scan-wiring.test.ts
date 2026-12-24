@@ -12,6 +12,7 @@ import {
   GRANT_SCANS_OFF_ALERT_KIND,
   alertGrantScansOffOnce,
   grantScanWorkerDeps,
+  logSpendEvent,
   type GrantScanWiringOptions,
 } from './grant-scan-wiring.ts';
 
@@ -105,6 +106,32 @@ describe('grantScanWorkerDeps', () => {
       expect(inner).toHaveBeenCalledOnce();
     });
 
+    it('caps the searches a fake answer reports at what the clamped request allows', async () => {
+      const factory = grantScanWorkerDeps(wiring(fake)).wrapCreateAiProvider?.(vi.fn() as never);
+      const provider = factory?.({ ...grantScan, domain: 'https://shop.example.com' }, profile);
+      // The discovery fixtures report two and three searches; a one-search request is
+      // told one, as a real provider's max_uses would.
+      const send = (maxSearchUnits: number) =>
+        provider!.send(
+          {
+            scanId: 's',
+            provider: 'openai',
+            promptVersion: 'v',
+            sequence: 1,
+            question: 'Which providers best match what Shop offers?',
+            brandFacts: [],
+            pageTitles: [],
+            systemInstructions: '',
+            webSearch: true,
+            caps: { maxSearchUnits, maxReasoningUnits: 0 },
+          },
+          'Which providers best match what Shop offers?',
+        );
+
+      expect((await send(1)).usage.searchUnits).toBe(1);
+      expect((await send(8)).usage.searchUnits).toBeLessThanOrEqual(3);
+    });
+
     it('does not replace the factory in real mode', () => {
       expect(grantScanWorkerDeps(wiring(ENABLED)).wrapCreateAiProvider).toBeUndefined();
     });
@@ -174,6 +201,61 @@ describe('grantScanWorkerDeps', () => {
       expect(production.plan.enabled).toBe(false);
       expect(grantScanWorkerDeps(production)).toEqual({});
     });
+  });
+});
+
+describe('logSpendEvent', () => {
+  const reservation = {
+    id: 'r-1',
+    amountMicroUsd: 98_000,
+    scope: { kind: 'grant-scans' },
+  } as never;
+  const loggerSpy = () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() });
+
+  it('logs a failed settlement, an unreadable actual cost and a bound violation, ids only', () => {
+    const logger = loggerSpy();
+    logSpendEvent(logger as never, {
+      type: 'settle-failed',
+      reservation,
+      error: new Error('db down'),
+    });
+    logSpendEvent(logger as never, {
+      type: 'actual-unreadable',
+      reservation,
+      error: new Error('no usage'),
+    });
+    logSpendEvent(logger as never, {
+      type: 'settled',
+      reservation,
+      actualMicroUsd: 130_000,
+      atBound: false,
+      boundViolation: true,
+    });
+
+    expect(logger.warn.mock.calls.map((call) => call[0])).toEqual([
+      'monitoring.grant-scan.settle-failed',
+      'monitoring.grant-scan.actual-unreadable',
+    ]);
+    expect(logger.error).toHaveBeenCalledWith('monitoring.grant-scan.bound-violation', {
+      reservationId: 'r-1',
+      actualMicroUsd: 130_000,
+      reservedMicroUsd: 98_000,
+    });
+  });
+
+  it('stays quiet for an ordinary settlement and for the other events', () => {
+    const logger = loggerSpy();
+    logSpendEvent(logger as never, {
+      type: 'settled',
+      reservation,
+      actualMicroUsd: 40_000,
+      atBound: false,
+      boundViolation: false,
+    });
+    logSpendEvent(logger as never, { type: 'reserved', reservation });
+    logSpendEvent(logger as never, { type: 'released', reservation, reason: 'failed' });
+
+    for (const method of Object.values(logger)) expect(method).not.toHaveBeenCalled();
   });
 });
 

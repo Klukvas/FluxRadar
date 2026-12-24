@@ -6,7 +6,7 @@
 // returns nothing, and a grant scan keeps the worker's default ledger, which refuses every
 // paid call. A grant scan can therefore never spend through a process that was not asked to.
 
-import { mockRoutingProvider, type AiProvider } from '@fluxradar/ai';
+import { mockRoutingProvider, type AiProvider, type SpendGuardEvent } from '@fluxradar/ai';
 import type { PrismaClient, Scan } from '@prisma/client';
 
 import { createMailer, type Mailer } from '../../email/mailer.ts';
@@ -24,6 +24,7 @@ import { createSpendEstimator } from '../costs/request-bound.ts';
 import { healthCrawlOptions } from '../health/health-options.ts';
 import type { ProviderRateLimiter } from '../queue/provider-limiter.ts';
 import type { MonitoringRuntimePlan } from '../runtime-plan.ts';
+import { SearchCapEnforcingProvider } from './fake-search-cap-provider.ts';
 import {
   checkGrantScanBounds,
   type GrantScanBoundCheck,
@@ -133,12 +134,14 @@ function fakeGrantScanProvider(
   profileName: string,
   models: GrantScanModels,
 ): AiProvider {
-  return mockRoutingProvider(
-    defaultGeoFixtures(profileName, new URL(scan.domain).hostname),
-    [...GEO_VISIBILITY_PROVIDERS, 'google', 'perplexity'],
-    // Priced ids, so the estimator can price what the fake "answers" (a model it cannot
-    // price would be refused, and QA would learn nothing about the real bounds).
-    { modelIds: { anthropic: models.anthropic, openai: models.openai } },
+  return new SearchCapEnforcingProvider(
+    mockRoutingProvider(
+      defaultGeoFixtures(profileName, new URL(scan.domain).hostname),
+      [...GEO_VISIBILITY_PROVIDERS, 'google', 'perplexity'],
+      // Priced ids, so the estimator can price what the fake "answers" (a model it cannot
+      // price would be refused, and QA would learn nothing about the real bounds).
+      { modelIds: { anthropic: models.anthropic, openai: models.openai } },
+    ),
   );
 }
 
@@ -195,6 +198,40 @@ function qaCrawlOptions(
   };
 }
 
+/**
+ * What a grant scan's money events leave in the log: ids only, never a request or an answer.
+ * A settlement that failed leaves the money at its reserved bound (safe, and worth a look); a
+ * bound violation shut the account's budget; an actual cost that could not be read was booked
+ * at the bound.
+ */
+export function logSpendEvent(logger: ApiLogger, event: SpendGuardEvent): void {
+  switch (event.type) {
+    case 'settle-failed':
+      logger.warn('monitoring.grant-scan.settle-failed', {
+        reservationId: event.reservation.id,
+        error: describeError(event.error),
+      });
+      return;
+    case 'actual-unreadable':
+      logger.warn('monitoring.grant-scan.actual-unreadable', {
+        reservationId: event.reservation.id,
+        error: describeError(event.error),
+      });
+      return;
+    case 'settled':
+      if (event.boundViolation) {
+        logger.error('monitoring.grant-scan.bound-violation', {
+          reservationId: event.reservation.id,
+          actualMicroUsd: event.actualMicroUsd,
+          reservedMicroUsd: event.reservation.amountMicroUsd,
+        });
+      }
+      return;
+    default:
+      return;
+  }
+}
+
 export function grantScanWorkerDeps(options: GrantScanWiringOptions): GrantScanWorkerDeps {
   const { plan, prisma, now, logger } = options;
   // Off means off: the scheduler's emergency stop also stops grant scans that are already queued.
@@ -231,15 +268,7 @@ export function grantScanWorkerDeps(options: GrantScanWiringOptions): GrantScanW
     }),
     estimator: createSpendEstimator(),
     requestLimit: env.scanAiRequestLimit,
-    onEvent: (event) => {
-      // A settlement that failed leaves the money at its reserved bound: safe, and worth a look.
-      if (event.type === 'settle-failed') {
-        logger.warn('monitoring.grant-scan.settle-failed', {
-          reservationId: event.reservation.id,
-          error: describeError(event.error),
-        });
-      }
-    },
+    onEvent: (event) => logSpendEvent(logger, event),
   };
   const crawl = qaCrawlOptions(plan, options.environment);
   const models = grantScanModelsOf(options.environment);

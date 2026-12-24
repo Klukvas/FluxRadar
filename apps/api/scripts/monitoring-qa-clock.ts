@@ -53,6 +53,7 @@ import { runRetentionSweep } from '../src/data-retention.ts';
 import { MockMailer } from '../src/email/mailer.ts';
 import { monitoringTiers, readMonitoringEnv } from '../src/monitoring/config.ts';
 import { fixedClock } from '../src/monitoring/clock.ts';
+import { pendingGrantScanJobWhere } from '../src/monitoring/monthly/grant-scan-selection.ts';
 import {
   FAKE_SCRIPT_NAMES,
   fakeScript,
@@ -254,11 +255,7 @@ function scanDrainer(
     const ran = new Set<string>();
     for (;;) {
       const next = await prisma.job.findFirst({
-        where: {
-          status: 'Pending',
-          scanId: { notIn: [...ran] },
-          scan: { monitoringGrantKey: { not: null } },
-        },
+        where: pendingGrantScanJobWhere(ran),
         orderBy: { createdAt: 'asc' },
         select: { scanId: true },
       });

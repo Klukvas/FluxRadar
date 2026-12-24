@@ -169,6 +169,53 @@ describe('guardGrantScanProvider', () => {
   });
 });
 
+describe('guardGrantScanProvider for a grant without a subscription', () => {
+  let db: TestDb;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  afterEach(async () => {
+    await db.cleanup();
+  });
+
+  it('refuses every call and never reaches the ledger it was given or the provider', async () => {
+    const account = await seedAccountWithProfile(db.prisma);
+    const { scan } = await seedScan(db.prisma, {
+      account,
+      status: 'Running',
+      plan: 'Complete',
+      withPurchase: false,
+    });
+    const subscription = await seedSubscription(db.prisma, { accountId: account.accountId });
+    const site = await seedMonitoredSite(db.prisma, {
+      accountId: account.accountId,
+      siteProfileId: account.siteProfileId,
+      subscriptionId: subscription.id,
+    });
+    await seedGrant(db.prisma, {
+      accountId: account.accountId,
+      monitoredSiteId: site.id,
+      subscriptionId: null,
+      scanId: scan.id,
+    });
+    const reserve = vi.fn(async () => {
+      throw new Error('the ledger must not be asked for a grant with no subscription');
+    });
+    const inner = countingProvider();
+
+    const provider = await guardGrantScanProvider(db.prisma, inner, scan.id, {
+      ledger: { reserve, settle: async () => ({ boundViolation: false }), release: async () => {} },
+      estimator: { boundMicroUsd: () => 10, actualMicroUsd: () => 10 },
+    });
+
+    await expect(provider.send(REQUEST, 'prompt')).rejects.toBeInstanceOf(SpendLimitReachedError);
+    expect(reserve).not.toHaveBeenCalled();
+    expect(inner.sent).toBe(0);
+  });
+});
+
 describe('a grant scan under the real ledger (M1, M2)', () => {
   let db: TestDb;
 

@@ -290,18 +290,31 @@ export const GRANT_PAUSED_REASON = 'paused, retry later';
  */
 export type GrantStop = 'budget' | 'paused';
 
+/**
+ * The ledger's refusal as the provider guard words it: `monthly cost limit reached (<limit>): <detail>`.
+ * `blocked` is also what an access or scope refusal says, so only the one whose detail names a
+ * bound violation (costs/budget.ts `refuseBlocked('bound-violation', ...)`) is about money.
+ */
 const SPEND_LIMIT_IN_DETAIL =
-  /monthly cost limit reached \((budget|service-cap|ledger-unavailable)\)/;
+  /monthly cost limit reached \((budget|service-cap|ledger-unavailable|blocked)\)(?:: (.*))?/s;
+const BOUND_VIOLATION_IN_DETAIL = /blocked after a bound violation/;
 
 /** The key a stop is stored under in a scan module row's `metadataJson`, for the report. */
 export const GRANT_STOP_METADATA_KEY = 'grantStop';
 
 /** What one unavailable answer's detail says about money; null when it is about anything else. */
 function stopOfDetail(detail: string | null | undefined): GrantStop | null {
-  const limit =
-    detail === null || detail === undefined ? undefined : SPEND_LIMIT_IN_DETAIL.exec(detail)?.[1];
+  if (detail === null || detail === undefined) return null;
+  const match = SPEND_LIMIT_IN_DETAIL.exec(detail);
+  const limit = match?.[1];
   if (limit === undefined) return null;
-  return limit === 'budget' ? 'budget' : 'paused';
+  if (limit === 'budget') return 'budget';
+  // A bound violation shuts the account's budget until the owner looks at it: the service
+  // paused the call, and the customer has lost nothing. Other `blocked` causes (a void
+  // grant, no access, an invalid scope) say nothing about money.
+  if (limit === 'blocked')
+    return BOUND_VIOLATION_IN_DETAIL.test(match?.[2] ?? '') ? 'paused' : null;
+  return 'paused';
 }
 
 /** Money outranks a pause: a scan that hit both is reported as the money running out. */

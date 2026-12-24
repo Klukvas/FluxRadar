@@ -89,6 +89,18 @@ const REFUSED_ESTIMATOR: SpendEstimator = {
   actualMicroUsd: () => 0,
 };
 
+/** A grant scan's provider that refuses every call, clamped like the others. */
+function refusingGrantScanProvider(inner: AiProvider): AiProvider {
+  return new GrantScanCapsProvider(
+    withSpendGuard({
+      inner,
+      ledger: new FailClosedSpendLedger(),
+      estimator: REFUSED_ESTIMATOR,
+      scope: { kind: 'grant-scans' },
+    }),
+  );
+}
+
 /**
  * The provider a scan must use. A scan with no monitoring link gets its provider
  * back untouched, and nothing monitoring-related is read or built for it.
@@ -114,15 +126,11 @@ export async function guardGrantScanProvider(
   const grant = scan.monthlyScanGrant;
   if (grant === null) {
     if (scan.monitoringGrantKey === null) return inner;
-    return new GrantScanCapsProvider(
-      withSpendGuard({
-        inner,
-        ledger: new FailClosedSpendLedger(),
-        estimator: REFUSED_ESTIMATOR,
-        scope: { kind: 'grant-scans' },
-      }),
-    );
+    return refusingGrantScanProvider(inner);
   }
+  // A grant whose subscription is gone has no account budget to reserve against, and the
+  // ledger would have to guess a scope. Refusing here says so without sending anything.
+  if (grant.subscriptionId === null) return refusingGrantScanProvider(inner);
   const deps = spend ?? defaultGrantSpendDeps();
   // The clamp is the OUTER layer: the guard prices the request it is handed, and what it
   // prices must be what the adapter sends (one search, no reasoning, D-C66).
@@ -135,7 +143,7 @@ export async function guardGrantScanProvider(
         kind: 'grant-scans',
         grantId: grant.id,
         accountId: grant.accountId,
-        ...(grant.subscriptionId === null ? {} : { subscriptionId: grant.subscriptionId }),
+        subscriptionId: grant.subscriptionId,
       },
       ...(deps.onEvent === undefined ? {} : { onEvent: deps.onEvent }),
     }),

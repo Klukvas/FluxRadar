@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { grantReadDenial, grantWorkDenial, type GrantAccessInput } from './grant-access.ts';
+import {
+  accountBudgetLeftMicroUsd,
+  grantReadDenial,
+  grantWorkDenial,
+  isAccountBudgetSpent,
+  type AccountBudgetRow,
+  type GrantAccessInput,
+} from './grant-access.ts';
 
 const PERIOD_START = new Date('2027-01-10T12:00:00Z');
 const PERIOD_END = new Date('2027-02-10T12:00:00Z');
@@ -83,5 +90,66 @@ describe('grant work access', () => {
     expect(grantWorkDenial(grant({ committedMicroUsd: 1_202_001n }), during)).toBe('budget-spent');
     expect(grantWorkDenial(grant({ committedMicroUsd: 1_300_000n }), during)).toBe('budget-spent');
     expect(grantWorkDenial(grant({ committedMicroUsd: 2_000_000n }), during)).toBe('budget-spent');
+  });
+});
+
+describe('grant work access and the account row', () => {
+  const budgetStart = PERIOD_START;
+  const row = (overrides: Partial<AccountBudgetRow> = {}): AccountBudgetRow => ({
+    billingPeriodStart: budgetStart,
+    capMicroUsd: 3_900_000n,
+    committedMicroUsd: 0n,
+    boundViolationAt: null,
+    ...overrides,
+  });
+  const withRows = (...rows: AccountBudgetRow[]) =>
+    grant({
+      billingPeriodStart: budgetStart,
+      subscription: { ...grant().subscription!, budgets: rows },
+    });
+
+  it('is allowed while the row of the grant period has one more request left', () => {
+    expect(grantWorkDenial(withRows(row()), during)).toBeNull();
+    expect(
+      grantWorkDenial(withRows(row({ committedMicroUsd: 3_900_000n - 98_000n })), during),
+    ).toBeNull();
+  });
+
+  it('is denied when the row has less than 98,000 micro-USD left, however rich the grant is', () => {
+    expect(
+      grantWorkDenial(withRows(row({ committedMicroUsd: 3_900_000n - 97_999n })), during),
+    ).toBe('budget-spent');
+    expect(grantWorkDenial(withRows(row({ committedMicroUsd: 4_000_000n })), during)).toBe(
+      'budget-spent',
+    );
+  });
+
+  it('is denied when a bound violation shut the row, whatever it still holds', () => {
+    expect(grantWorkDenial(withRows(row({ boundViolationAt: during })), during)).toBe(
+      'budget-spent',
+    );
+  });
+
+  it('judges only the row of its own period', () => {
+    const otherPeriod = row({
+      billingPeriodStart: new Date('2026-12-10T12:00:00Z'),
+      boundViolationAt: during,
+    });
+    expect(grantWorkDenial(withRows(otherPeriod), during)).toBeNull();
+    expect(grantWorkDenial(withRows(otherPeriod, row()), during)).toBeNull();
+  });
+
+  it('does not judge the account when the rows were not loaded or none is open', () => {
+    expect(grantWorkDenial(grant(), during)).toBeNull();
+    expect(grantWorkDenial(withRows(), during)).toBeNull();
+  });
+
+  it('counts a blocked row as empty and an overspent one as zero', () => {
+    expect(accountBudgetLeftMicroUsd(row({ boundViolationAt: during }))).toBe(0n);
+    expect(accountBudgetLeftMicroUsd(row({ committedMicroUsd: 5_000_000n }))).toBe(0n);
+    expect(accountBudgetLeftMicroUsd(row({ committedMicroUsd: 900_000n }))).toBe(3_000_000n);
+    expect(isAccountBudgetSpent(null)).toBe(false);
+    expect(isAccountBudgetSpent(97_999n)).toBe(true);
+    expect(isAccountBudgetSpent(98_000n)).toBe(false);
   });
 });

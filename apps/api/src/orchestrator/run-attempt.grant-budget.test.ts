@@ -243,6 +243,21 @@ describe('why a grant scan stopped', () => {
     expect(provider.requests).toHaveLength(0);
   });
 
+  it('says "paused, retry later" when a bound violation shut the account budget', async () => {
+    const { month, scanId } = await queueGrantScan(db.prisma);
+    await db.prisma.monitoringBudget.updateMany({
+      where: { subscriptionId: month.subscriptionId, kind: 'grant-scans' },
+      data: { boundViolationAt: new Date('2027-01-15T09:00:00Z') },
+    });
+    const provider = new RecordingProvider();
+
+    await processScan(grantRunDeps(db.prisma, provider), scanId);
+
+    expect((await geoRow(scanId)).statusReason).toMatch(/^paused, retry later(;|$)/);
+    expect(markerOf(await geoRow(scanId))).toBe('paused');
+    expect(provider.requests).toHaveLength(0);
+  });
+
   it('never words a failure that is not about money as a cost limit', async () => {
     const { scanId } = await queueGrantScan(db.prisma);
     const provider = new RecordingProvider();
@@ -314,16 +329,26 @@ describe('a stop that comes in a later stage than the answers', () => {
     expect(geo.statusReason).toBe('monthly cost limit reached');
   });
 
-  it('keeps a pause in GEO and the money running out in UX apart, and the scan reads as money', async () => {
+  it('rewrites a GEO pause to the budget wording when the money runs out in UX, and the scan reads as money', async () => {
     const scanId = await runStaged((sequence) => {
       if (sequence === UX_SEQUENCE) return 'budget';
       return sequence < UX_SEQUENCE ? 'service-cap' : null;
     });
 
-    expect(markerOf(await geoRow(scanId))).toBe('paused');
-    expect((await geoRow(scanId)).statusReason).toBe('paused, retry later');
+    // The scan as a whole is a budget stop (a retry is refused), so the GEO row, written
+    // while it was only paused, must not keep promising that a retry will do.
+    expect(markerOf(await geoRow(scanId))).toBe('budget');
+    expect((await geoRow(scanId)).statusReason).toBe('monthly cost limit reached');
     expect(markerOf(await uxRow(scanId))).toBe('budget');
     expect((await uxRow(scanId)).statusReason).toBe('monthly cost limit reached');
+  });
+
+  it('keeps a GEO pause as it is when the UX review is paused too', async () => {
+    const scanId = await runStaged(() => 'service-cap');
+
+    expect((await geoRow(scanId)).statusReason).toBe('paused, retry later');
+    expect(markerOf(await geoRow(scanId))).toBe('paused');
+    expect((await uxRow(scanId)).statusReason).toBe('paused, retry later');
   });
 
   it('does not word a UX failure that is not about money as a stop, even after a GEO stop', async () => {

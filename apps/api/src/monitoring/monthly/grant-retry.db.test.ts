@@ -163,6 +163,61 @@ describe('a retry after a budget stop', () => {
   });
 });
 
+describe('a retry when the account row cannot pay for one more request', () => {
+  const ACCOUNT_CAP = 3_900_000n;
+
+  async function shutRow(subscriptionId: string, data: Record<string, unknown>) {
+    await db.prisma.monitoringBudget.updateMany({
+      where: { subscriptionId, kind: 'grant-scans' },
+      data,
+    });
+  }
+
+  it('is refused with 409 after a bound violation, even though the grant itself has money', async () => {
+    const app = appOver(db.prisma);
+    const scan = await partialGrantScan(app, 'paused, retry later');
+    await shutRow(scan.subscriptionId, { boundViolationAt: APP_NOW });
+    const before = await spendRows(scan.grantId);
+
+    const response = await retry(app, scan);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('MONITORING_GRANT_UNAVAILABLE');
+    expect(await spendRows(scan.grantId)).toEqual(before);
+    expect((await db.prisma.scan.findUniqueOrThrow({ where: { id: scan.scanId } })).status).toBe(
+      'Partial',
+    );
+  });
+
+  it('is refused with 409 when an overshoot left the row less than one more request', async () => {
+    const app = appOver(db.prisma);
+    const scan = await partialGrantScan(app, 'paused, retry later');
+    await shutRow(scan.subscriptionId, { committedMicroUsd: ACCOUNT_CAP - BOUND + 1n });
+
+    expect((await retry(app, scan)).status).toBe(409);
+  });
+
+  it('is allowed while exactly one more request fits on the row', async () => {
+    const app = appOver(db.prisma);
+    const scan = await partialGrantScan(app, 'paused, retry later');
+    await shutRow(scan.subscriptionId, { committedMicroUsd: ACCOUNT_CAP - BOUND });
+
+    expect((await retry(app, scan)).status).toBe(202);
+  });
+
+  it('is also refused on the process route', async () => {
+    const app = appOver(db.prisma);
+    const scan = await partialGrantScan(app, 'paused, retry later');
+    await shutRow(scan.subscriptionId, { boundViolationAt: APP_NOW });
+
+    const response = await request(app)
+      .post(`/scans/${scan.scanId}/process`)
+      .set('Cookie', scan.cookie);
+
+    expect(response.status).toBe(409);
+  });
+});
+
 describe('a retry after a pause', () => {
   // The service cap and an unreachable ledger both read this way: nothing was lost.
   it('is allowed after "paused, retry later"', async () => {

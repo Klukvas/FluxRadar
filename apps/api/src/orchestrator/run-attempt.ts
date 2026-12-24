@@ -13,6 +13,7 @@ import {
   type GrantStop,
   type GrantStopWrite,
 } from '../monitoring/monthly/grant-capabilities.ts';
+import { escalateGeoStopToScanStop } from '../monitoring/monthly/grant-stop-escalation.ts';
 import type { ModuleName, Plan, ScanScopeInput } from '@fluxradar/contracts';
 import { isSiteRead, TARIFFS } from '@fluxradar/contracts';
 import {
@@ -702,6 +703,8 @@ export async function runScanAttempt(
         );
   // Why a grant scan's paid calls stopped, whichever stage met the refusal first (M3).
   let grantStop: GrantStop | null = null;
+  // The stop the GEO row was written with: UX may make the scan's stop worse than this.
+  let geoRowStop: GrantStop | null = null;
   for (const module of modulePlan.runnable.filter((candidate) =>
     modulesToRun.includes(candidate),
   )) {
@@ -866,6 +869,7 @@ export async function runScanAttempt(
         // reads, and leaves a marker the monthly report reads.
         scan.monitoringGrantKey === null ? null : { reason: grantStop, marker: grantStop },
       );
+      geoRowStop = grantStop;
       aiQuota = geo.quota;
     }
     completedStages.add('AI SEO / GEO');
@@ -928,6 +932,7 @@ export async function runScanAttempt(
         uxGrantStop = { reason: uxStop, marker: grantStop };
       }
       await persistUxModule(prisma, scan, ux, requestContext, uxGrantStop);
+      await escalateGeoStopToScanStop(prisma, scanId, geoRowStop, grantStop);
       throwIfCancelled(scanId, signal);
     }
     completedStages.add('UX/Conversion');

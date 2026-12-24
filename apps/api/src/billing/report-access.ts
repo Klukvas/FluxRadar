@@ -44,6 +44,7 @@ export const PAID_ACCESS_INCLUDE = {
     select: {
       status: true,
       periodKey: true,
+      billingPeriodStart: true,
       budgetMicroUsd: true,
       committedMicroUsd: true,
       subscription: {
@@ -56,6 +57,19 @@ export const PAID_ACCESS_INCLUDE = {
           pastDueSince: true,
           siteLimit: true,
           questionLimit: true,
+          // The account's grant-scan row of this period decides whether a retry can spend
+          // at all (a bound violation shuts it). Newest first, so the few that matter are read.
+          budgets: {
+            where: { kind: 'grant-scans' },
+            orderBy: { billingPeriodStart: 'desc' },
+            take: 3,
+            select: {
+              billingPeriodStart: true,
+              capMicroUsd: true,
+              committedMicroUsd: true,
+              boundViolationAt: true,
+            },
+          },
         },
       },
     },
