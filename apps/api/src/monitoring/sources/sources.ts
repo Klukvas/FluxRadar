@@ -6,6 +6,7 @@
 import type { SourceDomainView } from '@fluxradar/contracts';
 
 import {
+  foldName,
   hostOf,
   isAnswered,
   weeklyResultsIn,
@@ -20,8 +21,32 @@ interface Tally {
   urls: Set<string>;
 }
 
-function sameSite(domain: string, ownHost: string): boolean {
+export function sameSite(domain: string, ownHost: string): boolean {
   return domain === ownHost || domain.endsWith(`.${ownHost}`) || ownHost.endsWith(`.${domain}`);
+}
+
+const MIN_TRACKED_NAME_LENGTH = 3;
+const HOST_SHAPE = /^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+
+function squashed(text: string): string {
+  return foldName(text).replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/**
+ * Whether a host is one of the competitors the customer tracks. The profile keeps
+ * brand names, not addresses, so a name is read as an address when it is one
+ * (`rival.example`) and otherwise matches a host that is spelled as the name does
+ * (`Smile Clinic` and `smile-clinic.example`), by a whole label and never a part of one.
+ */
+export function isTrackedCompetitorHost(host: string, trackedNames: readonly string[]): boolean {
+  const labels = host.split('.');
+  const nameLabels = labels.slice(0, -1).map(squashed);
+  return trackedNames.some((name) => {
+    const asHost = hostOf(name);
+    if (HOST_SHAPE.test(asHost)) return sameSite(host, asHost);
+    const wanted = squashed(name);
+    return wanted.length >= MIN_TRACKED_NAME_LENGTH && nameLabels.includes(wanted);
+  });
 }
 
 /** The hosts of the businesses the answers named as competitors, www-stripped. */

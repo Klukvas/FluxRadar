@@ -340,6 +340,66 @@ describe('buildLocalDirectories', () => {
     ]);
   });
 
+  describe('where to appear leaves out the site and its competitors', () => {
+    const suggestionsFor = (
+      urls: readonly string[],
+      options: { competitorHosts?: ReadonlySet<string>; trackedCompetitors?: readonly string[] },
+    ) =>
+      buildLocalDirectories({
+        catalog: [],
+        results: [
+          answer(urls.map((url) => ({ url: `${url}/a` }))),
+          answer(urls.map((url) => ({ url: `${url}/b` }))),
+        ],
+        brand: BRAND,
+        competitorHosts: options.competitorHosts ?? new Set(),
+        ...(options.trackedCompetitors === undefined
+          ? {}
+          : { trackedCompetitors: options.trackedCompetitors }),
+      }).map((view) => view.domain);
+
+    it('leaves out a subdomain or parent of the site and of a competitor named in the answers', () => {
+      const domains = suggestionsFor(
+        [
+          'https://guide.example',
+          'https://blog.smile.example',
+          'https://smile.example',
+          'https://shop.rival.example',
+        ],
+        { competitorHosts: new Set(['rival.example']) },
+      );
+      expect(domains).toEqual(['guide.example']);
+    });
+
+    it('leaves out the site when the customer registered a subdomain of it and an answer cites the parent', () => {
+      const domains = buildLocalDirectories({
+        catalog: [],
+        results: [
+          answer([{ url: 'https://smile.example/a' }]),
+          answer([{ url: 'https://smile.example/b' }]),
+        ],
+        brand: { names: ['Smile Clinic'], host: 'shop.smile.example' },
+        competitorHosts: new Set(),
+      }).map((view) => view.domain);
+      expect(domains).toEqual([]);
+    });
+
+    it('leaves out a tracked competitor the answers named without an address, by its address or its name', () => {
+      const domains = suggestionsFor(
+        ['https://guide.example', 'https://rival.example', 'https://dental-rival.example'],
+        { trackedCompetitors: ['rival.example', 'Dental Rival'] },
+      );
+      expect(domains).toEqual(['guide.example']);
+    });
+
+    it('does not take a host for a competitor because its name only contains the competitor name', () => {
+      const domains = suggestionsFor(['https://guide.example', 'https://rivalry-news.example'], {
+        trackedCompetitors: ['Rival'],
+      });
+      expect(domains).toEqual(['guide.example', 'rivalry-news.example']);
+    });
+  });
+
   it('matches the brand as a whole word, not as part of another word', () => {
     const views = buildLocalDirectories({
       catalog: CATALOG,

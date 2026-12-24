@@ -501,6 +501,7 @@
       "status": "budget-stopped",
       "plannedQuestions": 25,
       "askedQuestions": 21,
+      "stopReason": "allowance",
       "finishedAt": "2027-01-19T08:12:40.000Z"
     }
   },
@@ -511,6 +512,7 @@
       "status": "budget-stopped",
       "plannedQuestions": 25,
       "askedQuestions": 21,
+      "stopReason": "allowance",
       "finishedAt": "2027-01-19T08:12:40.000Z"
     },
     {
@@ -519,6 +521,7 @@
       "status": "completed",
       "plannedQuestions": 25,
       "askedQuestions": 25,
+      "stopReason": null,
       "finishedAt": "2027-01-12T14:05:02.000Z"
     },
     {
@@ -527,6 +530,7 @@
       "status": "completed",
       "plannedQuestions": 25,
       "askedQuestions": 25,
+      "stopReason": null,
       "finishedAt": "2027-01-13T09:31:11.000Z"
     },
     {
@@ -535,6 +539,7 @@
       "status": "partial",
       "plannedQuestions": 25,
       "askedQuestions": 25,
+      "stopReason": null,
       "finishedAt": "2027-01-07T16:44:55.000Z"
     },
     {
@@ -543,6 +548,7 @@
       "status": "completed",
       "plannedQuestions": 25,
       "askedQuestions": 25,
+      "stopReason": null,
       "finishedAt": "2026-12-31T10:02:19.000Z"
     },
     {
@@ -551,6 +557,7 @@
       "status": "completed",
       "plannedQuestions": 25,
       "askedQuestions": 25,
+      "stopReason": null,
       "finishedAt": "2026-12-24T11:20:48.000Z"
     },
     {
@@ -559,6 +566,7 @@
       "status": "completed",
       "plannedQuestions": 25,
       "askedQuestions": 25,
+      "stopReason": null,
       "finishedAt": "2026-12-10T09:15:03.000Z"
     }
   ]

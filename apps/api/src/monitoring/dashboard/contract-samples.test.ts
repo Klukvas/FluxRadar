@@ -89,6 +89,15 @@ describe('dashboard sample', () => {
     );
   });
 
+  it('names why a run stopped on its budget, and only then', () => {
+    const data = dashboard();
+    const runs = [...data.runs, ...(data.usage.latestRun === null ? [] : [data.usage.latestRun])];
+    expect(runs.some((run) => run.status === 'budget-stopped')).toBe(true);
+    for (const run of runs) {
+      expect(run.stopReason !== null).toBe(run.status === 'budget-stopped');
+    }
+  });
+
   it('refuses a payload with a field the contract does not know', () => {
     const extra = { ...(sample('site-dashboard.sample.json') as object), rawAnswer: 'text' };
     expect(siteDashboardResponseSchema.safeParse(extra).success).toBe(false);

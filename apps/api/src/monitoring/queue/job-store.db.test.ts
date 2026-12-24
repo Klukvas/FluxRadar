@@ -409,6 +409,23 @@ describe('the worker loop', () => {
     ).toBe('deferred');
   });
 
+  it('clears the reason of the wait when a deferred job finishes', async () => {
+    const dedupKey = await queue('health-check');
+    await worker({
+      'health-check': async () => ({
+        outcome: 'deferred',
+        notBefore: new Date('2027-01-13T00:00:00.000Z'),
+        reason: 'service-cap',
+      }),
+    }).drain();
+    const waiting = () => db.prisma.monitoringJob.findFirstOrThrow({ where: { dedupKey } });
+    expect(await waiting()).toMatchObject({ status: 'pending', statusReason: 'service-cap' });
+
+    clock.set('2027-01-13T00:00:01Z');
+    await worker({ 'health-check': async () => ({ outcome: 'done' }) }).drain();
+    expect(await waiting()).toMatchObject({ status: 'done', statusReason: null });
+  });
+
   it('never occupies a scan job: scans are claimed while every monitoring job is in flight', async () => {
     const account = await seedAccountWithProfile(db.prisma);
     const { scan } = await seedScan(db.prisma, { account, status: 'Queued', withPurchase: false });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { rollingWeekKeys, type SettledResult } from '../metrics/visibility-metrics.ts';
 import type { StoredCitation } from '../runs/answer-json.ts';
-import { buildSources, competitorHostsOf } from './sources.ts';
+import { buildSources, competitorHostsOf, isTrackedCompetitorHost } from './sources.ts';
 
 const WEEKS = rollingWeekKeys('2027-W02');
 
@@ -109,5 +109,25 @@ describe('competitorHostsOf', () => {
       }),
     ]);
     expect([...hosts]).toEqual(['a.example']);
+  });
+});
+
+describe('isTrackedCompetitorHost', () => {
+  it('reads a tracked name that is an address as a site, subdomains included', () => {
+    expect(isTrackedCompetitorHost('shop.rival.example', ['https://www.rival.example/'])).toBe(
+      true,
+    );
+    expect(isTrackedCompetitorHost('other.example', ['rival.example'])).toBe(false);
+  });
+
+  it('matches a brand name to a host label spelled the same way, ignoring spaces, case and hyphens', () => {
+    expect(isTrackedCompetitorHost('dental-rival.example', ['Dental Rival'])).toBe(true);
+    expect(isTrackedCompetitorHost('blog.dentalrival.co.uk', ['Dental Rival'])).toBe(true);
+  });
+
+  it('never matches a part of a label, the extension, or a name too short to mean anything', () => {
+    expect(isTrackedCompetitorHost('rivalry.example', ['Rival'])).toBe(false);
+    expect(isTrackedCompetitorHost('news.example', ['Example'])).toBe(false);
+    expect(isTrackedCompetitorHost('ab.example', ['AB'])).toBe(false);
   });
 });

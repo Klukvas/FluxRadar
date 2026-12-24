@@ -39,6 +39,7 @@ export interface RunRow {
   readonly finishedAt: Date | null;
   readonly modelIdsJson: string;
   readonly plannedAnswers: number;
+  readonly statusReason: string | null;
 }
 
 /** A result row with the status of the answer that settled it, as the light query returns it. */
@@ -63,38 +64,109 @@ export function isFinished(status: string): boolean {
 // Run summaries
 // ---------------------------------------------------------------------------
 
+/** What the answer rows of one run say about one item, a question put to one engine. */
+export interface ItemReach {
+  readonly runId: string;
+  readonly questionId: string;
+  readonly engine: MonitoringEngine;
+  /** An ok, failed or refused answer is stored: the question was put to the engine. */
+  readonly hasStoredAnswer: boolean;
+  /** A budget-skipped row stands in for an answer that was never asked. */
+  readonly hasSkippedAnswer: boolean;
+}
+
+interface QuestionReach {
+  /** Some item of the question has a stored answer. */
+  isReached: boolean;
+  /** An item of the question ended with a skipped row and no stored answer (D-C48). */
+  hasSkippedItem: boolean;
+}
+
+function reachByQuestion(run: RunRow, items: readonly ItemReach[]): Map<string, QuestionReach> {
+  const questions = new Map<string, QuestionReach>();
+  for (const item of items) {
+    if (item.runId !== run.id) continue;
+    const question = questions.get(item.questionId) ?? { isReached: false, hasSkippedItem: false };
+    question.isReached ||= item.hasStoredAnswer;
+    // A skipped re-ask beside an item's first answer is no reason to call the question unasked.
+    question.hasSkippedItem ||= !item.hasStoredAnswer && item.hasSkippedAnswer;
+    questions.set(item.questionId, question);
+  }
+  return questions;
+}
+
+/**
+ * How many engines a weekly plan was split over, best guess first. The model ids are
+ * written when a run finishes, so an open or job-failed run has none. Its answers name
+ * the engines that got through, which can miss one that has not answered yet, so the
+ * engines the customer consents to now count too; the larger of the two is tried first.
+ */
+function plannedEngineCounts(
+  run: RunRow,
+  items: readonly ItemReach[],
+  consentedEngines: number,
+): readonly number[] {
+  const named = Object.keys(readModelIds(run.modelIdsJson)).length;
+  if (named > 0) return [named];
+  const answered = new Set(
+    items.filter((item) => item.runId === run.id).map((item) => item.engine),
+  );
+  return [Math.max(answered.size, consentedEngines), answered.size];
+}
+
 /**
  * The questions a run planned. A run that finished its plan has a row for every
  * planned item, so its questions with rows are the plan. A weekly run that did
  * not (failed, or still open) planned one item per question and engine, and every
  * weekly question is asked on every planned engine: the plan's item count over
- * the engines named in the run's model ids is its questions, however few rows it
- * wrote. A monthly run rotates its questions across engines, so it has no such
- * split and, like a weekly run with no stored plan, falls back to its rows.
+ * its engines is its questions, however few rows it wrote. A monthly run rotates
+ * its questions across engines, so it has no such split and, like a weekly run
+ * with no stored plan, falls back to its rows.
  */
-function plannedQuestionCount(run: RunRow, questionsWithRows: number): number {
+function plannedQuestionCount(
+  run: RunRow,
+  questionsWithRows: number,
+  engineCounts: () => readonly number[],
+): number {
   if (FULLY_ROWED_STATUSES.includes(run.status)) return questionsWithRows;
   if (run.cadence !== 'weekly' || run.plannedAnswers <= 0) return questionsWithRows;
-  const plannedEngines = Object.keys(readModelIds(run.modelIdsJson)).length;
-  if (plannedEngines === 0 || run.plannedAnswers % plannedEngines !== 0) return questionsWithRows;
+  const plannedEngines = engineCounts().find(
+    (count) => count > 0 && run.plannedAnswers % count === 0,
+  );
+  if (plannedEngines === undefined) return questionsWithRows;
   return Math.max(questionsWithRows, run.plannedAnswers / plannedEngines);
 }
 
-/** "N of M questions were asked" (D-C48): M = planned questions, N = those answered with no budget-skipped item. */
-export function summariseRun(run: RunRow, rows: readonly ResultRow[]): RunSummaryView {
-  const withRows = new Set<string>();
-  const skipped = new Set<string>();
-  for (const row of rows) {
-    if (row.runId !== run.id) continue;
-    withRows.add(row.questionId);
-    if (row.answerStatus === 'budget-skipped') skipped.add(row.questionId);
-  }
+/** Why a budget-stopped run stopped: the ledger refused with `blocked` after a bound violation, else the allowance ran out. */
+function stopReasonOf(run: RunRow): RunSummaryView['stopReason'] {
+  if (run.status !== 'budget-stopped') return null;
+  return run.statusReason === 'blocked' ? 'bound-violation' : 'allowance';
+}
+
+/**
+ * "N of M questions were asked" (D-C48): M = the plan's questions, N = those with no
+ * item that ended budget-skipped. A run that is still open (pending, running,
+ * deferred) has not ended any item: its N is the questions reached so far.
+ */
+export function summariseRun(
+  run: RunRow,
+  items: readonly ItemReach[],
+  consentedEngines = 0,
+): RunSummaryView {
+  const questions = reachByQuestion(run, items);
+  const reach = [...questions.values()];
+  const asked = OPEN_RUN_STATUSES.includes(run.status)
+    ? reach.filter((question) => question.isReached).length
+    : reach.filter((question) => !question.hasSkippedItem).length;
   return {
     cadence: run.cadence,
     periodKey: run.periodKey,
     status: run.status,
-    plannedQuestions: plannedQuestionCount(run, withRows.size),
-    askedQuestions: withRows.size - skipped.size,
+    plannedQuestions: plannedQuestionCount(run, questions.size, () =>
+      plannedEngineCounts(run, items, consentedEngines),
+    ),
+    askedQuestions: asked,
+    stopReason: stopReasonOf(run),
     finishedAt: run.finishedAt === null ? null : run.finishedAt.toISOString(),
   };
 }
