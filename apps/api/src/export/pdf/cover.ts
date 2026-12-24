@@ -6,7 +6,7 @@ import type { FindingLanguage } from '@fluxradar/rules';
 
 import type { ReportBrand } from '../../branding/load.ts';
 import { brandedCover } from './branding.ts';
-import type { ReportCopy } from './copy.ts';
+import { GRANT_SCAN_REQUEST_LABEL, type ReportCopy } from './copy.ts';
 import type { ReportDocument } from './document.ts';
 import { displayDomain, planText, timestamp } from './report-format.ts';
 import type { ActionPlanProjection } from './render.ts';
@@ -55,6 +55,7 @@ export function coverPage(context: CoverContext): FirstStepSlot | null {
   doc.moveTo(ruleY + 18);
   title(doc, copy, displayDomain(header.scan.domain));
   factRow(context);
+  grantRequestLabel(context);
   howToReadBox(doc, context.plan === null ? copy.howToReadNoPlan : copy.howToRead);
   const slot = summarySection(context);
   sectionsSection(context);
@@ -134,6 +135,20 @@ function factRow({ doc, copy, header, language, now, brand }: CoverContext): voi
     doc.text(status, { size: 9, lineGap: 2 });
     doc.moveTo(doc.y + 8);
   }
+}
+
+/**
+ * A monthly grant scan says it asked fewer requests than the one-time scan of its plan, on a line
+ * of its own: not in the Plan cell, which the agency cover leaves out.
+ */
+function grantRequestLabel({ doc, header, language }: CoverContext): void {
+  if (header.grantRequestLimit === null) return;
+  doc.text(GRANT_SCAN_REQUEST_LABEL[language](header.grantRequestLimit), {
+    size: 9,
+    colour: 'muted',
+    lineGap: 2,
+  });
+  doc.moveTo(doc.y + 6);
 }
 
 /** The orientation note: its first sentence in bold, the rest beneath it. */

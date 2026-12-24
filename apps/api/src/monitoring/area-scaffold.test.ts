@@ -39,7 +39,6 @@ import {
   type HealthSummary,
 } from './health/summary.ts';
 import { grantScanWorkerDeps } from './monthly/grant-scan-wiring.ts';
-import { monitoringReportsRouter } from './reports/routes.ts';
 import { monitoringRuntimePlan } from './runtime-plan.ts';
 import { withGrantScanWorkerDeps } from './server-wiring.ts';
 import { createTelegramSender } from './telegram/sender.ts';
@@ -375,7 +374,6 @@ describe('stubs stay inert', () => {
     const routers: readonly Router[] = [
       monitoringTelegramRouter(area),
       monitoringDraftsRouter(area),
-      monitoringReportsRouter(area),
     ];
     for (const router of routers) expect(router.stack).toHaveLength(0);
   });

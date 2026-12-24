@@ -1,0 +1,231 @@
+// The monthly PDF renderer on its own: what it prints, what it refuses to print, its size bounds,
+// and that the same data gives the same bytes (D-C13, D-C63, D-C65).
+
+import { describe, expect, it } from 'vitest';
+
+import { extractPdfPages, pdfPageCount } from '../../test-utils/pdf-text.ts';
+import type { ActionSummary } from '../actions/top-actions.ts';
+import { cleanText, printableUrl, printableUrls } from './content-limits.ts';
+import { MonthlyPdfTooLargeError, renderMonthlyPdf } from './monthly-pdf.ts';
+import type { MonthlyReportData } from './monthly-report.ts';
+
+const at = (iso: string): Date => new Date(iso);
+
+function action(overrides: Partial<ActionSummary> = {}): ActionSummary {
+  return {
+    id: 'act_1',
+    siteId: 'site_1',
+    domain: 'https://example.com',
+    kind: 'page-for-question',
+    severity: 'warning',
+    status: 'open',
+    params: { questionText: 'Best dentist in Kyiv?' },
+    appPath: '/monitoring/sites/site_1',
+    createdAt: '2027-01-20T10:00:00.000Z',
+    doneAt: null,
+    resolvedAt: null,
+    isNewOrChanged: false,
+    openSince: null,
+    ...overrides,
+  };
+}
+
+function reportData(overrides: Partial<MonthlyReportData> = {}): MonthlyReportData {
+  return {
+    site: { id: 'site_1', domain: 'https://example.com' },
+    month: {
+      periodKey: 'sm-2027-01-10',
+      start: at('2027-01-10T12:00:00.000Z'),
+      end: at('2027-02-10T11:59:59.999Z'),
+      finalAt: at('2027-02-17T11:59:59.999Z'),
+    },
+    headline: {
+      share: 0.5,
+      mentioned: 8,
+      answered: 16,
+      window: { fromWeek: '2027-W02', toWeek: '2027-W05' },
+      endingOn: at('2027-02-07T00:00:00.000Z'),
+      weeklyPoints: [
+        { periodKey: '2027-W02', share: 0.5, answered: 4 },
+        { periodKey: '2027-W05', share: 0.5, answered: 16 },
+      ],
+    },
+    engines: [
+      {
+        engine: 'chatgpt',
+        searchMode: 'web-search',
+        availability: 'measured',
+        share: 1,
+        mentioned: 8,
+        answered: 8,
+        window: { fromWeek: '2027-W02', toWeek: '2027-W05' },
+      },
+      {
+        engine: 'gemini',
+        searchMode: 'model-knowledge',
+        availability: 'measured',
+        share: 0,
+        mentioned: 0,
+        answered: 8,
+        window: { fromWeek: '2027-W02', toWeek: '2027-W05' },
+      },
+    ],
+    monthly: [{ engine: 'claude', searchMode: 'web-search', share: 1, mentioned: 2, answered: 2 }],
+    competitors: [{ name: 'Rival Dental Studio', answers: 6 }],
+    citedDomains: [{ domain: 'yelp.com', answers: 6, citations: 8 }],
+    citedUrls: ['https://www.yelp.com/biz/test-site-kyiv'],
+    sourcesWindow: { fromWeek: '2027-W02', toWeek: '2027-W05' },
+    questions: { texts: ['Best dentist in Kyiv?'], total: 1 },
+    grantScan: null,
+    actions: { open: [action()], done: [], resolved: [] },
+    ...overrides,
+  };
+}
+
+const textOf = (bytes: Uint8Array): string =>
+  extractPdfPages(Buffer.from(bytes)).join('\n').replaceAll(/\s+/g, ' ');
+
+describe('the monthly PDF', () => {
+  it('labels the headline with its window and lists the weekly points of the month', async () => {
+    const text = textOf(await renderMonthlyPdf(reportData(), null, 'en'));
+    expect(text).toContain('50% of answers named your site: 8 of 16.');
+    expect(text).toContain(
+      'ChatGPT + Perplexity, 4 ISO weeks ending 2027-02-07 (2027-W02 – 2027-W05)',
+    );
+    expect(text).toContain('2027-W05');
+    expect(text).toContain('Model knowledge, no web search');
+    expect(text).toContain('single observation, month from 2027-01-10');
+  });
+
+  it('prints the month, its final date and the plain FluxRadar header without a brand', async () => {
+    const text = textOf(await renderMonthlyPdf(reportData(), null, 'en'));
+    expect(text).toContain('sm-2027-01-10: 2027-01-10 – 2027-02-10');
+    expect(text).toContain('2027-02-17');
+    expect(text).toContain('FluxRadar');
+  });
+
+  it('renders the same bytes twice, dated by the month final date', async () => {
+    const first = await renderMonthlyPdf(reportData(), null, 'en');
+    const second = await renderMonthlyPdf(reportData(), null, 'en');
+    expect(Buffer.from(first).equals(Buffer.from(second))).toBe(true);
+    expect(Buffer.from(first).toString('latin1')).toContain('(D:20270217115959Z)');
+  });
+
+  it('writes cited URLs as text and adds no link to the document', async () => {
+    const bytes = await renderMonthlyPdf(reportData(), null, 'en');
+    expect(textOf(bytes)).toContain('https://www.yelp.com/biz/test-site-kyiv');
+    expect(Buffer.from(bytes).toString('latin1')).not.toContain('/URI');
+  });
+
+  it('never prints the account usage or limits', async () => {
+    const text = textOf(await renderMonthlyPdf(reportData(), null, 'en'));
+    expect(text).not.toMatch(/questions used|sites used|limit of \d+ questions/i);
+  });
+
+  it('renders in Ukrainian and Russian', async () => {
+    const uk = textOf(await renderMonthlyPdf(reportData(), null, 'uk'));
+    const ru = textOf(await renderMonthlyPdf(reportData(), null, 'ru'));
+    expect(uk).not.toBe(ru);
+    expect(uk).toMatch(/[а-яіїє]/i);
+    expect(ru).toMatch(/[а-яё]/i);
+    expect(uk).toContain('2027-02-17');
+    expect(ru).toContain('2027-02-17');
+  });
+
+  it('says a partial scan stopped by the monthly cost limit, and promises no retry without a reason', async () => {
+    const scan = {
+      status: 'partial' as const,
+      plan: 'Complete' as const,
+      scanId: 'scan_1',
+      reportPath: '/scans/scan_1',
+      partialReason: 'budget' as const,
+      requestLimit: 100,
+      finishedAt: at('2027-01-21T10:00:00Z'),
+      isVoid: false,
+      issues: null,
+    };
+    const budget = textOf(await renderMonthlyPdf(reportData({ grantScan: scan }), null, 'en'));
+    expect(budget).toContain('Partial: monthly cost limit reached.');
+    expect(budget).toContain(
+      'Subscription monthly scan: up to 100 assistant requests, 1 search each',
+    );
+    const silent = textOf(
+      await renderMonthlyPdf(
+        reportData({ grantScan: { ...scan, partialReason: null } }),
+        null,
+        'en',
+      ),
+    );
+    expect(silent).toContain('Partial: some checks did not run.');
+    expect(silent).not.toMatch(/retry|try again|will run again/i);
+    expect(silent).not.toContain('monthly cost limit');
+  });
+
+  it('refuses a render past the page limit', async () => {
+    await expect(
+      renderMonthlyPdf(reportData(), null, 'en', { maxPages: 1, maxBytes: 2 * 1024 * 1024 }),
+    ).rejects.toBeInstanceOf(MonthlyPdfTooLargeError);
+  });
+
+  it('refuses a render past the size limit', async () => {
+    await expect(
+      renderMonthlyPdf(reportData(), null, 'en', { maxPages: 12, maxBytes: 1024 }),
+    ).rejects.toBeInstanceOf(MonthlyPdfTooLargeError);
+  });
+
+  it('keeps a full month of capped lists within 12 pages', async () => {
+    const many = reportData({
+      competitors: Array.from({ length: 10 }, (_, index) => ({
+        name: `${'N'.repeat(79)}${index}`,
+        answers: index,
+      })),
+      citedDomains: Array.from({ length: 20 }, (_, index) => ({
+        domain: `directory-${index}.example.com`,
+        answers: 1,
+        citations: 2,
+      })),
+      citedUrls: Array.from(
+        { length: 20 },
+        (_, index) => `https://directory-${index}.example.com/${'p'.repeat(150)}`,
+      ),
+      questions: {
+        texts: Array.from({ length: 50 }, (_, index) => `${'Q'.repeat(190)} ${index}`),
+        total: 70,
+      },
+      actions: {
+        open: Array.from({ length: 5 }, (_, index) => action({ id: `open_${index}` })),
+        done: Array.from({ length: 30 }, (_, index) =>
+          action({ id: `done_${index}`, status: 'done', doneAt: '2027-01-25T10:00:00.000Z' }),
+        ),
+        resolved: [],
+      },
+    });
+    const bytes = await renderMonthlyPdf(many, null, 'en');
+    expect(pdfPageCount(Buffer.from(bytes))).toBeLessThanOrEqual(12);
+    const text = textOf(bytes);
+    expect(text).toContain('and 20 more');
+    expect(text).toContain('and 15 more');
+  });
+});
+
+describe('the content limits', () => {
+  it('strips control and bidi characters from a name and caps it near 80 characters', () => {
+    expect(cleanText('Rival\u202E Dental\u0007\nStudio\u2066')).toBe('Rival Dental Studio');
+    const long = cleanText('x'.repeat(300));
+    expect(long.length).toBe(80);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('keeps only http(s) URLs of at most 200 characters', () => {
+    expect(printableUrl('https://www.yelp.com/biz/a')).toBe('https://www.yelp.com/biz/a');
+    expect(printableUrl('javascript:alert(1)')).toBeNull();
+    expect(printableUrl('ftp://example.com/file')).toBeNull();
+    expect(printableUrl(`https://example.com/${'a'.repeat(200)}`)).toBeNull();
+    expect(printableUrl('https://example.com/\u202Egnp.exe')).toBeNull();
+  });
+
+  it('lists at most 20 distinct URLs', () => {
+    const urls = Array.from({ length: 30 }, (_, index) => `https://example.com/${index}`);
+    expect(printableUrls([...urls, ...urls])).toHaveLength(20);
+  });
+});

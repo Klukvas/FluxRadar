@@ -5,11 +5,12 @@
 
 import express from 'express';
 import request, { type Test } from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
 
 import { errorHandler } from '../http/error-handler.ts';
 import { silentLogger } from '../http/logger.ts';
+import { extractPdfPages } from '../test-utils/pdf-text.ts';
 import { reportPdfRouter, type PdfRouterDeps } from './pdf-routes.ts';
 
 const ACCOUNT_ID = 'account_xyz';
@@ -59,7 +60,10 @@ function oneTimeScan(plan: string): Record<string, unknown> {
   });
 }
 
-function makePrisma(scan: Record<string, unknown>, grantRow: { whiteLabel: boolean } | null) {
+function makePrisma(
+  scan: Record<string, unknown>,
+  grantRow: { whiteLabel: boolean; aiRequestLimit?: number } | null,
+) {
   const findUnique = vi.fn().mockResolvedValue(grantRow);
   const prisma = {
     scan: { findFirst: vi.fn().mockResolvedValue(scan) },
@@ -79,7 +83,11 @@ function makePrisma(scan: Record<string, unknown>, grantRow: { whiteLabel: boole
   return { prisma, findUnique };
 }
 
-function download(prisma: PrismaClient, overrides: Partial<PdfRouterDeps> = {}): Test {
+function download(
+  prisma: PrismaClient,
+  overrides: Partial<PdfRouterDeps> = {},
+  language = 'en',
+): Test {
   const app = express();
   app.use(
     reportPdfRouter({
@@ -91,7 +99,14 @@ function download(prisma: PrismaClient, overrides: Partial<PdfRouterDeps> = {}):
     }),
   );
   app.use(errorHandler(silentLogger));
-  return request(app).get('/scans/scan_abc123/report.pdf').set('Cookie', SESSION_COOKIE);
+  return request(app)
+    .get(`/scans/scan_abc123/report.pdf?language=${language}`)
+    .set('Cookie', SESSION_COOKIE);
+}
+
+/** Page one's text, read back out of the downloaded file. */
+function coverText(body: Buffer): string {
+  return (extractPdfPages(body)[0] ?? '').replaceAll(/\s+/g, ' ');
 }
 
 describe('the brand of a monthly grant scan', () => {
@@ -173,10 +188,72 @@ describe('the brand of a monthly grant scan', () => {
     expect(response.status).toBe(403);
     expect(response.headers['content-type']).not.toContain('application/pdf');
   });
+});
 
-  it.todo(
-    'shows "Subscription monthly scan: up to N assistant requests, 1 search each" (needs export/pdf/render.ts and copy.ts)',
-  );
+describe('the reduced-limit label of a monthly grant scan', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('prints the request limit the scan ran with on page one: min(plan, grant)', async () => {
+    const { prisma } = makePrisma(grantScan(), { whiteLabel: false, aiRequestLimit: 60 });
+
+    const response = await download(prisma, { loadBrand: vi.fn() }).buffer(true);
+
+    expect(response.status).toBe(200);
+    expect(coverText(response.body)).toContain(
+      'Subscription monthly scan: up to 60 assistant requests, 1 search each',
+    );
+  });
+
+  it('lowers N to the operator limit when one is set, and never lifts it above the plan', async () => {
+    vi.stubEnv('MONITORING_SCAN_AI_REQUEST_LIMIT', '30');
+    const lowered = makePrisma(grantScan(), { whiteLabel: false, aiRequestLimit: 100 });
+    const loweredText = coverText((await download(lowered.prisma).buffer(true)).body);
+    expect(loweredText).toContain('up to 30 assistant requests, 1 search each');
+
+    vi.stubEnv('MONITORING_SCAN_AI_REQUEST_LIMIT', '500');
+    const basic = makePrisma(grantScan({ plan: 'Basic' }), {
+      whiteLabel: false,
+      aiRequestLimit: 100,
+    });
+    const basicText = coverText((await download(basic.prisma).buffer(true)).body);
+    expect(basicText).toContain('up to 50 assistant requests, 1 search each');
+  });
+
+  it('keeps the label on the agency cover, which leaves out the Plan cell', async () => {
+    const { prisma } = makePrisma(grantScan(), { whiteLabel: true, aiRequestLimit: 100 });
+
+    const response = await download(prisma, {
+      loadBrand: vi.fn().mockResolvedValue(BRAND),
+    }).buffer(true);
+
+    const text = coverText(response.body);
+    expect(response.headers['content-disposition']).toContain(BRANDED);
+    expect(text).toContain(
+      'Subscription monthly scan: up to 100 assistant requests, 1 search each',
+    );
+  });
+
+  it('is written in Ukrainian in a Ukrainian report', async () => {
+    const { prisma } = makePrisma(grantScan(), { whiteLabel: false, aiRequestLimit: 100 });
+
+    const response = await download(prisma, {}, 'uk').buffer(true);
+
+    expect(coverText(response.body)).toContain(
+      'Щомісячне сканування за підпискою: до 100 запитів до асистентів, 1 пошук у кожному',
+    );
+  });
+
+  it('is absent from a one-time scan, which reads no grant row', async () => {
+    const { prisma, findUnique } = makePrisma(oneTimeScan('Complete'), null);
+
+    const response = await download(prisma, { loadBrand: vi.fn() }).buffer(true);
+
+    expect(response.status).toBe(200);
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(coverText(response.body)).not.toContain('Subscription monthly scan');
+  });
 });
 
 describe('a one-time scan keeps deciding by its plan', () => {
