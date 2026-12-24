@@ -1778,6 +1778,7 @@ Problem: action history is evidence-dated (D-C59), so a refresh after the month 
 
 - A held AND short account row must read as `budget-spent` / short (budget > safeguard): compute cap − committed before the held check in `grants/grant-access.ts` (~83) and `monthly/monthly-scan-job.ts` (~181); add held+short cases to `grant-access.test.ts` and `monthly-scan-account-budget.db.test.ts`.
 - Comment fixes: `orchestrator/worker.ts` ~611-615 (the ledger does not check period or subscription; spend is bounded by the grant's own budget), `grant-access.ts` ~65 ("(or is blocked)").
+- Tests/cleanup from the 8a final verify: a `grantWorkDenial` test with budgets loaded, a held row and a past service month (must answer `wrong-period`/inactive, not paused); remove the dead `account-blocked` branch in the monthly handler (it loads no budgets) or load budgets there.
 - The handler's "no row" reading (`monthly-scan-job.ts` ~181) should match report-access (spent).
 
 ### D-C71 (orchestrator ruling, 2026-12-24, after the 8a re-review): a cost-safeguard hold is its own reason and never promises a retry
