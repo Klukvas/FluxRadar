@@ -2,8 +2,9 @@
 //
 // The panel draws in every state of the dashboard, empty or not, and its heading is the
 // anchor `#monitoring-actions` that the dashboard's links jump to. Open items sit under
-// their severity, the ones opened or reopened most recently first. Done, dismissed and
-// fixed items are folded behind a disclosure. A change (Done, Dismiss, Reopen) is made on
+// their severity, the ones opened or reopened most recently first; only the first few are
+// in view and the rest sit behind a "Show more" disclosure, so the panels below stay within
+// reach. Done, dismissed and fixed items are folded behind a second disclosure. A change (Done, Dismiss, Reopen) is made on
 // the server first and shown from its answer; keyboard focus then goes to the item's status
 // line, which says what happened and survives the item moving to another group.
 //
@@ -20,14 +21,16 @@ import {
   draftKindsToOffer,
   isActionsList,
   loadActions,
-  openItemsOf,
+  OPEN_ITEMS_SHOWN,
+  rankedOpenItems,
   scanIdOfLink,
-  SEVERITIES,
+  severityGroupsOf,
   withChangedItem,
   type ActionCommand,
   type ActionDraftKind,
   type ActionItemView,
   type ActionsListResponse,
+  type SeverityGroup,
 } from './actions-api';
 import {
   actionDescription,
@@ -37,6 +40,7 @@ import {
   impactNumbers,
   type ActionsCopy,
 } from './actions-copy';
+import { dashboardCopy } from './dashboard-copy';
 import { DraftDialog } from './DraftDialog';
 import '../styles/monitoring-actions.css';
 
@@ -47,12 +51,25 @@ export const ACTIONS_ID = 'monitoring-actions';
 const ANNOUNCE_DELAY_MS = 100;
 
 type LoadState =
-  | { readonly kind: 'ready'; readonly siteId: string; readonly list: ActionsListResponse }
+  | {
+      readonly kind: 'ready';
+      readonly siteId: string;
+      readonly list: ActionsListResponse;
+      /** The last reload failed, so the list may be out of date; it is kept on screen. */
+      readonly isStale: boolean;
+    }
   | { readonly kind: 'failed'; readonly siteId: string };
 
 interface DraftRequest {
   readonly item: ActionItemView;
   readonly kind: ActionDraftKind;
+}
+
+/** What a conflict or a 404 leaves for the reload that follows it. */
+interface PendingRefresh {
+  readonly itemId: string;
+  readonly command: ActionCommand;
+  readonly message: string;
 }
 
 const statusLineId = (itemId: string) => `action-status-${itemId}`;
@@ -200,7 +217,7 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
         // The API's address for the scan is not a page of the app, so this is text for now;
         // the id stays on the element for the in-app navigation the integration step adds.
         <p className="muted" data-scan-id={scanId}>
-          {copy.scanPointer}
+          {copy.scanPointer(dashboardCopy[language].reportsLink)}
         </p>
       )}
       <p className="muted actions__source">
@@ -239,18 +256,37 @@ function ItemList(props: {
   );
 }
 
+function SeverityGroups(props: {
+  readonly groups: readonly SeverityGroup[];
+  readonly view: ItemViewContext;
+}) {
+  return (
+    <>
+      {props.groups.map((group) => (
+        <div key={group.severity} className="actions__group" data-severity={group.severity}>
+          <h4 className="actions__group-title">
+            {props.view.copy.severityHeading(group.severity, group.items.length)}
+          </h4>
+          <ItemList items={group.items} view={props.view} />
+        </div>
+      ))}
+    </>
+  );
+}
+
 function ActionsBody(props: {
   readonly view: ItemViewContext;
   readonly isClosedOpen: boolean;
   readonly onClosedToggle: (isOpen: boolean) => void;
+  readonly isMoreOpen: boolean;
+  readonly onMoreToggle: (isOpen: boolean) => void;
 }) {
   const { view } = props;
   const { copy, list } = view;
   const closed = closedItemsOf(list.items);
-  const openGroups = SEVERITIES.map((severity) => ({
-    severity,
-    items: openItemsOf(list.items, severity),
-  })).filter((group) => group.items.length > 0);
+  const ranked = rankedOpenItems(list.items);
+  const shown = ranked.slice(0, OPEN_ITEMS_SHOWN);
+  const folded = ranked.slice(OPEN_ITEMS_SHOWN);
   if (list.items.length === 0) {
     return (
       <div className="actions__empty">
@@ -263,15 +299,19 @@ function ActionsBody(props: {
   }
   return (
     <>
-      {openGroups.length === 0 ? <p className="muted">{copy.noOpenItems}</p> : null}
-      {openGroups.map((group) => (
-        <div key={group.severity} className="actions__group" data-severity={group.severity}>
-          <h4 className="actions__group-title">
-            {copy.severityHeading(group.severity, group.items.length)}
-          </h4>
-          <ItemList items={group.items} view={view} />
-        </div>
-      ))}
+      {list.writable ? null : <p className="muted actions__read-only">{copy.readOnlyNote}</p>}
+      {ranked.length === 0 ? <p className="muted">{copy.noOpenItems}</p> : null}
+      <SeverityGroups groups={severityGroupsOf(shown)} view={view} />
+      {folded.length === 0 ? null : (
+        <details
+          className="actions__closed actions__more"
+          open={props.isMoreOpen}
+          onToggle={(event) => props.onMoreToggle(event.currentTarget.open)}
+        >
+          <summary>{copy.showMoreSummary(folded.length)}</summary>
+          <SeverityGroups groups={severityGroupsOf(folded)} view={view} />
+        </details>
+      )}
       {closed.length === 0 ? null : (
         <details
           className="actions__closed"
@@ -295,40 +335,79 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
   const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
   const [announcement, announce] = useAnnouncer();
   const [isClosedOpen, setIsClosedOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const pendingRefresh = useRef<PendingRefresh | null>(null);
   const [draftRequest, setDraftRequest] = useState<DraftRequest | null>(null);
   // Ids to try in order once the next render is on the page; the first one that exists gets focus.
   const [focusTargets, setFocusTargets] = useState<readonly string[]>([]);
 
   useEffect(() => {
     let isCurrent = true;
+    const keepOrFail = () =>
+      // A reload that fails must not wipe a list the customer is working with.
+      setLoaded((state) =>
+        state?.kind === 'ready' && state.siteId === siteId
+          ? { ...state, isStale: true }
+          : { kind: 'failed', siteId },
+      );
+    function settleRefresh(list: ActionsListResponse, refresh: PendingRefresh) {
+      if (list.items.some((candidate) => candidate.id === refresh.itemId)) {
+        // The item may have moved to the closed list or the fold: the focus effect opens it.
+        setFocusTargets([
+          commandButtonId(refresh.itemId, refresh.command),
+          statusLineId(refresh.itemId),
+        ]);
+        return;
+      }
+      // The item is gone, and so is the message that sat inside it: say it here instead.
+      setProblems((existing) => withoutKey(existing, refresh.itemId));
+      announce(refresh.message);
+      setFocusTargets([ACTIONS_ID]);
+    }
     loadActions(siteId)
       .then((list) => {
         if (!isCurrent) return;
-        setLoaded(
-          isActionsList(list) ? { kind: 'ready', siteId, list } : { kind: 'failed', siteId },
-        );
+        if (!isActionsList(list)) {
+          keepOrFail();
+          return;
+        }
+        const refresh = pendingRefresh.current;
+        pendingRefresh.current = null;
+        setLoaded({ kind: 'ready', siteId, list, isStale: false });
+        if (refresh !== null) settleRefresh(list, refresh);
       })
       .catch(() => {
-        if (isCurrent) setLoaded({ kind: 'failed', siteId });
+        if (isCurrent) keepOrFail();
       });
     return () => {
       isCurrent = false;
     };
-  }, [siteId, attempt]);
+  }, [siteId, attempt, announce]);
 
   useEffect(() => {
     if (focusTargets.length === 0) return;
-    for (const id of focusTargets) {
-      const element = document.getElementById(id);
-      if (element !== null) {
-        element.focus();
-        break;
+    const target =
+      focusTargets.map((id) => document.getElementById(id)).find((element) => element !== null) ??
+      null;
+    const fold = target?.closest('details:not([open])') ?? null;
+    if (fold !== null) {
+      // A control inside a closed disclosure cannot take focus: open it, and this effect runs again.
+      const isMoreFold = fold.classList.contains('actions__more');
+      if (isMoreFold ? !isMoreOpen : !isClosedOpen) {
+        (isMoreFold ? setIsMoreOpen : setIsClosedOpen)(true);
+        return;
       }
     }
+    target?.focus();
     setFocusTargets([]);
-  }, [focusTargets]);
+  }, [focusTargets, isClosedOpen, isMoreOpen]);
 
   const current = loaded?.siteId === siteId ? loaded : null;
+  const isStale = current?.kind === 'ready' && current.isStale;
+
+  useEffect(() => {
+    if (isStale) announce(copy.refreshFailed);
+  }, [isStale, announce, copy.refreshFailed]);
 
   function updateList(update: (list: ActionsListResponse) => ActionsListResponse) {
     setLoaded((state) =>
@@ -342,7 +421,6 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
     try {
       const changed = await changeAction(siteId, item.id, command);
       updateList((list) => ({ ...list, items: withChangedItem(list.items, changed) }));
-      if (changed.status !== 'open') setIsClosedOpen(true);
       announce(copy.announce(command, actionTitle(item, language)));
       setFocusTargets([statusLineId(item.id)]);
     } catch (caught) {
@@ -353,6 +431,7 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
       setFocusTargets([commandButtonId(item.id, command), statusLineId(item.id)]);
       // The list is out of date: load it once more, and the message above says so.
       if (code === 'ACTION_STATUS_CONFLICT' || code === 'NOT_FOUND') {
+        pendingRefresh.current = { itemId: item.id, command, message };
         setAttempt((count) => count + 1);
       }
     } finally {
@@ -372,6 +451,11 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
       ...list,
       draftsLeftThisMonth: Math.max(0, list.draftsLeftThisMonth - 1),
     }));
+  }
+
+  function noteDraftLimitReached() {
+    // Every FAQ draft of the month is used: the FAQ button goes, the free kinds stay.
+    updateList((list) => ({ ...list, draftsLeftThisMonth: 0 }));
   }
 
   const view: ItemViewContext | null =
@@ -419,8 +503,15 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
           </button>
         </div>
       ) : null}
+      {isStale ? <p className="muted actions__stale">{copy.refreshFailed}</p> : null}
       {view === null ? null : (
-        <ActionsBody view={view} isClosedOpen={isClosedOpen} onClosedToggle={setIsClosedOpen} />
+        <ActionsBody
+          view={view}
+          isClosedOpen={isClosedOpen}
+          onClosedToggle={setIsClosedOpen}
+          isMoreOpen={isMoreOpen}
+          onMoreToggle={setIsMoreOpen}
+        />
       )}
       {draftRequest === null || view === null ? null : (
         <DraftDialog
@@ -434,6 +525,7 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
           displayTimeZone={view.list.displayTimeZone}
           onClose={() => closeDraftDialog(draftRequest)}
           onCreated={noteDraftCreated}
+          onLimitReached={noteDraftLimitReached}
         />
       )}
     </section>

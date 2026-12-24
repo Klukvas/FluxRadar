@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useState } from 'react';
+import { StrictMode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ActionDraftKind, ActionDraftView } from './actions-api';
@@ -55,6 +55,7 @@ function Dialog(props: {
   readonly nextSlot?: string | null;
   readonly language?: 'en' | 'uk' | 'ru';
   readonly onCreated?: (kind: ActionDraftKind) => void;
+  readonly onLimitReached?: () => void;
   readonly onClose?: () => void;
 }) {
   return (
@@ -69,6 +70,7 @@ function Dialog(props: {
       displayTimeZone="Europe/Kyiv"
       onClose={props.onClose ?? (() => undefined)}
       onCreated={props.onCreated ?? (() => undefined)}
+      onLimitReached={props.onLimitReached ?? (() => undefined)}
     />
   );
 }
@@ -344,5 +346,74 @@ describe('focus', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(trigger);
+  });
+});
+
+describe('the review round', () => {
+  it('L1: shows the draft under React StrictMode, which runs the effect cleanup once', async () => {
+    stubDraftApi(() => envelope(sample));
+    const onCreated = vi.fn();
+    render(
+      <StrictMode>
+        <Dialog kind="schema" onCreated={onCreated} />
+      </StrictMode>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    expect(((await screen.findByRole('textbox')) as HTMLTextAreaElement).value).toBe(
+      sample.contentText,
+    );
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    // Busy is over: the button reads "Generate again" and is not marked busy.
+    const again = screen.getByRole('button', { name: en.generateAgain });
+    expect(again.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('R4: keeps the focus on Generate while busy, so Tab cannot leave the dialog', async () => {
+    let release: (response: Response) => void = () => undefined;
+    const held = new Promise<Response>((resolveHeld) => {
+      release = resolveHeld;
+    });
+    const fetchStub = vi.fn(() => held);
+    vi.stubGlobal('fetch', fetchStub);
+    render(<Dialog kind="schema" />);
+    const generate = screen.getByRole('button', { name: en.generate }) as HTMLButtonElement;
+    await waitFor(() => expect(document.activeElement).toBe(generate));
+    fireEvent.click(generate);
+    const busy = screen.getByRole('button', { name: en.generating }) as HTMLButtonElement;
+    // Not `disabled` (a disabled button drops focus to the page); marked unavailable instead.
+    expect(busy.disabled).toBe(false);
+    expect(busy.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(busy);
+    fireEvent.click(busy);
+    expect(fetchStub).toHaveBeenCalledTimes(1);
+    release(envelope(sample));
+    await screen.findByRole('textbox');
+  });
+
+  it('R5: tells the list when the month is used up, even after the dialog is gone', async () => {
+    stubDraftApi(() => refusal(409, 'DRAFT_LIMIT'));
+    const onLimitReached = vi.fn();
+    render(<Dialog kind="faq" onLimitReached={onLimitReached} />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    await screen.findByRole('alert');
+    expect(onLimitReached).toHaveBeenCalledTimes(1);
+  });
+
+  it('R6: reads a 404 as "the item is gone" whatever code it carries', async () => {
+    stubDraftApi(() => refusal(404, 'SOMETHING_ELSE'));
+    render(<Dialog kind="schema" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    expect((await screen.findByRole('alert')).textContent).toContain(en.errors.NOT_FOUND);
+  });
+
+  it('M1: puts the body and the footer in separate boxes, so only the body scrolls', () => {
+    stubDraftApi(() => envelope(sample));
+    render(<Dialog />);
+    const body = document.querySelector('.actions-draft__body') as HTMLElement;
+    const footer = document.querySelector('.actions-draft__footer') as HTMLElement;
+    expect(within(body).getByText(en.banner)).toBeTruthy();
+    expect(within(footer).getByRole('button', { name: en.generate })).toBeTruthy();
+    expect(within(footer).getByRole('button', { name: en.close })).toBeTruthy();
+    expect(body.contains(footer)).toBe(false);
   });
 });

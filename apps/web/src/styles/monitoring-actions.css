@@ -75,6 +75,19 @@
   gap: var(--sp-2);
   min-width: 0;
 }
+/* The dismiss button is as wide as its words, not as the alert (it was 946px at 1440). */
+.alert.actions__error .button {
+  justify-self: start;
+}
+/* The load-error retry button keeps its words whole: it drops under the message at 360px
+   instead of shrinking until a word breaks. */
+.actions .dash-load-error {
+  flex-wrap: wrap;
+}
+.actions .dash-load-error > .button {
+  flex: none;
+  overflow-wrap: normal;
+}
 .actions__closed {
   margin-top: var(--sp-3);
 }
@@ -102,15 +115,41 @@
   outline-offset: 1px;
 }
 
-/* The draft dialog. The window is 520px at most; on a phone it is the screen's width. The
-   shared dialog margin (8vh) is dropped: the backdrop already centres the window and keeps it
-   off the notch, and the text scrolls inside the window when the screen is short (360x640). */
-.actions-draft {
+/* The draft dialog. The window is 520px at most; on a phone it is the screen's width.
+   base.css loads last and gives .window--dialog a margin of 8vh at the same specificity,
+   so this selector names .window as well: the margin is dropped here, the backdrop already
+   centres the window and keeps it off the notch. The window never outgrows the screen: its
+   body scrolls (the one scroll area) and the footer buttons stay in view (360x640). */
+.window.actions-draft {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 520px);
   margin: 0 auto;
-  max-height: calc(100vh - max(48px, var(--safe-top) + var(--safe-bottom)));
-  overflow-y: auto;
+  max-height: calc(100vh - max(24px, var(--safe-top) + var(--safe-bottom)) - 24px);
+  max-height: calc(100dvh - max(24px, var(--safe-top) + var(--safe-bottom)) - 24px);
+  overflow: hidden;
   overflow-wrap: anywhere;
+}
+.actions-draft__content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+.actions-draft__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Room for the 2px focus ring of the controls at the edge, which overflow would clip. */
+  padding: 3px;
+  overflow-y: auto;
+}
+.actions-draft__footer {
+  flex: none;
+}
+.actions-draft .button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
 }
 .actions-draft__banner {
   margin: 0;
@@ -133,6 +172,11 @@
   font-size: 12px;
   line-height: 1.4;
   white-space: pre-wrap;
+}
+.actions-draft__text:focus,
+.actions-draft__text:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
 }
 .actions-draft .button-row {
   display: flex;

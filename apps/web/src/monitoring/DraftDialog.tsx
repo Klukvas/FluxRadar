@@ -159,6 +159,12 @@ export const draftCopy: Readonly<Record<Language, DraftCopy>> = { en: EN, uk: UK
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
+/** A 404 means the item is gone whatever code the server put on it. */
+function refusalCode(caught: unknown): string | null {
+  if (!(caught instanceof ApiRequestError)) return null;
+  return caught.status === 404 ? 'NOT_FOUND' : caught.code;
+}
+
 export function DraftDialog(props: {
   readonly language: Language;
   readonly siteId: string;
@@ -171,6 +177,8 @@ export function DraftDialog(props: {
   readonly onClose: () => void;
   /** Told once a draft exists, so the list can keep its own FAQ counter in step. */
   readonly onCreated: (kind: ActionDraftKind) => void;
+  /** Told when the API says every FAQ draft of the month is used, so the list drops its FAQ button. */
+  readonly onLimitReached: () => void;
 }) {
   const { language, kind } = props;
   const copy = draftCopy[language];
@@ -190,12 +198,14 @@ export function DraftDialog(props: {
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [faqLeft, setFaqLeft] = useState(props.draftsLeftThisMonth);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Set here, not only at first render: React StrictMode runs the cleanup once in
+    // development and the dialog would never see its own answer.
+    isOpenRef.current = true;
+    return () => {
       isOpenRef.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   // A new text is read from its start; a refusal puts the customer back on the button to retry.
   useEffect(() => {
     if (draft !== null) resultRef.current?.focus();
@@ -211,6 +221,8 @@ export function DraftDialog(props: {
   const hasNoSlot = isFaq && faqLeft <= 0;
 
   async function generate() {
+    // The button stays focusable while busy (so Tab cannot leave the dialog), so it guards itself.
+    if (isBusy) return;
     setIsBusy(true);
     setProblem(null);
     setCopyState('idle');
@@ -222,8 +234,10 @@ export function DraftDialog(props: {
       setDraft(created);
       if (isFaq) setFaqLeft((left) => Math.max(0, left - 1));
     } catch (caught) {
+      const code = refusalCode(caught);
+      // The list learns of a used-up month even if this dialog is gone.
+      if (code === 'DRAFT_LIMIT') props.onLimitReached();
       if (!isOpenRef.current) return;
-      const code = caught instanceof ApiRequestError ? caught.code : null;
       if (code === 'DRAFT_LIMIT') setFaqLeft(0);
       setProblem((code !== null ? copy.errors[code] : undefined) ?? copy.genericError);
     } finally {
@@ -261,68 +275,71 @@ export function DraftDialog(props: {
         aria-labelledby="actions-draft-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="window__content stack">
-          <h2 id="actions-draft-title" className="section-heading">
-            {copy.dialogTitle(kind)}
-          </h2>
-          <p className="muted actions-draft__for">{copy.forItem(props.itemTitle)}</p>
-          <p className="sr-only" aria-live="polite">
-            {isBusy ? copy.generating : ''}
-          </p>
-          <p className="actions-draft__banner" role="note">
-            {copy.banner}
-          </p>
-          <p>{copy.kindHelp[kind]}</p>
-          {isFaq ? (
-            <p className="technical" data-draft-counter="faq">
-              {copy.faqLeft(faqLeft)}
-              {hasNoSlot && props.nextDraftSlotDate !== null
-                ? ` ${copy.faqNextSlot(formatActionDay(props.nextDraftSlotDate, props.displayTimeZone, language))}`
-                : ''}
+        <div className="window__content actions-draft__content">
+          <div className="actions-draft__body stack">
+            <h2 id="actions-draft-title" className="section-heading">
+              {copy.dialogTitle(kind)}
+            </h2>
+            <p className="muted actions-draft__for">{copy.forItem(props.itemTitle)}</p>
+            <p className="sr-only" aria-live="polite">
+              {isBusy ? copy.generating : ''}
             </p>
-          ) : (
-            <p className="muted">{copy.freeNote}</p>
-          )}
-          {problem === null ? null : (
-            <div className="alert actions__error" role="alert">
-              <p>{problem}</p>
-              <button className="button" type="button" onClick={() => setProblem(null)}>
-                {copy.dismissError}
-              </button>
-            </div>
-          )}
-          {draft === null ? null : (
-            <div className="actions-draft__result">
-              <label htmlFor="actions-draft-text">{copy.resultLabel}</label>
-              <textarea
-                id="actions-draft-text"
-                ref={resultRef}
-                className="control technical actions-draft__text"
-                readOnly
-                rows={12}
-                spellCheck={false}
-                value={draft.contentText}
-              />
-              <div className="button-row">
-                <button className="button" type="button" onClick={() => void copyText()}>
-                  {copy.copy}
+            <p className="actions-draft__banner" role="note">
+              {copy.banner}
+            </p>
+            <p>{copy.kindHelp[kind]}</p>
+            {isFaq ? (
+              <p className="technical" data-draft-counter="faq">
+                {copy.faqLeft(faqLeft)}
+                {hasNoSlot && props.nextDraftSlotDate !== null
+                  ? ` ${copy.faqNextSlot(formatActionDay(props.nextDraftSlotDate, props.displayTimeZone, language))}`
+                  : ''}
+              </p>
+            ) : (
+              <p className="muted">{copy.freeNote}</p>
+            )}
+            {problem === null ? null : (
+              <div className="alert actions__error" role="alert">
+                <p>{problem}</p>
+                <button className="button" type="button" onClick={() => setProblem(null)}>
+                  {copy.dismissError}
                 </button>
               </div>
-              <p className="muted" role="status">
-                {copyState === 'copied'
-                  ? copy.copied
-                  : copyState === 'failed'
-                    ? copy.copyFailed
-                    : ''}
-              </p>
-            </div>
-          )}
-          <div className="button-row">
+            )}
+            {draft === null ? null : (
+              <div className="actions-draft__result">
+                <label htmlFor="actions-draft-text">{copy.resultLabel}</label>
+                <textarea
+                  id="actions-draft-text"
+                  ref={resultRef}
+                  className="control technical actions-draft__text"
+                  readOnly
+                  rows={12}
+                  spellCheck={false}
+                  value={draft.contentText}
+                />
+                <div className="button-row">
+                  <button className="button" type="button" onClick={() => void copyText()}>
+                    {copy.copy}
+                  </button>
+                </div>
+                <p className="muted" role="status">
+                  {copyState === 'copied'
+                    ? copy.copied
+                    : copyState === 'failed'
+                      ? copy.copyFailed
+                      : ''}
+                </p>
+              </div>
+            )}
+          </div>
+          <div className="button-row actions-draft__footer">
             <button
               ref={generateRef}
               className="button button--primary"
               type="button"
-              disabled={isBusy || hasNoSlot}
+              disabled={hasNoSlot}
+              aria-disabled={isBusy}
               aria-busy={isBusy}
               onClick={() => void generate()}
             >

@@ -128,6 +128,27 @@ export function openItemsOf(
     .map(({ item }) => item);
 }
 
+/** How many open items stay in view; the rest sit behind a disclosure so the dashboard below stays reachable. */
+export const OPEN_ITEMS_SHOWN = 3;
+
+/** Every open item in the order the panel ranks them: severity first, then the most recently opened. */
+export function rankedOpenItems(items: readonly ActionItemView[]): readonly ActionItemView[] {
+  return SEVERITIES.flatMap((severity) => openItemsOf(items, severity));
+}
+
+export interface SeverityGroup {
+  readonly severity: ActionSeverity;
+  readonly items: readonly ActionItemView[];
+}
+
+/** Ranked items cut into runs of one severity, keeping their order. */
+export function severityGroupsOf(ranked: readonly ActionItemView[]): readonly SeverityGroup[] {
+  return SEVERITIES.map((severity) => ({
+    severity,
+    items: ranked.filter((item) => item.severity === severity),
+  })).filter((group) => group.items.length > 0);
+}
+
 /** What the disclosure folds away: done, dismissed and resolved, in the order the API sent them. */
 export function closedItemsOf(items: readonly ActionItemView[]): readonly ActionItemView[] {
   return items.filter((item) => item.status !== 'open');

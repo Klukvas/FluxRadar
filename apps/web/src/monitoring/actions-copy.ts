@@ -20,6 +20,7 @@ import type {
   ActionStatus,
 } from './actions-api';
 import { formatShare, formatWindowRange, type WeekRange } from './dashboard-api';
+import { counted, type PluralForms } from './subscription-plural';
 
 type Localized = Readonly<Record<Language, string>>;
 type Params = ActionItemView['params'];
@@ -338,6 +339,19 @@ function weeksPhrase(language: Language, weeks: number): string {
   }
 }
 
+const DAYS_LEFT: Readonly<Record<'uk' | 'ru', readonly [PluralForms, string]>> = {
+  uk: [['день', 'дні', 'днів'], 'Залишилось'],
+  ru: [['день', 'дня', 'дней'], 'Осталось'],
+};
+const DAYS_LEFT_ONE: Readonly<Record<'uk' | 'ru', string>> = { uk: 'Залишився', ru: 'Остался' };
+
+/** "Залишилось 5 днів": the verb agrees with the number (1 день, 2 дні, 5 днів). */
+function daysLeftPhrase(language: 'uk' | 'ru', days: number): string {
+  const [forms, verb] = DAYS_LEFT[language];
+  const isOne = days % 10 === 1 && days % 100 !== 11;
+  return `${isOne ? DAYS_LEFT_ONE[language] : verb} ${counted(language, days, forms)}`;
+}
+
 export interface ActionsCopy {
   readonly windowTitle: string;
   readonly title: string;
@@ -350,6 +364,9 @@ export interface ActionsCopy {
   readonly noOpenItems: string;
   readonly severityHeading: (severity: ActionSeverity, count: number) => string;
   readonly closedSummary: (count: number) => string;
+  readonly showMoreSummary: (count: number) => string;
+  readonly readOnlyNote: string;
+  readonly refreshFailed: string;
   readonly source: (type: ActionSourceType, date: string | null) => string;
   readonly status: (status: ActionStatus, date: string | null) => string;
   readonly notSeenSince: (date: string) => string;
@@ -365,7 +382,7 @@ export interface ActionsCopy {
   readonly reopen: string;
   readonly commandFor: (command: 'done' | 'dismiss' | 'reopen', title: string) => string;
   readonly announce: (command: 'done' | 'dismiss' | 'reopen', title: string) => string;
-  readonly scanPointer: string;
+  readonly scanPointer: (reportsLabel: string) => string;
   readonly draftButton: Readonly<Record<ActionDraftKind, string>>;
   readonly draftButtonFor: (kind: ActionDraftKind, title: string) => string;
   readonly errors: Readonly<Record<string, string>>;
@@ -442,7 +459,7 @@ const UK_SOURCES: Readonly<Record<ActionSourceType, string>> = {
 };
 const RU_SOURCES: Readonly<Record<ActionSourceType, string>> = {
   health: 'Еженедельная проверка состояния',
-  'grant-scan': 'Месячный скан',
+  'grant-scan': 'Ежемесячный скан',
   answers: 'Ответы ИИ',
   questions: 'Ваши вопросы',
 };
@@ -475,7 +492,7 @@ const EN: ActionsCopy = {
   intro:
     'Suggestions from your weekly checks, your monthly scan and the AI answers. Each one is a suggestion to review, not a promise of a result.',
   loading: 'Loading what to fix…',
-  loadFailed: 'What to fix could not be loaded.',
+  loadFailed: 'Could not load what to fix.',
   retry: 'Try again',
   emptyTitle: 'Nothing to fix right now.',
   emptyBody:
@@ -484,6 +501,11 @@ const EN: ActionsCopy = {
   severityHeading: (severity, count) =>
     `${{ critical: 'Critical', warning: 'Worth fixing', info: 'Suggestions' }[severity]} (${count})`,
   closedSummary: (count) => `Done, dismissed and fixed (${count})`,
+  showMoreSummary: (count) =>
+    `Show ${counted('en', count, ['more open item', 'more open items', 'more open items'])}`,
+  readOnlyNote:
+    'You can read this list, but changing items needs an active subscription, so there are no buttons.',
+  refreshFailed: 'The list could not be reloaded, so what you see may be out of date.',
   source: (type, date) =>
     `Source: ${date === null ? EN_SOURCES[type] : `${EN_SOURCES[type]}, ${date}`}`,
   status: (status, date) => {
@@ -519,7 +541,8 @@ const EN: ActionsCopy = {
     `${{ done: 'Done', dismiss: 'Dismiss', reopen: 'Reopen' }[command]}: ${title}`,
   announce: (command, title) =>
     `${{ done: 'Marked done', dismiss: 'Dismissed', reopen: 'Reopened' }[command]}: ${title}`,
-  scanPointer: 'See this issue in your monthly scan report',
+  scanPointer: (reportsLabel) =>
+    `This issue is described in your monthly scan report. Open “${reportsLabel}” at the top of this page.`,
   draftButton: { faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' },
   draftButtonFor: (kind, title) =>
     `${{ faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' }[kind]}: ${title}`,
@@ -540,7 +563,7 @@ const UK: ActionsCopy = {
   intro:
     'Пропозиції за щотижневими перевірками, місячним сканом і відповідями ШІ. Кожна — це пропозиція для перегляду, а не обіцянка результату.',
   loading: 'Завантажуємо, що виправити…',
-  loadFailed: 'Не вдалося завантажити список, що виправити.',
+  loadFailed: 'Не вдалося завантажити, що виправити.',
   retry: 'Спробувати ще раз',
   emptyTitle: 'Зараз нічого виправляти.',
   emptyBody: 'Ми перевіряємо ваш сайт щотижня й додамо сюди пункт, коли щось потребуватиме уваги.',
@@ -548,6 +571,11 @@ const UK: ActionsCopy = {
   severityHeading: (severity, count) =>
     `${{ critical: 'Критично', warning: 'Варто виправити', info: 'Пропозиції' }[severity]} (${count})`,
   closedSummary: (count) => `Виконані, відхилені й виправлені (${count})`,
+  showMoreSummary: (count) =>
+    `Показати ще ${counted('uk', count, ['відкритий пункт', 'відкриті пункти', 'відкритих пунктів'])}`,
+  readOnlyNote:
+    'Список можна читати, але щоб змінювати пункти, потрібна активна підписка, тому кнопок немає.',
+  refreshFailed: 'Не вдалося оновити список, тож те, що ви бачите, може бути застарілим.',
   source: (type, date) =>
     `Джерело: ${date === null ? UK_SOURCES[type] : `${UK_SOURCES[type]}, ${date}`}`,
   status: (status, date) => {
@@ -562,12 +590,12 @@ const UK: ActionsCopy = {
         return date === null ? 'Виправлено' : `Виправлено: перевірка ${date} цього вже не знайшла`;
     }
   },
-  notSeenSince: (date) => `У відповідях ще не побачили з ${date}`,
+  notSeenSince: (date) => `Поки не видно у відповідях з ${date}`,
   evidence: (citations) => citedPhrase('uk', citations),
   detail: (item) =>
     detailOf(item, {
       crawlers: 'Краулери',
-      daysLeft: (days) => `Залишилось днів: ${days}`,
+      daysLeft: (days) => daysLeftPhrase('uk', days),
       page: 'Сторінка',
     }),
   impactTitle: 'Видимість відтоді, як ви позначили це виконаним',
@@ -583,7 +611,8 @@ const UK: ActionsCopy = {
     `${{ done: 'Готово', dismiss: 'Відхилити', reopen: 'Відкрити знову' }[command]}: ${title}`,
   announce: (command, title) =>
     `${{ done: 'Позначено виконаним', dismiss: 'Відхилено', reopen: 'Відкрито знову' }[command]}: ${title}`,
-  scanPointer: 'Дивіться цю проблему у вашому місячному звіті сканування',
+  scanPointer: (reportsLabel) =>
+    `Цю проблему описано у вашому місячному звіті сканування. Відкрийте «${reportsLabel}» угорі цієї сторінки.`,
   draftButton: {
     faq: 'Чернетка FAQ',
     schema: 'Чернетка розмітки schema',
@@ -612,9 +641,9 @@ const RU: ActionsCopy = {
   windowTitle: 'Мониторинг',
   title: 'Что исправить',
   intro:
-    'Предложения по еженедельным проверкам, месячному скану и ответам ИИ. Каждое — предложение для просмотра, а не обещание результата.',
+    'Предложения по еженедельным проверкам, ежемесячному скану и ответам ИИ. Каждое — предложение для просмотра, а не обещание результата.',
   loading: 'Загружаем, что исправить…',
-  loadFailed: 'Не удалось загрузить список, что исправить.',
+  loadFailed: 'Не удалось загрузить, что исправить.',
   retry: 'Попробовать ещё раз',
   emptyTitle: 'Сейчас нечего исправлять.',
   emptyBody:
@@ -623,6 +652,11 @@ const RU: ActionsCopy = {
   severityHeading: (severity, count) =>
     `${{ critical: 'Критично', warning: 'Стоит исправить', info: 'Предложения' }[severity]} (${count})`,
   closedSummary: (count) => `Выполненные, отклонённые и исправленные (${count})`,
+  showMoreSummary: (count) =>
+    `Показать ещё ${counted('ru', count, ['открытый пункт', 'открытых пункта', 'открытых пунктов'])}`,
+  readOnlyNote:
+    'Список можно читать, но чтобы менять пункты, нужна активная подписка, поэтому кнопок нет.',
+  refreshFailed: 'Не удалось обновить список, поэтому то, что вы видите, может быть устаревшим.',
   source: (type, date) =>
     `Источник: ${date === null ? RU_SOURCES[type] : `${RU_SOURCES[type]}, ${date}`}`,
   status: (status, date) => {
@@ -637,12 +671,12 @@ const RU: ActionsCopy = {
         return date === null ? 'Исправлено' : `Исправлено: проверка ${date} этого уже не нашла`;
     }
   },
-  notSeenSince: (date) => `В ответах ещё не видели с ${date}`,
+  notSeenSince: (date) => `Пока не видно в ответах с ${date}`,
   evidence: (citations) => citedPhrase('ru', citations),
   detail: (item) =>
     detailOf(item, {
       crawlers: 'Краулеры',
-      daysLeft: (days) => `Осталось дней: ${days}`,
+      daysLeft: (days) => daysLeftPhrase('ru', days),
       page: 'Страница',
     }),
   impactTitle: 'Видимость с тех пор, как вы отметили это выполненным',
@@ -658,7 +692,8 @@ const RU: ActionsCopy = {
     `${{ done: 'Готово', dismiss: 'Отклонить', reopen: 'Открыть снова' }[command]}: ${title}`,
   announce: (command, title) =>
     `${{ done: 'Отмечено выполненным', dismiss: 'Отклонено', reopen: 'Открыто снова' }[command]}: ${title}`,
-  scanPointer: 'Смотрите эту проблему в вашем месячном отчёте сканирования',
+  scanPointer: (reportsLabel) =>
+    `Эта проблема описана в вашем ежемесячном отчёте сканирования. Откройте «${reportsLabel}» вверху этой страницы.`,
   draftButton: {
     faq: 'Черновик FAQ',
     schema: 'Черновик разметки schema',

@@ -8,6 +8,7 @@ import type { ActionItemView, ActionsListResponse } from './actions-api';
 import { actionsCopy, formatActionDay } from './actions-copy';
 import { ActionsPanel } from './ActionsPanel';
 import { formatWindowRange } from './dashboard-api';
+import { dashboardCopy } from './dashboard-copy';
 
 // The API's own sample is the payload the real list route sends; the panel is tested against it.
 const SAMPLE_PATH = '../api/src/monitoring/actions/fixtures/actions-list.sample.json';
@@ -77,7 +78,8 @@ describe('the data state (sample payload)', () => {
     await screen.findByText(en.severityHeading('critical', 2));
     const heading = screen.getByRole('heading', { name: en.title });
     expect(heading.id).toBe('monitoring-actions');
-    expect(screen.getByText(en.severityHeading('warning', 2))).toBeTruthy();
+    // Four items are open and three are in view: the fourth waits behind "Show more".
+    expect(screen.getAllByText(en.severityHeading('warning', 1))).toHaveLength(2);
     expect(screen.queryByText(en.severityHeading('info', 0))).toBeNull();
     const criticalGroup = screen.getByText(en.severityHeading('critical', 2)).closest('div');
     const titles = within(criticalGroup as HTMLElement)
@@ -128,15 +130,20 @@ describe('the data state (sample payload)', () => {
     // /scans/<id>/issues is the API's JSON route, not a page of the app: no <a> may point at it.
     expect(row.querySelector('a')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
-    const pointer = within(row).getByText(en.scanPointer);
+    const pointer = within(row).getByText(en.scanPointer(dashboardCopy.en.reportsLink));
     expect(pointer.getAttribute('data-scan-id')).toBe('scan_jan');
     expect(within(row).getByText(/Page: https:\/\/example\.com\//)).toBeTruthy();
-    expect(actionsCopy.uk.scanPointer).toBe(
-      'Дивіться цю проблему у вашому місячному звіті сканування',
-    );
-    expect(actionsCopy.ru.scanPointer).toBe(
-      'Смотрите эту проблему в вашем месячном отчёте сканирования',
-    );
+  });
+
+  it('names the "Monthly reports" control of the page in words, in every language (L3)', () => {
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      const label = dashboardCopy[language].reportsLink;
+      const sentence = actionsCopy[language].scanPointer(label);
+      expect(sentence).toContain(language === 'en' ? `“${label}”` : `«${label}»`);
+      // A sentence, not a link-shaped label: it says where the report is and ends in a full stop.
+      expect(sentence.endsWith('.')).toBe(true);
+    }
+    expect(actionsCopy.ru.scanPointer('X')).toContain('ежемесячном');
   });
 
   it('keeps no scan id from an address that is not a scan issue address', async () => {
@@ -147,7 +154,7 @@ describe('the data state (sample payload)', () => {
     );
     render(<ActionsPanel language="en" siteId="site_1" />);
     await screen.findByText('Search engines blocked by robots.txt');
-    expect(screen.queryByText(en.scanPointer)).toBeNull();
+    expect(screen.queryByText(en.scanPointer(dashboardCopy.en.reportsLink))).toBeNull();
     expect(document.querySelector('[data-scan-id]')).toBeNull();
   });
 
@@ -319,9 +326,6 @@ describe('long Ukrainian titles at 360 px', () => {
     expect(css).toMatch(/\.actions__buttons \.button \{[^}]*white-space: normal;/);
     expect(css).toMatch(/\.actions__closed > summary \{[^}]*min-height: 44px;/);
     expect(css).toMatch(/\.actions-draft__text \{[^}]*min-width: 0;/);
-    // The shared dialog margin (8vh) is overridden, and the window scrolls inside a short screen (N4).
-    expect(css).toMatch(/\.actions-draft \{[^}]*margin: 0 auto;/);
-    expect(css).toMatch(/\.actions-draft \{[^}]*max-height: calc\(100vh - [^}]*overflow-y: auto;/);
     const base = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-base.css'), 'utf8');
     expect(base).toMatch(/\.monitoring-window \.button,[^{]*\{[^}]*min-height: 44px;/);
   });
@@ -345,7 +349,32 @@ describe('writable = false', () => {
     // Nothing is a control, and the scan issue is read as text.
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryAllByRole('link')).toHaveLength(0);
-    expect(screen.getByText(en.scanPointer)).toBeTruthy();
+    expect(screen.getByText(en.scanPointer(dashboardCopy.en.reportsLink))).toBeTruthy();
+  });
+
+  it('says in one sentence above the list why there are no buttons (L6)', async () => {
+    stubApi(withList({ writable: false }));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    const note = await screen.findByText(en.readOnlyNote);
+    expect(note.compareDocumentPosition(document.querySelector('ul') as HTMLElement)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(en.readOnlyNote).toMatch(/active subscription/);
+    for (const language of ['uk', 'ru'] as const) {
+      expect(actionsCopy[language].readOnlyNote.length).toBeGreaterThan(20);
+    }
+  });
+
+  it('says nothing about it when the list can be changed or is empty', async () => {
+    stubApi(sample);
+    const { unmount } = render(<ActionsPanel language="en" siteId="site_1" />);
+    await screen.findByText('Your robots.txt blocks AI crawlers');
+    expect(screen.queryByText(en.readOnlyNote)).toBeNull();
+    unmount();
+    stubApi(withList({ writable: false, items: [] }));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    await screen.findByText(en.emptyTitle);
+    expect(screen.queryByText(en.readOnlyNote)).toBeNull();
   });
 
   it('shows the buttons when it is writable', async () => {
@@ -458,7 +487,10 @@ describe('Done, Dismiss and Reopen', () => {
     );
     await waitFor(() => expect(document.activeElement?.id).toBe('action-status-act_llms'));
     expect(calls.at(-1)?.path).toBe('/monitoring/sites/site_1/actions/act_llms/reopen');
-    expect(document.activeElement?.closest('details')).toBeNull();
+    // Five open items now: the reopened one ranks last, so it sits in the opened "Show more" fold.
+    const fold = document.activeElement?.closest('details') as HTMLDetailsElement;
+    expect(fold.classList.contains('actions__more')).toBe(true);
+    expect(fold.open).toBe(true);
     expect(document.activeElement?.textContent).toBe('Open since 19 Jan 2027');
   });
 
