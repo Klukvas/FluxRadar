@@ -92,7 +92,11 @@ describe('the site dashboard on the sample from the API', () => {
     const paths = stubDashboard(() => envelope(sample));
     render(<SiteDashboard language="en" siteId="site_sample_1" />);
     await screen.findByText(en.headlineTitle);
-    expect(paths).toEqual(['/monitoring/sites/site_sample_1/dashboard']);
+    // The actions panel loads its own list beside the dashboard; the order of the two is theirs.
+    expect([...paths].sort()).toEqual([
+      '/monitoring/sites/site_sample_1/actions',
+      '/monitoring/sites/site_sample_1/dashboard',
+    ]);
   });
 
   it('shows the headline with its engines, share, counts and period', async () => {

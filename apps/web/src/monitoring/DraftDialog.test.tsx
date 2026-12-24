@@ -169,13 +169,13 @@ describe('the FAQ counter', () => {
 
 describe('a refusal', () => {
   it('stays inside the dialog as an alert and puts focus back on Generate to try again', async () => {
-    let answer = refusal(409, 'DRAFT_LIMIT');
+    let answer = refusal(502, 'BUDGET_STOPPED');
     stubDraftApi(() => answer);
     render(<Dialog kind="faq" />);
     fireEvent.click(screen.getByRole('button', { name: en.generate }));
     const dialog = screen.getByRole('dialog');
     const alert = await within(dialog).findByRole('alert');
-    expect(alert.textContent).toContain(en.errors.DRAFT_LIMIT);
+    expect(alert.textContent).toContain(en.errors.BUDGET_STOPPED);
     const generate = screen.getByRole('button', { name: en.generate });
     await waitFor(() => expect(document.activeElement).toBe(generate));
     // The slot is not counted down by a refusal.
@@ -191,6 +191,99 @@ describe('a refusal', () => {
     render(<Dialog kind="schema" />);
     fireEvent.click(screen.getByRole('button', { name: en.generate }));
     expect((await screen.findByRole('alert')).textContent).toContain(en.genericError);
+  });
+});
+
+describe('a refusal that has its own sentence', () => {
+  it('uses up the FAQ counter on DRAFT_LIMIT and disables Generate (N3)', async () => {
+    stubDraftApi(() => refusal(409, 'DRAFT_LIMIT'));
+    render(<Dialog kind="faq" left={3} />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    await screen.findByRole('alert');
+    expect(screen.getByText(/^0 of 10 FAQ drafts left this month/)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(en.errors.DRAFT_LIMIT);
+    expect((screen.getByRole('button', { name: en.generate }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: en.close })),
+    );
+  });
+
+  it('says the item is gone on 404 and the hourly limit on 429, in every language (N3)', async () => {
+    let answer = refusal(404, 'NOT_FOUND');
+    stubDraftApi(() => answer);
+    render(<Dialog kind="schema" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    expect((await screen.findByRole('alert')).textContent).toContain(en.errors.NOT_FOUND);
+    answer = refusal(429, 'RATE_LIMITED');
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(en.errors.RATE_LIMITED),
+    );
+    expect(en.errors.RATE_LIMITED).toMatch(/20 drafts per hour/);
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      expect(draftCopy[language].errors.NOT_FOUND?.length ?? 0).toBeGreaterThan(10);
+      expect(draftCopy[language].errors.RATE_LIMITED).toMatch(/20/);
+    }
+  });
+});
+
+describe('closing while a draft is being made (N2)', () => {
+  /** An answer the test releases by hand, so "busy" lasts as long as the test needs. */
+  function stubHeldDraftApi(): { release: (response: Response) => void } {
+    let release: (response: Response) => void = () => undefined;
+    const held = new Promise<Response>((resolveHeld) => {
+      release = resolveHeld;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => held),
+    );
+    return { release };
+  }
+
+  it('ignores Escape, a click outside and Close until the draft is there, then hands it over', async () => {
+    const { release } = stubHeldDraftApi();
+    const onClose = vi.fn();
+    const onCreated = vi.fn();
+    render(<Dialog kind="faq" onClose={onClose} onCreated={onCreated} />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    expect(screen.getByText(en.generating, { selector: 'p.sr-only' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.mouseDown(document.querySelector('.modal-backdrop') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: en.close }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: en.close }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    release(envelope({ ...sample, kind: 'faq' }));
+    await screen.findByRole('textbox');
+    expect(onCreated).toHaveBeenCalledWith('faq');
+    fireEvent.click(screen.getByRole('button', { name: en.close }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('still tells the list about a draft that arrives after the dialog was unmounted', async () => {
+    const { release } = stubHeldDraftApi();
+    const onCreated = vi.fn();
+    const { unmount } = render(<Dialog kind="faq" onCreated={onCreated} />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    unmount();
+    release(envelope({ ...sample, kind: 'faq' }));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('faq'));
+  });
+
+  it('says "Generating…" in a polite live region only while it is working', async () => {
+    const { release } = stubHeldDraftApi();
+    render(<Dialog kind="schema" />);
+    const region = document.querySelector('p.sr-only[aria-live="polite"]') as HTMLElement;
+    expect(region.textContent).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    expect(region.textContent).toBe(en.generating);
+    release(envelope(sample));
+    await screen.findByRole('textbox');
+    expect(region.textContent).toBe('');
   });
 });
 

@@ -70,16 +70,6 @@
   white-space: normal;
   text-align: center;
 }
-.actions__link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-}
-.actions__link:focus-visible {
-  outline: 2px dotted var(--selection);
-  outline-offset: 1px;
-}
 .alert.actions__error {
   display: grid;
   gap: var(--sp-2);
@@ -112,10 +102,13 @@
   outline-offset: 1px;
 }
 
-/* The draft dialog. The window is 520px at most; on a phone it is the screen's width. */
+/* The draft dialog. The window is 520px at most; on a phone it is the screen's width. The
+   shared dialog margin (8vh) is dropped: the backdrop already centres the window and keeps it
+   off the notch, and the text scrolls inside the window when the screen is short (360x640). */
 .actions-draft {
   width: min(100%, 520px);
-  max-height: calc(100vh - 48px);
+  margin: 0 auto;
+  max-height: calc(100vh - max(48px, var(--safe-top) + var(--safe-bottom)));
   overflow-y: auto;
   overflow-wrap: anywhere;
 }

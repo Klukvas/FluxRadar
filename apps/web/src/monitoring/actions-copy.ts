@@ -365,8 +365,7 @@ export interface ActionsCopy {
   readonly reopen: string;
   readonly commandFor: (command: 'done' | 'dismiss' | 'reopen', title: string) => string;
   readonly announce: (command: 'done' | 'dismiss' | 'reopen', title: string) => string;
-  readonly scanLink: string;
-  readonly scanLinkFor: (title: string) => string;
+  readonly scanPointer: string;
   readonly draftButton: Readonly<Record<ActionDraftKind, string>>;
   readonly draftButtonFor: (kind: ActionDraftKind, title: string) => string;
   readonly errors: Readonly<Record<string, string>>;
@@ -520,13 +519,15 @@ const EN: ActionsCopy = {
     `${{ done: 'Done', dismiss: 'Dismiss', reopen: 'Reopen' }[command]}: ${title}`,
   announce: (command, title) =>
     `${{ done: 'Marked done', dismiss: 'Dismissed', reopen: 'Reopened' }[command]}: ${title}`,
-  scanLink: 'Open in the scan report',
-  scanLinkFor: (title) => `Open in the scan report: ${title}`,
+  scanPointer: 'See this issue in your monthly scan report',
   draftButton: { faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' },
   draftButtonFor: (kind, title) =>
     `${{ faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' }[kind]}: ${title}`,
   errors: {
-    ACTION_STATUS_CONFLICT: 'This item has changed since the list was loaded. Reload the list.',
+    ACTION_STATUS_CONFLICT:
+      'This item changed since the list was loaded. The list is reloaded, so check it and try again.',
+    NOT_FOUND: 'This item is gone. The list is reloaded.',
+    RATE_LIMITED: 'Too many changes in a short time. Wait a moment and try again.',
     MONITORING_NOT_AVAILABLE: 'Changing items needs an active subscription.',
   },
   genericError: 'The change could not be saved. Try again.',
@@ -582,8 +583,7 @@ const UK: ActionsCopy = {
     `${{ done: 'Готово', dismiss: 'Відхилити', reopen: 'Відкрити знову' }[command]}: ${title}`,
   announce: (command, title) =>
     `${{ done: 'Позначено виконаним', dismiss: 'Відхилено', reopen: 'Відкрито знову' }[command]}: ${title}`,
-  scanLink: 'Відкрити у звіті сканування',
-  scanLinkFor: (title) => `Відкрити у звіті сканування: ${title}`,
+  scanPointer: 'Дивіться цю проблему у вашому місячному звіті сканування',
   draftButton: {
     faq: 'Чернетка FAQ',
     schema: 'Чернетка розмітки schema',
@@ -598,7 +598,10 @@ const UK: ActionsCopy = {
       }[kind]
     }: ${title}`,
   errors: {
-    ACTION_STATUS_CONFLICT: 'Цей пункт змінився після завантаження списку. Оновіть список.',
+    ACTION_STATUS_CONFLICT:
+      'Цей пункт змінився після завантаження списку. Список оновлено: перевірте його й спробуйте ще раз.',
+    NOT_FOUND: 'Цього пункту вже немає. Список оновлено.',
+    RATE_LIMITED: 'Забагато змін за короткий час. Зачекайте трохи й спробуйте ще раз.',
     MONITORING_NOT_AVAILABLE: 'Щоб змінювати пункти, потрібна активна підписка.',
   },
   genericError: 'Не вдалося зберегти зміну. Спробуйте ще раз.',
@@ -655,8 +658,7 @@ const RU: ActionsCopy = {
     `${{ done: 'Готово', dismiss: 'Отклонить', reopen: 'Открыть снова' }[command]}: ${title}`,
   announce: (command, title) =>
     `${{ done: 'Отмечено выполненным', dismiss: 'Отклонено', reopen: 'Открыто снова' }[command]}: ${title}`,
-  scanLink: 'Открыть в отчёте сканирования',
-  scanLinkFor: (title) => `Открыть в отчёте сканирования: ${title}`,
+  scanPointer: 'Смотрите эту проблему в вашем месячном отчёте сканирования',
   draftButton: {
     faq: 'Черновик FAQ',
     schema: 'Черновик разметки schema',
@@ -671,7 +673,11 @@ const RU: ActionsCopy = {
       }[kind]
     }: ${title}`,
   errors: {
-    ACTION_STATUS_CONFLICT: 'Этот пункт изменился после загрузки списка. Обновите список.',
+    ACTION_STATUS_CONFLICT:
+      'Этот пункт изменился после загрузки списка. Список обновлён: проверьте его и попробуйте ещё раз.',
+    NOT_FOUND: 'Этого пункта больше нет. Список обновлён.',
+    RATE_LIMITED:
+      'Слишком много изменений за короткое время. Подождите немного и попробуйте ещё раз.',
     MONITORING_NOT_AVAILABLE: 'Чтобы менять пункты, нужна активная подписка.',
   },
   genericError: 'Не удалось сохранить изменение. Попробуйте ещё раз.',

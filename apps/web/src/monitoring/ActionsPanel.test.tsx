@@ -120,20 +120,26 @@ describe('the data state (sample payload)', () => {
     expect(within(robots).queryByText(/Cited in/)).toBeNull();
   });
 
-  it('links a scan issue to the scan report, in its own words', async () => {
+  it('points a scan issue to the monthly scan report in words, with no link (B1)', async () => {
     stubApi(sample);
     render(<ActionsPanel language="en" siteId="site_1" />);
     const scan = await screen.findByText('Search engines blocked by robots.txt');
-    const link = within(scan.closest('li') as HTMLElement).getByRole('link', {
-      name: en.scanLinkFor('Search engines blocked by robots.txt'),
-    });
-    expect(link.getAttribute('href')).toBe('/scans/scan_jan/issues');
-    expect(
-      within(scan.closest('li') as HTMLElement).getByText(/Page: https:\/\/example\.com\//),
-    ).toBeTruthy();
+    const row = scan.closest('li') as HTMLElement;
+    // /scans/<id>/issues is the API's JSON route, not a page of the app: no <a> may point at it.
+    expect(row.querySelector('a')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    const pointer = within(row).getByText(en.scanPointer);
+    expect(pointer.getAttribute('data-scan-id')).toBe('scan_jan');
+    expect(within(row).getByText(/Page: https:\/\/example\.com\//)).toBeTruthy();
+    expect(actionsCopy.uk.scanPointer).toBe(
+      'Дивіться цю проблему у вашому місячному звіті сканування',
+    );
+    expect(actionsCopy.ru.scanPointer).toBe(
+      'Смотрите эту проблему в вашем месячном отчёте сканирования',
+    );
   });
 
-  it('refuses a link that is not a scan issue address', async () => {
+  it('keeps no scan id from an address that is not a scan issue address', async () => {
     stubApi(
       withList({
         items: [withItem('act_scan', { link: 'https://elsewhere.example/scans/x/issues' })],
@@ -141,7 +147,21 @@ describe('the data state (sample payload)', () => {
     );
     render(<ActionsPanel language="en" siteId="site_1" />);
     await screen.findByText('Search engines blocked by robots.txt');
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByText(en.scanPointer)).toBeNull();
+    expect(document.querySelector('[data-scan-id]')).toBeNull();
+  });
+
+  it('shows the cited-answers line only while the item is open (N5)', async () => {
+    stubApi(
+      withList({
+        items: [
+          withItem('act_directory', { status: 'done', evidence: { citations: 7, weeks: 4 } }),
+        ],
+      }),
+    );
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    await screen.findByText('Appear on Doc.ua');
+    expect(screen.queryByText(/Cited in/)).toBeNull();
   });
 
   it('folds done, dismissed and fixed items behind a closed disclosure', async () => {
@@ -299,6 +319,9 @@ describe('long Ukrainian titles at 360 px', () => {
     expect(css).toMatch(/\.actions__buttons \.button \{[^}]*white-space: normal;/);
     expect(css).toMatch(/\.actions__closed > summary \{[^}]*min-height: 44px;/);
     expect(css).toMatch(/\.actions-draft__text \{[^}]*min-width: 0;/);
+    // The shared dialog margin (8vh) is overridden, and the window scrolls inside a short screen (N4).
+    expect(css).toMatch(/\.actions-draft \{[^}]*margin: 0 auto;/);
+    expect(css).toMatch(/\.actions-draft \{[^}]*max-height: calc\(100vh - [^}]*overflow-y: auto;/);
     const base = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-base.css'), 'utf8');
     expect(base).toMatch(/\.monitoring-window \.button,[^{]*\{[^}]*min-height: 44px;/);
   });
@@ -319,9 +342,10 @@ describe('writable = false', () => {
     render(<ActionsPanel language="en" siteId="site_1" />);
     await screen.findByText('Your robots.txt blocks AI crawlers');
     expect(screen.queryByRole('button', { name: /^(Done|Dismiss|Reopen|Draft)/ })).toBeNull();
-    // The disclosure summary and nothing else is a control; the scan link is a link.
+    // Nothing is a control, and the scan issue is read as text.
     expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(screen.getByRole('link', { name: /Open in the scan report/ })).toBeTruthy();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByText(en.scanPointer)).toBeTruthy();
   });
 
   it('shows the buttons when it is writable', async () => {
@@ -374,9 +398,32 @@ describe('Done, Dismiss and Reopen', () => {
     const details = status.closest('details') as HTMLDetailsElement;
     expect(details.open).toBe(true);
     expect(screen.getByText(en.severityHeading('critical', 1))).toBeTruthy();
-    expect(document.querySelector('p.sr-only[aria-live="polite"]')?.textContent).toBe(
-      `Marked done: ${robotsTitle}`,
+    await waitFor(() =>
+      expect(document.querySelector('p.sr-only[aria-live="polite"]')?.textContent).toBe(
+        `Marked done: ${robotsTitle}`,
+      ),
     );
+  });
+
+  it('clears the live region before it says the same sentence again (N7)', async () => {
+    // The answer keeps the item open, so the same button says the same sentence twice.
+    stubApi(sample, () => envelope(withItem('act_robots', {})));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    const region = document.querySelector('p.sr-only[aria-live="polite"]') as HTMLElement;
+    const seen: string[] = [];
+    new MutationObserver(() => seen.push(region.textContent ?? '')).observe(region, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    const done = () => screen.findByRole('button', { name: en.commandFor('done', robotsTitle) });
+    const said = `Marked done: ${robotsTitle}`;
+    fireEvent.click(await done());
+    await waitFor(() => expect(region.textContent).toBe(said));
+    fireEvent.click(await done());
+    await waitFor(() => expect(seen.filter((text) => text === said)).toHaveLength(2));
+    expect(seen).toContain('');
+    expect(seen.indexOf('', seen.indexOf(said))).toBeGreaterThan(seen.indexOf(said));
   });
 
   it('dismisses and focuses the status line, which reads "Dismissed"', async () => {
@@ -415,17 +462,50 @@ describe('Done, Dismiss and Reopen', () => {
     expect(document.activeElement?.textContent).toBe('Open since 19 Jan 2027');
   });
 
-  it('keeps the item where it was and says why when the server refuses', async () => {
-    stubApi(sample, () => refusal(409, 'ACTION_STATUS_CONFLICT'));
+  it('keeps the item where it was, says why and loads the list once more on a conflict (N3)', async () => {
+    const calls = stubApi(sample, () => refusal(409, 'ACTION_STATUS_CONFLICT'));
     render(<ActionsPanel language="en" siteId="site_1" />);
     const button = await screen.findByRole('button', { name: en.commandFor('done', robotsTitle) });
     fireEvent.click(button);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(en.errors.ACTION_STATUS_CONFLICT);
+    expect(en.errors.ACTION_STATUS_CONFLICT).toMatch(/reloaded/);
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2));
     await waitFor(() => expect(document.activeElement?.id).toBe('action-done-act_robots'));
     expect(alert.closest('li')?.querySelector('.actions__title')?.textContent).toBe(robotsTitle);
     fireEvent.click(within(alert).getByRole('button', { name: en.dismissError }));
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2);
+  });
+
+  it('says the item is gone and loads the list once more on a 404 (N3)', async () => {
+    const calls = stubApi(sample, () => refusal(404, 'NOT_FOUND'));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: en.commandFor('dismiss', robotsTitle) }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(en.errors.NOT_FOUND);
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2));
+  });
+
+  it('says to wait on a 429 and does not load the list again (N3)', async () => {
+    const calls = stubApi(sample, () => refusal(429, 'RATE_LIMITED'));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: en.commandFor('done', robotsTitle) }),
+    );
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(en.errors.RATE_LIMITED);
+    expect(alert.textContent).not.toContain(en.genericError);
+    expect(calls.filter((call) => call.method === 'GET')).toHaveLength(1);
+  });
+
+  it('has a real sentence for every refusal in every language (N3)', () => {
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      for (const code of ['ACTION_STATUS_CONFLICT', 'NOT_FOUND', 'RATE_LIMITED']) {
+        expect(actionsCopy[language].errors[code]?.length ?? 0).toBeGreaterThan(10);
+      }
+    }
   });
 });
 

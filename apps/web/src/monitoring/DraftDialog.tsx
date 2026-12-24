@@ -63,6 +63,9 @@ const EN: DraftCopy = {
     CONSENT_REQUIRED: 'Drafts need your consent to process your site data, and it is missing now.',
     DRAFT_KIND_NOT_APPLICABLE: 'This kind of draft does not fit this item.',
     MONITORING_NOT_AVAILABLE: 'Drafts need an active subscription.',
+    NOT_FOUND:
+      'This item is no longer in the list, so no draft can be made for it. Close this window and reload the list.',
+    RATE_LIMITED: 'You have reached the limit of 20 drafts per hour. Try again in a little while.',
   },
   genericError: 'The draft could not be made. Try again.',
   dismissError: 'Dismiss this message',
@@ -101,6 +104,9 @@ const UK: DraftCopy = {
     CONSENT_REQUIRED: 'Для чернеток потрібна ваша згода на обробку даних сайту, її зараз немає.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такий вид чернетки не підходить до цього пункту.',
     MONITORING_NOT_AVAILABLE: 'Для чернеток потрібна активна підписка.',
+    NOT_FOUND:
+      'Цього пункту вже немає в списку, тож чернетку для нього не створити. Закрийте це вікно й оновіть список.',
+    RATE_LIMITED: 'Досягнуто ліміт: 20 чернеток на годину. Спробуйте трохи згодом.',
   },
   genericError: 'Не вдалося створити чернетку. Спробуйте ще раз.',
   dismissError: 'Закрити це повідомлення',
@@ -140,6 +146,9 @@ const RU: DraftCopy = {
       'Для черновиков нужно ваше согласие на обработку данных сайта, сейчас его нет.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такой вид черновика не подходит к этому пункту.',
     MONITORING_NOT_AVAILABLE: 'Для черновиков нужна активная подписка.',
+    NOT_FOUND:
+      'Этого пункта больше нет в списке, поэтому черновик для него не создать. Закройте это окно и обновите список.',
+    RATE_LIMITED: 'Достигнут лимит: 20 черновиков в час. Попробуйте чуть позже.',
   },
   genericError: 'Не удалось создать черновик. Попробуйте ещё раз.',
   dismissError: 'Закрыть это сообщение',
@@ -165,12 +174,18 @@ export function DraftDialog(props: {
 }) {
   const { language, kind } = props;
   const copy = draftCopy[language];
-  const dialogRef = useModalDialogBehavior(true, props.onClose);
+  const [isBusy, setIsBusy] = useState(false);
+  // A draft in the making is paid for and must reach the list, so nothing closes the dialog
+  // (Escape, a click outside, Close) until the answer is in.
+  const requestClose = () => {
+    if (!isBusy) props.onClose();
+  };
+  const dialogRef = useModalDialogBehavior(true, requestClose);
   const generateRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const resultRef = useRef<HTMLTextAreaElement>(null);
   const isOpenRef = useRef(true);
   const [draft, setDraft] = useState<ActionDraftView | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [faqLeft, setFaqLeft] = useState(props.draftsLeftThisMonth);
@@ -186,7 +201,10 @@ export function DraftDialog(props: {
     if (draft !== null) resultRef.current?.focus();
   }, [draft]);
   useEffect(() => {
-    if (problem !== null) generateRef.current?.focus();
+    if (problem === null) return;
+    // With no FAQ slot left Generate is off, so the way out is the one thing left to reach.
+    const target = generateRef.current?.disabled === true ? closeRef.current : generateRef.current;
+    target?.focus();
   }, [problem]);
 
   const isFaq = kind === 'faq';
@@ -198,13 +216,15 @@ export function DraftDialog(props: {
     setCopyState('idle');
     try {
       const created = await createDraft(props.siteId, props.actionId, kind);
+      // Tell the list first: the draft is made and counted even if this dialog is gone.
+      props.onCreated(kind);
       if (!isOpenRef.current) return;
       setDraft(created);
       if (isFaq) setFaqLeft((left) => Math.max(0, left - 1));
-      props.onCreated(kind);
     } catch (caught) {
       if (!isOpenRef.current) return;
       const code = caught instanceof ApiRequestError ? caught.code : null;
+      if (code === 'DRAFT_LIMIT') setFaqLeft(0);
       setProblem((code !== null ? copy.errors[code] : undefined) ?? copy.genericError);
     } finally {
       if (isOpenRef.current) setIsBusy(false);
@@ -230,7 +250,7 @@ export function DraftDialog(props: {
         // Without this the browser moves focus to the page after the dialog is gone,
         // undoing the return of focus to the button that opened it.
         event.preventDefault();
-        props.onClose();
+        requestClose();
       }}
     >
       <section
@@ -246,6 +266,9 @@ export function DraftDialog(props: {
             {copy.dialogTitle(kind)}
           </h2>
           <p className="muted actions-draft__for">{copy.forItem(props.itemTitle)}</p>
+          <p className="sr-only" aria-live="polite">
+            {isBusy ? copy.generating : ''}
+          </p>
           <p className="actions-draft__banner" role="note">
             {copy.banner}
           </p>
@@ -305,7 +328,13 @@ export function DraftDialog(props: {
             >
               {isBusy ? copy.generating : draft === null ? copy.generate : copy.generateAgain}
             </button>
-            <button className="button" type="button" onClick={props.onClose}>
+            <button
+              ref={closeRef}
+              className="button"
+              type="button"
+              aria-disabled={isBusy}
+              onClick={requestClose}
+            >
               {copy.close}
             </button>
           </div>

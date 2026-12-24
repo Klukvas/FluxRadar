@@ -141,11 +141,16 @@ export function withChangedItem(
   return items.map((item) => (item.id === changed.id ? changed : item));
 }
 
-const SCAN_ISSUES_LINK = /^\/scans\/[^/?#]+\/issues$/;
+const SCAN_ISSUES_LINK = /^\/scans\/([^/?#]+)\/issues$/;
 
-/** The report link of a scan issue, only in the shape the API issues (never an outside address). */
-export function scanIssuesLink(link: string | null): string | null {
-  return link !== null && SCAN_ISSUES_LINK.test(link) ? link : null;
+/**
+ * The scan an issue item points at, only from the shape the API issues. That path is the API's
+ * JSON route, not a page of the web app, so it is never made into a link: the panel keeps the
+ * id for the in-app navigation that comes later.
+ */
+export function scanIdOfLink(link: string | null): string | null {
+  const match = link === null ? null : SCAN_ISSUES_LINK.exec(link);
+  return match?.[1] ?? null;
 }
 
 /** The draft buttons of an item: its kinds, FAQ only while a slot is left. */

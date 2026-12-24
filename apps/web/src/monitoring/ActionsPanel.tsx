@@ -10,7 +10,7 @@
 // Drafts are optional: the draft buttons exist only while the API says drafts work, so a
 // site with drafts cut sees the same panel without them.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiRequestError } from '../api';
 import type { Language } from '../i18n';
@@ -21,7 +21,7 @@ import {
   isActionsList,
   loadActions,
   openItemsOf,
-  scanIssuesLink,
+  scanIdOfLink,
   SEVERITIES,
   withChangedItem,
   type ActionCommand,
@@ -43,6 +43,9 @@ import '../styles/monitoring-actions.css';
 /** The heading that the dashboard's "see what to fix" links jump to. */
 export const ACTIONS_ID = 'monitoring-actions';
 
+/** The gap between clearing the live region and filling it, so a repeated text is read again. */
+const ANNOUNCE_DELAY_MS = 100;
+
 type LoadState =
   | { readonly kind: 'ready'; readonly siteId: string; readonly list: ActionsListResponse }
   | { readonly kind: 'failed'; readonly siteId: string };
@@ -61,6 +64,19 @@ function withoutKey(
   key: string,
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(Object.entries(record).filter(([entryKey]) => entryKey !== key));
+}
+
+/** A live region's text, cleared before it is set so that the same sentence twice is announced twice. */
+function useAnnouncer(): readonly [string, (message: string) => void] {
+  const [text, setText] = useState('');
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const announce = useCallback((message: string) => {
+    window.clearTimeout(timer.current);
+    setText('');
+    timer.current = window.setTimeout(() => setText(message), ANNOUNCE_DELAY_MS);
+  }, []);
+  return [text, announce];
 }
 
 /** The moment the item's status line is about: when it was opened, done or fixed. */
@@ -126,15 +142,9 @@ function ItemButtons(props: { readonly item: ActionItemView; readonly view: Item
         ? ['reopen']
         : [];
   const draftKinds = draftKindsToOffer(item, view.list);
-  const scanLink = item.kind === 'fix-scan-issue' ? scanIssuesLink(item.link) : null;
-  if (commands.length === 0 && draftKinds.length === 0 && scanLink === null) return null;
+  if (commands.length === 0 && draftKinds.length === 0) return null;
   return (
     <div className="actions__buttons">
-      {scanLink === null ? null : (
-        <a className="button actions__link" href={scanLink} aria-label={copy.scanLinkFor(title)}>
-          {copy.scanLink}
-        </a>
-      )}
       {commands.map((command) => (
         <button
           key={command}
@@ -172,7 +182,10 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
     iso === null ? null : formatActionDay(iso, list.displayTimeZone, language);
   const detail = copy.detail(item);
   const problem = view.problems[item.id];
-  const hasCitations = item.evidence !== null && item.evidence.citations > 0;
+  // The count is of the last four weeks, so it says nothing true about a closed item.
+  const hasCitations =
+    item.status === 'open' && item.evidence !== null && item.evidence.citations > 0;
+  const scanId = item.kind === 'fix-scan-issue' ? scanIdOfLink(item.link) : null;
   return (
     <li className="actions__item" data-status={item.status} data-severity={item.severity}>
       <p className="actions__title">
@@ -183,6 +196,13 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
       {hasCitations ? (
         <p className="technical">{copy.evidence(item.evidence?.citations ?? 0)}</p>
       ) : null}
+      {scanId === null ? null : (
+        // The API's address for the scan is not a page of the app, so this is text for now;
+        // the id stays on the element for the in-app navigation the integration step adds.
+        <p className="muted" data-scan-id={scanId}>
+          {copy.scanPointer}
+        </p>
+      )}
       <p className="muted actions__source">
         {copy.source(item.source.type, day(item.source.date))}
       </p>
@@ -273,7 +293,7 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
   const [loaded, setLoaded] = useState<LoadState | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, announce] = useAnnouncer();
   const [isClosedOpen, setIsClosedOpen] = useState(false);
   const [draftRequest, setDraftRequest] = useState<DraftRequest | null>(null);
   // Ids to try in order once the next render is on the page; the first one that exists gets focus.
@@ -323,13 +343,18 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
       const changed = await changeAction(siteId, item.id, command);
       updateList((list) => ({ ...list, items: withChangedItem(list.items, changed) }));
       if (changed.status !== 'open') setIsClosedOpen(true);
-      setAnnouncement(copy.announce(command, actionTitle(item, language)));
+      announce(copy.announce(command, actionTitle(item, language)));
       setFocusTargets([statusLineId(item.id)]);
     } catch (caught) {
-      const code = caught instanceof ApiRequestError ? caught.code : null;
+      const refusal = caught instanceof ApiRequestError ? caught : null;
+      const code = refusal?.status === 404 ? 'NOT_FOUND' : (refusal?.code ?? null);
       const message = (code !== null ? copy.errors[code] : undefined) ?? copy.genericError;
       setProblems((existing) => ({ ...existing, [item.id]: message }));
-      setFocusTargets([commandButtonId(item.id, command)]);
+      setFocusTargets([commandButtonId(item.id, command), statusLineId(item.id)]);
+      // The list is out of date: load it once more, and the message above says so.
+      if (code === 'ACTION_STATUS_CONFLICT' || code === 'NOT_FOUND') {
+        setAttempt((count) => count + 1);
+      }
     } finally {
       setBusyId(null);
     }
