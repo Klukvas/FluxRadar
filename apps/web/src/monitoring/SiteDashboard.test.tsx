@@ -92,8 +92,10 @@ describe('the site dashboard on the sample from the API', () => {
     const paths = stubDashboard(() => envelope(sample));
     render(<SiteDashboard language="en" siteId="site_sample_1" />);
     await screen.findByText(en.headlineTitle);
-    // The actions panel loads its own list beside the dashboard; the order of the two is theirs.
+    // The alerts and actions panels load their own lists beside the dashboard; the order is theirs.
+    await waitFor(() => expect(paths).toHaveLength(3));
     expect([...paths].sort()).toEqual([
+      '/monitoring/alerts',
       '/monitoring/sites/site_sample_1/actions',
       '/monitoring/sites/site_sample_1/dashboard',
     ]);
@@ -355,7 +357,54 @@ describe('the site dashboard on the sample from the API', () => {
     );
     const linked = document.querySelector('[data-presence="linked-from-site"]') as HTMLElement;
     expect(within(linked).queryByText(en.directoryFound)).toBeNull();
-    expect(within(linked).getByText(en.directoryMissing)).toBeTruthy();
+    expect(within(linked).queryByText(en.directoryMissing)).toBeNull();
+    expect(within(linked).getByText(en.directoryLinked)).toBeTruthy();
+    expect(
+      within(linked)
+        .getByRole('link', { name: /See the page your site links to/ })
+        .getAttribute('href'),
+    ).toBe('https://doc.example/clinics/smile-clinic-kyiv');
+  });
+
+  it('does not link a site address that is not https', async () => {
+    const [first, ...others] = sample.localDirectories;
+    await renderSample(
+      with_({
+        localDirectories: [
+          {
+            ...(first as NonNullable<typeof first>),
+            presence: 'linked-from-site',
+            evidenceUrl: null,
+            siteLinkUrl: 'javascript:alert(1)',
+          },
+          ...others,
+        ],
+      }),
+    );
+    const linked = document.querySelector('[data-presence="linked-from-site"]') as HTMLElement;
+    expect(
+      within(linked).queryByRole('link', { name: /See the page your site links to/ }),
+    ).toBeNull();
+    expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
+  });
+
+  it('shows the open alerts of the site in the dashboard, and only the open ones', async () => {
+    const alerts = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), '../api/src/monitoring/alerts/fixtures/alerts-list.sample.json'),
+        'utf8',
+      ),
+    ) as unknown;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        new URL(url).pathname === '/monitoring/alerts' ? envelope(alerts) : envelope(sample),
+      ),
+    );
+    render(<SiteDashboard language="en" siteId="site_sample_1" />);
+    const panel = await screen.findByRole('region', { name: 'Open alerts' });
+    expect(await within(panel).findAllByRole('listitem')).toHaveLength(3);
+    expect(within(panel).getByText(/Our weekly check was blocked \(HTTP 403\)/)).toBeTruthy();
   });
 
   it('says "N of M questions were asked" after a budget stop, and shows usage and limits', async () => {

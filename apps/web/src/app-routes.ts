@@ -41,6 +41,7 @@ export type Screen =
   | 'example-report'
   | 'account'
   | 'monitoring'
+  | 'unsubscribe'
   | 'admin-stats'
   | 'print'
   | 'styleguide';
@@ -65,6 +66,12 @@ const WORKSPACE_SCREENS: readonly Screen[] = [
   'admin-stats',
   'print',
 ];
+
+/**
+ * The page an unsubscribe link in an email opens. It needs no session, and it is not a
+ * workspace screen: a signed-out visitor stays on it instead of being asked to sign in.
+ */
+export const UNSUBSCRIBE_PATH = '/unsubscribe';
 
 /** The account screen's URL. Not a menu tab: it is reached from the header's address. */
 const ACCOUNT_PATH = '/account';
@@ -162,6 +169,8 @@ export function pathForScreen(screen: Screen, scanId: string | null): string {
       return ACCOUNT_PATH;
     case 'monitoring':
       return MONITORING_PATH;
+    case 'unsubscribe':
+      return UNSUBSCRIBE_PATH;
     case 'admin-stats':
       return ADMIN_STATS_PATH;
     default:
@@ -302,6 +311,8 @@ export function readInitialRoute(): InitialRoute {
   const emailAction = emailActionFrom(window.location.search);
   if (new URLSearchParams(window.location.search).has('google_auth_error'))
     return plainRoute('auth');
+  // Public, with its token and kind in the query and nothing else to read from the address.
+  if (path === UNSUBSCRIBE_PATH) return plainRoute('unsubscribe');
   const publicRoute = publicPageRoute(path);
   if (
     publicRoute !== null &&

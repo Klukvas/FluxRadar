@@ -1,0 +1,134 @@
+/* The alerts panel, the notification settings and the public unsubscribe page. Builds on
+   monitoring-base.css and the base.css tokens. Phone first: one column, long text wraps
+   instead of pushing the page sideways, every control is at least 44px. */
+
+.alerts {
+  overflow-wrap: anywhere;
+}
+#monitoring-alerts:focus,
+.notify-screen [tabindex='-1']:focus,
+.unsubscribe-window [tabindex='-1']:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+#monitoring-alerts {
+  scroll-margin-top: var(--sp-4);
+}
+.alerts__list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.alerts__item {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--plat-300);
+  background: #fff;
+}
+.alerts__item[data-severity='critical'] {
+  border-left: 3px solid var(--plat-600);
+}
+.alerts__item p {
+  margin: 0;
+}
+.alerts__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+.alerts__date {
+  font-size: 12px;
+}
+
+/* Notification settings. */
+.notify-form {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+  max-width: 560px;
+}
+.notify-group {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--plat-300);
+  background: var(--plat-50);
+}
+.notify-group > .monitoring-title {
+  margin-bottom: 0;
+}
+.notify-hint {
+  margin: 0 0 var(--sp-1);
+  padding-left: calc(44px + var(--sp-2));
+}
+.notify-form .checkbox {
+  min-height: 44px;
+}
+.notify-form .checkbox__control,
+.notify-form .checkbox input {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+}
+.notify-form .control {
+  min-height: 44px;
+}
+.notify-form .field__hint {
+  overflow-wrap: anywhere;
+}
+.notify-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+.notify-saved {
+  margin: 0;
+  font-weight: 700;
+}
+.notify-save .field__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* The public unsubscribe page: a single window on its own, outside the app's chrome. */
+.unsubscribe-page {
+  display: grid;
+  justify-items: center;
+  padding: var(--sp-3);
+}
+.unsubscribe-window {
+  width: 100%;
+  max-width: 560px;
+  overflow-wrap: anywhere;
+}
+.unsubscribe-action {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+  margin: var(--sp-3) 0;
+}
+.unsubscribe-action .field__error {
+  margin: 0;
+}
+.unsubscribe-link {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.unsubscribe-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}

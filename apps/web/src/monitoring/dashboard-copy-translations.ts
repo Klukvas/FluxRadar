@@ -148,6 +148,9 @@ export const uk: DashboardCopy = {
   noDirectories: 'Каталогів для показу ще немає.',
   directoryFound: 'Знайдено у відповідях',
   directoryMissing: 'Не знайдено у відповідях',
+  directoryLinked: 'Є посилання з вашого сайту',
+  directoryLinkedNote: 'У відповідях ще не бачили.',
+  directorySiteLink: (name) => `Дивитися сторінку, на яку веде ваш сайт: ${name}`,
   directoryHowTo:
     'Відкрийте посилання місця нижче, де вас ще не названо, і додайте або доповніть там профіль вашого бізнесу.',
   directoryEvidence: (name) => `Дивитися сторінку, на яку послалися: ${name}`,
@@ -361,6 +364,9 @@ export const ru: DashboardCopy = {
   noDirectories: 'Каталогов для показа пока нет.',
   directoryFound: 'Найдено в ответах',
   directoryMissing: 'Не найдено в ответах',
+  directoryLinked: 'Есть ссылка с вашего сайта',
+  directoryLinkedNote: 'В ответах ещё не видели.',
+  directorySiteLink: (name) => `Смотреть страницу, на которую ведёт ваш сайт: ${name}`,
   directoryHowTo:
     'Откройте ссылку места ниже, где вас ещё не назвали, и добавьте или дополните там профиль вашего бизнеса.',
   directoryEvidence: (name) => `Смотреть страницу, на которую сослались: ${name}`,

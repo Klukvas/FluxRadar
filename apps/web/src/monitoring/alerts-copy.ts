@@ -1,0 +1,470 @@
+// The words of the alerts panel, the notification settings and the unsubscribe page, in
+// every interface language.
+//
+// Copy that must stay true (section 3 I of the plan): the health check uses public pages
+// only and no assistant engines, and a blocked check says that our check was blocked and
+// that visitors may be fine; it never says the site is down. An alert that is closed is
+// not listed, so nothing here ever says "fixed" about one.
+
+import type { Language } from '../i18n';
+import { metricOf, type AlertSeverity, type AlertView } from './alerts-api';
+import { counted, type PluralForms } from './subscription-plural';
+
+type Localized = Readonly<Record<Language, string>>;
+
+// --- Alerts panel ------------------------------------------------------------------------
+
+export interface AlertsCopy {
+  readonly title: string;
+  readonly intro: string;
+  readonly loading: string;
+  readonly loadFailed: string;
+  readonly retry: string;
+  readonly none: string;
+  readonly severity: Readonly<Record<AlertSeverity, string>>;
+  readonly opened: (date: string) => string;
+  readonly returned: string;
+  readonly returnedNote: string;
+}
+
+const KIND_TITLES: Readonly<Record<string, Localized>> = {
+  'site-unavailable': {
+    en: 'Your site could not be reached',
+    uk: 'Ваш сайт не вдалося відкрити',
+    ru: 'Ваш сайт не удалось открыть',
+  },
+  'checker-blocked': {
+    en: 'Our check was blocked by your site',
+    uk: 'Ваш сайт заблокував нашу перевірку',
+    ru: 'Ваш сайт заблокировал нашу проверку',
+  },
+  'robots-blocks-ai': {
+    en: 'Your robots.txt blocks AI crawlers',
+    uk: 'Ваш robots.txt блокує ШІ-краулери',
+    ru: 'Ваш robots.txt блокирует ИИ-краулеры',
+  },
+  'certificate-expiring': {
+    en: 'Your TLS certificate expires soon',
+    uk: 'Ваш TLS-сертифікат скоро спливає',
+    ru: 'Ваш TLS-сертификат скоро истекает',
+  },
+  'certificate-invalid': {
+    en: 'Your TLS certificate is invalid',
+    uk: 'Ваш TLS-сертифікат недійсний',
+    ru: 'Ваш TLS-сертификат недействителен',
+  },
+  'ttfb-regressed': {
+    en: 'Your home page got slower to respond',
+    uk: 'Ваша головна сторінка стала повільніше відповідати',
+    ru: 'Ваша главная страница стала медленнее отвечать',
+  },
+  'structured-data-missing': {
+    en: 'A page lost its structured data',
+    uk: 'Сторінка втратила структуровані дані',
+    ru: 'Страница потеряла структурированные данные',
+  },
+};
+
+const FALLBACK_TITLE: Localized = {
+  en: 'Weekly check alert',
+  uk: 'Попередження щотижневої перевірки',
+  ru: 'Предупреждение еженедельной проверки',
+};
+
+const DAY_FORMS: Readonly<Record<Language, PluralForms>> = {
+  en: ['day', 'days', 'days'],
+  uk: ['день', 'дні', 'днів'],
+  ru: ['день', 'дня', 'дней'],
+};
+
+function asNumber(value: number | string | null): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function textOf(value: number | string | null): string | null {
+  return value === null ? null : String(value);
+}
+
+type DetailBuilder = (alert: AlertView, language: Language) => string;
+
+/** The words after the title, from the alert's kind and its metrics. Metrics and links only. */
+const DETAILS: Readonly<Record<string, DetailBuilder>> = {
+  'site-unavailable': (alert, language) => {
+    const status = asNumber(metricOf(alert, 'httpStatus'));
+    const suffix = status === null ? '' : ` (HTTP ${status})`;
+    return {
+      en: `Our weekly check could not open your home page${suffix}. Open it yourself and check your hosting.`,
+      uk: `Наша щотижнева перевірка не змогла відкрити головну сторінку${suffix}. Відкрийте її самі та перевірте хостинг.`,
+      ru: `Наша еженедельная проверка не смогла открыть главную страницу${suffix}. Откройте её сами и проверьте хостинг.`,
+    }[language];
+  },
+  // Never "down": a 403, 429 or 451 says our check was turned away, not that visitors were.
+  'checker-blocked': (alert, language) => {
+    const status = asNumber(metricOf(alert, 'httpStatus'));
+    return {
+      en: `Our weekly check was blocked${status === null ? '' : ` (HTTP ${status})`}. Visitors may be fine, but assistant crawlers may be blocked too.`,
+      uk: `Нашу щотижневу перевірку заблоковано${status === null ? '' : ` (HTTP ${status})`}. Відвідувачі можуть бачити сайт без проблем, але краулери асистентів теж можуть бути заблоковані.`,
+      ru: `Нашу еженедельную проверку заблокировали${status === null ? '' : ` (HTTP ${status})`}. Посетители могут видеть сайт без проблем, но краулеры ассистентов тоже могут быть заблокированы.`,
+    }[language];
+  },
+  'robots-blocks-ai': (alert, language) => {
+    const agents = textOf(metricOf(alert, 'agents'));
+    return {
+      en:
+        agents === null
+          ? 'Your robots.txt asks some AI crawlers to stay away. Check that this is what you want.'
+          : `Your robots.txt asks these AI crawlers to stay away: ${agents}. Check that this is what you want.`,
+      uk:
+        agents === null
+          ? 'Ваш robots.txt просить частину ШІ-краулерів не заходити. Перевірте, що це ваш намір.'
+          : `Ваш robots.txt просить цих ШІ-краулерів не заходити: ${agents}. Перевірте, що це ваш намір.`,
+      ru:
+        agents === null
+          ? 'Ваш robots.txt просит часть ИИ-краулеров не заходить. Проверьте, что это ваше намерение.'
+          : `Ваш robots.txt просит этих ИИ-краулеров не заходить: ${agents}. Проверьте, что это ваше намерение.`,
+    }[language];
+  },
+  'certificate-expiring': (alert, language) => {
+    const days = asNumber(metricOf(alert, 'daysLeft'));
+    const left = days === null ? null : counted(language, days, DAY_FORMS[language]);
+    return {
+      en: `${left === null ? 'Your TLS certificate expires soon' : `Your TLS certificate expires in ${left}`}. Renew it before then, or browsers will warn your visitors.`,
+      uk: `${left === null ? 'Ваш TLS-сертифікат скоро спливає' : `Ваш TLS-сертифікат спливає через ${left}`}. Поновіть його до цього, інакше браузери попереджатимуть відвідувачів.`,
+      ru: `${left === null ? 'Ваш TLS-сертификат скоро истекает' : `Ваш TLS-сертификат истекает через ${left}`}. Продлите его до этого, иначе браузеры будут предупреждать посетителей.`,
+    }[language];
+  },
+  'certificate-invalid': (_alert, language) =>
+    ({
+      en: 'Browsers will warn visitors about this certificate. Ask your hosting provider to fix it.',
+      uk: 'Браузери попереджатимуть відвідувачів про цей сертифікат. Попросіть хостинг-провайдера виправити.',
+      ru: 'Браузеры будут предупреждать посетителей об этом сертификате. Попросите хостинг-провайдера исправить.',
+    })[language],
+  'ttfb-regressed': (alert, language) => {
+    const now = asNumber(metricOf(alert, 'ttfbMs'));
+    const usual = asNumber(metricOf(alert, 'medianMs'));
+    const numbers = now !== null && usual !== null;
+    return {
+      en: numbers
+        ? `The first byte of your home page took ${now} ms in the latest check; it usually takes about ${usual} ms.`
+        : 'The first byte of your home page now takes noticeably longer than before.',
+      uk: numbers
+        ? `Перший байт головної сторінки прийшов за ${now} мс в останній перевірці; зазвичай це близько ${usual} мс.`
+        : 'Перший байт головної сторінки тепер приходить помітно довше, ніж раніше.',
+      ru: numbers
+        ? `Первый байт главной страницы пришёл за ${now} мс в последней проверке; обычно это около ${usual} мс.`
+        : 'Первый байт главной страницы теперь приходит заметно дольше, чем раньше.',
+    }[language];
+  },
+  'structured-data-missing': (_alert, language) =>
+    ({
+      en: 'A page that had structured data in earlier checks has none now.',
+      uk: 'Сторінка, яка мала структуровані дані в попередніх перевірках, тепер їх не має.',
+      ru: 'Страница, у которой были структурированные данные в прошлых проверках, теперь их не имеет.',
+    })[language],
+};
+
+export function alertTitle(alert: AlertView, language: Language): string {
+  return (KIND_TITLES[alert.kind] ?? FALLBACK_TITLE)[language];
+}
+
+/** The sentence under the title; an unknown kind has none rather than a guess. */
+export function alertDetail(alert: AlertView, language: Language): string | null {
+  return DETAILS[alert.kind]?.(alert, language) ?? null;
+}
+
+export const alertsCopy: Readonly<Record<Language, AlertsCopy>> = {
+  en: {
+    title: 'Open alerts',
+    intro:
+      'Problems the weekly health check found that are still open. The check reads public pages only and asks no AI assistant.',
+    loading: 'Loading alerts…',
+    loadFailed: 'Alerts could not be loaded just now.',
+    retry: 'Try again',
+    none: 'No open alerts.',
+    severity: { critical: 'Critical', warning: 'Warning', info: 'Info' },
+    opened: (date) => `Opened ${date}`,
+    returned: 'Came back',
+    returnedNote: 'It was gone in an earlier check and has come back.',
+  },
+  uk: {
+    title: 'Відкриті попередження',
+    intro:
+      'Проблеми, які знайшла щотижнева перевірка стану і які ще відкриті. Перевірка читає лише публічні сторінки й не звертається до ШІ-асистентів.',
+    loading: 'Завантажуємо попередження…',
+    loadFailed: 'Зараз не вдалося завантажити попередження.',
+    retry: 'Спробувати ще раз',
+    none: 'Відкритих попереджень немає.',
+    severity: { critical: 'Критично', warning: 'Увага', info: 'Інфо' },
+    opened: (date) => `Відкрито ${date}`,
+    returned: 'Повернулося',
+    returnedNote: 'Раніше цієї проблеми вже не було, але вона повернулася.',
+  },
+  ru: {
+    title: 'Открытые предупреждения',
+    intro:
+      'Проблемы, которые нашла еженедельная проверка состояния и которые ещё открыты. Проверка читает только публичные страницы и не обращается к ИИ-ассистентам.',
+    loading: 'Загружаем предупреждения…',
+    loadFailed: 'Сейчас не удалось загрузить предупреждения.',
+    retry: 'Попробовать ещё раз',
+    none: 'Открытых предупреждений нет.',
+    severity: { critical: 'Критично', warning: 'Внимание', info: 'Инфо' },
+    opened: (date) => `Открыто ${date}`,
+    returned: 'Вернулось',
+    returnedNote: 'Раньше этой проблемы уже не было, но она вернулась.',
+  },
+};
+
+// --- Notification settings ---------------------------------------------------------------
+
+export interface SettingsCopy {
+  readonly windowTitle: string;
+  readonly pageTitle: string;
+  readonly intro: string;
+  readonly backToSites: string;
+  readonly loading: string;
+  readonly loadFailed: string;
+  readonly loadRateLimited: string;
+  readonly retry: string;
+  readonly emailTitle: string;
+  readonly digestLabel: string;
+  readonly digestHint: string;
+  readonly alertsLabel: string;
+  readonly alertsHint: string;
+  readonly telegramTitle: string;
+  readonly telegramLabel: string;
+  readonly telegramHint: string;
+  readonly telegramNotLinked: string;
+  readonly languageLabel: string;
+  readonly languageHint: string;
+  readonly timeZoneTitle: string;
+  readonly timeZoneSearchLabel: string;
+  readonly timeZoneSearchHint: string;
+  readonly timeZoneLabel: string;
+  readonly timeZoneHint: string;
+  readonly timeZoneSuggested: (zone: string) => string;
+  readonly timeZoneNoMatch: string;
+  readonly timeZoneUnknown: string;
+  readonly save: string;
+  readonly saving: string;
+  readonly saved: string;
+  readonly genericError: string;
+  readonly rateLimited: string;
+}
+
+export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
+  en: {
+    windowTitle: 'Monitoring',
+    pageTitle: 'Notifications',
+    intro: 'Choose what FluxRadar sends you about your monitored sites, and the time zone it uses.',
+    backToSites: 'Back to monitored sites',
+    loading: 'Loading notification settings…',
+    loadFailed: 'Notification settings could not be loaded just now.',
+    loadRateLimited: 'Too many requests just now. Wait a minute and try again.',
+    retry: 'Try again',
+    emailTitle: 'Email',
+    digestLabel: 'Weekly digest',
+    digestHint: 'One email a week with how your sites are doing.',
+    alertsLabel: 'Alert emails',
+    alertsHint:
+      'An email when the weekly health check finds a problem. One email per site per check.',
+    telegramTitle: 'Telegram',
+    telegramLabel: 'Telegram alerts',
+    telegramHint: 'The same alerts as a Telegram message.',
+    telegramNotLinked: 'Telegram is not connected yet, so nothing is sent there.',
+    languageLabel: 'Language of emails and messages',
+    languageHint: 'The language the digest and the alerts are written in.',
+    timeZoneTitle: 'Time zone',
+    timeZoneSearchLabel: 'Search time zones',
+    timeZoneSearchHint: 'Type part of a city or region, for example "kyiv".',
+    timeZoneLabel: 'Time zone',
+    timeZoneHint: 'Dates in emails, alerts and results are shown in this time zone.',
+    timeZoneSuggested: (zone) =>
+      `Your browser is in ${zone}, so it is selected. It is saved only when you press Save.`,
+    timeZoneNoMatch: 'No time zone matches that search.',
+    timeZoneUnknown: 'This time zone is not known. Pick one from the list.',
+    save: 'Save',
+    saving: 'Saving…',
+    saved: 'Saved.',
+    genericError: 'The settings could not be saved. Try again in a moment.',
+    rateLimited: 'Too many changes just now. Wait a minute and try again.',
+  },
+  uk: {
+    windowTitle: 'Моніторинг',
+    pageTitle: 'Сповіщення',
+    intro:
+      'Оберіть, що FluxRadar надсилає вам про сайти під моніторингом, і часовий пояс, у якому показує дати.',
+    backToSites: 'Назад до сайтів під моніторингом',
+    loading: 'Завантажуємо налаштування сповіщень…',
+    loadFailed: 'Зараз не вдалося завантажити налаштування сповіщень.',
+    loadRateLimited: 'Забагато запитів. Зачекайте хвилину й спробуйте ще раз.',
+    retry: 'Спробувати ще раз',
+    emailTitle: 'Електронна пошта',
+    digestLabel: 'Щотижневий дайджест',
+    digestHint: 'Один лист на тиждень про те, як ідуть справи ваших сайтів.',
+    alertsLabel: 'Листи-попередження',
+    alertsHint:
+      'Лист, коли щотижнева перевірка стану знаходить проблему. Один лист на сайт за перевірку.',
+    telegramTitle: 'Telegram',
+    telegramLabel: 'Попередження в Telegram',
+    telegramHint: 'Ті самі попередження повідомленням у Telegram.',
+    telegramNotLinked: 'Telegram ще не підключено, тож туди нічого не надсилається.',
+    languageLabel: 'Мова листів і повідомлень',
+    languageHint: 'Мова, якою написано дайджест і попередження.',
+    timeZoneTitle: 'Часовий пояс',
+    timeZoneSearchLabel: 'Пошук часового поясу',
+    timeZoneSearchHint: 'Введіть частину назви міста чи регіону, наприклад "kyiv".',
+    timeZoneLabel: 'Часовий пояс',
+    timeZoneHint: 'Дати в листах, попередженнях і результатах показано в цьому поясі.',
+    timeZoneSuggested: (zone) =>
+      `Ваш браузер у поясі ${zone}, тож його вибрано. Він збережеться лише після натискання «Зберегти».`,
+    timeZoneNoMatch: 'Жоден часовий пояс не підходить до цього пошуку.',
+    timeZoneUnknown: 'Цей часовий пояс невідомий. Оберіть один зі списку.',
+    save: 'Зберегти',
+    saving: 'Зберігаємо…',
+    saved: 'Збережено.',
+    genericError: 'Не вдалося зберегти налаштування. Спробуйте за мить.',
+    rateLimited: 'Забагато змін. Зачекайте хвилину й спробуйте ще раз.',
+  },
+  ru: {
+    windowTitle: 'Мониторинг',
+    pageTitle: 'Уведомления',
+    intro:
+      'Выберите, что FluxRadar отправляет вам о сайтах под мониторингом, и часовой пояс, в котором он показывает даты.',
+    backToSites: 'Назад к сайтам под мониторингом',
+    loading: 'Загружаем настройки уведомлений…',
+    loadFailed: 'Сейчас не удалось загрузить настройки уведомлений.',
+    loadRateLimited: 'Слишком много запросов. Подождите минуту и попробуйте снова.',
+    retry: 'Попробовать ещё раз',
+    emailTitle: 'Электронная почта',
+    digestLabel: 'Еженедельный дайджест',
+    digestHint: 'Одно письмо в неделю о том, как идут дела ваших сайтов.',
+    alertsLabel: 'Письма-предупреждения',
+    alertsHint:
+      'Письмо, когда еженедельная проверка состояния находит проблему. Одно письмо на сайт за проверку.',
+    telegramTitle: 'Telegram',
+    telegramLabel: 'Предупреждения в Telegram',
+    telegramHint: 'Те же предупреждения сообщением в Telegram.',
+    telegramNotLinked: 'Telegram ещё не подключён, поэтому туда ничего не отправляется.',
+    languageLabel: 'Язык писем и сообщений',
+    languageHint: 'Язык, на котором написаны дайджест и предупреждения.',
+    timeZoneTitle: 'Часовой пояс',
+    timeZoneSearchLabel: 'Поиск часового пояса',
+    timeZoneSearchHint: 'Введите часть названия города или региона, например "kyiv".',
+    timeZoneLabel: 'Часовой пояс',
+    timeZoneHint: 'Даты в письмах, предупреждениях и результатах показаны в этом поясе.',
+    timeZoneSuggested: (zone) =>
+      `Ваш браузер в поясе ${zone}, поэтому он выбран. Он сохранится только после нажатия «Сохранить».`,
+    timeZoneNoMatch: 'Ни один часовой пояс не подходит к этому поиску.',
+    timeZoneUnknown: 'Этот часовой пояс неизвестен. Выберите один из списка.',
+    save: 'Сохранить',
+    saving: 'Сохраняем…',
+    saved: 'Сохранено.',
+    genericError: 'Не удалось сохранить настройки. Попробуйте через минуту.',
+    rateLimited: 'Слишком много изменений. Подождите минуту и попробуйте снова.',
+  },
+};
+
+// --- Unsubscribe page --------------------------------------------------------------------
+
+export interface UnsubscribeCopy {
+  readonly windowTitle: string;
+  readonly headings: Readonly<Record<'digest' | 'alerts' | 'all', string>>;
+  readonly explanations: Readonly<Record<'digest' | 'alerts' | 'all', string>>;
+  readonly button: string;
+  readonly working: string;
+  readonly doneTitle: string;
+  readonly done: Readonly<Record<'digest' | 'alerts' | 'all', string>>;
+  readonly settingsLink: string;
+  readonly invalidTitle: string;
+  readonly invalidBody: string;
+  readonly failed: string;
+  readonly rateLimited: string;
+  readonly languageLabel: string;
+}
+
+export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
+  en: {
+    windowTitle: 'Unsubscribe',
+    headings: {
+      digest: 'Unsubscribe from the weekly digest',
+      alerts: 'Unsubscribe from alert emails',
+      all: 'Unsubscribe from all FluxRadar monitoring emails',
+    },
+    explanations: {
+      digest: 'You will stop getting the weekly digest email. Alert emails are not affected.',
+      alerts: 'You will stop getting alert emails. The weekly digest is not affected.',
+      all: 'You will stop getting the weekly digest and the alert emails. Telegram messages are separate: you can change them in your notification settings.',
+    },
+    button: 'Unsubscribe',
+    working: 'Unsubscribing…',
+    doneTitle: 'You are unsubscribed.',
+    done: {
+      digest: 'The weekly digest email is turned off.',
+      alerts: 'Alert emails are turned off.',
+      all: 'The weekly digest and alert emails are turned off. Telegram messages are not changed.',
+    },
+    settingsLink: 'Sign in to change your notification settings',
+    invalidTitle: 'This unsubscribe link is not valid.',
+    invalidBody:
+      'Open the link from the email again. Or sign in to change your notification settings.',
+    failed: 'We could not unsubscribe you just now. Press the button again in a moment.',
+    rateLimited: 'Too many attempts just now. Wait a minute and press the button again.',
+    languageLabel: 'Language',
+  },
+  uk: {
+    windowTitle: 'Відписка',
+    headings: {
+      digest: 'Відписатися від щотижневого дайджесту',
+      alerts: 'Відписатися від листів-попереджень',
+      all: 'Відписатися від усіх листів моніторингу FluxRadar',
+    },
+    explanations: {
+      digest: 'Ви перестанете отримувати щотижневий дайджест. Листи-попередження не зміняться.',
+      alerts: 'Ви перестанете отримувати листи-попередження. Щотижневий дайджест не зміниться.',
+      all: 'Ви перестанете отримувати щотижневий дайджест і листи-попередження. Повідомлення в Telegram окремі: їх можна змінити в налаштуваннях сповіщень.',
+    },
+    button: 'Відписатися',
+    working: 'Відписуємо…',
+    doneTitle: 'Ви відписалися.',
+    done: {
+      digest: 'Щотижневий дайджест вимкнено.',
+      alerts: 'Листи-попередження вимкнено.',
+      all: 'Щотижневий дайджест і листи-попередження вимкнено. Повідомлення в Telegram не змінено.',
+    },
+    settingsLink: 'Увійти, щоб змінити налаштування сповіщень',
+    invalidTitle: 'Це посилання для відписки недійсне.',
+    invalidBody:
+      'Відкрийте посилання з листа ще раз. Або увійдіть, щоб змінити налаштування сповіщень.',
+    failed: 'Зараз не вдалося вас відписати. Натисніть кнопку ще раз за мить.',
+    rateLimited: 'Забагато спроб. Зачекайте хвилину й натисніть кнопку ще раз.',
+    languageLabel: 'Мова',
+  },
+  ru: {
+    windowTitle: 'Отписка',
+    headings: {
+      digest: 'Отписаться от еженедельного дайджеста',
+      alerts: 'Отписаться от писем-предупреждений',
+      all: 'Отписаться от всех писем мониторинга FluxRadar',
+    },
+    explanations: {
+      digest: 'Вы перестанете получать еженедельный дайджест. Письма-предупреждения не изменятся.',
+      alerts: 'Вы перестанете получать письма-предупреждения. Еженедельный дайджест не изменится.',
+      all: 'Вы перестанете получать еженедельный дайджест и письма-предупреждения. Сообщения в Telegram отдельные: их можно изменить в настройках уведомлений.',
+    },
+    button: 'Отписаться',
+    working: 'Отписываем…',
+    doneTitle: 'Вы отписались.',
+    done: {
+      digest: 'Еженедельный дайджест выключен.',
+      alerts: 'Письма-предупреждения выключены.',
+      all: 'Еженедельный дайджест и письма-предупреждения выключены. Сообщения в Telegram не изменены.',
+    },
+    settingsLink: 'Войти, чтобы изменить настройки уведомлений',
+    invalidTitle: 'Эта ссылка для отписки недействительна.',
+    invalidBody:
+      'Откройте ссылку из письма ещё раз. Или войдите, чтобы изменить настройки уведомлений.',
+    failed: 'Сейчас не удалось вас отписать. Нажмите кнопку ещё раз через минуту.',
+    rateLimited: 'Слишком много попыток. Подождите минуту и нажмите кнопку снова.',
+    languageLabel: 'Язык',
+  },
+};

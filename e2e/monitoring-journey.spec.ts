@@ -14,6 +14,7 @@ import type {
   QuestionDetailResponse,
   SiteDashboardResponse,
 } from '../packages/contracts/src/monitoring-results';
+import type { AlertsListResponse } from '../packages/contracts/src/monitoring-alerts';
 import type { SubscriptionOffers, SubscriptionView } from '../packages/contracts/src/subscription';
 
 const API_URL = 'http://127.0.0.1:3310';
@@ -24,15 +25,17 @@ const PROFILE_ID = 'profile-e2e';
 const SITE_DOMAIN = 'https://smile-clinic-kyiv.example';
 const SITE_HOST = 'smile-clinic-kyiv.example';
 const FIXTURES = '../apps/api/src/monitoring/dashboard/fixtures';
+const ALERT_FIXTURES = '../apps/api/src/monitoring/alerts/fixtures';
 
-function readSample<T>(fileName: string): T {
+function readSample<T>(fileName: string, folder: string = FIXTURES): T {
   return JSON.parse(
-    readFileSync(fileURLToPath(new URL(`${FIXTURES}/${fileName}`, import.meta.url)), 'utf8'),
+    readFileSync(fileURLToPath(new URL(`${folder}/${fileName}`, import.meta.url)), 'utf8'),
   ) as T;
 }
 
 const dashboardSample = readSample<SiteDashboardResponse>('site-dashboard.sample.json');
 const questionSample = readSample<QuestionDetailResponse>('question-detail.sample.json');
+const alertsSample = readSample<AlertsListResponse>('alerts-list.sample.json', ALERT_FIXTURES);
 // The samples carry their own ids; the journey's site has the id the fixture handed out.
 const dashboard: SiteDashboardResponse = {
   ...dashboardSample,
@@ -272,6 +275,10 @@ async function installJourneyFixture(page: Page): Promise<Fixture> {
     if (activatedAt !== null && path === `/monitoring/sites/${SITE_ID}/dashboard`) {
       return json(route, dashboard);
     }
+    if (activatedAt !== null && path === '/monitoring/alerts') {
+      // The dashboard's "Open alerts" panel; the site's alerts are the API's own sample.
+      return json(route, alertsSample);
+    }
     if (activatedAt !== null && path === `/monitoring/sites/${SITE_ID}/actions`) {
       // The dashboard's "What to fix" panel; an empty list is enough for the journey.
       return json(route, {
@@ -361,6 +368,15 @@ test.describe('monitoring journey', () => {
     // The week without a finished check is a gap on the chart, not a 0% point.
     await expect(page.locator('[data-gap="2026-W51"]')).toHaveCount(1);
     await expect(page.getByText(/Gemini switched from gemini-3\.7-flash/)).toBeVisible();
+    // Open alerts only: the one the API sent as closed is not drawn, and none is called fixed.
+    const alerts = page.getByRole('region', { name: 'Open alerts' });
+    await expect(alerts.getByRole('listitem')).toHaveCount(3);
+    await expect(alerts).toContainText('Our weekly check was blocked (HTTP 403)');
+    await expect(alerts).not.toContainText(/fixed|got slower/i);
+    // A directory the site only links to is "Linked from your site", never "found".
+    await expect(
+      page.locator('[data-presence="linked-from-site"]').getByText('Linked from your site'),
+    ).toBeVisible();
 
     // One question: the answers, the model and the sources as safe external links.
     await page.getByRole('link', { name: `Answers and sources: ${firstQuestion.text}` }).click();

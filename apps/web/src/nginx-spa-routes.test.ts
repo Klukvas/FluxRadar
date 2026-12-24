@@ -41,6 +41,7 @@ const SCREENS_WITH_PATHS: readonly Screen[] = [
   'print',
   'account',
   'monitoring',
+  'unsubscribe',
   'admin-stats',
 ];
 
@@ -58,6 +59,8 @@ const APP_ADDRESSES: readonly string[] = [
   '/monitoring/subscription',
   '/monitoring/sites/abc',
   '/monitoring/sites/abc/questions',
+  '/monitoring/notifications',
+  '/unsubscribe',
   ADMIN_STATS_PATH,
   ...Object.values(WORKSPACE_PATHS),
   ...SCREENS_WITH_PATHS.map((screen) => pathForScreen(screen, 'abc')),
@@ -78,6 +81,8 @@ describe('deploy/nginx.conf and the routes of the app', () => {
     '/blog/missing',
     '/monitor',
     '/monitoringx',
+    '/unsubscribe/extra',
+    '/unsubscribed',
   ])('answers %s with a 404 in both places', (path) => {
     expect(clientScreenAt(path)).toBe('not-found');
     expect(nginxServesShell(path)).toBe(false);
