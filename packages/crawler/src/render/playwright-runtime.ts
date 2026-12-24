@@ -372,7 +372,7 @@ class RenderSession {
     if (document === undefined) return 'fetch';
     await route.fulfill({
       status: document.status,
-      headers: { 'content-type': document.contentType },
+      headers: { 'content-type': withUtf8Charset(document.contentType) },
       body: Buffer.from(document.html, 'utf8'),
     });
     return 'served';
@@ -564,6 +564,24 @@ function redirectLocation(
   if (status < 300 || status >= 400) return null;
   const location = headers.location;
   return location === undefined || location === '' ? null : location;
+}
+
+/**
+ * The document's content type, saying UTF-8 whatever it said before.
+ *
+ * The crawler already decoded the page with its real charset, and the body
+ * handed to the browser is that text re-encoded as UTF-8. Passing the original
+ * `charset=windows-1251` on would make Chromium decode UTF-8 bytes as cp1251;
+ * a header charset also outranks the page's own `<meta charset>`, so this one
+ * value keeps both from turning the page into mojibake.
+ */
+function withUtf8Charset(contentType: string): string {
+  const parameters = contentType
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part, index) => part !== '' && (index === 0 || !/^charset\s*=/i.test(part)));
+  const mimeType = parameters[0] ?? 'text/html';
+  return [mimeType, ...parameters.slice(1), 'charset=utf-8'].join('; ');
 }
 
 function isSsrfBlocked(error: unknown): boolean {

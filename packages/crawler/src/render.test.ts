@@ -12,6 +12,7 @@ import { HostLimiter } from '@fluxradar/safe-fetch';
 
 import type { CrawlOptions } from './crawler.js';
 import { crawl } from './crawler.js';
+import { startPlaywrightRuntime } from './render/playwright-runtime.js';
 import {
   renderRequestHeaders,
   sanitizeResponseHeaders,
@@ -563,5 +564,84 @@ describe('render request policy', () => {
     const headers = renderRequestHeaders('FluxRadarBot/0.1');
     expect(Object.keys(headers).sort()).toEqual(['accept', 'accept-language', 'user-agent']);
     expect(headers['user-agent']).toBe('FluxRadarBot/0.1');
+  });
+});
+
+describe('render: документ отдаётся браузеру в UTF-8', () => {
+  interface Fulfilled {
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body: Buffer;
+  }
+
+  /**
+   * A browser that only navigates: `goto` hands the navigation to the
+   * runtime's route handler and records what the runtime fulfilled it with.
+   */
+  function navigatingChromium(): { readonly module: unknown; fulfilled(): Fulfilled | null } {
+    let handler: ((route: unknown) => Promise<void>) | null = null;
+    let fulfilled: Fulfilled | null = null;
+    const navigationRoute = (url: string): unknown => ({
+      request: () => ({
+        url: () => url,
+        method: () => 'GET',
+        resourceType: () => 'document',
+        isNavigationRequest: () => true,
+      }),
+      fulfill: (response: Fulfilled): Promise<void> => {
+        fulfilled = response;
+        return Promise.resolve();
+      },
+      abort: (): Promise<void> => Promise.resolve(),
+    });
+    const page = {
+      on: (): void => undefined,
+      goto: async (url: string): Promise<null> => {
+        await handler?.(navigationRoute(url));
+        return null;
+      },
+      waitForLoadState: (): Promise<void> => Promise.resolve(),
+      waitForTimeout: (): Promise<void> => Promise.resolve(),
+      content: (): Promise<string> => Promise.resolve('<html></html>'),
+      close: (): Promise<void> => Promise.resolve(),
+    };
+    const context = {
+      route: (_pattern: string, routeHandler: (route: unknown) => Promise<void>): Promise<void> => {
+        handler = routeHandler;
+        return Promise.resolve();
+      },
+      routeWebSocket: (): Promise<void> => Promise.resolve(),
+      addInitScript: (): Promise<void> => Promise.resolve(),
+      newPage: (): Promise<unknown> => Promise.resolve(page),
+      close: (): Promise<void> => Promise.resolve(),
+    };
+    const browser = {
+      version: () => '0.0.0-fake',
+      newContext: () => Promise.resolve(context),
+      close: () => Promise.resolve(),
+    };
+    return {
+      module: { chromium: { launch: () => Promise.resolve(browser) } },
+      fulfilled: () => fulfilled,
+    };
+  }
+
+  it('документ windows-1251 уходит с charset=utf-8 и UTF-8 байтами', async () => {
+    const chromium = navigatingChromium();
+    const started = await startPlaywrightRuntime({
+      loadModule: () => Promise.resolve(chromium.module),
+    });
+    if (started.kind !== 'ready') throw new Error(`fake runtime did not start: ${started.detail}`);
+    const html = '<html><head><meta charset="windows-1251"><title>Привіт</title></head></html>';
+
+    await started.runtime.render({
+      url: `${ORIGIN}/`,
+      userAgent: 'FluxRadarBot/0.1',
+      document: { html, contentType: 'text/html; Charset="windows-1251"', status: 200 },
+    });
+    await started.runtime.close();
+
+    const fulfilled = chromium.fulfilled();
+    expect(fulfilled?.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(fulfilled?.body.toString('utf8')).toBe(html);
   });
 });
