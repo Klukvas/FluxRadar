@@ -189,6 +189,9 @@ export const DEFAULT_MONITORING_MODELS = {
   draft: 'gpt-6-luna',
 } as const;
 
+/** What `auth/routes.ts` links to when FRONTEND_ORIGIN is not set. */
+export const DEFAULT_FRONTEND_ORIGIN = 'http://localhost:5174';
+
 export interface MonitoringEnv {
   readonly enabled: boolean;
   readonly schedulerEnabled: boolean;
@@ -213,6 +216,11 @@ export interface MonitoringEnv {
   } | null;
   /** Dev only: maps monitored domains to a local fixture site. Never set in production. */
   readonly qaOriginMap: string | null;
+  /**
+   * Where the web app lives: the base of every link in a notification. It is the existing
+   * FRONTEND_ORIGIN, with the same development fallback `auth/routes.ts` uses; no new variable.
+   */
+  readonly frontendOrigin: string;
 }
 
 export type MonitoringEnvResult =
@@ -373,6 +381,7 @@ export function readMonitoringEnv(env: EnvSource = process.env): MonitoringEnvRe
     creemProductIds: productIds(reader),
     telegram: telegram(reader),
     qaOriginMap: isProduction ? null : qaOriginMap,
+    frontendOrigin: text(reader, 'FRONTEND_ORIGIN') ?? DEFAULT_FRONTEND_ORIGIN,
   };
   return reader.problems.length > 0
     ? { state: 'invalid', problems: reader.problems }

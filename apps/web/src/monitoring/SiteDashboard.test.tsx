@@ -650,6 +650,47 @@ describe('the states of the dashboard', () => {
   });
 });
 
+describe('the monthly reports link', () => {
+  const reportsPath = '/monitoring/sites/site_sample_1/reports';
+
+  it.each(['active', 'grace', 'none'] as const)(
+    'is shown for every tier of access (%s): the reports screen explains what each tier gets',
+    async (accessState) => {
+      await renderSample(with_({ site: { ...sample.site, accessState } }));
+      const link = screen.getByRole('link', { name: en.reportsLink });
+      expect(link.getAttribute('href')).toBe(reportsPath);
+    },
+  );
+
+  it.each(['paused', 'removed'] as const)('is shown for a %s site', async (status) => {
+    await renderSample(with_({ site: { ...sample.site, status } }));
+    expect(screen.getByRole('link', { name: en.reportsLink })).toBeTruthy();
+  });
+
+  it('is shown in the empty state, while loading and when a load only failed', async () => {
+    await renderSample(with_({ state: 'empty' }));
+    expect(screen.getByRole('link', { name: en.reportsLink })).toBeTruthy();
+    cleanup();
+    stubDashboard(() => failure(500));
+    render(<SiteDashboard language="en" siteId="site_sample_1" />);
+    expect(screen.getByRole('link', { name: en.reportsLink })).toBeTruthy();
+    await screen.findByRole('alert');
+    expect(screen.getByRole('link', { name: en.reportsLink })).toBeTruthy();
+  });
+
+  it("is not shown for a site that is not the customer's", async () => {
+    stubDashboard(() => failure(404));
+    render(<SiteDashboard language="en" siteId="gone" />);
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('link', { name: en.reportsLink })).toBeNull();
+  });
+
+  it.each(['uk', 'ru'] as const)('is labelled in %s', async (language) => {
+    await renderSample(sample, language);
+    expect(screen.getByRole('link', { name: dashboardCopy[language].reportsLink })).toBeTruthy();
+  });
+});
+
 describe('loading the dashboard', () => {
   it('offers a retry when the load fails, and recovers', async () => {
     let works = false;

@@ -19,7 +19,8 @@ function DirectoryRow(props: {
   readonly copy: DashboardCopy;
 }) {
   const { directory, copy } = props;
-  const isFound = directory.presence === 'found-in-answers';
+  // A directory the site links to counts as found; the wording that tells them apart comes later.
+  const isFound = directory.presence !== 'not-found-in-answers';
   // The address comes from an answer; only an https page is offered as a link.
   const evidence = directory.evidenceUrl === null ? null : externalHttpsUrl(directory.evidenceUrl);
   const siteUrl = directoryUrl(directory.domain);

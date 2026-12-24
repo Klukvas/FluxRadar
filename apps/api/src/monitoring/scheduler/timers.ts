@@ -14,10 +14,12 @@ import { createMailer, type Mailer } from '../../email/mailer.ts';
 import { describeError, stdoutLogger, type ApiLogger } from '../../http/logger.ts';
 import { noopAccessRefresher, type AccessRefresher } from '../access-port.ts';
 import { MonitoringBoundsError, createVisibilityEngines } from '../ai-factory.ts';
+import { createAlertNotifier, runNotificationSweeps } from '../alerts/delivery.ts';
 import { monitoringPrices, monitoringTiers, type MonitoringEnv } from '../config.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
 import { createOwnerAlerter, type OwnerAlerter } from '../costs/owner-alert.ts';
 import { createPriceTable } from '../costs/pricing.ts';
+import { healthCrawlOptions } from '../health/health-options.ts';
 import { handlerRegistry, scheduledKinds, type HandlerModules } from '../queue/handlers.ts';
 import {
   providerRateLimiter,
@@ -28,6 +30,7 @@ import { createMonitoringWorker, type MonitoringWorker } from '../queue/worker-l
 import { checkEngineBounds, type EngineBounds } from '../runs/engine-requests.ts';
 import type { VisibilityEngines } from '../runs/engines.ts';
 import type { FakeEngineScript } from '../runs/fake-engines.ts';
+import { createTelegramSender } from '../telegram/sender.ts';
 import { createScheduler, type Scheduler } from './scheduler.ts';
 
 export interface MonitoringTimersDeps {
@@ -58,6 +61,8 @@ export interface MonitoringTimers {
 export interface MonitoringRuntime {
   readonly scheduler: Scheduler;
   readonly worker: MonitoringWorker;
+  /** The notification retry sweeps (email and Telegram): one pass of what is due. */
+  readonly sweeps: { run(): Promise<void> };
 }
 
 export const BOUNDS_ALERT_KIND = 'monitoring-bounds-alert';
@@ -132,13 +137,9 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
   const { prisma, now, env } = deps;
   const logger = deps.logger ?? stdoutLogger;
   const tiers = monitoringTiers();
+  const mailer = deps.mailer ?? createMailer();
   const alerter =
-    deps.alerter ??
-    createOwnerAlerter({
-      logger,
-      mailer: deps.mailer ?? createMailer(),
-      ownerEmail: env.ownerAlertEmail,
-    });
+    deps.alerter ?? createOwnerAlerter({ logger, mailer, ownerEmail: env.ownerAlertEmail });
   let bounds: EngineBounds;
   try {
     bounds = checkEngineBounds({
@@ -192,9 +193,34 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
         }
       },
     });
+  // One sender for the process: the notifier that opens a channel and the sweep that retries
+  // it must share its state, or a chat could be messaged twice for one alert.
+  const telegram = createTelegramSender(env.telegram, { prisma, now, logger });
+  const notification = {
+    prisma,
+    now,
+    mailer,
+    logger,
+    frontendOrigin: env.frontendOrigin,
+    telegram,
+  };
+  const health = healthCrawlOptions(env, process.env.NODE_ENV);
   const worker = createMonitoringWorker({
     handlers: handlerRegistry(deps.handlerModules),
-    context: { prisma, now, logger, ledger, limiter, alerter, engines, graceDays: env.graceDays },
+    context: {
+      prisma,
+      now,
+      logger,
+      ledger,
+      limiter,
+      alerter,
+      engines,
+      graceDays: env.graceDays,
+      mailer,
+      notifier: createAlertNotifier(notification),
+      ...(health === null ? {} : { health }),
+      frontendOrigin: env.frontendOrigin,
+    },
     concurrency: env.workerConcurrency,
     logger,
     graceDays: env.graceDays,
@@ -208,14 +234,37 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     refresher: deps.refresher ?? noopAccessRefresher,
     tiers,
   });
-  return { scheduler, worker };
+  const sweeps = {
+    run: async (): Promise<void> => {
+      await runNotificationSweeps(notification);
+    },
+  };
+  return { scheduler, worker, sweeps };
 }
 
 export function startMonitoringTimers(deps: MonitoringTimersDeps): MonitoringTimers {
   const logger = deps.logger ?? stdoutLogger;
   const runtime = buildMonitoringRuntime(deps);
   if (runtime === null) return { stop: () => undefined };
-  const { scheduler, worker } = runtime;
+  const { scheduler, worker, sweeps } = runtime;
+
+  let sweepsRunning = false;
+  const sweep = (): void => {
+    if (sweepsRunning) return;
+    sweepsRunning = true;
+    void sweeps
+      .run()
+      .catch((error: unknown) => {
+        logger.error(
+          'monitoring notification sweep failed',
+          { error: describeError(error) },
+          error,
+        );
+      })
+      .finally(() => {
+        sweepsRunning = false;
+      });
+  };
 
   const tick = (): void => {
     void scheduler
@@ -225,6 +274,7 @@ export function startMonitoringTimers(deps: MonitoringTimersDeps): MonitoringTim
           logger.warn('monitoring tick finished with errors', { ...result });
         }
         worker.kick();
+        sweep();
       })
       .catch((error: unknown) => {
         logger.error('monitoring tick failed', { error: describeError(error) }, error);

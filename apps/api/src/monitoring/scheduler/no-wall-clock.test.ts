@@ -17,9 +17,13 @@ const GUARDED = [
   'metrics/',
   'sources/',
   'dashboard/',
-  'health/health-job.ts',
-  'alerts/digest-job.ts',
-  'monthly/monthly-scan-job.ts',
+  'health/',
+  'alerts/',
+  'telegram/',
+  'actions/',
+  'drafts/',
+  'monthly/',
+  'reports/',
 ];
 
 function sourceFiles(entry: string): string[] {

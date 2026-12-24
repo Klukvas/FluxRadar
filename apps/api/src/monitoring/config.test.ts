@@ -248,6 +248,7 @@ describe('MONITORING_* environment', () => {
       telegram: null,
       qaOriginMap: null,
       scanAiRequestLimit: null,
+      frontendOrigin: 'http://localhost:5174',
     });
     expect(env.models).toEqual({
       openai: 'gpt-6-luna',
@@ -257,6 +258,14 @@ describe('MONITORING_* environment', () => {
       extraction: 'gpt-6-luna',
       draft: 'gpt-6-luna',
     });
+  });
+
+  it('reads the frontend origin from FRONTEND_ORIGIN, trimmed, and falls back as auth does', () => {
+    expect(okEnv({ FRONTEND_ORIGIN: '  https://fluxradar.net ' }).frontendOrigin).toBe(
+      'https://fluxradar.net',
+    );
+    expect(okEnv({ FRONTEND_ORIGIN: '   ' }).frontendOrigin).toBe('http://localhost:5174');
+    expect(okEnv({ NODE_ENV: 'production' }).frontendOrigin).toBe('http://localhost:5174');
   });
 
   it('turns the scheduler on with the feature unless told otherwise', () => {

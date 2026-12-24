@@ -55,6 +55,7 @@ export interface SitesCopy {
   readonly openSubscription: string;
   /** The link that is on the screen in every state, whatever the subscription is doing. */
   readonly subscriptionLink: string;
+  readonly notificationsLink: string;
   readonly listTitle: string;
   readonly questionsLink: string;
   readonly questionsLinkFor: (host: string) => string;
@@ -137,6 +138,7 @@ const EN: SitesCopy = {
   tooManyChanges: 'Too many changes in a short time. Try again in a few minutes.',
   openSubscription: 'Open subscription',
   subscriptionLink: 'Subscription and billing',
+  notificationsLink: 'Notifications',
   listTitle: 'Your sites',
   questionsLink: 'Questions',
   questionsLinkFor: (host) => `Questions of ${host}`,
@@ -219,6 +221,7 @@ const UK: SitesCopy = {
   tooManyChanges: 'Забагато змін за короткий час. Спробуйте за кілька хвилин.',
   openSubscription: 'Відкрити підписку',
   subscriptionLink: 'Підписка та оплата',
+  notificationsLink: 'Сповіщення',
   listTitle: 'Ваші сайти',
   questionsLink: 'Запитання',
   questionsLinkFor: (host) => `Запитання сайту ${host}`,
@@ -302,6 +305,7 @@ const RU: SitesCopy = {
   tooManyChanges: 'Слишком много изменений за короткое время. Попробуйте через несколько минут.',
   openSubscription: 'Открыть подписку',
   subscriptionLink: 'Подписка и оплата',
+  notificationsLink: 'Уведомления',
   listTitle: 'Ваши сайты',
   questionsLink: 'Вопросы',
   questionsLinkFor: (host) => `Вопросы сайта ${host}`,

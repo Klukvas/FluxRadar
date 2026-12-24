@@ -380,3 +380,11 @@
   outline: 2px dotted var(--selection);
   outline-offset: 1px;
 }
+
+/* A status label in a dashboard table ("Paused early (cost protection)") is wider than its
+   cell at 360 px, and the table wrapper clips it. Let it wrap instead of reading as broken. */
+.dash-panel .table-wrap .status-chip {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

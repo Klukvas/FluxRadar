@@ -42,6 +42,35 @@ describe('monitoring disabled', () => {
     ).toBe(404);
   });
 
+  // D-C61 (a): an opt-out keeps working after the owner turns the flag off. Only the POST may
+  // change state, and the GET only ever redirects. While the public router is still the empty
+  // placeholder both answer 404; once the notifications package serves them the POST answers
+  // 200 and the GET 303. Either way: no 401, no 5xx, no row written.
+  it('keeps the unsubscribe path outside the flag and changing nothing for an unknown token', async () => {
+    const app = disabledApp();
+    const token = 'x'.repeat(43);
+    const rowCounts = async () =>
+      Promise.all([
+        db.prisma.monitoringSettings.count(),
+        db.prisma.emailNotification.count(),
+        db.prisma.account.count(),
+      ]);
+    const before = await rowCounts();
+    const post = await request(app)
+      .post(`/monitoring/unsubscribe?token=${token}&kind=digest`)
+      .type('form')
+      .send({ 'List-Unsubscribe': 'One-Click' });
+    expect([200, 404]).toContain(post.status);
+    const get = await request(app)
+      .get(`/monitoring/unsubscribe?token=${token}&kind=digest`)
+      .redirects(0);
+    expect([303, 404]).toContain(get.status);
+    if (get.status === 303) expect(get.headers.location).not.toMatch(/^https?:/);
+    expect(await rowCounts()).toEqual(before);
+    // Every other monitoring path is still gone.
+    expect((await request(app).post('/monitoring/notifications').send({})).status).toBe(404);
+  });
+
   it('reports monitoring as off in the public prices', async () => {
     const prices = await request(disabledApp()).get('/billing/prices');
     expect(prices.status).toBe(200);
