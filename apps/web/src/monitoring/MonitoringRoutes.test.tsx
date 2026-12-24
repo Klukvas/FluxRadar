@@ -191,6 +191,13 @@ describe('monitoringViewFor', () => {
     ['/monitoring/sites', { kind: 'sites' }],
     ['/monitoring/unknown', { kind: 'sites' }],
     ['/monitoring/subscription', { kind: 'subscription' }],
+    ['/monitoring/notifications', { kind: 'notifications' }],
+    ['/monitoring/notifications/', { kind: 'notifications' }],
+    ['/monitoring/notifications/anything', { kind: 'notifications' }],
+    ['/monitoring/sites/x/reports', { kind: 'reports', siteId: 'x' }],
+    ['/monitoring/sites/x/reports/', { kind: 'reports', siteId: 'x' }],
+    ['/monitoring/sites/a%20b/reports', { kind: 'reports', siteId: 'a b' }],
+    ['/monitoring/sites/x/reports/2027-01', { kind: 'reports', siteId: 'x' }],
     ['/monitoring/sites/x', { kind: 'site', siteId: 'x' }],
     ['/monitoring/sites/x/', { kind: 'site', siteId: 'x' }],
     ['/monitoring/sites/x/anything', { kind: 'site', siteId: 'x' }],
@@ -217,6 +224,29 @@ describe('monitoringViewFor', () => {
       siteId: '%E0%A4%A',
       questionId: '100%',
     });
+  });
+});
+
+describe('the notification and report addresses', () => {
+  async function drawn(pathname: string) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => envelope({ plans: [], monitoringEnabled: true })),
+    );
+    window.history.replaceState(null, '', pathname);
+    render(<MonitoringRoutes app={appModel()} />);
+  }
+
+  it('draws the notifications placeholder at /monitoring/notifications', async () => {
+    await drawn('/monitoring/notifications');
+    expect(await screen.findByText('Coming soon')).toBeTruthy();
+    expect(screen.getByText('Notifications')).toBeTruthy();
+  });
+
+  it('draws the reports placeholder at /monitoring/sites/:siteId/reports', async () => {
+    await drawn('/monitoring/sites/s1/reports');
+    expect(await screen.findByText('Coming soon')).toBeTruthy();
+    expect(screen.getByText('Monthly reports')).toBeTruthy();
   });
 });
 

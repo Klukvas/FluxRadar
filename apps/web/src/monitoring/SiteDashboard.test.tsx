@@ -334,6 +334,26 @@ describe('the site dashboard on the sample from the API', () => {
     expect(screen.queryByRole('link', { name: /See the page cited/ })).toBeNull();
   });
 
+  it('does not call a directory the site only links to "found in answers"', async () => {
+    const [first, ...others] = sample.localDirectories;
+    await renderSample(
+      with_({
+        localDirectories: [
+          {
+            ...(first as NonNullable<typeof first>),
+            presence: 'linked-from-site',
+            evidenceUrl: null,
+            siteLinkUrl: 'https://doc.example/clinics/smile-clinic-kyiv',
+          },
+          ...others,
+        ],
+      }),
+    );
+    const linked = document.querySelector('[data-presence="linked-from-site"]') as HTMLElement;
+    expect(within(linked).queryByText(en.directoryFound)).toBeNull();
+    expect(within(linked).getByText(en.directoryMissing)).toBeTruthy();
+  });
+
   it('says "N of M questions were asked" after a budget stop, and shows usage and limits', async () => {
     await renderSample();
     const notice = screen.getByText(/stopped early: 21 of 25 questions were asked/);
@@ -647,6 +667,47 @@ describe('the states of the dashboard', () => {
     const gemini = document.querySelector('[data-engine="gemini"]') as HTMLElement;
     expect(within(gemini).getByText(en.trendDirections['not-enough-data'])).toBeTruthy();
     expect(gemini.textContent).not.toContain('percentage points');
+  });
+});
+
+describe('the monthly reports link', () => {
+  const reportsPath = '/monitoring/sites/site_sample_1/reports';
+
+  it.each(['active', 'grace', 'none'] as const)(
+    'is shown for every tier of access (%s): the reports screen explains what each tier gets',
+    async (accessState) => {
+      await renderSample(with_({ site: { ...sample.site, accessState } }));
+      const link = screen.getByRole('link', { name: en.reportsLink });
+      expect(link.getAttribute('href')).toBe(reportsPath);
+    },
+  );
+
+  it.each(['paused', 'removed'] as const)('is shown for a %s site', async (status) => {
+    await renderSample(with_({ site: { ...sample.site, status } }));
+    expect(screen.getByRole('link', { name: en.reportsLink })).toBeTruthy();
+  });
+
+  it('is shown in the empty state, while loading and when a load only failed', async () => {
+    await renderSample(with_({ state: 'empty' }));
+    expect(screen.getByRole('link', { name: en.reportsLink })).toBeTruthy();
+    cleanup();
+    stubDashboard(() => failure(500));
+    render(<SiteDashboard language="en" siteId="site_sample_1" />);
+    expect(screen.getByRole('link', { name: en.reportsLink })).toBeTruthy();
+    await screen.findByRole('alert');
+    expect(screen.getByRole('link', { name: en.reportsLink })).toBeTruthy();
+  });
+
+  it("is not shown for a site that is not the customer's", async () => {
+    stubDashboard(() => failure(404));
+    render(<SiteDashboard language="en" siteId="gone" />);
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('link', { name: en.reportsLink })).toBeNull();
+  });
+
+  it.each(['uk', 'ru'] as const)('is labelled in %s', async (language) => {
+    await renderSample(sample, language);
+    expect(screen.getByRole('link', { name: dashboardCopy[language].reportsLink })).toBeTruthy();
   });
 });
 

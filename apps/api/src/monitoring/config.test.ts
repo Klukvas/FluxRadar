@@ -17,6 +17,7 @@ import {
   readMonitoringEnv,
   type MonitoringEnv,
 } from './config.ts';
+import { monitoringRuntimePlan } from './runtime-plan.ts';
 
 function okEnv(env: Record<string, string | undefined>): MonitoringEnv {
   const result = readMonitoringEnv(env);
@@ -247,7 +248,9 @@ describe('MONITORING_* environment', () => {
       ownerAlertEmail: null,
       telegram: null,
       qaOriginMap: null,
+      nodeEnv: null,
       scanAiRequestLimit: null,
+      frontendOrigin: 'http://localhost:5174',
     });
     expect(env.models).toEqual({
       openai: 'gpt-6-luna',
@@ -257,6 +260,14 @@ describe('MONITORING_* environment', () => {
       extraction: 'gpt-6-luna',
       draft: 'gpt-6-luna',
     });
+  });
+
+  it('reads the frontend origin from FRONTEND_ORIGIN, trimmed, and falls back as auth does', () => {
+    expect(okEnv({ FRONTEND_ORIGIN: '  https://fluxradar.net ' }).frontendOrigin).toBe(
+      'https://fluxradar.net',
+    );
+    expect(okEnv({ FRONTEND_ORIGIN: '   ' }).frontendOrigin).toBe('http://localhost:5174');
+    expect(okEnv({ NODE_ENV: 'production' }).frontendOrigin).toBe('http://localhost:5174');
   });
 
   it('turns the scheduler on with the feature unless told otherwise', () => {
@@ -297,9 +308,27 @@ describe('MONITORING_* environment', () => {
     expect(
       problems({ NODE_ENV: 'production', MONITORING_QA_ORIGIN_MAP: 'a.test=http://x' }),
     ).toHaveLength(1);
-    expect(okEnv({ MONITORING_QA_ORIGIN_MAP: 'a.test=http://x' }).qaOriginMap).toBe(
-      'a.test=http://x',
+    expect(okEnv({ MONITORING_QA_ORIGIN_MAP: 'a.test=http://127.0.0.1:4545' }).qaOriginMap).toBe(
+      'a.test=http://127.0.0.1:4545',
     );
+  });
+
+  it('refuses a malformed QA origin map as a named problem, never printing its value', () => {
+    const secretLooking = 'a.test=http://evil-host-secret.example';
+    const found = problems({ MONITORING_QA_ORIGIN_MAP: secretLooking });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('MONITORING_QA_ORIGIN_MAP');
+    expect(found.join(' ')).not.toContain('evil-host-secret');
+    expect(problems({ MONITORING_QA_ORIGIN_MAP: 'no-separator' })).toHaveLength(1);
+    // A malformed map leaves monitoring off rather than failing a crawl later.
+    expect(
+      monitoringRuntimePlan({ MONITORING_ENABLED: 'true', MONITORING_QA_ORIGIN_MAP: 'x' }),
+    ).toMatchObject({ enabled: false, env: null });
+  });
+
+  it('hands the process NODE_ENV on, so nothing downstream reads process.env', () => {
+    expect(okEnv({ NODE_ENV: 'test' }).nodeEnv).toBe('test');
+    expect(okEnv({ NODE_ENV: '  ' }).nodeEnv).toBeNull();
   });
 
   it('reports malformed values by variable name, never by value', () => {

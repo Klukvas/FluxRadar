@@ -12,8 +12,10 @@ import { SubscriptionButton } from './SubscriptionButton';
 import { pathForScreen } from '../app-routes';
 import { MonitoredSitesScreen } from './MonitoredSitesScreen';
 import { useCancelScreenStartFocusOnUnmount } from './MonitoringLink';
+import { NotificationSettingsScreen } from './NotificationSettingsScreen';
 import { QuestionDetailScreen } from './QuestionDetailScreen';
 import { QuestionsScreen } from './QuestionsScreen';
+import { ReportsScreen } from './ReportsScreen';
 import { SiteDashboard } from './SiteDashboard';
 import { SubscriptionScreen } from './SubscriptionScreen';
 
@@ -22,7 +24,9 @@ export const MONITORING_BASE_PATH = '/monitoring';
 export type MonitoringView =
   | { readonly kind: 'sites' }
   | { readonly kind: 'subscription' }
+  | { readonly kind: 'notifications' }
   | { readonly kind: 'site'; readonly siteId: string }
+  | { readonly kind: 'reports'; readonly siteId: string }
   | { readonly kind: 'questions'; readonly siteId: string }
   | { readonly kind: 'question'; readonly siteId: string; readonly questionId: string };
 
@@ -46,8 +50,10 @@ export function monitoringViewFor(pathname: string): MonitoringView {
     .filter((part) => part !== '')
     .slice(1);
   if (parts[0] === 'subscription') return { kind: 'subscription' };
+  if (parts[0] === 'notifications') return { kind: 'notifications' };
   if (parts[0] === 'sites' && parts[1] !== undefined) {
     const siteId = decodePart(parts[1]);
+    if (parts[2] === 'reports') return { kind: 'reports', siteId };
     if (parts[2] !== 'questions') return { kind: 'site', siteId };
     return parts[3] === undefined
       ? { kind: 'questions', siteId }
@@ -104,8 +110,12 @@ function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
   switch (view.kind) {
     case 'subscription':
       return <SubscriptionScreen language={app.language} />;
+    case 'notifications':
+      return <NotificationSettingsScreen language={app.language} />;
     case 'site':
       return <SiteDashboard language={app.language} siteId={view.siteId} />;
+    case 'reports':
+      return <ReportsScreen language={app.language} siteId={view.siteId} />;
     case 'questions':
       return <QuestionsScreen language={app.language} siteId={view.siteId} />;
     case 'question':

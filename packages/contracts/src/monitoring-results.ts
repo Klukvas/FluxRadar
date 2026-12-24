@@ -204,8 +204,15 @@ export const localDirectoryViewSchema = z.strictObject({
   name: z.string().min(1),
   domain: z.string().min(1),
   origin: z.enum(['catalog', 'found-in-answers']),
-  presence: z.enum(['found-in-answers', 'not-found-in-answers']),
+  presence: z.enum(['found-in-answers', 'linked-from-site', 'not-found-in-answers']),
   evidenceUrl: z.string().url().nullable(),
+  /** The page of this directory the site's own pages link to; set whatever the presence is. */
+  siteLinkUrl: z
+    .string()
+    .url()
+    .refine((value) => /^https?:\/\//i.test(value), 'must be an http(s) address')
+    .nullable()
+    .optional(),
 });
 export type LocalDirectoryView = z.infer<typeof localDirectoryViewSchema>;
 

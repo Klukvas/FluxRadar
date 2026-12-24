@@ -10,9 +10,12 @@ import type { PrismaClient } from '@prisma/client';
 import type { Mailer } from '../email/mailer.ts';
 import { describeError, type ApiLogger } from '../http/logger.ts';
 import { subscriptionsRouter } from '../subscriptions/routes.ts';
+import type { MonitoringAreaDeps } from './area-deps.ts';
 import { monitoringActionsRouter } from './actions/routes.ts';
 import { monitoringAlertsRouter } from './alerts/routes.ts';
 import { monitoringDashboardRouter } from './dashboard/routes.ts';
+import { monitoringDraftsRouter } from './drafts/routes.ts';
+import { DEFAULT_FRONTEND_ORIGIN } from './config.ts';
 import { monitoringQuestionsRouter } from './questions/routes.ts';
 import { monitoringReportsRouter } from './reports/routes.ts';
 import { createQuestionGenerationDeps } from './generation-deps.ts';
@@ -57,10 +60,21 @@ export function monitoringRouter(deps: MonitoringRouterDeps): Router {
     }),
   );
   router.use(monitoringDashboardRouter({ ...base, graceDays, ...limited }));
-  router.use(monitoringAlertsRouter(base));
-  router.use(monitoringTelegramRouter(base));
-  router.use(monitoringActionsRouter(base));
-  router.use(monitoringReportsRouter(base));
+  const area: MonitoringAreaDeps = {
+    ...base,
+    plan: deps.plan,
+    graceDays,
+    frontendOrigin: deps.plan.env?.frontendOrigin ?? DEFAULT_FRONTEND_ORIGIN,
+    ...limited,
+    ...(deps.logger === undefined ? {} : { logger: deps.logger }),
+    ...(deps.mailer === undefined ? {} : { mailer: deps.mailer }),
+    ...(deps.providerLimiter === undefined ? {} : { providerLimiter: deps.providerLimiter }),
+  };
+  router.use(monitoringAlertsRouter(area));
+  router.use(monitoringTelegramRouter(area));
+  router.use(monitoringActionsRouter(area));
+  router.use(monitoringDraftsRouter(area));
+  router.use(monitoringReportsRouter(area));
   router.use(monitoringSnapshotRouter(base));
   return router;
 }

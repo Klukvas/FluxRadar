@@ -3,14 +3,10 @@
 // so the surface is exactly what the foundation package ships.
 
 import { Router } from 'express';
-import type { PrismaClient } from '@prisma/client';
 
-export interface MonitoringTelegramRouterDeps {
-  readonly prisma: PrismaClient;
-  readonly now: () => Date;
-}
+import type { MonitoringAreaDeps } from '../area-deps.ts';
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- placeholder signature the owning package fills in
-export function monitoringTelegramRouter(_deps: MonitoringTelegramRouterDeps): Router {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature pinned for the owning package to fill in
+export function monitoringTelegramRouter(_deps: MonitoringAreaDeps): Router {
   return Router();
 }

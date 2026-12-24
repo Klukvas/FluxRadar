@@ -32,6 +32,7 @@ export interface DashboardCopy {
   readonly lead: (host: string) => string;
   readonly backToSites: string;
   readonly questionsLink: string;
+  readonly reportsLink: string;
   readonly loading: string;
   readonly loadFailed: string;
   readonly loadRateLimited: string;
@@ -184,6 +185,7 @@ const en: DashboardCopy = {
     `Do AI assistants recommend ${host}? Who do they recommend instead, and where are you missing?`,
   backToSites: 'Back to sites',
   questionsLink: 'Manage questions',
+  reportsLink: 'Monthly reports',
   loading: 'Loading results',
   loadFailed: 'The results could not be loaded just now.',
   loadRateLimited: 'Too many requests. Wait a moment and try again.',

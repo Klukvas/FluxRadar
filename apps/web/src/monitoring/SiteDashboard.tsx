@@ -40,6 +40,8 @@ import {
 import { DIRECTORIES_ID, LocalDirectoriesPanel } from './LocalDirectoriesPanel';
 import { MonitoringLink } from './MonitoringLink';
 import { loadFailureOf, type LoadFailure } from './question-actions';
+import { ActionsPanel } from './ActionsPanel';
+import { AlertsPanel } from './AlertsPanel';
 import { SourcesPanel } from './SourcesPanel';
 import { UsagePanel } from './UsagePanel';
 import { VisibilityTrendChart } from './VisibilityTrendChart';
@@ -432,16 +434,21 @@ function ReadyDashboard(props: ViewContext) {
   const range = data.headline.window;
   return (
     <>
+      <AlertsPanel language={language} siteId={data.site.id} />
       <Notices {...props} />
       {isEmpty ? null : <DirectoriesPointer {...props} />}
       {isEmpty ? (
-        <EmptyState title={copy.emptyTitle} description={copy.emptyBody} />
+        <>
+          <EmptyState title={copy.emptyTitle} description={copy.emptyBody} />
+          <ActionsPanel language={language} siteId={data.site.id} />
+        </>
       ) : (
         <>
           <div className="dash-pair">
             <HeadlinePanel {...props} />
             <CompetitorsPanel language={language} copy={copy} shareOfVoice={data.shareOfVoice} />
           </div>
+          <ActionsPanel language={language} siteId={data.site.id} />
           <EnginesPanel {...props} />
           <TrendPanel {...props} />
         </>
@@ -520,9 +527,14 @@ export function SiteDashboard(props: { readonly language: Language; readonly sit
           {copy.backToSites}
         </MonitoringLink>
         {isMissingSite ? null : (
-          <MonitoringLink to={`/monitoring/sites/${encodeURIComponent(siteId)}/questions`}>
-            {copy.questionsLink}
-          </MonitoringLink>
+          <>
+            <MonitoringLink to={`/monitoring/sites/${encodeURIComponent(siteId)}/questions`}>
+              {copy.questionsLink}
+            </MonitoringLink>
+            <MonitoringLink to={`/monitoring/sites/${encodeURIComponent(siteId)}/reports`}>
+              {copy.reportsLink}
+            </MonitoringLink>
+          </>
         )}
       </div>
       <h2 id={TITLE_ID} tabIndex={-1} className="dash-title">

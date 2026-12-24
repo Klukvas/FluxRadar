@@ -109,8 +109,9 @@ export interface LocalDirectoryView {
   readonly name: string;
   readonly domain: string;
   readonly origin: 'catalog' | 'found-in-answers';
-  readonly presence: 'found-in-answers' | 'not-found-in-answers';
+  readonly presence: 'found-in-answers' | 'linked-from-site' | 'not-found-in-answers';
   readonly evidenceUrl: string | null;
+  readonly siteLinkUrl?: string | null;
 }
 export interface RunSummaryView {
   readonly cadence: RunCadence;

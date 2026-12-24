@@ -86,6 +86,7 @@ const TITLE_ID = 'monitoring-title';
 const INTRO_ID = 'monitoring-intro';
 const LOAD_ERROR_ID = 'monitoring-sites-load-error';
 const SUBSCRIPTION_PATH = '/monitoring/subscription';
+const NOTIFICATIONS_PATH = '/monitoring/notifications';
 const LIST_HEADING_ID = 'monitoring-sites-heading';
 const rowId = (siteId: string): string => `monitoring-site-${siteId}`;
 
@@ -370,6 +371,9 @@ export function MonitoredSitesScreen(props: {
       {/* On the screen whatever the subscription is doing, so a customer can always reach it. */}
       <div className="monitoring-subscription-link">
         <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.subscriptionLink}</MonitoringLink>
+      </div>
+      <div className="monitoring-subscription-link">
+        <MonitoringLink to={NOTIFICATIONS_PATH}>{copy.notificationsLink}</MonitoringLink>
       </div>
       {problem !== null ? (
         <AlertDialog message={problem} language={language} floating onClose={closeProblem} />

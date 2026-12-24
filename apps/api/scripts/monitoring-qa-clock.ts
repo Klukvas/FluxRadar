@@ -13,7 +13,7 @@
 //
 //   ... scripts/monitoring-qa-clock.ts --now 2027-01-11T09:00:00Z --weeks 5 \
 //       [--step-hours 6] [--fake-script steady|flip|model-switch|failures|over-bound] \
-//       [--fake-switch-week 2027-W03]
+//       [--fake-switch-week 2027-W03] [--dump-mail <directory>]
 //
 // `--fake-script` picks what the fake engines do (default `steady`): `flip` turns a
 // third of the answers around from its week on, `failures` fails some calls,
@@ -22,15 +22,24 @@
 // by default that is the week after the one `--now` falls in, so the first week of the
 // backfill is the "before" and the change shows from the second.
 //
+// `--dump-mail <directory>` keeps every email the weeks send in a mock mailbox and writes each
+// one as files in that directory (`<n>.meta.json` with the recipient, subject and headers,
+// `<n>.txt`, `<n>.html`), so a QA run can read what a customer would have received.
+// Every step also runs the notification retry sweeps, as the server's tick does.
+//
 // Providers follow MONITORING_PROVIDERS (QA uses `fake`); the budgets and the
 // daily cap are the real ones, so a week that hits a cap shows it. Refuses any
 // database that is not on this machine, and `--weeks` refuses to run unless
 // MONITORING_PROVIDERS is `fake`: a clock that moves weeks in seconds would
 // otherwise pay real providers for every run it creates.
 
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { PrismaClient } from '@prisma/client';
 
 import { runRetentionSweep } from '../src/data-retention.ts';
+import { MockMailer } from '../src/email/mailer.ts';
 import { monitoringTiers, readMonitoringEnv } from '../src/monitoring/config.ts';
 import { fixedClock } from '../src/monitoring/clock.ts';
 import {
@@ -120,6 +129,22 @@ async function requireStartInsideSeededPeriods(prisma: PrismaClient, start: Date
   );
 }
 
+/** Writes the messages a mock mailbox has taken since `written` of them were dumped; returns the new count. */
+function dumpNewMail(mailer: MockMailer, directory: string, written: number): number {
+  mailer.messages.slice(written).forEach((message, offset) => {
+    const name = String(written + offset + 1).padStart(4, '0');
+    const meta = {
+      to: message.to,
+      subject: message.subject,
+      headers: 'headers' in message ? message.headers : {},
+    };
+    writeFileSync(join(directory, `${name}.meta.json`), `${JSON.stringify(meta, null, 2)}\n`);
+    writeFileSync(join(directory, `${name}.txt`), message.text);
+    writeFileSync(join(directory, `${name}.html`), message.html);
+  });
+  return mailer.messages.length;
+}
+
 interface WeekSummary {
   readonly week: number;
   readonly from: string;
@@ -195,6 +220,7 @@ async function runWeeks(
   weeks: number,
   stepHours: number,
   script: FakeEngineScript,
+  dumpMailDirectory: string | null,
 ): Promise<WeekSummary[]> {
   requireFakeProviders(process.env);
   await requireStartInsideSeededPeriods(prisma, start);
@@ -210,17 +236,21 @@ async function runWeeks(
     limiterClock.advanceMs(ms);
     return Promise.resolve();
   });
+  const mailbox = new MockMailer();
+  if (dumpMailDirectory !== null) mkdirSync(dumpMailDirectory, { recursive: true });
+  let mailDumped = 0;
   const runtime = buildMonitoringRuntime({
     prisma,
     now: clock.now,
     env: env.env,
     fakeScript: script,
     limiter,
+    ...(dumpMailDirectory === null ? {} : { mailer: mailbox }),
   });
   if (runtime === null) {
     throw new Error('the monitoring runtime did not start: see the bounds alert in the log above');
   }
-  const { scheduler, worker } = runtime;
+  const { scheduler, worker, sweeps } = runtime;
   const summaries: WeekSummary[] = [];
   for (let week = 0; week < weeks; week += 1) {
     const from = clock.now();
@@ -244,6 +274,10 @@ async function runWeeks(
         total.digestJobsCreated += tick.digestJobsCreated;
       }
       total.jobsProcessed += await worker.drain();
+      await sweeps.run();
+      if (dumpMailDirectory !== null) {
+        mailDumped = dumpNewMail(mailbox, dumpMailDirectory, mailDumped);
+      }
       clock.advanceMs(stepHours * HOUR_MS);
     }
     summaries.push({
@@ -277,6 +311,7 @@ async function main(): Promise<void> {
       weeks,
       stepHours,
       readFakeScript(args, now),
+      readFlag(args, 'dump-mail'),
     )) {
       process.stdout.write(`${JSON.stringify(summary)}\n`);
     }
