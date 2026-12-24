@@ -123,3 +123,7 @@ A scan row stores its stop wording when written. If the service month ends (or t
 ## 30. Russian titles of scan issues in the monitoring "What to fix" list (recommended: keep as is)
 
 On a Russian page, an action that points at a monthly scan issue shows the issue title in Ukrainian ("Пошуковики заблоковані в robots.txt"). This follows the existing rule in `report-language.ts`: Russian chrome, Ukrainian content, and `rule-titles.ts` has only en and uk. Default: keep it, consistent with the scan report itself. Alternative: add ru rule titles and send ru content to ru, which changes the scan report as well (a product decision, not part of this delivery).
+
+## 31. Monthly report after a site-profile edit (recommended: accept for launch)
+
+A final month's PDF reads names and competitors from the current site profile. If the brand name or competitor list is edited after the month ends, the "named instead of you" and directory sections of that old month can shift. Snapshotting the profile per month needs a new column; not in this delivery. The PDF says its names are matched against the current profile when the profile changed after the month.

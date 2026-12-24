@@ -1795,6 +1795,9 @@ After a per-request bound violation the account's grant-scan budget is held unti
 
 - **D-C73 (orchestrator, 2026-12-25):** 7c fix round 3 may change only `FOCUSABLE` in `apps/web/src/use-modal-dialog.ts` (add `textarea:not([disabled])`, plus input/select/[tabindex] if equally safe), because Shift+Tab from the draft textarea left the modal. The hook is shared by Integrations, ReportBrandingPanel and DowngradeKeepDialog; the change only widens the trap, and their tests must stay green. Why: a modal that leaks focus fails keyboard use; fixing it in the one shared place is smaller and safer than a 7c-local trap.
 
+- **D-C74 (orchestrator, 2026-12-25):** 6a fix round 2 may edit `pageLeftKeySet` in `apps/api/src/monitoring/actions/derive.ts` (7a, merged) and its tests, through one helper exported from `health/summary.ts` (a page finding is retired when the latest readable summary has `keyPages` and its url is neither `checkedUrl` nor in `keyPages`; the 20-run change window stays only as the fallback without `keyPages`). Why: the rule lives in 6a's summary, and a window-based reading reopens a retired action after ~20 weeks and strands it after retention (6a re-review B-1); one shared helper keeps 7a, alerts and 8b in step.
+- **6a re-review carry-overs for §6.3:** expose `retired` in `AlertView`/`readAlertPayload` or hide/relabel retired alerts so the UI never calls them fixed (6b/6c seam); `openingDetails` falls back to the latest occurrence after retention (documented limit).
+
 ## 8. Risks and the cut plan
 
 | Risk | Effect | Handling |
