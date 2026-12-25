@@ -53,7 +53,7 @@ import {
   type DraftSiteFacts,
 } from './deterministic.ts';
 import { buildFaqDraftRequest, faqInputText, type FaqDraftInput } from './prompts.ts';
-import { validateFaqAnswer, validateSchemaDraft } from './validate.ts';
+import { MAX_FAQ_JSON_LD_BYTES, validateFaqAnswer, validateSchemaDraft } from './validate.ts';
 
 export const DRAFT_LIST_LIMIT = 5;
 /** Drafts are offered for items the customer can still act on. */
@@ -245,19 +245,32 @@ function hasOpenAiConsent(
 }
 
 function refusalError(limit: SpendLimitKind): ApiError {
-  if (limit === 'ledger-unavailable') {
-    return new ApiError(
-      503,
-      'DRAFT_UNAVAILABLE',
-      'drafts are busy right now; nothing was counted, try again shortly',
-    );
+  switch (limit) {
+    case 'ledger-unavailable':
+      return new ApiError(
+        503,
+        'DRAFT_UNAVAILABLE',
+        'drafts are busy right now; nothing was counted, try again shortly',
+      );
+    case 'service-cap':
+      return conflict(
+        'BUDGET_STOPPED',
+        'FAQ drafts are paused for today by the service cost limit; nothing was counted',
+      );
+    case 'blocked':
+      // Spending on this budget was stopped (a request cost more than its bound, or the
+      // account has no access to spend): not the plan's monthly limit, and not something
+      // the customer can wait out.
+      return conflict(
+        'BUDGET_BLOCKED',
+        'FAQ drafts are paused for this account because spending on it was stopped; nothing was counted',
+      );
+    case 'budget':
+      return conflict(
+        'BUDGET_STOPPED',
+        "FAQ drafts are paused: this plan's monthly cost limit is reached; nothing was counted",
+      );
   }
-  return conflict(
-    'BUDGET_STOPPED',
-    limit === 'service-cap'
-      ? 'FAQ drafts are paused for today by the service cost limit; nothing was counted'
-      : "FAQ drafts are paused: this plan's monthly cost limit is reached; nothing was counted",
-  );
 }
 
 /** The facts of a site as of now: its profile and its latest readable health run. */
@@ -378,7 +391,9 @@ export function createDraftService(deps: DraftServiceDeps) {
       names: [input.brand, input.domain],
     });
     const schema = checked.ok
-      ? validateSchemaDraft(faqPageObject(checked.value), schemaContext(context.facts))
+      ? validateSchemaDraft(faqPageObject(checked.value), schemaContext(context.facts), {
+          maxBytes: MAX_FAQ_JSON_LD_BYTES,
+        })
       : checked;
     if (!checked.ok || !schema.ok) {
       // Paid for: the slot stays used, and the answer is kept nowhere.
@@ -394,11 +409,36 @@ export function createDraftService(deps: DraftServiceDeps) {
         'the FAQ draft did not pass the checks; it counts as one of this month’s 10',
       );
     }
-    return store(context.action, 'faq', {
+    return storePaidFaq(context, ids, {
       contentText: renderFaqDraft(checked.value, context.facts.language),
       modelId: outcome.modelId,
       costMicroUsd: outcome.costMicroUsd,
     });
+  }
+
+  /** Stores a paid answer; when that fails, the slot key and the cost are logged, nothing else. */
+  async function storePaidFaq(
+    context: FaqContext,
+    ids: { readonly siteId: string; readonly actionId: string; readonly slotKey: string },
+    content: {
+      readonly contentText: string;
+      readonly modelId: string;
+      readonly costMicroUsd: number;
+    },
+  ): Promise<ActionDraftView> {
+    try {
+      return await store(context.action, 'faq', content);
+    } catch (error) {
+      // The money is spent and the slot is used, and the draft is lost: the log is the only
+      // trace for a refund. No customer text and no secrets go in it.
+      logger.error('monitoring.faq-draft.store-failed', {
+        ...ids,
+        costMicroUsd: content.costMicroUsd,
+        // The name only: a database error's text can quote the row, which holds the draft.
+        errorName: error instanceof Error ? error.name : 'unknown',
+      });
+      throw error;
+    }
   }
 
   async function create(

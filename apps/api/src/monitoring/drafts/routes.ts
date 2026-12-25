@@ -25,6 +25,9 @@ export const DRAFT_WRITE_LIMITS = { account: 20, ip: 60, windowMs: ONE_HOUR_MS }
 /** Reading the latest drafts is cheap; this stops a script that polls. */
 export const DRAFT_READ_LIMITS = { account: 600, ip: 1200, windowMs: TEN_MINUTES_MS } as const;
 
+/** One message for both rules of the write limit, so whichever one refuses, its own limit is named. */
+export const DRAFT_WRITE_LIMIT_MESSAGE = `too many drafts: the limit is ${String(DRAFT_WRITE_LIMITS.account)} per hour per account and ${String(DRAFT_WRITE_LIMITS.ip)} per hour per network address`;
+
 const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export interface DraftsRouterOptions {
@@ -73,7 +76,7 @@ export function monitoringDraftsRouter(
         req.ip ?? 'unknown',
         DRAFT_WRITE_LIMITS,
       ),
-      'too many drafts: the limit is 20 per hour',
+      DRAFT_WRITE_LIMIT_MESSAGE,
     );
     const siteId = idOf(req.params.siteId, 'siteId', 'monitored site not found');
     const actionId = idOf(req.params.actionId, 'actionId', 'action not found');

@@ -16,13 +16,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { silentLogger, type ApiLogger } from '../../http/logger.ts';
 import { monitoringPrices, monitoringTiers } from '../config.ts';
+import { createQuestionGenerationDeps } from '../generation-deps.ts';
+import { GENERATION_CAPS, buildGenerationRequest } from '../questions/generate.ts';
+import { requestBoundMicroUsd } from '../costs/request-bound.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { createPriceTable } from '../costs/pricing.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
-import { checkFaqDraftBound, createDraftDeps, type FaqDraftDeps } from './draft-deps.ts';
+import {
+  FAQ_BOUND_MULTIPLIER,
+  checkFaqDraftBound,
+  createDraftDeps,
+  faqDraftBoundMicroUsd,
+  type FaqDraftDeps,
+} from './draft-deps.ts';
+import { FAQ_DRAFTS_PER_SERVICE_MONTH } from './draft-slots.ts';
 import { fakeDraftProvider } from './fake-drafts.ts';
 import { runFaqDraftCall, type FaqCallInput } from './generate.ts';
-import { faqInputText, type FaqDraftInput } from './prompts.ts';
+import { FAQ_DRAFT_CAPS, faqInputText, type FaqDraftInput } from './prompts.ts';
 import { validateFaqAnswer } from './validate.ts';
 
 const factory = vi.hoisted(() => ({
@@ -201,6 +211,58 @@ describe('the bound check at build (M7)', () => {
     ]);
     expect(alerter.alerts.map((alert) => alert.detail.day)).toEqual(['2027-01-20', '2027-01-21']);
     expect(factory.createMonitoringProvider).not.toHaveBeenCalled();
+  });
+});
+
+describe('the bound multiplier of 12 (10 FAQ drafts + 2 question generations)', () => {
+  it('counts the 10 drafts a month and the 2 generations of the same budget row', () => {
+    expect(FAQ_BOUND_MULTIPLIER).toBe(FAQ_DRAFTS_PER_SERVICE_MONTH + 2);
+  });
+
+  it('prices a generation like a FAQ draft: the same caps, so the same bound', () => {
+    expect(GENERATION_CAPS).toEqual(FAQ_DRAFT_CAPS);
+    const generation = buildGenerationRequest(
+      {
+        industry: null,
+        region: null,
+        offerings: null,
+        targetAudience: null,
+        businessDescription: null,
+        language: 'en',
+      },
+      10,
+      'bound',
+    );
+    const price = prices.priceFor('gpt-6-luna');
+    if (price === null) throw new Error('the default draft model must be priced');
+    expect(requestBoundMicroUsd(generation, price)).toBe(
+      faqDraftBoundMicroUsd('gpt-6-luna', prices),
+    );
+  });
+
+  it('runs both on models.draft: generation and drafts get the same configured model', () => {
+    const plan = monitoringRuntimePlan({
+      MONITORING_ENABLED: 'true',
+      MONITORING_DRAFT_MODEL: 'gpt-5.6-luna',
+    });
+    factory.createMonitoringProvider
+      .mockImplementationOnce(() => failingProvider(new Error('x')))
+      .mockImplementationOnce(() => failingProvider(new Error('x')));
+    const common = {
+      prisma: {} as PrismaClient,
+      now: () => new Date('2027-01-20T10:00:00Z'),
+      plan,
+      ledger: new MemoryLedger(),
+    };
+    createQuestionGenerationDeps(common);
+    createDraftDeps({ ...common, alerter: new RecordingOwnerAlerter() });
+
+    const [generation, draft] = factory.createMonitoringProvider.mock.calls as unknown as [
+      [{ models: { draft: string } }],
+      [{ models: { draft: string } }],
+    ];
+    expect(generation[0].models.draft).toBe('gpt-5.6-luna');
+    expect(draft[0].models.draft).toBe('gpt-5.6-luna');
   });
 });
 

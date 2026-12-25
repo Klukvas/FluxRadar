@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MAX_FAQ_JSON_LD_BYTES,
   offInputFacts,
   validateFaqAnswer,
   validateLlmsTxt,
@@ -25,6 +26,8 @@ const GOOD: readonly FaqItem[] = [
 ];
 
 const answer = (items: readonly FaqItem[]) => JSON.stringify({ items });
+
+const UKRAINIAN_CONTEXT = { inputText: INPUT, language: 'uk' as const, names: [] };
 
 describe('FAQ answers', () => {
   it('accepts three to eight items with placeholders for the missing facts', () => {
@@ -80,6 +83,90 @@ describe('FAQ answers', () => {
     expect(validateFaqAnswer(answer(markup), CONTEXT).ok).toBe(false);
     const ukrainian = [...GOOD.slice(0, 2), item('Що ви пропонуєте?', 'Ми пропонуємо імпланти.')];
     expect(validateFaqAnswer(answer(ukrainian), CONTEXT).ok).toBe(false);
+  });
+
+  it.each([
+    ['a price in brackets', 'Whitening costs [500 UAH].'],
+    ['an example phone in brackets', 'Call [e.g. +380 67 765 4321].'],
+    ['a year in brackets', 'We work [since 1998].'],
+    ['an email in brackets', 'Write to [info@rival.com].'],
+    ['a domain with a bracketed dot', 'See rival[.]com for more.'],
+    ['a domain with a spelled dot', 'See rival (dot) com for more.'],
+    ['an email with a spelled at-sign', 'Write to info[at]rival.com.'],
+    ['a redaction marker', 'Write to [REDACTED:email].'],
+    ['a lower-case redaction marker', 'Call [redacted].'],
+  ])('refuses %s: only words are placeholders', (_name, text) => {
+    const items = [...GOOD.slice(0, 2), item('Anything else?', text)];
+    expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+  });
+
+  it('keeps accepting words in brackets as placeholders, in any script', () => {
+    expect(offInputFacts("Call [price], [години роботи] or [owner's name].", INPUT)).toEqual([]);
+    const ukrainian = [
+      item('Скільки коштує візит?', 'Візит коштує [ціна].'),
+      item('Коли ви працюєте?', 'Ми працюємо [години роботи].'),
+      item('Де ви?', 'Ми у місті [місто].'),
+    ];
+    expect(validateFaqAnswer(answer(ukrainian), UKRAINIAN_CONTEXT).ok).toBe(true);
+  });
+
+  it('still checks the language of the words around a bracket', () => {
+    const items = [
+      item('Скільки коштує візит?', 'Візит коштує [ціна].'),
+      item('Коли ви працюєте?', 'Ми працюємо [години роботи].'),
+      item('Де ви?', 'We are in [city] and welcome [new patients today].'),
+    ];
+    expect(validateFaqAnswer(answer(items), UKRAINIAN_CONTEXT).ok).toBe(false);
+  });
+
+  it('refuses a phone made of the input groups in another order', () => {
+    const items = [...GOOD.slice(0, 2), item('How do I book?', 'Call +380 44 4567 123.')];
+    expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+    const same = [...GOOD.slice(0, 2), item('How do I book?', 'Call +380 44 123 4567.')];
+    expect(validateFaqAnswer(answer(same), CONTEXT).ok).toBe(true);
+  });
+
+  it.each([
+    ['fullwidth digits', 'We have １５ years of experience.'],
+    ['Arabic-Indic digits', 'We have ١٥ years of experience.'],
+    ['Devanagari digits', 'We have १५ years of experience.'],
+    ['a fullwidth phone', 'Call ＋３８０ ６７ ７６５ ４３２１.'],
+    ['an Arabic-Indic phone', 'Call +٣٨٠ ٦٧ ٧٦٥ ٤٣٢١.'],
+  ])('refuses %s that are not in the input', (_name, text) => {
+    const items = [...GOOD.slice(0, 2), item('Anything else?', text)];
+    expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+  });
+
+  it('reads fullwidth digits as the ASCII ones, in the answer and in the input', () => {
+    const items = [...GOOD.slice(0, 2), item('Price?', 'Implants start from ９００ UAH.')];
+    expect(validateFaqAnswer(answer(items), CONTEXT)).toMatchObject({ ok: true });
+    expect(offInputFacts('Since 900.', 'from ９００ UAH')).toEqual([]);
+  });
+
+  it.each([
+    ['a .укр domain', 'Дивіться сайт конкурент.укр.'],
+    ['a .рф domain', 'Дивіться сайт конкурент.рф.'],
+    ['a .бел domain', 'Дивіться сайт конкурент.бел.'],
+    ['a .срб domain', 'Дивіться сайт конкурент.срб.'],
+    ['a .қаз domain', 'Дивіться сайт конкурент.қаз.'],
+    ['a Cyrillic name under .com', 'Дивіться сайт пошта.com.'],
+    ['a punycode top level', 'Дивіться сайт rival.xn--p1ai.'],
+  ])('refuses %s that is not in the input', (_name, text) => {
+    const items = [
+      item('Де ви?', 'Ми у місті [місто].'),
+      item('Коли ви працюєте?', 'Ми працюємо [години роботи].'),
+      item('Де відгуки?', text),
+    ];
+    expect(validateFaqAnswer(answer(items), UKRAINIAN_CONTEXT).ok).toBe(false);
+  });
+
+  it('does not read a Cyrillic abbreviation or a city after a dot as a domain', () => {
+    expect(offInputFacts('Ми у м.Київ, вул.Хрещатик, т.д.', INPUT)).toEqual([]);
+    expect(offInputFacts('Ми у м.Київ.Приходьте!', INPUT)).toEqual([]);
+  });
+
+  it('accepts a Cyrillic-domain address that is in the input', () => {
+    expect(offInputFacts('Дивіться клініка.укр.', 'сайт: https://клініка.укр')).toEqual([]);
   });
 
   it('names what is off the input', () => {
@@ -175,6 +262,45 @@ describe('schema drafts', () => {
       mainEntity: [{ '@type': 'Event', name: 'x' }],
     };
     expect(validateSchemaDraft(faq, SCHEMA_CONTEXT).ok).toBe(false);
+  });
+});
+
+describe('the FAQ JSON-LD limit', () => {
+  /** The largest answer the caps allow: 8 items of 200 + 700 Cyrillic characters. */
+  const largest = Array.from({ length: 8 }, () => item('я'.repeat(200), 'я'.repeat(700)));
+
+  const faqPage = (items: readonly FaqItem[]) => ({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: items.map((entry) => ({
+      '@type': 'Question',
+      name: entry.q,
+      acceptedAnswer: { '@type': 'Answer', text: entry.a },
+    })),
+  });
+
+  it('is over the 8 KiB of the free drafts, so they would refuse the largest valid answer', () => {
+    expect(validateFaqAnswer(answer(largest), UKRAINIAN_CONTEXT).ok).toBe(true);
+    const bytes = Buffer.byteLength(JSON.stringify(faqPage(largest)), 'utf8');
+    expect(bytes).toBeGreaterThan(8 * 1024);
+    expect(bytes).toBeLessThanOrEqual(MAX_FAQ_JSON_LD_BYTES);
+    expect(validateSchemaDraft(faqPage(largest), SCHEMA_CONTEXT)).toEqual({
+      ok: false,
+      problems: ['larger than 8 KiB'],
+    });
+  });
+
+  it('accepts the largest valid Cyrillic answer under its own limit', () => {
+    expect(
+      validateSchemaDraft(faqPage(largest), SCHEMA_CONTEXT, { maxBytes: MAX_FAQ_JSON_LD_BYTES }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it('still refuses a page over its own limit', () => {
+    expect(validateSchemaDraft(faqPage(largest), SCHEMA_CONTEXT, { maxBytes: 12 * 1024 })).toEqual({
+      ok: false,
+      problems: ['larger than 12 KiB'],
+    });
   });
 });
 

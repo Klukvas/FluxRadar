@@ -7,11 +7,12 @@ import {
   type AiProvider,
   type NormalizedAiResponse,
 } from '@fluxradar/ai';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { silentLogger } from '../../http/logger.ts';
+import { silentLogger, type ApiLogger } from '../../http/logger.ts';
 import { createTestDb, describeDb, type TestDb } from '../../test-utils/test-db.ts';
 import { FIRST_NOW, seedActionsWorld, type ActionsWorld } from '../actions/test-support.ts';
+import { LedgerBlockedError } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
 import { createDraftDeps, type DraftDeps } from './draft-deps.ts';
@@ -355,6 +356,109 @@ describeDb('action drafts', () => {
       kind: 'llms-txt',
     });
     expect(alerter.alerts.map((alert) => alert.key)).toEqual(['faq-drafts-off-alert']);
+  });
+
+  it('answers 409 BUDGET_BLOCKED, not the monthly limit, when spending was stopped, and gives the slot back', async () => {
+    const seeded = await world();
+    const stopped = createDraftDeps({
+      prisma: db.prisma,
+      now,
+      plan: FAKE_PLAN,
+      logger: silentLogger,
+      alerter: new RecordingOwnerAlerter(),
+      provider: counted(),
+      ledger: {
+        reserve: () => Promise.reject(new LedgerBlockedError('bound-violation', 'stopped')),
+        settle: () => Promise.resolve({ boundViolation: false }),
+        release: () => Promise.resolve(),
+      },
+    });
+    const refusal = await service(stopped)
+      .create(seeded.accountId, seeded.siteId, seeded.questionAction, 'faq')
+      .catch((error: unknown) => error);
+
+    expect(refusal).toMatchObject({ status: 409, code: 'BUDGET_BLOCKED' });
+    expect((refusal as Error).message).not.toMatch(/monthly cost limit/u);
+    expect((refusal as Error).message).toMatch(/spending on it was stopped/u);
+    expect(await slotsOf(seeded)).toBe(0);
+  });
+
+  it('logs the slot key and the cost, and no draft text, when a paid answer cannot be stored', async () => {
+    const seeded = await world();
+    const error = vi.fn();
+    const logger: ApiLogger = { info: vi.fn(), warn: vi.fn(), error };
+    const failingPrisma = new Proxy(db.prisma, {
+      get(target, property) {
+        if (property === 'actionDraft') {
+          return { create: () => Promise.reject(new Error('disk full: <section class="faq">')) };
+        }
+        const value: unknown = Reflect.get(target, property);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const failing = createDraftService({
+      prisma: failingPrisma,
+      now,
+      graceDays: 7,
+      logger,
+      drafts: deps(),
+    });
+
+    await expect(
+      failing.create(seeded.accountId, seeded.siteId, seeded.questionAction, 'faq'),
+    ).rejects.toThrow('disk full');
+
+    expect(error).toHaveBeenCalledTimes(1);
+    const [message, context] = error.mock.calls[0] as [string, Record<string, unknown>];
+    expect(message).toBe('monitoring.faq-draft.store-failed');
+    expect(context).toMatchObject({
+      siteId: seeded.siteId,
+      actionId: seeded.questionAction,
+      slotKey: `draft-slot:${seeded.accountId}:${seeded.domain}:${MONTH}:1`,
+      errorName: 'Error',
+    });
+    expect(context.costMicroUsd).toBe(await generationCommitted(seeded.subscriptionId));
+    expect(Number(context.costMicroUsd)).toBeGreaterThan(0);
+    expect(JSON.stringify(context)).not.toMatch(/section|disk full|faq"/u);
+    expect(await slotsOf(seeded)).toBe(1);
+  });
+
+  it('stores a Cyrillic FAQ answer the output cap allows whose JSON-LD is over 8 KiB: the FAQ page has its own limit', async () => {
+    const seeded = await world();
+    await db.prisma.monitoredSite.update({
+      where: { id: seeded.siteId },
+      data: { marketLanguage: 'uk' },
+    });
+    // The mock cuts an answer at the 2,000-token cap (2 characters a token), as a real model is.
+    const largest = mockRoutingProvider(
+      [
+        {
+          questionIncludes: 'FAQ items in Ukrainian for',
+          response: {
+            status: 'completed',
+            output_text: JSON.stringify({
+              items: Array.from({ length: 8 }, () => ({ q: 'я'.repeat(60), a: 'я'.repeat(415) })),
+            }),
+          },
+        },
+      ],
+      ['openai'],
+      { modelIds: { openai: 'gpt-6-luna' } },
+    );
+    const draft = await service(deps(largest)).create(
+      seeded.accountId,
+      seeded.siteId,
+      seeded.questionAction,
+      'faq',
+    );
+    expect(draft.kind).toBe('faq');
+    const json = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/u.exec(
+      draft.contentText,
+    )?.[1];
+    expect(Buffer.byteLength(JSON.stringify(JSON.parse(json ?? 'null')), 'utf8')).toBeGreaterThan(
+      8 * 1024,
+    );
+    expect(await db.prisma.actionDraft.count()).toBe(1);
   });
 
   it('lists the latest five drafts of an action, newest first', async () => {

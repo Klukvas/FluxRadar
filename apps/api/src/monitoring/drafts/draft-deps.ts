@@ -114,21 +114,25 @@ export function checkFaqDraftBound(input: {
   return { ok: true, boundMicroUsd: bound };
 }
 
+const checksByModel = new Map<string, FaqBoundCheck>();
+
 /**
- * The bound check for the draft model this process is configured with. Never throws: a tier or
- * price file that cannot be read means FAQ drafts are off, with the reason.
+ * The bound check for one draft model, worked out once per process: the tier and price files
+ * do not change while it runs, and the action list asks on every read. Routes and the action
+ * list both come through here, so they always agree. Never throws: a tier or price file that
+ * cannot be read means FAQ drafts are off, with the reason (and is asked again next time).
  */
-export function currentFaqDraftCheck(
-  environment: Readonly<Record<string, string | undefined>> = process.env,
-): FaqBoundCheck {
+export function faqDraftCheckFor(modelId: string): FaqBoundCheck {
+  const known = checksByModel.get(modelId);
+  if (known !== undefined) return known;
   try {
-    const env = readMonitoringEnv(environment);
-    const modelId = env.state === 'ok' ? env.env.models.draft : DEFAULT_MONITORING_MODELS.draft;
-    return checkFaqDraftBound({
+    const check = checkFaqDraftBound({
       modelId,
       prices: createPriceTable(monitoringPrices().models),
       tiers: monitoringTiers(),
     });
+    checksByModel.set(modelId, check);
+    return check;
   } catch (error) {
     return {
       ok: false,
@@ -136,6 +140,21 @@ export function currentFaqDraftCheck(
       boundMicroUsd: null,
     };
   }
+}
+
+/** The bound check for the draft model the environment is configured with. */
+export function currentFaqDraftCheck(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): FaqBoundCheck {
+  const env = readMonitoringEnv(environment);
+  return faqDraftCheckFor(
+    env.state === 'ok' ? env.env.models.draft : DEFAULT_MONITORING_MODELS.draft,
+  );
+}
+
+/** Forgets the memoised checks; for tests that change the files or the prices. */
+export function resetFaqDraftChecks(): void {
+  checksByModel.clear();
 }
 
 /**
@@ -207,11 +226,7 @@ export function createDraftDeps(options: DraftDepsOptions): DraftDeps {
       mailer: options.mailer ?? createMailer(),
       ownerEmail: env.ownerAlertEmail,
     });
-  const check = checkFaqDraftBound({
-    modelId: env.models.draft,
-    prices: createPriceTable(monitoringPrices().models),
-    tiers: monitoringTiers(),
-  });
+  const check = faqDraftCheckFor(env.models.draft);
   if (!check.ok) {
     logger.error('monitoring FAQ drafts are off: the draft model does not fit the budget', {
       reason: check.reason,

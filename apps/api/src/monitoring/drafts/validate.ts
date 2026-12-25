@@ -27,6 +27,13 @@ export type DraftCheck<T> =
 /** The most a schema or llms.txt draft may weigh: 8 KiB. */
 export const MAX_DRAFT_BYTES = 8 * 1024;
 
+/**
+ * The most a FAQ draft's JSON-LD may weigh. Eight items of 200 + 700 characters are 7,200
+ * characters, up to 3 bytes each in UTF-8 (Cyrillic is 2): about 22 KB with the structure, so the
+ * 8 KiB of the other drafts would refuse the largest valid answer after it was paid for.
+ */
+export const MAX_FAQ_JSON_LD_BYTES = 24 * 1024;
+
 export interface FaqItem {
   readonly q: string;
   readonly a: string;
@@ -48,13 +55,27 @@ const faqAnswerSchema = z.strictObject({
 // Facts that must come from the input
 // ---------------------------------------------------------------------------
 
-/** `[price]`, `[години роботи]`: a missing fact named for the customer to fill in. */
-const PLACEHOLDER = /\[[^[\]\n]{1,60}\]/gu;
+/**
+ * `[price]`, `[години роботи]`: a missing fact named for the customer to fill in. Only words:
+ * a bracket holding a digit, a sign or a dot (`[500 UAH]`, `[info@rival.com]`) is a fact in
+ * disguise and goes through every check like any other text.
+ */
+const PLACEHOLDER = /\[[\p{L}\p{M} '’-]{1,60}\]/gu;
+/** What the redaction step leaves behind; never part of an answer for a customer's site. */
+const REDACTION_MARKER = /\[redacted/iu;
+/** `rival[.]com`, `info[at]rival.com`: a dot or an at-sign spelled to slip past the checks. */
+const OBFUSCATED_DOT = /\s*[[(]\s*(?:\.|dot)\s*[\])]\s*/giu;
+const OBFUSCATED_AT = /\s*[[(]\s*(?:@|at)\s*[\])]\s*/giu;
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 const URL_LIKE = /\b(?:https?:\/\/|www\.)[^\s<>"'()\]]+/giu;
-const BARE_DOMAIN = /\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}\b/giu;
-const PHONE = /\+?\d[\d\s().-]{5,}\d/gu;
-const DIGITS = /\d+/gu;
+/**
+ * A bare domain: labels in any script, then a Latin or punycode top level, or one of the
+ * Cyrillic ones. Other Cyrillic words after a dot (`м.Київ`) are not domains.
+ */
+const BARE_DOMAIN =
+  /(?<![\p{L}\p{N}_-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+(?:xn--[a-z0-9-]{2,59}|[a-z]{2,24}|укр|рф|бел|срб|қаз)(?![\p{L}\p{N}-])/giu;
+const PHONE = /\+?\p{Nd}[\p{Nd}\s().-]{5,}\p{Nd}/gu;
+const DIGITS = /\p{Nd}+/gu;
 const CURRENCY_SIGN = /[$€£₴₽¥₸]|\bzł/giu;
 const CURRENCY_WORD =
   /(?<!\p{L})(?:usd|eur|uah|pln|gbp|rub|грн|гривн\p{L}*|гривен\p{L}*|руб\p{L}*|злот\p{L}*|dollar\p{L}*|долар\p{L}*|доллар\p{L}*|euro\p{L}*|євро|евро|hryvni\p{L}*|zlot\p{L}*)(?!\p{L})/giu;
@@ -65,7 +86,16 @@ function matchesOf(text: string, pattern: RegExp): readonly string[] {
 }
 
 function digitsOnly(text: string): string {
-  return text.replace(/\D+/gu, '');
+  return text.replace(/\P{Nd}+/gu, '');
+}
+
+/** Compatibility forms folded (fullwidth digits, ligatures), so a look-alike is read as what it is. */
+function normalised(text: string): string {
+  return text.normalize('NFKC');
+}
+
+function unobfuscated(text: string): string {
+  return text.replace(OBFUSCATED_DOT, '.').replace(OBFUSCATED_AT, '@');
 }
 
 /** A normalised URL for comparison: lower case, no scheme, no `www.`, no trailing slash or dot. */
@@ -84,7 +114,8 @@ interface InputFacts {
   readonly urlKeys: readonly string[];
 }
 
-function inputFacts(inputText: string): InputFacts {
+function inputFacts(rawInputText: string): InputFacts {
+  const inputText = normalised(rawInputText);
   const lower = inputText.toLowerCase();
   return {
     lower,
@@ -100,10 +131,12 @@ function urlInInput(found: string, facts: InputFacts): boolean {
 }
 
 /** What in `text` states a fact the input does not hold; placeholders are allowed. */
-export function offInputFacts(text: string, inputText: string): readonly string[] {
+export function offInputFacts(rawText: string, inputText: string): readonly string[] {
   const facts = inputFacts(inputText);
+  const text = unobfuscated(normalised(rawText));
   const stripped = text.replace(PLACEHOLDER, ' ');
   const problems: string[] = [];
+  if (REDACTION_MARKER.test(text)) problems.push('contains a redaction marker');
   for (const email of matchesOf(stripped, EMAIL)) {
     if (!facts.lower.includes(email.toLowerCase()))
       problems.push(`email not in the input: ${email}`);
@@ -155,8 +188,21 @@ function jsonPayload(rawText: string): unknown {
 
 function withoutNames(text: string, names: readonly string[]): string {
   return names
+    .map(normalised)
     .filter((name) => name.trim() !== '')
     .reduce((rest, name) => rest.split(name).join(' '), text.replace(PLACEHOLDER, ' '));
+}
+
+/** Every string of a parsed answer folded to NFKC, so the caps and the checks see what is stored. */
+function normalisedPayload(value: unknown): unknown {
+  if (typeof value === 'string') return normalised(value);
+  if (Array.isArray(value)) return value.map(normalisedPayload);
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [normalised(key), normalisedPayload(child)]),
+    );
+  }
+  return value;
 }
 
 function itemProblems(item: FaqItem, index: number, context: FaqCheckContext): readonly string[] {
@@ -181,7 +227,7 @@ export function validateFaqAnswer(
   } catch {
     return { ok: false, problems: ['the answer is not JSON'] };
   }
-  const parsed = faqAnswerSchema.safeParse(payload);
+  const parsed = faqAnswerSchema.safeParse(normalisedPayload(payload));
   if (!parsed.success) {
     return { ok: false, problems: parsed.error.issues.map((issue) => issue.message) };
   }
@@ -289,17 +335,24 @@ function walkSchema(value: unknown, key: string, context: SchemaCheckContext): r
   return problems;
 }
 
+export interface SchemaDraftOptions {
+  /** The size limit, in bytes of the JSON text; the 8 KiB of a free draft by default. */
+  readonly maxBytes?: number;
+}
+
 export function validateSchemaDraft(
   value: unknown,
   context: SchemaCheckContext,
+  options: SchemaDraftOptions = {},
 ): DraftCheck<Record<string, unknown>> {
+  const maxBytes = options.maxBytes ?? MAX_DRAFT_BYTES;
   const root = schemaRootSchema.safeParse(value);
   if (!root.success || !isPlainObject(value)) {
     return { ok: false, problems: ['not one JSON-LD object of an allowed type'] };
   }
   const problems = [...walkSchema(value, '', context)];
-  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > MAX_DRAFT_BYTES) {
-    problems.push('larger than 8 KiB');
+  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > maxBytes) {
+    problems.push(`larger than ${String(maxBytes / 1024)} KiB`);
   }
   return problems.length === 0 ? { ok: true, value } : { ok: false, problems };
 }
