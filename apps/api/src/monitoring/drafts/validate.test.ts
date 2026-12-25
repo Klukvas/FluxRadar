@@ -127,6 +127,7 @@ describe('FAQ answers', () => {
     ['a variation selector in a domain', 'See rival\uFE0F.com for more.'],
     ['a Hangul filler in a domain', 'See riv\u3164al.com for more.'],
     ['a Mongolian variation selector in a domain', 'See rival\u180B.com for more.'],
+    ['a Braille blank in a domain', 'See riv\u2800al.com for more.'],
   ])('refuses %s: the checks read the address a browser would', (_name, text) => {
     const items = [...GOOD.slice(0, 2), item('Anything else?', text)];
     expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
@@ -167,6 +168,50 @@ describe('FAQ answers', () => {
     expect(offInputFacts('Costs [price, UAH].', INPUT)).toEqual([]);
     expect(offInputFacts('Costs [price in USD].', INPUT)).toEqual([
       'currency not in the input: USD',
+    ]);
+  });
+
+  it('removes a Braille blank (U+2800) before reading an address, so it cannot split a domain unseen', () => {
+    expect(offInputFacts('See riv\u2800al.com for more.', INPUT)).toEqual([
+      'address not in the input: rival.com',
+    ]);
+  });
+
+  it('reads a bracket of ordinary words that merely begin like a currency word as a placeholder', () => {
+    expect(offInputFacts('Our clinic is at [European office address].', INPUT)).toEqual([]);
+    expect(offInputFacts('Read more in [рубрика блога].', INPUT)).toEqual([]);
+  });
+
+  it('reads a bracket that names a currency in the singular, plural or a case form as a fact', () => {
+    expect(offInputFacts('Costs [price in euros].', INPUT)).toEqual([
+      'currency not in the input: euros',
+    ]);
+    expect(offInputFacts('Costs [price in euro].', INPUT)).toEqual([
+      'currency not in the input: euro',
+    ]);
+    expect(offInputFacts('Коштує [ціна в рублях].', INPUT)).toEqual([
+      'currency not in the input: рублях',
+    ]);
+    expect(offInputFacts('Коштує [ціна, руб].', INPUT)).toEqual(['currency not in the input: руб']);
+  });
+
+  it('keeps refusing "рубль" forms outside brackets, and a plain "European" or "рубрика" is no currency', () => {
+    expect(offInputFacts('Це коштує 5 рублів.', INPUT).length).toBeGreaterThan(0);
+    expect(offInputFacts('A European clinic with a рубрика.', INPUT)).toEqual([]);
+  });
+
+  it('names the email when the input holds the domain and the at-sign is spelled "равлик"', () => {
+    const input = `${INPUT}, site rival.com`;
+    expect(offInputFacts('Write to info [равлик] rival.com.', input)).toEqual([
+      'email not in the input: info@rival.com',
+    ]);
+  });
+
+  it('removes invisible characters before the compatibility folding, so a joiner cannot keep a letter and its mark apart', () => {
+    // "e" + U+034F (combining grapheme joiner) + U+0301 does not compose until the joiner is gone;
+    // folded the other way round the address would read as "cafe" + a stray mark and slip through.
+    expect(offInputFacts('Visit cafe\u034F\u0301.com today.', INPUT)).toEqual([
+      'address not in the input: caf\u00E9.com',
     ]);
   });
 

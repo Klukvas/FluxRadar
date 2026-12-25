@@ -23,14 +23,24 @@ export const REQUEST_LIMIT_REACHED = 'health check request limit reached';
 const REDIRECT_LIMIT_MESSAGE = /^safe-fetch: redirect limit of \d+ exceeded$/;
 const BLOCKED_STATUSES: readonly number[] = [403, 429, 451];
 /**
- * What a bot-protection interstitial carries in its first 20 KB. Each marker is specific to the
- * challenge page, never to a site that merely uses the vendor (a reCAPTCHA on a contact form, a
- * CDN script), so a real page is not mistaken for one.
+ * What only a challenge page carries, on any status: the interstitial's own title (an ordinary
+ * page is never titled so) and DDoS-Guard's challenge script. The vendor's other scripts, such as
+ * `/.well-known/ddos-guard/check` on a page it merely fronts, are not here.
  */
-const CHALLENGE_MARKERS: readonly string[] = [
-  // Cloudflare
+const CHALLENGE_PAGE_MARKERS: readonly string[] = [
   '<title>just a moment...</title>',
   '<title>attention required! | cloudflare</title>',
+  '<title>ddos-guard</title>',
+  '/.well-known/ddos-guard/js-challenge',
+];
+
+/**
+ * Text that a challenge carries but an ordinary page can too (a vendor script a site embeds, a
+ * seal, a blog post about bot checks). It decides only on an answer that is not a 2xx, or on a
+ * small document with no `<h1>` (see `isInterstitialShaped`): a real page has a heading and a body.
+ */
+const CHALLENGE_TEXT_MARKERS: readonly string[] = [
+  // Cloudflare
   '/cdn-cgi/challenge-platform/',
   'cf-chl-',
   'cf-browser-verification',
@@ -44,15 +54,22 @@ const CHALLENGE_MARKERS: readonly string[] = [
   // PerimeterX / HUMAN
   'px-captcha',
   // DDoS-Guard
-  '/.well-known/ddos-guard/',
   'check.ddos-guard.net',
-  '<title>ddos-guard</title>',
   // Sucuri
   'sucuri website firewall',
   'sucuri.net/privacy-policy',
   // Akamai
   'errors.edgesuite.net',
 ];
+
+/** An interstitial is a few KB of markup; a page this long is a real page. */
+const INTERSTITIAL_MAX_CHARS = 30_000;
+const HEADING_ONE = /<h1[\s>]/i;
+
+/** A document that can be an interstitial: short and without a main heading. */
+function isInterstitialShaped(html: string): boolean {
+  return html.length <= INTERSTITIAL_MAX_CHARS && !HEADING_ONE.test(html);
+}
 
 /** A failure on our side of the wire: the job is retried, the site is not blamed. */
 export class HealthCheckInterruptedError extends Error {
@@ -103,14 +120,23 @@ export function headerValue(headers: Readonly<Record<string, string>>, name: str
   return entry?.[1] ?? '';
 }
 
+/**
+ * Whether an answer is a bot-protection interstitial. `status` is the answer's HTTP status; left
+ * out, the answer is judged by its shape alone, like a 2xx.
+ */
 export function isBotChallenge(response: {
+  readonly status?: number;
   readonly headers: Readonly<Record<string, string>>;
   readonly html: string | null;
 }): boolean {
   if (headerValue(response.headers, 'cf-mitigated').toLowerCase() === 'challenge') return true;
   if (response.html === null) return false;
   const head = response.html.slice(0, 20_000).toLowerCase();
-  return CHALLENGE_MARKERS.some((marker) => head.includes(marker));
+  if (CHALLENGE_PAGE_MARKERS.some((marker) => head.includes(marker))) return true;
+  const isSuccess =
+    response.status === undefined || (response.status >= 200 && response.status < 300);
+  if (isSuccess && !isInterstitialShaped(response.html)) return false;
+  return CHALLENGE_TEXT_MARKERS.some((marker) => head.includes(marker));
 }
 
 export type HomeVerdict =

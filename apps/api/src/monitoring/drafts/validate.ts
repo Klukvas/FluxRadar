@@ -69,10 +69,11 @@ const OBFUSCATED_DOT = /\s*[[(]\s*(?:\.|dot|крапка|точка)\s*[\])]\s*/
 const OBFUSCATED_AT = /\s*[[(]\s*(?:@|at|собака|собачк\p{L}*|равлик\p{L}*)\s*[\])]\s*/giu;
 /**
  * Characters a reader never sees, whatever their category: zero-width and bidi marks, the soft
- * hyphen, variation selectors, the Hangul and Braille fillers, tag characters. They split a digit
- * run or a domain unseen (`\p{Cf}` alone misses the fillers and the variation selectors).
+ * hyphen, variation selectors, the Hangul fillers, tag characters. They split a digit run or a
+ * domain unseen (`\p{Cf}` alone misses the fillers and the variation selectors). The Braille blank
+ * (U+2800) is not default-ignorable but draws as a blank, so it is listed by hand.
  */
-const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\u2800]/gu;
 /**
  * An emoji with its variation selectors and zero-width joiners: the one place where invisible
  * characters are part of what is shown (a family, a flag with a presentation selector).
@@ -95,7 +96,7 @@ const PHONE = /\+?\p{Nd}[\p{Nd}\s().-]{5,}\p{Nd}/gu;
 const DIGITS = /\p{Nd}+/gu;
 const CURRENCY_SIGN = /[$€£₴₽¥₸]|\bzł/giu;
 const CURRENCY_WORD =
-  /(?<!\p{L})(?:usd|eur|uah|pln|gbp|rub|грн|гривн\p{L}*|гривен\p{L}*|руб\p{L}*|злот\p{L}*|dollar\p{L}*|долар\p{L}*|доллар\p{L}*|euro\p{L}*|євро|евро|hryvni\p{L}*|zlot\p{L}*)(?!\p{L})/giu;
+  /(?<!\p{L})(?:usd|eur|uah|pln|gbp|rub|грн|гривн\p{L}*|гривен\p{L}*|руб|рубл\p{L}*|злот\p{L}*|dollar\p{L}*|долар\p{L}*|доллар\p{L}*|euros?|євро|евро|hryvni\p{L}*|zlot\p{L}*)(?!\p{L})/giu;
 const HTML_TAG = /<\/?[a-z!?][^>]*>?/iu;
 
 function matchesOf(text: string, pattern: RegExp): readonly string[] {

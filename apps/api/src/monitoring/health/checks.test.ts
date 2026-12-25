@@ -296,6 +296,33 @@ describe('runHealthChecks: a refused check is checker-blocked, never unavailable
     expect(isBotChallenge({ headers: {}, html: page })).toBe(true);
   });
 
+  it.each([
+    [
+      'DDoS-Guard-fronted page',
+      '<html><head><title>Clinic</title><script src="/.well-known/ddos-guard/check?context=free_splash"></script></head><body><h1>Clinic</h1><p>Implants.</p></body></html>',
+    ],
+    [
+      'page with a Sucuri seal',
+      '<html><head><title>Clinic</title></head><body><h1>Clinic</h1><a href="https://sucuri.net/privacy-policy">Sucuri Website Firewall</a></body></html>',
+    ],
+    [
+      'blog post about bot checks',
+      `<html><head><title>Why sites ask</title></head><body><h1>Why sites ask</h1><p>${'Some sites show "Verifying you are human" before the page. '.repeat(3)}</p></body></html>`,
+    ],
+    [
+      'Cloudflare-fronted page with the challenge-platform script',
+      '<html><head><title>Clinic</title></head><body><h1>Clinic</h1><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>',
+    ],
+  ])('does not read an ordinary 200 %s as a challenge', (_name, page) => {
+    expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(false);
+  });
+
+  it('reads a vendor text marker as a challenge on a refusal even when the page has a heading', () => {
+    const page = '<html><body><h1>Access denied</h1>Sucuri Website Firewall</body></html>';
+    expect(isBotChallenge({ status: 403, headers: {}, html: page })).toBe(true);
+    expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(false);
+  });
+
   it('does not read an ordinary page that merely uses a bot-protection vendor as a challenge', () => {
     const page =
       '<html><head><title>Contact</title><script src="https://www.google.com/recaptcha/api.js"></script></head><body>Contact us. Protected by Cloudflare.</body></html>';
@@ -619,6 +646,24 @@ describe('the request limit', () => {
       `${SITE}/about`,
     ]);
     expect(outcome.summary.requestCount).toBeLessThanOrEqual(MAX_HEALTH_REQUESTS);
+  });
+});
+
+describe('runHealthChecks: HTML pages named like a sitemap', () => {
+  it('reads /sitemap, /uk/sitemap and /html-sitemap as ordinary pages, never refused as sitemap files', async () => {
+    const paths = ['/sitemap', '/uk/sitemap', '/html-sitemap', '/en/sitemap', '/about-sitemap'];
+    const probes = fakeProbes(
+      healthySite(Object.fromEntries(paths.map((path) => [`${SITE}${path}`, html(PAGE_HTML)]))),
+    );
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: paths.map((path) => `${SITE}${path}`) }),
+      probes,
+    );
+    expect(outcome.status).toBe('completed');
+    for (const path of paths) {
+      const page = outcome.summary.pages.find((candidate) => candidate.url === `${SITE}${path}`);
+      expect(page).toMatchObject({ status: 200, isHtml: true, title: 'Page' });
+    }
   });
 });
 

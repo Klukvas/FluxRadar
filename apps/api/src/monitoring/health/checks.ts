@@ -79,7 +79,12 @@ const MAX_LLMS_REDIRECTS = 2;
  */
 export const MAX_SITEMAP_REQUESTS = 4;
 const SITEMAP_LIMIT_REACHED = 'health check sitemap limit reached';
-const SITEMAP_PATH = /sitemap|\.xml(\.gz)?$/i;
+/**
+ * Only an XML file counts as a sitemap read: a page such as `/sitemap`, `/uk/sitemap` or
+ * `/html-sitemap` is an ordinary page of the site, and refusing it would leave a home or key page
+ * unread and the run partial.
+ */
+const SITEMAP_PATH = /\.xml(\.gz)?$/i;
 /**
  * Redirects one health request may follow, as many as a scan's: a home behind http → https →
  * www → a language path is an ordinary site. Each hop still counts as a request, so the run's

@@ -4,7 +4,11 @@
 // Pure: it reads and appends entries and rebuilds what an item looked like at a date, so a
 // past month's report is unchanged by anything that happens later. It never reads the clock.
 
+import { MONITORING_RETENTION_DAYS } from '../retention.ts';
+import { MONTH_FINAL_AFTER_DAYS } from './month-finality.ts';
 import type { ActionHistoryEntry, ActionSummaryStatus } from './top-actions.ts';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ActionParamValue = string | number;
 export type ActionParamMap = Readonly<Record<string, ActionParamValue>>;
@@ -86,20 +90,93 @@ export function writeItemState(state: ItemState): string {
   return JSON.stringify({ ...state.params, [HISTORY_KEY]: state.history });
 }
 
-/**
- * The longest history an item keeps. A source that flaps (resolved, back, resolved, back) adds two
- * entries a time, and the column is read whole on every list, so the oldest entries go first. Two
- * entries a week for a year is about 104: this leaves room for that and a margin, and a month older
- * than the reports' own retention can no longer be asked for.
- */
-export const MAX_HISTORY_ENTRIES = 200;
+/** How long a month's report can still read an entry: the shortest evidence retention plus the 7 days a month takes to become final. */
+const HISTORY_KEPT_MS =
+  (Math.min(
+    MONITORING_RETENTION_DAYS.answerText,
+    MONITORING_RETENTION_DAYS.grantScan,
+    MONITORING_RETENTION_DAYS.health,
+  ) +
+    MONTH_FINAL_AFTER_DAYS) *
+  DAY_MS;
 
-/** A new state with the entry appended (the oldest entries dropped past the cap); the argument is never changed. */
+/**
+ * A high safety bound on the history of one item, not a retention rule. A source that flaps adds two
+ * entries a time and the column is read whole on every list, but two entries a week for a year is
+ * about 104: this is ten times that. Age decides what goes (`HISTORY_KEPT_MS`); only a pathological
+ * item reaches the bound, and then the oldest entries go with the same carry-in as by age.
+ */
+export const MAX_HISTORY_ENTRIES = 1000;
+
+/**
+ * What the entries before a cut must leave behind so a later snapshot reads the same: the entry
+ * that was last (the status carried into the kept part), the last `open` (openSince), the last
+ * `done` (doneAt) and the last one with a baseline (the impact comparison). Indexes into `prefix`.
+ */
+function carryInIndexes(prefix: readonly ActionHistoryEntry[]): ReadonlySet<number> {
+  const lastIndexWhere = (matches: (entry: ActionHistoryEntry) => boolean): number =>
+    prefix.findLastIndex(matches);
+  const indexes = [
+    prefix.length - 1,
+    lastIndexWhere((entry) => entry.status === 'open'),
+    lastIndexWhere((entry) => entry.status === 'done'),
+    lastIndexWhere((entry) => entry.baseline !== undefined),
+  ];
+  return new Set(indexes.filter((index) => index >= 0));
+}
+
+/**
+ * Drops the first `count` entries except their carry-in. The last params stored in what was
+ * dropped move onto the first kept `open` entry that carries none, so a past month still ranks and
+ * renders from its snapshot and never from the current params (D-C70). The argument is never changed.
+ */
+function dropOldest(
+  history: readonly ActionHistoryEntry[],
+  count: number,
+): readonly ActionHistoryEntry[] {
+  const carryIn = carryInIndexes(history.slice(0, count));
+  if (carryIn.size >= count) return history;
+  let inheritedParams: ActionParamMap | undefined;
+  let isFirstOpenSeen = false;
+  const kept: ActionHistoryEntry[] = [];
+  history.forEach((entry, index) => {
+    if (index < count && !carryIn.has(index)) {
+      if (entry.params !== undefined) inheritedParams = entry.params;
+      return;
+    }
+    const isFirstOpen = entry.status === 'open' && !isFirstOpenSeen;
+    if (isFirstOpen) isFirstOpenSeen = true;
+    kept.push(
+      isFirstOpen && entry.params === undefined && inheritedParams !== undefined
+        ? { ...entry, params: inheritedParams }
+        : entry,
+    );
+  });
+  return kept;
+}
+
+/** The entries to keep as of `nowMs`: nothing a still-reportable month reads is dropped. */
+function trimHistory(
+  history: readonly ActionHistoryEntry[],
+  nowMs: number,
+): readonly ActionHistoryEntry[] {
+  const cutoff = nowMs - HISTORY_KEPT_MS;
+  const firstRecent = history.findIndex((entry) => Date.parse(entry.at) >= cutoff);
+  const byAge = dropOldest(history, firstRecent === -1 ? history.length : firstRecent);
+  return byAge.length > MAX_HISTORY_ENTRIES
+    ? dropOldest(byAge, byAge.length - MAX_HISTORY_ENTRIES)
+    : byAge;
+}
+
+/**
+ * A new state with the entry appended and what no month can read any more trimmed off (see
+ * `trimHistory`); the argument is never changed. "Now" is the entry's own `recordedAt`: this file
+ * never reads the clock.
+ */
 export function appendHistory(state: ItemState, entry: ActionHistoryEntry): ItemState {
-  const history = [...state.history, entry];
   return {
     params: state.params,
-    history: history.length > MAX_HISTORY_ENTRIES ? history.slice(-MAX_HISTORY_ENTRIES) : history,
+    history: trimHistory([...state.history, entry], recordedAtOf(entry)),
   };
 }
 
