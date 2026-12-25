@@ -87,6 +87,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+function isAlertMetric(value: unknown): value is AlertMetricView {
+  return (
+    isRecord(value) &&
+    typeof value['name'] === 'string' &&
+    (typeof value['value'] === 'string' ||
+      (typeof value['value'] === 'number' && Number.isFinite(value['value'])))
+  );
+}
+
 function isAlertView(value: unknown): value is AlertView {
   return (
     isRecord(value) &&
@@ -95,7 +104,8 @@ function isAlertView(value: unknown): value is AlertView {
     typeof value['openedAt'] === 'string' &&
     (value['resolvedAt'] === null || typeof value['resolvedAt'] === 'string') &&
     typeof value['returned'] === 'boolean' &&
-    Array.isArray(value['metric'])
+    Array.isArray(value['metric']) &&
+    value['metric'].every(isAlertMetric)
   );
 }
 
@@ -198,11 +208,13 @@ function supportedZones(): readonly string[] {
 
 /**
  * Every zone the picker offers: what this browser lists, UTC, and the stored value when the
- * list lacks it (an older browser, or a zone this one does not list), sorted by name.
+ * list lacks it (an older browser, or a zone this one does not list), sorted by name. The
+ * browser's own zone is added too, so the button that selects it always finds it listed.
  */
-export function timeZoneChoices(stored: string): readonly string[] {
+export function timeZoneChoices(stored: string, browser: string | null = null): readonly string[] {
   const names = new Set([...supportedZones().map(currentZoneName), DEFAULT_TIME_ZONE]);
   names.add(currentZoneName(stored));
+  if (browser !== null) names.add(browser);
   return [...names].sort((a, b) => a.localeCompare(b, 'en'));
 }
 
@@ -233,10 +245,16 @@ export function filterTimeZones(
 }
 
 /**
- * The zone the form starts on. The stored name, except that an account still on the default
- * starts on the browser's zone: offered, and saved only when the customer presses Save.
+ * Whether to offer the browser's zone as a one-press choice. The API answers 'UTC' both for
+ * an account that never chose a zone and for one that chose UTC, so the form cannot tell the
+ * two apart and never moves the selection by itself: it only offers the browser's zone, and
+ * only while the stored zone is UTC and the browser is somewhere else.
  */
-export function initialTimeZone(stored: string, browser: string | null): string {
-  const current = currentZoneName(stored);
-  return current === DEFAULT_TIME_ZONE && browser !== null ? browser : current;
+export function offeredBrowserZone(
+  stored: string,
+  selected: string,
+  browser: string | null,
+): string | null {
+  if (browser === null || currentZoneName(stored) !== DEFAULT_TIME_ZONE) return null;
+  return browser === DEFAULT_TIME_ZONE || browser === selected ? null : browser;
 }

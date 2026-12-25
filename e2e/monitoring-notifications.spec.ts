@@ -205,17 +205,19 @@ test.describe('the unsubscribe page', () => {
     await page.getByRole('button', { name: 'Unsubscribe' }).click();
     await expect(page.getByRole('heading', { name: 'You are unsubscribed.' })).toBeVisible();
     await expect(page.getByText('The weekly digest email is turned off.')).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'Sign in to change your notification settings' }),
-    ).toHaveAttribute('href', '/monitoring/notifications');
+    await expect(page.getByRole('link', { name: 'Open notification settings' })).toHaveAttribute(
+      'href',
+      '/monitoring/notifications',
+    );
     expect(fixture.writes).toEqual([
       {
         request: 'POST /monitoring/unsubscribe',
         body: { token: TOKEN, kind: 'digest' },
       },
     ]);
-    // The address kept nothing but the token and the kind, and the page never showed an email.
-    expect(Array.from(new URL(page.url()).searchParams.keys()).sort()).toEqual(['kind', 'token']);
+    // The token left the address once it was used, and the page never showed an email.
+    expect(new URL(page.url()).search).toBe('');
+    expect(page.url()).not.toContain(TOKEN);
     await expect(page.getByText(/@/)).toHaveCount(0);
     expect(fixture.unexpected).toEqual([]);
   });

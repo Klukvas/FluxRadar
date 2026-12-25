@@ -21,6 +21,19 @@ function spaRoutePatterns(): readonly RegExp[] {
   return [...block.matchAll(/^\s*~(\S+)\s+1;/gm)].map((match) => new RegExp(match[1] ?? ''));
 }
 
+/** The `X-Robots-Tag` value nginx sends for a request address, from `map $request_uri $private_page_robots`. */
+function nginxRobotsTag(requestUri: string): string {
+  const conf = readFileSync(NGINX_CONF, 'utf8');
+  const block = /map \$request_uri \$private_page_robots \{([^}]*)\}/.exec(conf)?.[1];
+  if (block === undefined) {
+    throw new Error('deploy/nginx.conf has no `map $request_uri $private_page_robots` block');
+  }
+  for (const match of block.matchAll(/^\s*~(\S+)\s+"([^"]*)";/gm)) {
+    if (new RegExp(match[1] ?? '').test(requestUri)) return match[2] ?? '';
+  }
+  return '';
+}
+
 function nginxServesShell(path: string): boolean {
   return spaRoutePatterns().some((pattern) => pattern.test(path));
 }
@@ -86,5 +99,18 @@ describe('deploy/nginx.conf and the routes of the app', () => {
   ])('answers %s with a 404 in both places', (path) => {
     expect(clientScreenAt(path)).toBe('not-found');
     expect(nginxServesShell(path)).toBe(false);
+  });
+});
+
+describe('the X-Robots-Tag of the unsubscribe page', () => {
+  it.each(['/unsubscribe', '/unsubscribe/', `/unsubscribe?token=${'k'.repeat(43)}&kind=digest`])(
+    'asks search engines to skip %s',
+    (address) => {
+      expect(nginxRobotsTag(address)).toBe('noindex, nofollow');
+    },
+  );
+
+  it.each(['/unsubscribed', '/pricing', '/'])('leaves %s alone', (address) => {
+    expect(nginxRobotsTag(address)).toBe('');
   });
 });

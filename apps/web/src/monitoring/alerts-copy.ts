@@ -39,9 +39,9 @@ const KIND_TITLES: Readonly<Record<string, Localized>> = {
     ru: 'Ваш сайт заблокировал нашу проверку',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt blocks AI crawlers',
-    uk: 'Ваш robots.txt блокує ШІ-краулери',
-    ru: 'Ваш robots.txt блокирует ИИ-краулеры',
+    en: 'Your robots.txt blocks assistant crawlers',
+    uk: 'Ваш robots.txt блокує краулери асистентів',
+    ru: 'Ваш robots.txt блокирует краулеры ассистентов',
   },
   'certificate-expiring': {
     en: 'Your TLS certificate expires soon',
@@ -112,16 +112,16 @@ const DETAILS: Readonly<Record<string, DetailBuilder>> = {
     return {
       en:
         agents === null
-          ? 'Your robots.txt asks some AI crawlers to stay away. Check that this is what you want.'
-          : `Your robots.txt asks these AI crawlers to stay away: ${agents}. Check that this is what you want.`,
+          ? 'Your robots.txt asks some assistant crawlers to stay away. Check that this is what you want.'
+          : `Your robots.txt asks these assistant crawlers to stay away: ${agents}. Check that this is what you want.`,
       uk:
         agents === null
-          ? 'Ваш robots.txt просить частину ШІ-краулерів не заходити. Перевірте, що це ваш намір.'
-          : `Ваш robots.txt просить цих ШІ-краулерів не заходити: ${agents}. Перевірте, що це ваш намір.`,
+          ? 'Ваш robots.txt просить частину краулерів асистентів не заходити. Переконайтеся, що так і задумано.'
+          : `Ваш robots.txt просить цих краулерів асистентів не заходити: ${agents}. Переконайтеся, що так і задумано.`,
       ru:
         agents === null
-          ? 'Ваш robots.txt просит часть ИИ-краулеров не заходить. Проверьте, что это ваше намерение.'
-          : `Ваш robots.txt просит этих ИИ-краулеров не заходить: ${agents}. Проверьте, что это ваше намерение.`,
+          ? 'Ваш robots.txt просит часть краулеров ассистентов не заходить. Убедитесь, что так и задумано.'
+          : `Ваш robots.txt просит этих краулеров ассистентов не заходить: ${agents}. Убедитесь, что так и задумано.`,
     }[language];
   },
   'certificate-expiring': (alert, language) => {
@@ -136,8 +136,8 @@ const DETAILS: Readonly<Record<string, DetailBuilder>> = {
   'certificate-invalid': (_alert, language) =>
     ({
       en: 'Browsers will warn visitors about this certificate. Ask your hosting provider to fix it.',
-      uk: 'Браузери попереджатимуть відвідувачів про цей сертифікат. Попросіть хостинг-провайдера виправити.',
-      ru: 'Браузеры будут предупреждать посетителей об этом сертификате. Попросите хостинг-провайдера исправить.',
+      uk: 'Браузери попереджатимуть відвідувачів про цей сертифікат. Попросіть хостинг-провайдера це виправити.',
+      ru: 'Браузеры будут предупреждать посетителей об этом сертификате. Попросите хостинг-провайдера это исправить.',
     })[language],
   'ttfb-regressed': (alert, language) => {
     const now = asNumber(metricOf(alert, 'ttfbMs'));
@@ -196,7 +196,7 @@ export const alertsCopy: Readonly<Record<Language, AlertsCopy>> = {
     none: 'Відкритих попереджень немає.',
     severity: { critical: 'Критично', warning: 'Увага', info: 'Інфо' },
     opened: (date) => `Відкрито ${date}`,
-    returned: 'Повернулося',
+    returned: "Знову з'явилося",
     returnedNote: 'Раніше цієї проблеми вже не було, але вона повернулася.',
   },
   ru: {
@@ -209,7 +209,7 @@ export const alertsCopy: Readonly<Record<Language, AlertsCopy>> = {
     none: 'Открытых предупреждений нет.',
     severity: { critical: 'Критично', warning: 'Внимание', info: 'Инфо' },
     opened: (date) => `Открыто ${date}`,
-    returned: 'Вернулось',
+    returned: 'Появилось снова',
     returnedNote: 'Раньше этой проблемы уже не было, но она вернулась.',
   },
 };
@@ -234,6 +234,7 @@ export interface SettingsCopy {
   readonly telegramLabel: string;
   readonly telegramHint: string;
   readonly telegramNotLinked: string;
+  readonly telegramUnlinked: string;
   readonly languageLabel: string;
   readonly languageHint: string;
   readonly timeZoneTitle: string;
@@ -241,13 +242,15 @@ export interface SettingsCopy {
   readonly timeZoneSearchHint: string;
   readonly timeZoneLabel: string;
   readonly timeZoneHint: string;
-  readonly timeZoneSuggested: (zone: string) => string;
+  readonly useBrowserZone: (zone: string) => string;
+  readonly useBrowserZoneHint: string;
   readonly timeZoneNoMatch: string;
   readonly timeZoneUnknown: string;
   readonly save: string;
   readonly saving: string;
   readonly saved: string;
   readonly genericError: string;
+  readonly signInAgain: string;
   readonly rateLimited: string;
 }
 
@@ -271,6 +274,7 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     telegramLabel: 'Telegram alerts',
     telegramHint: 'The same alerts as a Telegram message.',
     telegramNotLinked: 'Telegram is not connected yet, so nothing is sent there.',
+    telegramUnlinked: 'Telegram is not connected, so nothing is sent there.',
     languageLabel: 'Language of emails and messages',
     languageHint: 'The language the digest and the alerts are written in.',
     timeZoneTitle: 'Time zone',
@@ -278,14 +282,15 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     timeZoneSearchHint: 'Type part of a city or region, for example "kyiv".',
     timeZoneLabel: 'Time zone',
     timeZoneHint: 'Dates in emails, alerts and results are shown in this time zone.',
-    timeZoneSuggested: (zone) =>
-      `Your browser is in ${zone}, so it is selected. It is saved only when you press Save.`,
+    useBrowserZone: (zone) => `Use my browser's zone (${zone})`,
+    useBrowserZoneHint: 'Nothing is saved until you press Save.',
     timeZoneNoMatch: 'No time zone matches that search.',
     timeZoneUnknown: 'This time zone is not known. Pick one from the list.',
     save: 'Save',
     saving: 'Saving…',
     saved: 'Saved.',
     genericError: 'The settings could not be saved. Try again in a moment.',
+    signInAgain: 'Your session has ended. Sign in again, then save.',
     rateLimited: 'Too many changes just now. Wait a minute and try again.',
   },
   uk: {
@@ -308,21 +313,23 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     telegramLabel: 'Попередження в Telegram',
     telegramHint: 'Ті самі попередження повідомленням у Telegram.',
     telegramNotLinked: 'Telegram ще не підключено, тож туди нічого не надсилається.',
+    telegramUnlinked: 'Telegram не підключено, тож туди нічого не надсилається.',
     languageLabel: 'Мова листів і повідомлень',
     languageHint: 'Мова, якою написано дайджест і попередження.',
     timeZoneTitle: 'Часовий пояс',
     timeZoneSearchLabel: 'Пошук часового поясу',
-    timeZoneSearchHint: 'Введіть частину назви міста чи регіону, наприклад "kyiv".',
+    timeZoneSearchHint: 'Введіть частину назви міста чи регіону, наприклад «kyiv».',
     timeZoneLabel: 'Часовий пояс',
     timeZoneHint: 'Дати в листах, попередженнях і результатах показано в цьому поясі.',
-    timeZoneSuggested: (zone) =>
-      `Ваш браузер у поясі ${zone}, тож його вибрано. Він збережеться лише після натискання «Зберегти».`,
-    timeZoneNoMatch: 'Жоден часовий пояс не підходить до цього пошуку.',
+    useBrowserZone: (zone) => `Використати пояс мого браузера (${zone})`,
+    useBrowserZoneHint: 'Нічого не збережеться, доки ви не натиснете «Зберегти».',
+    timeZoneNoMatch: 'За цим запитом часових поясів не знайдено.',
     timeZoneUnknown: 'Цей часовий пояс невідомий. Оберіть один зі списку.',
     save: 'Зберегти',
     saving: 'Зберігаємо…',
     saved: 'Збережено.',
     genericError: 'Не вдалося зберегти налаштування. Спробуйте за мить.',
+    signInAgain: 'Сеанс завершено. Увійдіть знову й збережіть налаштування.',
     rateLimited: 'Забагато змін. Зачекайте хвилину й спробуйте ще раз.',
   },
   ru: {
@@ -345,21 +352,23 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     telegramLabel: 'Предупреждения в Telegram',
     telegramHint: 'Те же предупреждения сообщением в Telegram.',
     telegramNotLinked: 'Telegram ещё не подключён, поэтому туда ничего не отправляется.',
+    telegramUnlinked: 'Telegram не подключён, поэтому туда ничего не отправляется.',
     languageLabel: 'Язык писем и сообщений',
     languageHint: 'Язык, на котором написаны дайджест и предупреждения.',
     timeZoneTitle: 'Часовой пояс',
     timeZoneSearchLabel: 'Поиск часового пояса',
-    timeZoneSearchHint: 'Введите часть названия города или региона, например "kyiv".',
+    timeZoneSearchHint: 'Введите часть названия города или региона, например «kyiv».',
     timeZoneLabel: 'Часовой пояс',
     timeZoneHint: 'Даты в письмах, предупреждениях и результатах показаны в этом поясе.',
-    timeZoneSuggested: (zone) =>
-      `Ваш браузер в поясе ${zone}, поэтому он выбран. Он сохранится только после нажатия «Сохранить».`,
-    timeZoneNoMatch: 'Ни один часовой пояс не подходит к этому поиску.',
+    useBrowserZone: (zone) => `Использовать пояс моего браузера (${zone})`,
+    useBrowserZoneHint: 'Ничего не сохранится, пока вы не нажмёте «Сохранить».',
+    timeZoneNoMatch: 'По этому запросу часовых поясов не найдено.',
     timeZoneUnknown: 'Этот часовой пояс неизвестен. Выберите один из списка.',
     save: 'Сохранить',
     saving: 'Сохраняем…',
     saved: 'Сохранено.',
     genericError: 'Не удалось сохранить настройки. Попробуйте через минуту.',
+    signInAgain: 'Сеанс завершён. Войдите снова и сохраните настройки.',
     rateLimited: 'Слишком много изменений. Подождите минуту и попробуйте снова.',
   },
 };
@@ -368,6 +377,8 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
 
 export interface UnsubscribeCopy {
   readonly windowTitle: string;
+  /** The browser tab's title. */
+  readonly documentTitle: string;
   readonly headings: Readonly<Record<'digest' | 'alerts' | 'all', string>>;
   readonly explanations: Readonly<Record<'digest' | 'alerts' | 'all', string>>;
   readonly button: string;
@@ -385,6 +396,7 @@ export interface UnsubscribeCopy {
 export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
   en: {
     windowTitle: 'Unsubscribe',
+    documentTitle: 'Unsubscribe | FluxRadar',
     headings: {
       digest: 'Unsubscribe from the weekly digest',
       alerts: 'Unsubscribe from alert emails',
@@ -403,7 +415,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       alerts: 'Alert emails are turned off.',
       all: 'The weekly digest and alert emails are turned off. Telegram messages are not changed.',
     },
-    settingsLink: 'Sign in to change your notification settings',
+    settingsLink: 'Open notification settings',
     invalidTitle: 'This unsubscribe link is not valid.',
     invalidBody:
       'Open the link from the email again. Or sign in to change your notification settings.',
@@ -413,6 +425,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
   },
   uk: {
     windowTitle: 'Відписка',
+    documentTitle: 'Відписка | FluxRadar',
     headings: {
       digest: 'Відписатися від щотижневого дайджесту',
       alerts: 'Відписатися від листів-попереджень',
@@ -431,7 +444,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       alerts: 'Листи-попередження вимкнено.',
       all: 'Щотижневий дайджест і листи-попередження вимкнено. Повідомлення в Telegram не змінено.',
     },
-    settingsLink: 'Увійти, щоб змінити налаштування сповіщень',
+    settingsLink: 'Відкрити налаштування сповіщень',
     invalidTitle: 'Це посилання для відписки недійсне.',
     invalidBody:
       'Відкрийте посилання з листа ще раз. Або увійдіть, щоб змінити налаштування сповіщень.',
@@ -441,6 +454,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
   },
   ru: {
     windowTitle: 'Отписка',
+    documentTitle: 'Отписка | FluxRadar',
     headings: {
       digest: 'Отписаться от еженедельного дайджеста',
       alerts: 'Отписаться от писем-предупреждений',
@@ -459,7 +473,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       alerts: 'Письма-предупреждения выключены.',
       all: 'Еженедельный дайджест и письма-предупреждения выключены. Сообщения в Telegram не изменены.',
     },
-    settingsLink: 'Войти, чтобы изменить настройки уведомлений',
+    settingsLink: 'Открыть настройки уведомлений',
     invalidTitle: 'Эта ссылка для отписки недействительна.',
     invalidBody:
       'Откройте ссылку из письма ещё раз. Или войдите, чтобы изменить настройки уведомлений.',

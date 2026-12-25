@@ -126,18 +126,50 @@ describe('the page', () => {
     ]);
   });
 
-  it('keeps nothing but token and kind in the address', async () => {
+  it('keeps nothing but token and kind in the address until it is done, then drops the token', async () => {
     openLink(`?token=${TOKEN}&kind=digest`);
     stubApi();
     render(<UnsubscribeScreen language="en" />);
-    fireEvent.click(button());
-    await screen.findByRole('heading', { name: en.doneTitle });
     expect(Array.from(new URLSearchParams(window.location.search).keys()).sort()).toEqual([
       'kind',
       'token',
     ]);
     expect(window.location.hash).toBe('');
+    fireEvent.click(button());
+    await screen.findByRole('heading', { name: en.doneTitle });
+    expect(window.location.pathname).toBe('/unsubscribe');
+    expect(window.location.search).toBe('');
+    expect(window.location.href).not.toContain(TOKEN);
   });
+
+  it('keeps the address, token included, after a failed attempt so the button can be pressed again', async () => {
+    openLink(`?token=${TOKEN}&kind=digest`);
+    stubApi(() => refusal(500, 'X'));
+    render(<UnsubscribeScreen language="en" />);
+    fireEvent.click(button());
+    await screen.findByRole('alert');
+    expect(window.location.search).toContain(TOKEN);
+  });
+
+  it.each([
+    ['en', 'Unsubscribe | FluxRadar'],
+    ['uk', 'Відписка | FluxRadar'],
+    ['ru', 'Отписка | FluxRadar'],
+  ] as const)(
+    'states its language and title in %s, and gives them back when closed',
+    (language, title) => {
+      openLink(`?token=${TOKEN}&kind=digest`);
+      stubApi();
+      document.documentElement.lang = 'en';
+      document.title = 'FluxRadar home';
+      const view = render(<UnsubscribeScreen language={language} />);
+      expect(document.documentElement.lang).toBe(language);
+      expect(document.title).toBe(title);
+      view.unmount();
+      expect(document.documentElement.lang).toBe('en');
+      expect(document.title).toBe('FluxRadar home');
+    },
+  );
 
   it('confirms, says what is off, and points to sign-in for the settings', async () => {
     openLink(`?token=${TOKEN}&kind=all`);
@@ -147,6 +179,7 @@ describe('the page', () => {
     expect(await screen.findByText(en.done.all)).toBeTruthy();
     const link = screen.getByRole('link', { name: en.settingsLink });
     expect(link.getAttribute('href')).toBe('/monitoring/notifications');
+    expect(link.textContent).toBe('Open notification settings');
     await waitFor(() => expect(document.activeElement?.id).toBe('unsubscribe-title'));
   });
 

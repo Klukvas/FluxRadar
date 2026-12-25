@@ -194,8 +194,25 @@ describe('loading', () => {
     expect(failure.textContent).toContain(en.loadFailed);
     works = true;
     fireEvent.click(screen.getByRole('button', { name: en.retry }));
-    expect(await screen.findByText('Your robots.txt blocks AI crawlers')).toBeTruthy();
+    expect(await screen.findByText('Your robots.txt blocks assistant crawlers')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['an entry that is not an object', [null]],
+    ['an entry without a name', [{ value: 3 }]],
+    ['a value that is not text or a number', [{ name: 'agents', value: { nested: true } }]],
+    ['a value that is not finite', [{ name: 'ttfbMs', value: null }]],
+  ])('does not draw a list whose metric holds %s', async (_label, metric) => {
+    stubList(() =>
+      envelope({
+        items: [{ ...(sample.items[0] as AlertView), metric }],
+        displayTimeZone: 'UTC',
+      }),
+    );
+    render(<AlertsPanel language="en" siteId="site-1" />);
+    expect((await screen.findByRole('alert')).textContent).toContain(en.loadFailed);
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 
   it('does not draw the answer of another endpoint as a list', async () => {

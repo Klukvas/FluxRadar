@@ -84,6 +84,12 @@
 .notify-form .field__hint {
   overflow-wrap: anywhere;
 }
+.notify-zone-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
 .notify-save {
   display: flex;
   flex-wrap: wrap;

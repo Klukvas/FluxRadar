@@ -1,9 +1,11 @@
 // Notification settings: which emails and Telegram messages the account gets, in which
 // language, and the time zone its dates are shown in. Its address is /monitoring/notifications.
 //
-// The time zone is chosen from a searchable list of IANA names. An account still on the
-// default starts on the browser's zone, which is only offered: nothing is saved until the
-// customer presses Save. A refusal is shown next to the control it is about, and focus goes
+// The time zone is chosen from a searchable list of IANA names. The stored zone stays
+// selected: the API answers UTC both for an account that never chose and for one that chose
+// UTC, so the form cannot tell them apart. While the stored zone is UTC and the browser is
+// elsewhere, a button offers the browser's zone; nothing is saved until the customer presses
+// Save. A refusal is shown next to the control it is about, and focus goes
 // back to the control that was used once the save is over.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -15,10 +17,10 @@ import {
   browserTimeZone,
   currentZoneName,
   filterTimeZones,
-  initialTimeZone,
   isNotificationSettingsView,
   loadNotificationSettings,
   matchingTimeZones,
+  offeredBrowserZone,
   saveNotificationSettings,
   timeZoneChoices,
   type NotificationLanguage,
@@ -53,9 +55,17 @@ interface Problem {
 function problemOf(caught: unknown, copy: SettingsCopy): Problem {
   if (caught instanceof ApiRequestError) {
     if (caught.status === 429) return { scope: 'save', message: copy.rateLimited };
-    if (caught.status === 400) return { scope: 'zone', message: copy.timeZoneUnknown };
+    if (caught.status === 401) return { scope: 'save', message: copy.signInAgain };
+    if (caught.status === 400 && caught.code === 'VALIDATION') {
+      return { scope: 'zone', message: copy.timeZoneUnknown };
+    }
   }
   return { scope: 'save', message: copy.genericError };
+}
+
+/** A link that was removed is "not connected"; one never made or still waiting is "not connected yet". */
+function telegramNote(status: NotificationSettingsView['telegram']['status'], copy: SettingsCopy) {
+  return status === 'unlinked' ? copy.telegramUnlinked : copy.telegramNotLinked;
 }
 
 function SettingsForm(props: {
@@ -66,7 +76,7 @@ function SettingsForm(props: {
   const copy = settingsCopy[language];
   const [stored, setStored] = useState(props.view);
   const browserZone = useMemo(() => browserTimeZone(), []);
-  const [zone, setZone] = useState(() => initialTimeZone(props.view.timezone, browserZone));
+  const [zone, setZone] = useState(() => currentZoneName(props.view.timezone));
   const [query, setQuery] = useState('');
   const [notificationLanguage, setNotificationLanguage] = useState<NotificationLanguage>(
     props.view.notificationLanguage,
@@ -83,7 +93,9 @@ function SettingsForm(props: {
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const zoneErrorId = useId();
   const zoneHintId = useId();
+  const saveErrorId = useId();
   const searchHintId = useId();
+  const browserHintId = useId();
   const languageHintId = useId();
   const digestHintId = useId();
   const alertsHintId = useId();
@@ -95,10 +107,13 @@ function SettingsForm(props: {
     setFocusTarget(null);
   }, [focusTarget, isSaving]);
 
-  const zones = useMemo(() => timeZoneChoices(stored.timezone), [stored.timezone]);
+  const zones = useMemo(
+    () => timeZoneChoices(stored.timezone, browserZone),
+    [stored.timezone, browserZone],
+  );
   const shown = useMemo(() => filterTimeZones(zones, query, zone), [zones, query, zone]);
   const hasNoMatch = query.trim() !== '' && matchingTimeZones(zones, query).length === 0;
-  const isSuggested = zone !== currentZoneName(stored.timezone);
+  const offeredZone = offeredBrowserZone(stored.timezone, zone, browserZone);
   const { telegram } = stored;
 
   async function save() {
@@ -177,7 +192,7 @@ function SettingsForm(props: {
           />
           <p id={telegramHintId} className="muted notify-hint">
             {copy.telegramHint}
-            {telegram.status === 'linked' ? '' : ` ${copy.telegramNotLinked}`}
+            {telegram.status === 'linked' ? '' : ` ${telegramNote(telegram.status, copy)}`}
           </p>
           <TelegramLinkPanel language={language} />
         </fieldset>
@@ -248,8 +263,25 @@ function SettingsForm(props: {
           </select>
           <span id={zoneHintId} className="field__hint">
             {copy.timeZoneHint}
-            {isSuggested && browserZone === zone ? ` ${copy.timeZoneSuggested(zone)}` : ''}
           </span>
+          {offeredZone === null ? null : (
+            <div className="notify-zone-offer">
+              <button
+                className="button"
+                type="button"
+                aria-describedby={browserHintId}
+                onClick={() => {
+                  edit(setZone)(offeredZone);
+                  document.getElementById(SETTINGS_ZONE_ID)?.focus();
+                }}
+              >
+                {copy.useBrowserZone(offeredZone)}
+              </button>
+              <span id={browserHintId} className="field__hint">
+                {copy.useBrowserZoneHint}
+              </span>
+            </div>
+          )}
           {hasNoMatch ? <span className="field__hint">{copy.timeZoneNoMatch}</span> : null}
           {zoneProblem === null ? null : (
             <span id={zoneErrorId} className="field__error" role="alert">
@@ -265,6 +297,7 @@ function SettingsForm(props: {
           className="button button--primary"
           type="submit"
           disabled={isSaving}
+          aria-describedby={saveProblem === null ? undefined : saveErrorId}
         >
           {isSaving ? copy.saving : copy.save}
         </button>
@@ -272,7 +305,7 @@ function SettingsForm(props: {
           {isSaved ? copy.saved : ''}
         </p>
         {saveProblem === null ? null : (
-          <p className="field__error" role="alert">
+          <p id={saveErrorId} className="field__error" role="alert">
             {saveProblem}
           </p>
         )}

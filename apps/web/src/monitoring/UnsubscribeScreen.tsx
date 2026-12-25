@@ -3,12 +3,15 @@
 // It needs no session and never shows the account's email. The address carries only the
 // token and the kind, and one button posts them as JSON: opening the page changes nothing,
 // so a link scanner that follows the link unsubscribes nobody. The page asks browsers to
-// send no referrer, so the token does not travel with a click on a link away from it.
+// send no referrer (main.tsx sets that before the first render, so not even the app's own
+// script requests carry the address), and a finished unsubscribe takes the token out of the
+// address.
 
 import { useEffect, useState } from 'react';
 
 import { ApiRequestError } from '../api';
 import { Window } from '../components';
+import { UNSUBSCRIBE_PATH } from '../app-routes';
 import { languageOptions, type Language } from '../i18n';
 import { readUnsubscribeRequest, unsubscribe, type UnsubscribeRequest } from './alerts-api';
 import { unsubscribeCopy, type UnsubscribeCopy } from './alerts-copy';
@@ -35,6 +38,25 @@ function useMeta(name: string, content: string): void {
     document.head.appendChild(meta);
     return () => meta.remove();
   }, [name, content]);
+}
+
+/**
+ * States the page's language and title for as long as the page is shown. The page is not one
+ * of the app's metadata screens, so without this it keeps the home page's tab title and the
+ * language the document was served in.
+ */
+function useDocumentLanguage(language: Language, title: string): void {
+  useEffect(() => {
+    const root = document.documentElement;
+    const previousLanguage = root.lang;
+    const previousTitle = document.title;
+    root.lang = language;
+    document.title = title;
+    return () => {
+      root.lang = previousLanguage;
+      document.title = previousTitle;
+    };
+  }, [language, title]);
 }
 
 function failureMessage(caught: unknown, copy: UnsubscribeCopy): string {
@@ -97,6 +119,8 @@ function UnsubscribeForm(props: {
     setProgress({ kind: 'working' });
     try {
       await unsubscribe(request.token, request.kind);
+      // The token has done its job: it leaves the address bar and the history entry.
+      window.history.replaceState(window.history.state, '', UNSUBSCRIBE_PATH);
       setProgress({ kind: 'done' });
       setFocusTarget(UNSUBSCRIBE_TITLE_ID);
     } catch (caught) {
@@ -150,6 +174,7 @@ export function UnsubscribeScreen(props: {
   const copy = unsubscribeCopy[props.language];
   // Read once: the address of an opened link does not change while the page is up.
   const [request] = useState(() => readUnsubscribeRequest(window.location.search));
+  useDocumentLanguage(props.language, copy.documentTitle);
   useMeta('referrer', 'no-referrer');
   useMeta('robots', 'noindex, nofollow');
 

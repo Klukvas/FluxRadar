@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   filterTimeZones,
-  initialTimeZone,
+  offeredBrowserZone,
   timeZoneChoices,
   type NotificationSettingsView,
 } from './alerts-api';
@@ -170,6 +170,21 @@ describe('Telegram', () => {
   });
 });
 
+describe('Telegram status words', () => {
+  it('says "not connected yet" for a link never made, and "not connected" for a removed one', async () => {
+    await renderScreen(
+      viewWith({ telegram: { configured: true, status: 'unlinked', username: null } }),
+    );
+    expect(screen.getByText(new RegExp(en.telegramUnlinked))).toBeTruthy();
+    expect(document.body.textContent).not.toContain('not connected yet');
+    cleanup();
+    await renderScreen(
+      viewWith({ telegram: { configured: true, status: 'pending', username: null } }),
+    );
+    expect(document.body.textContent).toContain('not connected yet');
+  });
+});
+
 describe('saving', () => {
   it('sends the five editable fields and nothing else, and shows what the server answers', async () => {
     const calls = await renderScreen(sample, 'en', (call) =>
@@ -218,6 +233,29 @@ describe('saving', () => {
     await waitFor(() => expect(document.activeElement).toBe(zoneSelect()));
   });
 
+  it('says a 400 that is not a validation refusal in the general words, beside Save', async () => {
+    await renderScreen(sample, 'en', () => refusal(400, 'BAD_REQUEST'));
+    fireEvent.click(saveButton());
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(en.genericError);
+    expect(zoneSelect().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('asks to sign in again after a 401', async () => {
+    await renderScreen(sample, 'en', () => refusal(401, 'UNAUTHORIZED'));
+    fireEvent.click(saveButton());
+    expect((await screen.findByRole('alert')).textContent).toBe(en.signInAgain);
+  });
+
+  it('links the message beside Save to the Save button', async () => {
+    await renderScreen(sample, 'en', () => refusal(500, 'X'));
+    expect(saveButton().getAttribute('aria-describedby')).toBeNull();
+    fireEvent.click(saveButton());
+    const alert = await screen.findByRole('alert');
+    expect(alert.id).not.toBe('');
+    expect(saveButton().getAttribute('aria-describedby')).toBe(alert.id);
+  });
+
   it('puts any other refusal beside the Save button and keeps the typed choices', async () => {
     await renderScreen(sample, 'en', () => refusal(500, 'X'));
     fireEvent.click(screen.getByRole('checkbox', { name: en.alertsLabel }));
@@ -247,15 +285,20 @@ describe('saving', () => {
 });
 
 describe('the time zone', () => {
-  it('starts on the browser zone for an account still on the default, and saves nothing until Save', async () => {
+  it('keeps UTC selected for an account on UTC and only offers the browser zone, saving nothing until Save', async () => {
     stubBrowserZone('Europe/Kiev');
     stubZoneList(['Europe/Kiev', 'Europe/London', 'UTC']);
     const calls = await renderScreen(viewWith({ timezone: 'UTC' }), 'en', (call) =>
       envelope({ ...sample, ...(call.body as object) }),
     );
+    expect(zoneSelect().value).toBe('UTC');
+    const offer = screen.getByRole('button', { name: en.useBrowserZone('Europe/Kyiv') });
+    expect(offer.textContent).toBe("Use my browser's zone (Europe/Kyiv)");
+    fireEvent.click(offer);
     expect(zoneSelect().value).toBe('Europe/Kyiv');
-    expect(screen.getByText(/Your browser is in Europe\/Kyiv/)).toBeTruthy();
-    // Offered, not saved: the only request so far is the read.
+    expect(screen.queryByRole('button', { name: en.useBrowserZone('Europe/Kyiv') })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(zoneSelect()));
+    // Offered and chosen, not saved: the only request so far is the read.
     expect(calls.map((call) => call.method)).toEqual(['GET']);
     fireEvent.click(saveButton());
     await screen.findByText(en.saved);
@@ -264,11 +307,42 @@ describe('the time zone', () => {
     });
   });
 
-  it('keeps the stored zone of an account that has chosen one', async () => {
+  it('sends UTC unchanged when an account on UTC saves without using the offer', async () => {
+    stubBrowserZone('Europe/Kyiv');
+    const calls = await renderScreen(viewWith({ timezone: 'UTC' }), 'en', (call) =>
+      envelope({ ...sample, ...(call.body as object) }),
+    );
+    fireEvent.click(saveButton());
+    await screen.findByText(en.saved);
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ timezone: 'UTC' });
+  });
+
+  it('offers nothing when the browser is on UTC too or cannot say where it is', async () => {
+    stubBrowserZone('UTC');
+    await renderScreen(viewWith({ timezone: 'UTC' }));
+    expect(screen.queryByRole('button', { name: /Use my browser's zone/ })).toBeNull();
+    cleanup();
+    vi.restoreAllMocks();
+    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function () {
+      throw new Error('no Intl');
+    } as unknown as typeof Intl.DateTimeFormat);
+    await renderScreen(viewWith({ timezone: 'UTC' }));
+    expect(screen.queryByRole('button', { name: /Use my browser's zone/ })).toBeNull();
+  });
+
+  it('keeps the stored zone of an account that has chosen one, and offers nothing', async () => {
     stubBrowserZone('Asia/Tokyo');
     await renderScreen();
     expect(zoneSelect().value).toBe('Europe/Kyiv');
-    expect(screen.queryByText(/Your browser is in/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Use my browser's zone/ })).toBeNull();
+  });
+
+  it.each(['uk', 'ru'] as const)('words the offer in %s', async (language) => {
+    stubBrowserZone('Europe/Kyiv');
+    await renderScreen(viewWith({ timezone: 'UTC' }), language);
+    expect(
+      screen.getByRole('button', { name: settingsCopy[language].useBrowserZone('Europe/Kyiv') }),
+    ).toBeTruthy();
   });
 
   it('lists Europe/Kyiv in place of Europe/Kiev', async () => {
@@ -323,11 +397,13 @@ describe('the time zone', () => {
     expect(filterTimeZones(zones, '  ', 'Europe/London')).toEqual(zones);
   });
 
-  it('offers the browser zone only to an account on the default', () => {
-    expect(initialTimeZone('UTC', 'Europe/Kyiv')).toBe('Europe/Kyiv');
-    expect(initialTimeZone('UTC', null)).toBe('UTC');
-    expect(initialTimeZone('Asia/Tokyo', 'Europe/Kyiv')).toBe('Asia/Tokyo');
-    expect(initialTimeZone('Europe/Kiev', 'UTC')).toBe('Europe/Kyiv');
+  it('offers the browser zone only while the stored zone is UTC and the browser is elsewhere', () => {
+    expect(offeredBrowserZone('UTC', 'UTC', 'Europe/Kyiv')).toBe('Europe/Kyiv');
+    expect(offeredBrowserZone('UTC', 'Asia/Tokyo', 'Europe/Kyiv')).toBe('Europe/Kyiv');
+    expect(offeredBrowserZone('UTC', 'Europe/Kyiv', 'Europe/Kyiv')).toBeNull();
+    expect(offeredBrowserZone('UTC', 'UTC', 'UTC')).toBeNull();
+    expect(offeredBrowserZone('UTC', 'UTC', null)).toBeNull();
+    expect(offeredBrowserZone('Asia/Tokyo', 'Asia/Tokyo', 'Europe/Kyiv')).toBeNull();
   });
 
   it('always includes UTC and the stored name in the choices', () => {
