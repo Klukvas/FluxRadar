@@ -200,6 +200,11 @@ describe('FAQ answers', () => {
     expect(offInputFacts('A European clinic with a рубрика.', INPUT)).toEqual([]);
   });
 
+  it('does not read "рублений" or "рубленый" ("chopped") as a currency', () => {
+    expect(offInputFacts('Рублений салат і рубленый лук.', INPUT)).toEqual([]);
+    expect(offInputFacts('Це коштує 5 рублів і 2 рубля.', INPUT).length).toBeGreaterThan(0);
+  });
+
   it('names the email when the input holds the domain and the at-sign is spelled "равлик"', () => {
     const input = `${INPUT}, site rival.com`;
     expect(offInputFacts('Write to info [равлик] rival.com.', input)).toEqual([

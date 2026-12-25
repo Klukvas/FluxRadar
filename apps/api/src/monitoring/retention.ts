@@ -19,17 +19,19 @@ import type { PrismaClient } from '@prisma/client';
 
 import { TERMINAL_SUBSCRIPTION_STATUSES } from '@fluxradar/contracts';
 
+import { EVIDENCE_KEPT_DAYS } from './retention-windows.ts';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const MONITORING_RETENTION_DAYS = {
   finishedJob: 30,
-  answerText: 365,
-  health: 365,
+  answerText: EVIDENCE_KEPT_DAYS,
+  health: EVIDENCE_KEPT_DAYS,
   deliveredNotification: 90,
   actionDraft: 365,
   endedSite: 365,
   /** A grant scan is a monthly report the customer paid for; it outlives the 30-day Basic scan. */
-  grantScan: 365,
+  grantScan: EVIDENCE_KEPT_DAYS,
 } as const;
 
 export interface MonitoringRetentionResult {

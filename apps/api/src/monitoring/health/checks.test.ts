@@ -4,6 +4,7 @@ import {
   SsrfBlockedError,
   TimeoutError,
 } from '@fluxradar/safe-fetch';
+import type { PageSnapshot } from '@fluxradar/crawler';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -14,12 +15,15 @@ import {
   defaultHealthProbes,
   homeTiming,
   isBotChallenge,
+  limitSitemapRequests,
   llmsTxtCheck,
   networkReason,
   runHealthChecks,
   tlsReasonCode,
+  verdictOfResponse,
 } from './checks.ts';
 import { checkerBlockedWording, ttfbMeasurementWording } from './finding-kinds.ts';
+import { SITEMAP_LIMIT_REACHED, readHome } from './home-read.ts';
 import { MAX_HEALTH_REQUESTS } from './summary.ts';
 import {
   FIXED_NOW,
@@ -327,6 +331,82 @@ describe('runHealthChecks: a refused check is checker-blocked, never unavailable
     const page =
       '<html><head><title>Contact</title><script src="https://www.google.com/recaptcha/api.js"></script></head><body>Contact us. Protected by Cloudflare.</body></html>';
     expect(isBotChallenge({ headers: {}, html: page })).toBe(false);
+  });
+
+  describe('a vendor script on a page it merely fronts is never a challenge on its own', () => {
+    const CLOUDFLARE_JSD =
+      '<script>(function(){var s=document.createElement("script");s.src="/cdn-cgi/challenge-platform/scripts/jsd/main.js";document.head.appendChild(s)})()</script>';
+    const APP_SHELL = `<!doctype html><html><head><title>Clinic</title></head><body><div id="root"></div>${CLOUDFLARE_JSD}</body></html>`;
+
+    it('a 200 app shell with no heading that carries the Cloudflare script is an ordinary page', () => {
+      expect(isBotChallenge({ status: 200, headers: {}, html: APP_SHELL })).toBe(false);
+      expect(isBotChallenge({ headers: {}, html: APP_SHELL })).toBe(false);
+    });
+
+    it('a 503 home that carries the script is an unavailable site, not a blocked check', async () => {
+      expect(verdictOfResponse({ status: 503, headers: {}, html: APP_SHELL })).toMatchObject({
+        kind: 'failed',
+        detail: { kind: 'site-unavailable', httpStatus: 503, reason: 'http-5xx' },
+      });
+      const probes = fakeProbes(healthySite({ [HOME]: text(503, APP_SHELL) }));
+      const outcome = await runHealthChecks(checkInput(), probes);
+      expect(outcome.status).toBe('unreachable');
+      expect(kinds(outcome.findings)).toEqual(['site-unavailable']);
+      expect(probes.sleeps).toHaveLength(1);
+    });
+
+    it('a 404 key page that carries the Incapsula resource is not a challenge', () => {
+      const page =
+        '<html><head><title>Not found</title></head><body><script src="/_Incapsula_Resource?SWJIYLWA=1"></script></body></html>';
+      expect(isBotChallenge({ status: 404, headers: {}, html: page })).toBe(false);
+      expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(false);
+    });
+
+    it.each([
+      [
+        'the DDoS-Guard check script',
+        '<script src="https://check.ddos-guard.net/check.js"></script>',
+      ],
+      ['the Sucuri seal', '<a href="https://sucuri.net/privacy-policy">Sucuri</a>'],
+      ['the Akamai error host', '<img src="https://errors.edgesuite.net/logo.png">'],
+    ])('does not read %s as a challenge, on any status', (_name, snippet) => {
+      const page = `<html><body>${snippet}</body></html>`;
+      for (const status of [200, 404, 500, 503]) {
+        expect(isBotChallenge({ status, headers: {}, html: page })).toBe(false);
+      }
+    });
+
+    it('reads challenge-only text on a refusal or a 5xx, whatever the page has', () => {
+      const page = '<html><body><h1>Wait</h1><p>Please stand by. cf-chl-bypass</p></body></html>';
+      expect(isBotChallenge({ status: 503, headers: {}, html: page })).toBe(true);
+      expect(isBotChallenge({ status: 403, headers: {}, html: page })).toBe(true);
+      expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(false);
+    });
+
+    it('reads the Cloudflare challenge options on a small document without a heading', () => {
+      const page = '<html><body><script>window._cf_chl_opt={cvId:"3"};</script></body></html>';
+      expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(true);
+    });
+
+    it('reads a Sucuri JavaScript challenge on a 200, even with a heading', () => {
+      const page =
+        "<html><head><title>You are being redirected...</title></head><body><h1>One moment</h1><script>var s={},sucuri_cloudproxy_js='',u;</script></body></html>";
+      expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(true);
+    });
+
+    it('reads an AWS WAF 202 as a challenge, and the same script on a 200 as an ordinary page', () => {
+      const page =
+        '<html><head><script src="https://abc.token.awswaf.com/abc/challenge.js"></script></head><body><h1>Clinic</h1><script>AwsWafIntegration.getToken()</script></body></html>';
+      expect(isBotChallenge({ status: 202, headers: {}, html: page })).toBe(true);
+      expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(false);
+      expect(
+        isBotChallenge({
+          status: 202,
+          headers: {},
+          html: '<html><body><script>document.cookie="aws-waf-token=1"</script></body></html>',
+        }),
+      ).toBe(true);
+    });
   });
 
   it('keeps the pinned wording', () => {
@@ -646,6 +726,136 @@ describe('the request limit', () => {
       `${SITE}/about`,
     ]);
     expect(outcome.summary.requestCount).toBeLessThanOrEqual(MAX_HEALTH_REQUESTS);
+  });
+});
+
+describe('sitemap files are told by what the crawler fetches, not by how the address looks', () => {
+  const index = (children: readonly string[]) =>
+    `<?xml version="1.0"?><sitemapindex>${children
+      .map((url) => `<sitemap><loc>${url}</loc></sitemap>`)
+      .join('')}</sitemapindex>`;
+
+  async function readsAllowed(
+    routes: Parameters<typeof fakeTransport>[0],
+    urls: readonly string[],
+  ): Promise<number> {
+    const fetch = limitSitemapRequests(fakeTransport(routes).fetch);
+    let allowed = 0;
+    for (const url of urls) {
+      try {
+        await fetch(url);
+        allowed += 1;
+      } catch (error) {
+        expect((error as Error).message).toBe(SITEMAP_LIMIT_REACHED);
+      }
+    }
+    return allowed;
+  }
+
+  it('counts the sitemaps robots.txt declares, whatever their path or extension', async () => {
+    const declared = [
+      `${SITE}/sitemap.php`,
+      `${SITE}/sitemap/`,
+      `${SITE}/sitemap.txt`,
+      `${SITE}/index.php?sitemap=1`,
+      `${SITE}/maps/main`,
+      `${SITE}/maps/extra`,
+    ];
+    const routes = {
+      [`${SITE}/robots.txt`]: text(200, declared.map((url) => `Sitemap: ${url}`).join('\n')),
+      ...Object.fromEntries(declared.map((url) => [url.replace(/\?.*/, ''), text(200, '')])),
+    };
+    const allowed = await readsAllowed(routes, [`${SITE}/robots.txt`, ...declared]);
+    expect(allowed).toBe(1 + MAX_SITEMAP_REQUESTS);
+  });
+
+  it('counts the probed /sitemap.xml and the children of a sitemap index', async () => {
+    const children = Array.from({ length: 6 }, (_, n) => `${SITE}/map-${String(n)}.php`);
+    const routes = {
+      [`${SITE}/robots.txt`]: text(404),
+      [`${SITE}/sitemap.xml`]: text(200, index(children), 'application/xml'),
+    };
+    const allowed = await readsAllowed(routes, [
+      `${SITE}/robots.txt`,
+      `${SITE}/sitemap.xml`,
+      ...children,
+    ]);
+    expect(allowed).toBe(1 + MAX_SITEMAP_REQUESTS);
+  });
+
+  it('never counts an ordinary page named like a sitemap, nor the pages a urlset lists', async () => {
+    const pages = [
+      `${SITE}/sitemap`,
+      `${SITE}/uk/sitemap/`,
+      `${SITE}/html-sitemap`,
+      `${SITE}/sitemap.html`,
+      `${SITE}/map-0.php`,
+      `${SITE}/sitemap-page`,
+      `${SITE}/sitemap`,
+    ];
+    const routes = {
+      [`${SITE}/robots.txt`]: text(200, `Sitemap: ${SITE}/sitemap.xml`),
+      [`${SITE}/sitemap.xml`]: text(
+        200,
+        `<urlset><url><loc>${SITE}/sitemap.html</loc></url></urlset>`,
+        'application/xml',
+      ),
+    };
+    const allowed = await readsAllowed(routes, [
+      `${SITE}/robots.txt`,
+      `${SITE}/sitemap.xml`,
+      ...pages,
+    ]);
+    expect(allowed).toBe(2 + pages.length);
+  });
+});
+
+describe('runHealthChecks: a page refused by the sitemap limit', () => {
+  it('is stopped by us: not listed, no site finding, and the run is partial', async () => {
+    const declared = ['a', 'b', 'c', 'd'].map((name) => `${SITE}/map-${name}.php`);
+    const probes = fakeProbes(
+      healthySite({
+        [`${SITE}/robots.txt`]: text(
+          200,
+          `User-agent: *\nAllow: /\n${declared.map((url) => `Sitemap: ${url}`).join('\n')}\n`,
+        ),
+        ...Object.fromEntries(declared.map((url) => [url, text(200, '<urlset></urlset>')])),
+      }),
+    );
+    // The fifth read of a declared sitemap address is the key page seed `map-a.php`.
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: [declared[0] ?? '', `${SITE}/about`] }),
+      probes,
+    );
+    expect(outcome.status).toBe('partial');
+    expect(kinds(outcome.findings)).not.toContain('site-unavailable');
+    expect(outcome.summary.pages.map((page) => page.url)).not.toContain(declared[0]);
+    expect(outcome.summary.pages.find((page) => page.url === `${SITE}/about`)?.isHtml).toBe(true);
+    expect(probes.calls.filter((call) => declared.includes(call.url))).toHaveLength(
+      MAX_SITEMAP_REQUESTS,
+    );
+  });
+
+  it('reads a home refused by the sitemap limit as not read, with no second attempt', async () => {
+    const refused: PageSnapshot = {
+      requestedUrl: HOME,
+      normalizedUrl: HOME,
+      depth: 0,
+      finalUrl: HOME,
+      status: 0,
+      headers: {},
+      redirectChain: [],
+      html: null,
+      contentType: null,
+      timingMs: 0,
+      truncated: false,
+      fetchError: SITEMAP_LIMIT_REACHED,
+    };
+    const probes = fakeProbes(healthySite());
+    const read = await readHome({ origin: SITE }, probes, probes.fetch, [refused]);
+    expect(read.verdict).toEqual({ kind: 'not-read' });
+    expect(read.retried).toBe(false);
+    expect(probes.sleeps).toEqual([]);
   });
 });
 

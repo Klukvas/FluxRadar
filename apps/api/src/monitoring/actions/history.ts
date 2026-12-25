@@ -4,8 +4,7 @@
 // Pure: it reads and appends entries and rebuilds what an item looked like at a date, so a
 // past month's report is unchanged by anything that happens later. It never reads the clock.
 
-import { MONITORING_RETENTION_DAYS } from '../retention.ts';
-import { MONTH_FINAL_AFTER_DAYS } from './month-finality.ts';
+import { EVIDENCE_KEPT_DAYS, MONTH_FINAL_AFTER_DAYS } from '../retention-windows.ts';
 import type { ActionHistoryEntry, ActionSummaryStatus } from './top-actions.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -90,15 +89,14 @@ export function writeItemState(state: ItemState): string {
   return JSON.stringify({ ...state.params, [HISTORY_KEY]: state.history });
 }
 
-/** How long a month's report can still read an entry: the shortest evidence retention plus the 7 days a month takes to become final. */
-const HISTORY_KEPT_MS =
-  (Math.min(
-    MONITORING_RETENTION_DAYS.answerText,
-    MONITORING_RETENTION_DAYS.grantScan,
-    MONITORING_RETENTION_DAYS.health,
-  ) +
-    MONTH_FINAL_AFTER_DAYS) *
-  DAY_MS;
+/**
+ * How long an entry stays readable by a month's report. A month can be reported only while its
+ * evidence is kept, so an entry's evidence date (`at`) needs 365 days at most. The 7 days that a
+ * month takes to become final are for `recordedAt`: a report still reads what was written up to a
+ * week after the month's end. An entry counts from when it became known (`knownAtOf`), the later
+ * of the two.
+ */
+const HISTORY_KEPT_MS = (EVIDENCE_KEPT_DAYS + MONTH_FINAL_AFTER_DAYS) * DAY_MS;
 
 /**
  * A high safety bound on the history of one item, not a retention rule. A source that flaps adds two
@@ -155,29 +153,55 @@ function dropOldest(
   return kept;
 }
 
-/** The entries to keep as of `nowMs`: nothing a still-reportable month reads is dropped. */
+/**
+ * The entries to keep as of `nowMs`: nothing a still-reportable month reads is dropped. `onBoundHit`
+ * is told when the safety bound, not age, had to cut entries.
+ */
 function trimHistory(
   history: readonly ActionHistoryEntry[],
   nowMs: number,
+  onBoundHit: (() => void) | undefined,
 ): readonly ActionHistoryEntry[] {
   const cutoff = nowMs - HISTORY_KEPT_MS;
-  const firstRecent = history.findIndex((entry) => Date.parse(entry.at) >= cutoff);
+  const firstRecent = history.findIndex((entry) => knownAtOf(entry) >= cutoff);
   const byAge = dropOldest(history, firstRecent === -1 ? history.length : firstRecent);
-  return byAge.length > MAX_HISTORY_ENTRIES
-    ? dropOldest(byAge, byAge.length - MAX_HISTORY_ENTRIES)
-    : byAge;
+  if (byAge.length <= MAX_HISTORY_ENTRIES) return byAge;
+  onBoundHit?.();
+  return dropOldest(byAge, byAge.length - MAX_HISTORY_ENTRIES);
 }
 
 /**
  * A new state with the entry appended and what no month can read any more trimmed off (see
  * `trimHistory`); the argument is never changed. "Now" is the entry's own `recordedAt`: this file
- * never reads the clock.
+ * never reads the clock. `onBoundHit` runs when the safety bound cut entries: a flapping item the
+ * owner should look at, not a retention rule at work.
  */
-export function appendHistory(state: ItemState, entry: ActionHistoryEntry): ItemState {
+export function appendHistory(
+  state: ItemState,
+  entry: ActionHistoryEntry,
+  onBoundHit?: () => void,
+): ItemState {
   return {
     params: state.params,
-    history: trimHistory([...state.history, entry], recordedAtOf(entry)),
+    history: trimHistory([...state.history, entry], recordedAtOf(entry), onBoundHit),
   };
+}
+
+/**
+ * The `baseline` a reopen entry should carry: the one the item was marked done with, unless the
+ * newest baseline stored in the history is the same (a reader falls back to it, so the entry says
+ * no less). Keeps an item that is marked done and reopened again from copying one baseline into
+ * every cycle.
+ */
+export function baselineForReopenEntry(
+  history: readonly ActionHistoryEntry[],
+  baseline: unknown,
+): { readonly baseline?: unknown } {
+  if (baseline === undefined) return {};
+  const [lastStored] = storedBaselines(history);
+  return lastStored !== undefined && JSON.stringify(lastStored) === JSON.stringify(baseline)
+    ? {}
+    : { baseline };
 }
 
 /**

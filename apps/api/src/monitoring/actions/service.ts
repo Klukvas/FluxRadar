@@ -30,6 +30,7 @@ import {
 import { draftKindsFor } from './draft-kinds.ts';
 import {
   appendHistory,
+  baselineForReopenEntry,
   paramsForOpenEntry,
   readItemState,
   sameParams,
@@ -46,6 +47,7 @@ import {
   type LoadedSources,
   type SourceDeps,
 } from './sources.ts';
+import type { ActionHistoryEntry } from './top-actions.ts';
 
 export const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 /** A site whose refresh failed is left alone this long, so a broken source is not hammered. */
@@ -198,6 +200,17 @@ function lastEntryTime(state: ItemState): Date | null {
   return last === undefined ? null : new Date(last.at);
 }
 
+/** `appendHistory` for a stored item: when its safety bound cuts entries, the item id is logged. */
+function appendItemHistory(
+  row: ActionItem,
+  state: ItemState,
+  entry: ActionHistoryEntry,
+): ItemState {
+  return appendHistory(state, entry, () =>
+    stdoutLogger.warn('monitoring.action-history-bound-reached', { actionItemId: row.id }),
+  );
+}
+
 type ItemUpdate = Pick<ActionItem, 'status' | 'paramsJson'> &
   Partial<Pick<ActionItem, 'doneAt' | 'baselineJson'>>;
 
@@ -224,14 +237,14 @@ function reopened(
 ): ItemUpdate {
   const baseline =
     row.baselineJson === null ? undefined : (JSON.parse(row.baselineJson) as unknown);
-  const next = appendHistory(withParams(state, candidate.params), {
+  const next = appendItemHistory(row, withParams(state, candidate.params), {
     status: 'open',
     at: reopenedAt(closedAtOf(row, state), candidate).toISOString(),
     recordedAt: now.toISOString(),
     ...paramsForOpenEntry(state.history, candidate.params),
     ...(candidate.evidenceRunId === null ? {} : { evidenceRunId: candidate.evidenceRunId }),
     reason: 'source-returned',
-    ...(baseline === undefined ? {} : { baseline }),
+    ...baselineForReopenEntry(state.history, baseline),
   });
   return { status: 'open', paramsJson: writeItemState(next), doneAt: null, baselineJson: null };
 }
@@ -256,7 +269,7 @@ function closedBy(
           recordedAt: now.toISOString(),
           ...(resolution.evidenceRunId === null ? {} : { evidenceRunId: resolution.evidenceRunId }),
         };
-  return { status: 'resolved', paramsJson: writeItemState(appendHistory(state, entry)) };
+  return { status: 'resolved', paramsJson: writeItemState(appendItemHistory(row, state, entry)) };
 }
 
 /** The change a refresh makes to one existing item, or null when nothing changes. */
@@ -667,20 +680,20 @@ async function statusUpdateFor(
       status: target,
       doneAt: now,
       baselineJson: JSON.stringify(baseline),
-      paramsJson: writeItemState(appendHistory(state, entry)),
+      paramsJson: writeItemState(appendItemHistory(row, state, entry)),
     };
   }
   if (command === 'reopen') {
     const baseline =
       row.baselineJson === null ? undefined : (JSON.parse(row.baselineJson) as unknown);
-    const next = appendHistory(state, {
+    const next = appendItemHistory(row, state, {
       ...entry,
       ...paramsForOpenEntry(state.history, state.params),
-      ...(baseline === undefined ? {} : { baseline }),
+      ...baselineForReopenEntry(state.history, baseline),
     });
     return { status: target, doneAt: null, baselineJson: null, paramsJson: writeItemState(next) };
   }
-  return { status: target, paramsJson: writeItemState(appendHistory(state, entry)) };
+  return { status: target, paramsJson: writeItemState(appendItemHistory(row, state, entry)) };
 }
 
 /**

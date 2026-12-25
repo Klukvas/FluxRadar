@@ -96,7 +96,7 @@ const PHONE = /\+?\p{Nd}[\p{Nd}\s().-]{5,}\p{Nd}/gu;
 const DIGITS = /\p{Nd}+/gu;
 const CURRENCY_SIGN = /[$€£₴₽¥₸]|\bzł/giu;
 const CURRENCY_WORD =
-  /(?<!\p{L})(?:usd|eur|uah|pln|gbp|rub|грн|гривн\p{L}*|гривен\p{L}*|руб|рубл\p{L}*|злот\p{L}*|dollar\p{L}*|долар\p{L}*|доллар\p{L}*|euros?|євро|евро|hryvni\p{L}*|zlot\p{L}*)(?!\p{L})/giu;
+  /(?<!\p{L})(?:usd|eur|uah|pln|gbp|rub|грн|гривн\p{L}*|гривен\p{L}*|руб|рубл(?!ен)\p{L}*|злот\p{L}*|dollar\p{L}*|долар\p{L}*|доллар\p{L}*|euros?|євро|евро|hryvni\p{L}*|zlot\p{L}*)(?!\p{L})/giu;
 const HTML_TAG = /<\/?[a-z!?][^>]*>?/iu;
 
 function matchesOf(text: string, pattern: RegExp): readonly string[] {
