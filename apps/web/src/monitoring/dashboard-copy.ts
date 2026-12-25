@@ -116,6 +116,9 @@ export interface DashboardCopy {
   readonly noDirectories: string;
   readonly directoryFound: string;
   readonly directoryMissing: string;
+  readonly directoryLinked: string;
+  readonly directoryLinkedNote: string;
+  readonly directorySiteLink: (name: string) => string;
   readonly directoryHowTo: string;
   readonly directoryEvidence: (name: string) => string;
   readonly usageTitle: string;
@@ -311,6 +314,9 @@ const en: DashboardCopy = {
   noDirectories: 'No directories to show yet.',
   directoryFound: 'Found in answers',
   directoryMissing: 'Not found in answers',
+  directoryLinked: 'Linked from your site',
+  directoryLinkedNote: 'Not seen in answers yet.',
+  directorySiteLink: (name) => `See the page your site links to on ${name}`,
   directoryHowTo:
     'Open the link of a place below that does not name you yet, and add or complete your business profile there.',
   directoryEvidence: (name) => `See the page cited on ${name}`,

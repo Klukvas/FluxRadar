@@ -21,11 +21,19 @@ function DirectoryRow(props: {
   const { directory, copy } = props;
   // A directory the site only links to was not found in answers: "found" claims more than we saw.
   const isFound = directory.presence === 'found-in-answers';
-  // The address comes from an answer; only an https page is offered as a link.
+  const isLinked = directory.presence === 'linked-from-site';
+  // Both addresses come from outside (an answer, the site's own page); only an https page is a link.
   const evidence = directory.evidenceUrl === null ? null : externalHttpsUrl(directory.evidenceUrl);
+  const siteLink = directory.siteLinkUrl == null ? null : externalHttpsUrl(directory.siteLinkUrl);
   const siteUrl = directoryUrl(directory.domain);
   // A place named only by its domain shows the domain once, as the link to it.
   const hasOwnName = directory.name.toLowerCase() !== directory.domain.toLowerCase();
+  const chipKind = isFound ? 'ok' : isLinked ? 'info' : 'warning';
+  const chipText = isFound
+    ? copy.directoryFound
+    : isLinked
+      ? copy.directoryLinked
+      : copy.directoryMissing;
   return (
     <li className="dash-list__item" data-presence={directory.presence}>
       <div className="dash-list__main">
@@ -38,13 +46,18 @@ function DirectoryRow(props: {
             <span className="sr-only"> ({copy.newTab})</span>
           </a>
         )}
-        <span className={`status-chip status-chip--${isFound ? 'ok' : 'warning'}`}>
-          {isFound ? copy.directoryFound : copy.directoryMissing}
-        </span>
+        <span className={`status-chip status-chip--${chipKind}`}>{chipText}</span>
       </div>
+      {isLinked ? <p className="muted">{copy.directoryLinkedNote}</p> : null}
       {isFound && evidence !== null ? (
         <a href={evidence} target="_blank" rel="noopener noreferrer">
           {copy.directoryEvidence(directory.name)}
+          <span className="sr-only"> ({copy.newTab})</span>
+        </a>
+      ) : null}
+      {isLinked && siteLink !== null ? (
+        <a href={siteLink} target="_blank" rel="noopener noreferrer">
+          {copy.directorySiteLink(directory.name)}
           <span className="sr-only"> ({copy.newTab})</span>
         </a>
       ) : null}

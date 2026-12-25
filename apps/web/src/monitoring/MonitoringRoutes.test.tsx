@@ -237,10 +237,26 @@ describe('the notification and report addresses', () => {
     render(<MonitoringRoutes app={appModel()} />);
   }
 
-  it('draws the notifications placeholder at /monitoring/notifications', async () => {
-    await drawn('/monitoring/notifications');
-    expect(await screen.findByText('Coming soon')).toBeTruthy();
-    expect(screen.getByText('Notifications')).toBeTruthy();
+  it('draws the notification settings at /monitoring/notifications', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        new URL(url).pathname === '/monitoring/notifications'
+          ? envelope({
+              timezone: 'UTC',
+              notificationLanguage: 'en',
+              digestEnabled: true,
+              emailAlertsEnabled: true,
+              telegramAlertsEnabled: true,
+              telegram: { configured: false, status: 'none', username: null },
+            })
+          : envelope({ plans: [], monitoringEnabled: true }),
+      ),
+    );
+    window.history.replaceState(null, '', '/monitoring/notifications');
+    render(<MonitoringRoutes app={appModel()} />);
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Notifications' })).toBeTruthy();
   });
 
   it('draws the reports screen at /monitoring/sites/:siteId/reports', async () => {
