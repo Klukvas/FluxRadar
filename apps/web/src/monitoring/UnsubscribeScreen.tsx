@@ -29,9 +29,22 @@ type Progress =
   | { readonly kind: 'done' }
   | { readonly kind: 'failed'; readonly message: string };
 
-/** Sets a `<meta>` for as long as the page is shown; the app's other screens never see it. */
+/**
+ * Sets a `<meta>` for as long as the page is shown; the app's other screens never see it.
+ * A tag of the same name already in the head (main.tsx adds the referrer policy there before
+ * the first render) is reused, so the document never holds two; it gets its old content back
+ * when the page closes.
+ */
 function useMeta(name: string, content: string): void {
   useEffect(() => {
+    const existing = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+    if (existing !== null) {
+      const previousContent = existing.content;
+      existing.content = content;
+      return () => {
+        existing.content = previousContent;
+      };
+    }
     const meta = document.createElement('meta');
     meta.name = name;
     meta.content = content;
