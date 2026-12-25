@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
+  DEFAULT_FRONTEND_ORIGIN,
+  DEFAULT_TELEGRAM_API_BASE_URL,
   MAX_BUDGET_MICRO_USD,
   MAX_ROW_MICRO_USD,
   MONITORING_CONFIG_DIRECTORY,
@@ -18,6 +20,7 @@ import {
   type MonitoringEnv,
 } from './config.ts';
 import { monitoringRuntimePlan } from './runtime-plan.ts';
+import { createTelegramClient, type TelegramFetch } from './telegram/telegram-client.ts';
 
 function okEnv(env: Record<string, string | undefined>): MonitoringEnv {
   const result = readMonitoringEnv(env);
@@ -359,7 +362,13 @@ describe('MONITORING_* environment', () => {
         MONITORING_TELEGRAM_BOT_USERNAME: 'b',
         MONITORING_TELEGRAM_WEBHOOK_SECRET: 'c',
       }).telegram,
-    ).toEqual({ botToken: 'a', botUsername: 'b', webhookSecret: 'c' });
+    ).toEqual({
+      botToken: 'a',
+      botUsername: 'b',
+      webhookSecret: 'c',
+      apiBaseUrl: DEFAULT_TELEGRAM_API_BASE_URL,
+      frontendOrigin: DEFAULT_FRONTEND_ORIGIN,
+    });
   });
 
   it('collects configured Creem product ids by key', () => {
@@ -369,5 +378,98 @@ describe('MONITORING_* environment', () => {
         MONITORING_CREEM_PRODUCT_EXTRA_SITE_YEARLY: 'prod_e',
       }).creemProductIds,
     ).toEqual({ PRO_MONTHLY: 'prod_p', EXTRA_SITE_YEARLY: 'prod_e' });
+  });
+});
+
+describe('MONITORING_TELEGRAM_API_BASE_URL (D-C62 (a))', () => {
+  const TOKEN = '123456:REAL-token_value';
+  const bot = {
+    MONITORING_TELEGRAM_BOT_TOKEN: TOKEN,
+    MONITORING_TELEGRAM_BOT_USERNAME: 'fluxradar_test_bot',
+    MONITORING_TELEGRAM_WEBHOOK_SECRET: 'secret_value-1',
+  } as const;
+
+  it('defaults to Telegram itself', () => {
+    expect(okEnv(bot).telegram?.apiBaseUrl).toBe('https://api.telegram.org');
+  });
+
+  it('takes a plain http loopback origin outside production, without a trailing slash', () => {
+    for (const value of ['http://127.0.0.1:4020', 'http://localhost:4020/', 'http://[::1]:4020']) {
+      expect(
+        okEnv({ ...bot, MONITORING_TELEGRAM_API_BASE_URL: value, NODE_ENV: 'development' }).telegram
+          ?.apiBaseUrl,
+      ).toBe(value.replace(/\/$/, ''));
+    }
+  });
+
+  it('refuses anything but plain http on loopback', () => {
+    for (const value of [
+      'https://127.0.0.1:4020',
+      'http://example.com',
+      'http://10.0.0.1:4020',
+      'http://127.0.0.1.example.com',
+      'http://user:pass@127.0.0.1:4020',
+      'http://127.0.0.1:4020/bot',
+      'http://127.0.0.1:4020?x=1',
+      'not a url',
+    ]) {
+      const found = problems({ ...bot, MONITORING_TELEGRAM_API_BASE_URL: value });
+      expect(found, value).toHaveLength(1);
+      expect(found[0]).toContain('MONITORING_TELEGRAM_API_BASE_URL');
+      expect(found.join(' ')).not.toContain(TOKEN);
+    }
+  });
+
+  it('is refused under NODE_ENV=production, even pointing at loopback', () => {
+    const found = problems({
+      ...bot,
+      NODE_ENV: 'production',
+      MONITORING_TELEGRAM_API_BASE_URL: 'http://127.0.0.1:4020',
+    });
+    expect(found).toEqual([
+      'MONITORING_TELEGRAM_API_BASE_URL is a development tool and is refused in production',
+    ]);
+    expect(
+      monitoringRuntimePlan({
+        ...bot,
+        NODE_ENV: 'production',
+        MONITORING_ENABLED: 'true',
+        MONITORING_TELEGRAM_API_BASE_URL: 'http://127.0.0.1:4020',
+      }).env,
+    ).toBeNull();
+  });
+
+  it('in production sends the real token to Telegram only', async () => {
+    const telegram = okEnv({ ...bot, NODE_ENV: 'production' }).telegram;
+    if (telegram === null) throw new Error('telegram should be configured');
+    const urls: string[] = [];
+    const spy: TelegramFetch = async (url) => {
+      urls.push(url);
+      return { status: 200, json: async () => ({ ok: true, result: {} }) };
+    };
+    await createTelegramClient({
+      botToken: telegram.botToken,
+      apiBaseUrl: telegram.apiBaseUrl,
+      fetch: spy,
+    }).sendMessage('1', 'x');
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0] ?? '').origin).toBe('https://api.telegram.org');
+    expect(() =>
+      createTelegramClient({ botToken: TOKEN, apiBaseUrl: 'https://evil.example', fetch: spy }),
+    ).toThrow();
+    expect(urls).toHaveLength(1);
+  });
+
+  it('checks the shape of the bot variables by name, never by value', () => {
+    const found = problems({
+      MONITORING_TELEGRAM_BOT_TOKEN: '123/../evil?x',
+      MONITORING_TELEGRAM_BOT_USERNAME: 'bad name',
+      MONITORING_TELEGRAM_WEBHOOK_SECRET: 'has space',
+    });
+    expect(found).toHaveLength(3);
+    expect(found.join(' ')).not.toMatch(/evil|bad name|has space/);
+    expect(
+      okEnv({ ...bot, MONITORING_TELEGRAM_BOT_USERNAME: '@fluxradar_test_bot' }).telegram,
+    ).toMatchObject({ botUsername: 'fluxradar_test_bot' });
   });
 });

@@ -15,7 +15,6 @@ import {
 import { seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-seed.ts';
 import type { WorkerDeps } from '../orchestrator/deps.ts';
 import type { MonitoringAreaDeps } from './area-deps.ts';
-import { readMonitoringEnv } from './config.ts';
 import { draftAvailability } from './drafts/availability.ts';
 import { monitoringDraftsRouter } from './drafts/routes.ts';
 import {
@@ -41,8 +40,6 @@ import {
 import { grantScanWorkerDeps } from './monthly/grant-scan-wiring.ts';
 import { monitoringRuntimePlan } from './runtime-plan.ts';
 import { withGrantScanWorkerDeps } from './server-wiring.ts';
-import { createTelegramSender } from './telegram/sender.ts';
-import { monitoringTelegramRouter } from './telegram/routes.ts';
 
 const wiring = vi.hoisted(() => ({
   override: null as null | (() => Record<string, unknown>),
@@ -348,16 +345,7 @@ describe('stubs stay inert', () => {
     });
   });
 
-  it('has no Telegram sender, and no grant-scan wiring while monitoring is off, so grant spend stays fail-closed', () => {
-    const env = readMonitoringEnv({
-      MONITORING_TELEGRAM_BOT_TOKEN: 't',
-      MONITORING_TELEGRAM_BOT_USERNAME: 'u',
-      MONITORING_TELEGRAM_WEBHOOK_SECRET: 's',
-    });
-    if (env.state !== 'ok') throw new Error('env should be valid');
-    expect(
-      createTelegramSender(env.env.telegram, { prisma, now, logger: silentLogger }),
-    ).toBeNull();
+  it('has no grant-scan wiring while monitoring is off, so grant spend stays fail-closed', () => {
     expect(
       grantScanWorkerDeps({ plan: monitoringRuntimePlan({}), prisma, now, logger: silentLogger }),
     ).toEqual({});
@@ -371,10 +359,7 @@ describe('stubs stay inert', () => {
       graceDays: 7,
       frontendOrigin: 'http://x',
     };
-    const routers: readonly Router[] = [
-      monitoringTelegramRouter(area),
-      monitoringDraftsRouter(area),
-    ];
+    const routers: readonly Router[] = [monitoringDraftsRouter(area)];
     for (const router of routers) expect(router.stack).toHaveLength(0);
   });
 

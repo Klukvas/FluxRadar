@@ -215,6 +215,13 @@ export interface MonitoringEnv {
     readonly botToken: string;
     readonly botUsername: string;
     readonly webhookSecret: string;
+    /**
+     * Where Bot API requests go: Telegram itself, or (development only) a loopback fake server
+     * (D-C62 (a)). A production process always has the default.
+     */
+    readonly apiBaseUrl: string;
+    /** The base of the one app link a Telegram message carries: the same FRONTEND_ORIGIN. */
+    readonly frontendOrigin: string;
   } | null;
   /** Dev only: maps monitored domains to a local fixture site. Never set in production. */
   readonly qaOriginMap: string | null;
@@ -324,10 +331,90 @@ function productIds(reader: Reader): MonitoringEnv['creemProductIds'] {
   return Object.fromEntries(entries);
 }
 
+export const DEFAULT_TELEGRAM_API_BASE_URL = 'https://api.telegram.org';
+
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** Characters a BotFather token is made of; anything else could bend the request path. */
+const BOT_TOKEN_CHARACTERS = /^[A-Za-z0-9:_-]{1,128}$/;
+/** What `setWebhook.secret_token` allows: 1-256 of A-Z, a-z, 0-9, _ and - (FACTS F). */
+const WEBHOOK_SECRET_CHARACTERS = /^[A-Za-z0-9_-]{1,256}$/;
+/** A bot username goes into the deep link; a leading "@" is a common paste and is dropped. */
+const BOT_USERNAME_CHARACTERS = /^[A-Za-z0-9_]{1,64}$/;
+
+/**
+ * Whether a base URL may receive the bot token: Telegram itself, or plain http on this machine.
+ * Exported so the client checks the same rule again at the point of use.
+ */
+export function isAllowedTelegramApiBaseUrl(value: string): boolean {
+  if (value === DEFAULT_TELEGRAM_API_BASE_URL) return true;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return (
+    url.protocol === 'http:' &&
+    LOOPBACK_HOSTS.has(url.hostname) &&
+    url.username === '' &&
+    url.password === '' &&
+    url.pathname === '/' &&
+    url.search === '' &&
+    url.hash === ''
+  );
+}
+
+/**
+ * The Bot API base URL. The variable exists for local QA against the fake server only, so a
+ * production process refuses it outright: the real token must never leave for another host.
+ */
+function telegramApiBaseUrl(reader: Reader, isProduction: boolean): string {
+  const value = text(reader, 'MONITORING_TELEGRAM_API_BASE_URL');
+  if (value === null) return DEFAULT_TELEGRAM_API_BASE_URL;
+  if (isProduction) {
+    reader.problems.push(
+      'MONITORING_TELEGRAM_API_BASE_URL is a development tool and is refused in production',
+    );
+    return DEFAULT_TELEGRAM_API_BASE_URL;
+  }
+  const normalized = value.replace(/\/+$/, '');
+  if (!isAllowedTelegramApiBaseUrl(normalized)) {
+    reader.problems.push(
+      'MONITORING_TELEGRAM_API_BASE_URL must be a plain http loopback origin, such as http://127.0.0.1:4020',
+    );
+    return DEFAULT_TELEGRAM_API_BASE_URL;
+  }
+  return normalized;
+}
+
+function telegramShapeProblems(
+  botToken: string,
+  botUsername: string,
+  webhookSecret: string,
+): string[] {
+  return [
+    BOT_TOKEN_CHARACTERS.test(botToken)
+      ? null
+      : 'MONITORING_TELEGRAM_BOT_TOKEN has characters a bot token never has',
+    BOT_USERNAME_CHARACTERS.test(botUsername)
+      ? null
+      : 'MONITORING_TELEGRAM_BOT_USERNAME must be the bot username (letters, digits and _)',
+    WEBHOOK_SECRET_CHARACTERS.test(webhookSecret)
+      ? null
+      : 'MONITORING_TELEGRAM_WEBHOOK_SECRET must be 1-256 of A-Z, a-z, 0-9, _ and -',
+  ].filter((problem) => problem !== null);
+}
+
 /** The three Telegram variables travel together: a bot with no secret is half a bot. */
-function telegram(reader: Reader): MonitoringEnv['telegram'] {
+function telegram(
+  reader: Reader,
+  isProduction: boolean,
+  frontendOrigin: string,
+): MonitoringEnv['telegram'] {
+  const apiBaseUrl = telegramApiBaseUrl(reader, isProduction);
   const botToken = text(reader, 'MONITORING_TELEGRAM_BOT_TOKEN');
-  const botUsername = text(reader, 'MONITORING_TELEGRAM_BOT_USERNAME');
+  const botUsername = text(reader, 'MONITORING_TELEGRAM_BOT_USERNAME')?.replace(/^@/, '') ?? null;
   const webhookSecret = text(reader, 'MONITORING_TELEGRAM_WEBHOOK_SECRET');
   if (botToken === null && botUsername === null && webhookSecret === null) return null;
   if (botToken === null || botUsername === null || webhookSecret === null) {
@@ -341,7 +428,12 @@ function telegram(reader: Reader): MonitoringEnv['telegram'] {
     );
     return null;
   }
-  return { botToken, botUsername, webhookSecret };
+  const shape = telegramShapeProblems(botToken, botUsername, webhookSecret);
+  if (shape.length > 0) {
+    reader.problems.push(...shape);
+    return null;
+  }
+  return { botToken, botUsername, webhookSecret, apiBaseUrl, frontendOrigin };
 }
 
 /** The QA origin map, or null; a malformed one is a named problem, so it can never reach a crawl. */
@@ -373,6 +465,7 @@ export function readMonitoringEnv(env: EnvSource = process.env): MonitoringEnvRe
   const reader: Reader = { env, problems: [] };
   const isProduction = env.NODE_ENV === 'production';
   const enabled = flag(reader, 'MONITORING_ENABLED', false);
+  const frontendOrigin = text(reader, 'FRONTEND_ORIGIN') ?? DEFAULT_FRONTEND_ORIGIN;
   const result: MonitoringEnv = {
     enabled,
     schedulerEnabled: flag(reader, 'MONITORING_SCHEDULER_ENABLED', enabled),
@@ -398,10 +491,10 @@ export function readMonitoringEnv(env: EnvSource = process.env): MonitoringEnvRe
         ? null
         : integer(reader, 'MONITORING_SCAN_AI_REQUEST_LIMIT', 1, { min: 1, max: 1_000 }),
     creemProductIds: productIds(reader),
-    telegram: telegram(reader),
+    telegram: telegram(reader, isProduction, frontendOrigin),
     qaOriginMap: qaOriginMapValue(reader, isProduction),
     nodeEnv: text(reader, 'NODE_ENV'),
-    frontendOrigin: text(reader, 'FRONTEND_ORIGIN') ?? DEFAULT_FRONTEND_ORIGIN,
+    frontendOrigin,
   };
   return reader.problems.length > 0
     ? { state: 'invalid', problems: reader.problems }
