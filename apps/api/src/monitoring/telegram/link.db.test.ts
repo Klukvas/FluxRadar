@@ -220,12 +220,13 @@ describeDb('Telegram link codes', () => {
     ).toBe('linked');
   });
 
-  it('stores only usernames Telegram can issue: 5 to 32 of letters, digits and _', async () => {
+  it('stores only usernames Telegram can issue: 4 to 32 of letters, digits and _ (4 is a collectible one)', async () => {
     const accountId = await account();
     for (const [username, stored] of [
       ['abcde', 'abcde'],
+      ['abcd', 'abcd'],
       ['a'.repeat(32), 'a'.repeat(32)],
-      ['abcd', null],
+      ['abc', null],
       ['a'.repeat(33), null],
       ['bad name', null],
     ] as const) {

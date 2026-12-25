@@ -61,6 +61,17 @@ describe('registerTelegramWebhook', () => {
     expect(seen[0]?.body['url']).toBe('https://fluxradar.net/api/monitoring/telegram/webhook');
   });
 
+  it('uses only the origin of FRONTEND_ORIGIN, whatever path, query or fragment it carries', async () => {
+    const { seen, fetch } = stubFetch(accepted);
+    const outcome = await registerTelegramWebhook({
+      env: { ...BOT_ENV, FRONTEND_ORIGIN: 'https://fluxradar.net/app/?x=1#top' },
+      args: [],
+      fetch,
+    });
+    expect(outcome.ok).toBe(true);
+    expect(seen[0]?.body['url']).toBe('https://fluxradar.net/api/monitoring/telegram/webhook');
+  });
+
   it('takes --url as well as a bare argument', async () => {
     const { seen, fetch } = stubFetch(accepted);
     await registerTelegramWebhook({
@@ -128,6 +139,24 @@ describe('registerTelegramWebhook', () => {
     expect(outcome.message).toContain(
       'HTTP 400: Bad Request: bad webhook: HTTPS url must be provided',
     );
+    expect(outcome.message).not.toContain(TOKEN);
+    expect(outcome.message).not.toContain(SECRET);
+  });
+
+  it('says the call did not run, without the token, when something outside Telegram’s answer breaks', async () => {
+    // A failure that is not a Telegram answer: here the response object itself throws.
+    const fetch: TelegramFetch = async () => ({
+      get status(): number {
+        throw new Error(`broken response for bot${TOKEN} and ${SECRET}`);
+      },
+      json: async () => ({}),
+    });
+    const outcome = await registerTelegramWebhook({
+      env: BOT_ENV,
+      args: ['https://a.example/h'],
+      fetch,
+    });
+    expect(outcome).toEqual({ ok: false, message: 'fail: setWebhook did not run' });
     expect(outcome.message).not.toContain(TOKEN);
     expect(outcome.message).not.toContain(SECRET);
   });

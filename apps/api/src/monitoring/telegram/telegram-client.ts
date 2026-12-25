@@ -28,6 +28,9 @@ export type TelegramMethod = 'sendMessage' | 'setWebhook';
 /** Telegram's own words for a refused `setWebhook`, cut here: a longer text is not a reason. */
 export const TELEGRAM_DESCRIPTION_MAX_LENGTH = 200;
 
+/** C0 and C1 control characters, newlines and tabs included. */
+const CONTROL_CHARACTERS = /\p{Cc}+/gu;
+
 /** A Bot API call that did not succeed. Safe to log: it holds no token, no URL, no body. */
 export class TelegramApiError extends Error {
   readonly method: TelegramMethod;
@@ -82,14 +85,30 @@ function retryAfterOf(payload: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+/**
+ * Every spelling of a secret that could come back in Telegram's words: as is, URL-encoded (the
+ * token travels in a URL), and, for a bot token, its part after the ":" on its own (the part that
+ * lets anyone act as the bot, and the one that survives a text that cuts the number off).
+ */
+function spellingsOf(secret: string): string[] {
+  const parts = secret.includes(':') ? [secret, secret.slice(secret.indexOf(':') + 1)] : [secret];
+  const spellings = parts.flatMap((part) => [part, encodeURIComponent(part)]);
+  // Longest first, so a whole token is replaced before the piece of it.
+  return [...new Set(spellings)]
+    .filter((value) => value !== '')
+    .sort((a, b) => b.length - a.length);
+}
+
 function descriptionOf(payload: unknown, secrets: readonly string[]): string | null {
   if (typeof payload !== 'object' || payload === null || !('description' in payload)) return null;
   const { description } = payload;
   if (typeof description !== 'string') return null;
   const redacted = secrets
-    .filter((secret) => secret !== '')
-    .reduce((text, secret) => text.replaceAll(secret, '[redacted]'), description);
-  return redacted.slice(0, TELEGRAM_DESCRIPTION_MAX_LENGTH);
+    .flatMap(spellingsOf)
+    .reduce((text, spelling) => text.replaceAll(spelling, '[redacted]'), description);
+  // The line is printed by the owner's script: a newline or an escape code in Telegram's words
+  // must not shape the terminal. Cut after the redaction, so a cut cannot leave half a secret.
+  return redacted.replace(CONTROL_CHARACTERS, ' ').slice(0, TELEGRAM_DESCRIPTION_MAX_LENGTH);
 }
 
 function isAccepted(payload: unknown): boolean {

@@ -134,7 +134,11 @@ function SettingsForm(props: {
         emailAlertsEnabled,
         telegramAlertsEnabled,
       });
-      if (isNotificationSettingsView(saved)) setStored(saved);
+      // The panel owns the link: it may have learned a connect or a disconnect while this save was
+      // in flight, and the save's answer was read before that.
+      if (isNotificationSettingsView(saved)) {
+        setStored((current) => ({ ...saved, telegram: current.telegram }));
+      }
       setIsSaved(true);
       setFocusTarget(SETTINGS_SAVE_ID);
     } catch (caught) {

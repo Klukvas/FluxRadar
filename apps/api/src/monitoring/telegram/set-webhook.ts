@@ -6,8 +6,8 @@
 // Telegram says (the client cuts both out of the reason it hands back).
 
 import { readMonitoringEnv } from '../config.ts';
-import { WEBHOOK_PATH } from './routes.ts';
 import { TelegramApiError, createTelegramClient, type TelegramFetch } from './telegram-client.ts';
+import { WEBHOOK_PATH } from './webhook-path.ts';
 
 /** Caddy serves the API under /api and strips it, so Telegram must call the prefixed address. */
 export const PUBLIC_API_PREFIX = '/api';
@@ -56,7 +56,13 @@ function webhookAddress(
   // The default origin is a development address; only a configured one names the real site.
   const origin = env['FRONTEND_ORIGIN']?.trim();
   if (origin === undefined || origin === '') return null;
-  return `${frontendOrigin.replace(/\/+$/, '')}${PUBLIC_API_PREFIX}${WEBHOOK_PATH}`;
+  // Only the origin counts: a path, query or fragment on FRONTEND_ORIGIN must not end up in the
+  // address Telegram is told to call.
+  try {
+    return `${new URL(frontendOrigin).origin}${PUBLIC_API_PREFIX}${WEBHOOK_PATH}`;
+  } catch {
+    return null;
+  }
 }
 
 export async function registerTelegramWebhook(input: SetWebhookInput): Promise<SetWebhookOutcome> {

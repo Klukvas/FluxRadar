@@ -14,13 +14,15 @@ export interface TelegramCopy {
   readonly moveChat: string;
   readonly disconnect: string;
   readonly disconnecting: string;
+  readonly disconnectQuestion: (username: string | null) => string;
+  readonly keepConnected: string;
+  readonly cancel: string;
   readonly openTelegram: string;
   readonly openTelegramHint: (time: string) => string;
   readonly waiting: string;
-  readonly linkedNow: string;
   readonly expired: string;
   readonly stillLinked: (username: string | null) => string;
-  readonly disconnected: string;
+  readonly appliesRightAway: string;
   readonly loadFailed: string;
   readonly retry: string;
   readonly codeRateLimited: string;
@@ -39,15 +41,20 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     moveChat: 'Use another chat',
     disconnect: 'Disconnect',
     disconnecting: 'Disconnecting…',
+    disconnectQuestion: (username) =>
+      `Alerts will stop going to ${username === null ? 'this Telegram chat' : `@${username}`}.`,
+    keepConnected: 'Keep connected',
+    cancel: 'Cancel',
     openTelegram: 'Open Telegram',
     openTelegramHint: (time) =>
-      `Open the link and press Start in the bot chat. It works once, until ${time}.`,
+      `Opens Telegram in a new tab. Press Start in the bot chat. It works once, until ${time}.`,
     waiting: 'Waiting for you to press Start in Telegram…',
-    linkedNow: 'Telegram is connected.',
     expired: 'The link has expired. Create a new one to connect.',
     stillLinked: (username) =>
-      `Still connected to ${username === null ? 'a Telegram chat' : `@${username}`}. If you pressed Start in another chat, alerts now go there.`,
-    disconnected: 'Telegram is disconnected. Nothing more is sent there.',
+      username === null
+        ? `Still connected to a Telegram chat. If you pressed Start in another chat, the bot’s reply there says whether alerts moved.`
+        : `Still connected to @${username}. No other chat used the link, and it has now expired. Create a new one to move alerts.`,
+    appliesRightAway: 'Connecting and disconnecting apply right away.',
     loadFailed: 'The Telegram connection could not be loaded.',
     retry: 'Try again',
     codeRateLimited: 'Too many links were created in the last hour. Try again later.',
@@ -64,15 +71,20 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     moveChat: 'Використати інший чат',
     disconnect: 'Відключити',
     disconnecting: 'Відключаємо…',
+    disconnectQuestion: (username) =>
+      `Попередження більше не надходитимуть до ${username === null ? 'цього чату в Telegram' : `@${username}`}.`,
+    keepConnected: 'Залишити підключеним',
+    cancel: 'Скасувати',
     openTelegram: 'Відкрити Telegram',
     openTelegramHint: (time) =>
-      `Відкрийте посилання й натисніть «Start» у чаті з ботом. Воно спрацює один раз, до ${time}.`,
-    waiting: 'Чекаємо, поки ви натиснете «Start» у Telegram…',
-    linkedNow: 'Telegram підключено.',
+      `Відкриє Telegram у новій вкладці. Натисніть Start / Почати в чаті з ботом. Посилання спрацює один раз, до ${time}.`,
+    waiting: 'Чекаємо, поки ви натиснете Start / Почати в Telegram…',
     expired: 'Строк дії посилання минув. Створіть нове, щоб підключитися.',
     stillLinked: (username) =>
-      `Досі підключено до ${username === null ? 'чату в Telegram' : `@${username}`}. Якщо ви натиснули «Start» в іншому чаті, попередження тепер надходять туди.`,
-    disconnected: 'Telegram відключено. Туди більше нічого не надсилається.',
+      username === null
+        ? `Досі підключено до чату в Telegram. Якщо ви натиснули Start / Почати в іншому чаті, відповідь бота там покаже, чи перейшли попередження.`
+        : `Досі підключено до @${username}. Жоден інший чат не скористався посиланням, і воно вже закінчилося. Створіть нове, щоб перенести попередження.`,
+    appliesRightAway: 'Підключення й відключення діють одразу.',
     loadFailed: 'Не вдалося завантажити підключення Telegram.',
     retry: 'Спробувати ще раз',
     codeRateLimited: 'За останню годину створено забагато посилань. Спробуйте пізніше.',
@@ -89,15 +101,20 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     moveChat: 'Использовать другой чат',
     disconnect: 'Отключить',
     disconnecting: 'Отключаем…',
+    disconnectQuestion: (username) =>
+      `Предупреждения перестанут приходить в ${username === null ? 'этот чат Telegram' : `@${username}`}.`,
+    keepConnected: 'Оставить подключённым',
+    cancel: 'Отмена',
     openTelegram: 'Открыть Telegram',
     openTelegramHint: (time) =>
-      `Откройте ссылку и нажмите «Start» в чате с ботом. Она сработает один раз, до ${time}.`,
-    waiting: 'Ждём, пока вы нажмёте «Start» в Telegram…',
-    linkedNow: 'Telegram подключён.',
+      `Откроет Telegram в новой вкладке. Нажмите Start / Запустить в чате с ботом. Ссылка сработает один раз, до ${time}.`,
+    waiting: 'Ждём, пока вы нажмёте Start / Запустить в Telegram…',
     expired: 'Срок действия ссылки истёк. Создайте новую, чтобы подключиться.',
     stillLinked: (username) =>
-      `По-прежнему подключено к ${username === null ? 'чату в Telegram' : `@${username}`}. Если вы нажали «Start» в другом чате, предупреждения теперь приходят туда.`,
-    disconnected: 'Telegram отключён. Туда больше ничего не отправляется.',
+      username === null
+        ? `По-прежнему подключено к чату в Telegram. Если вы нажали Start / Запустить в другом чате, ответ бота там покажет, перешли ли предупреждения.`
+        : `По-прежнему подключено к @${username}. Ни один другой чат не воспользовался ссылкой, и она уже истекла. Создайте новую, чтобы перенести предупреждения.`,
+    appliesRightAway: 'Подключение и отключение действуют сразу.',
     loadFailed: 'Не удалось загрузить подключение Telegram.',
     retry: 'Попробовать ещё раз',
     codeRateLimited: 'За последний час создано слишком много ссылок. Попробуйте позже.',

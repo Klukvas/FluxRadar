@@ -37,6 +37,9 @@ import {
 } from './link.ts';
 import { languageOfCode, renderBotReply, type BotReply } from './messages.ts';
 import { createTelegramClient, TelegramApiError, type TelegramClient } from './telegram-client.ts';
+import { WEBHOOK_PATH } from './webhook-path.ts';
+
+export { WEBHOOK_PATH };
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -45,7 +48,6 @@ export const TELEGRAM_WRITE_LIMITS = { account: 30, ip: 90, windowMs: TEN_MINUTE
 export const TELEGRAM_CODE_LIMITS = { account: 5, ip: 30, windowMs: ONE_HOUR_MS } as const;
 export const WEBHOOK_401_LIMIT = { requests: 30, windowMs: TEN_MINUTES_MS } as const;
 export const START_PER_CHAT_LIMIT = { requests: 10, windowMs: ONE_HOUR_MS } as const;
-export const WEBHOOK_PATH = '/monitoring/telegram/webhook';
 const SECRET_HEADER = 'X-Telegram-Bot-Api-Secret-Token';
 /** How many refused IPs the "stop comparing" list remembers; the limiter has the same ceiling. */
 const MAX_REFUSED_IPS = 10_000;

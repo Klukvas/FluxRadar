@@ -461,7 +461,7 @@ describe('MONITORING_TELEGRAM_API_BASE_URL (D-C62 (a))', () => {
   });
 
   it('needs a webhook secret of at least 32 characters, up to 256, and never echoes it', () => {
-    const minimumSecret = 'short_but-valid_secret_31_chars_';
+    const minimumSecret = 'short_but-valid_secret_32_chars_';
     expect(minimumSecret).toHaveLength(32);
     const secretOf = (secret: string) => ({ ...bot, MONITORING_TELEGRAM_WEBHOOK_SECRET: secret });
     expect(okEnv(secretOf(minimumSecret)).telegram?.webhookSecret).toBe(minimumSecret);

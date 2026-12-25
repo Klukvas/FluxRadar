@@ -226,8 +226,8 @@ describe('Telegram link panel inside the screen', () => {
     await openScreen();
     expect(screen.queryByText(new RegExp(en.telegramUnlinked))).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: tg.disconnect }));
-    expect(await screen.findByText(tg.disconnected)).toBeTruthy();
-    expect(screen.getByText(new RegExp(en.telegramUnlinked))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: tg.disconnect }));
+    expect(await screen.findByText(new RegExp(en.telegramUnlinked))).toBeTruthy();
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       'GET /monitoring/notifications',
       'DELETE /monitoring/telegram/link',
@@ -292,6 +292,71 @@ describe('Telegram link panel inside the screen', () => {
     }
     document.removeEventListener('click', stayOnPage, true);
     expect(calls.filter((call) => call.path === '/monitoring/telegram/link')).toHaveLength(3);
+  });
+});
+
+describe('a save that is in flight while the Telegram link changes', () => {
+  it('does not take the link the panel learned back: the save answers with the old one', async () => {
+    const tg = telegramCopy.en;
+    const noChat = { configured: true, status: 'none', username: null } as const;
+    const code = {
+      deepLink: 'https://t.me/fluxradar_test_bot?start=abc',
+      expiresAt: '2027-01-12T09:45:00Z',
+    };
+    const linkView = (status: string, username: string | null, withCode: unknown = null) => ({
+      configured: true,
+      status,
+      username,
+      code: withCode,
+    });
+    const stored = viewWith({ telegram: noChat });
+    let finishSave: () => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        const path = new URL(url).pathname;
+        if (path === '/monitoring/notifications' && method === 'GET') return envelope(stored);
+        if (path === '/monitoring/notifications') {
+          // The answer is built now, before the poll below learns of the chat, and sent later.
+          const answer = envelope(stored);
+          await new Promise<void>((resolveSave) => {
+            finishSave = resolveSave;
+          });
+          return answer;
+        }
+        if (method === 'POST') return envelope(linkView('pending', null, code));
+        return envelope(linkView('linked', 'new_chat'));
+      }),
+    );
+    const stayOnPage = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.('a') != null) event.preventDefault();
+    };
+    document.addEventListener('click', stayOnPage, true);
+    render(<NotificationSettingsScreen language="en" />);
+    await screen.findByRole('button', { name: en.save });
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-12T09:30:00Z'));
+    fireEvent.click(screen.getByRole('button', { name: tg.connect }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    fireEvent.click(screen.getByRole('link', { name: tg.openTelegram }));
+    // The save starts first and is still out when the poll finds the chat.
+    fireEvent.click(saveButton());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TELEGRAM_POLL_MS);
+    });
+    expect(screen.getByText(tg.linkedTo('new_chat'))).toBeTruthy();
+    await act(async () => {
+      finishSave();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    document.removeEventListener('click', stayOnPage, true);
+    vi.useRealTimers();
+    expect(screen.getByText(en.saved)).toBeTruthy();
+    expect(screen.getByText(tg.linkedTo('new_chat'))).toBeTruthy();
+    expect(screen.queryByText(tg.notLinkedLead)).toBeNull();
   });
 });
 

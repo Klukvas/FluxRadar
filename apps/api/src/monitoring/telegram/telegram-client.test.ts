@@ -151,7 +151,10 @@ describe('the bot token', () => {
   it('is not in the message of a network failure, which says only the method', async () => {
     const { fetch } = stubFetch({ status: 0, throws: new Error(`connect ECONNREFUSED ${TOKEN}`) });
     const error = await caught(
-      createTelegramClient({ botToken: TOKEN, fetch }).setWebhook('https://x.example/hook', 's'),
+      createTelegramClient({ botToken: TOKEN, fetch }).setWebhook(
+        'https://x.example/hook',
+        'hook_secret-2',
+      ),
     );
     expect(error).toMatchObject({ method: 'setWebhook', status: 0 });
     expect((error as Error).message).toBe('Telegram setWebhook request failed before an answer');
@@ -195,6 +198,51 @@ describe('the reason Telegram gives', () => {
     expect(description?.length).toBe(TELEGRAM_DESCRIPTION_MAX_LENGTH);
     expect(serialised(error)).not.toContain(TOKEN);
     expect(serialised(error)).not.toContain('hook_secret-1');
+  });
+
+  it('also cuts the token’s secret part on its own and every URL-encoded spelling', async () => {
+    const secret = 'hook secret/with+marks-0123456789';
+    const { fetch } = stubFetch({
+      status: 400,
+      body: {
+        ok: false,
+        description: [
+          'secret part SECRET-bot_token alone',
+          `encoded ${encodeURIComponent(TOKEN)}`,
+          `encoded secret ${encodeURIComponent(secret)}`,
+          `plain secret ${secret}`,
+        ].join(' | '),
+      },
+    });
+    const error = await caught(
+      createTelegramClient({ botToken: TOKEN, fetch }).setWebhook('https://x.example/hook', secret),
+    );
+    const { description } = error as TelegramApiError;
+    expect(description).not.toContain('SECRET-bot_token');
+    expect(description).not.toContain('987654');
+    expect(description).not.toContain(encodeURIComponent(secret));
+    expect(description).not.toContain(secret);
+    expect(description).toContain('[redacted]');
+  });
+
+  it('turns newlines and control characters into spaces before it caps the reason', async () => {
+    const { fetch } = stubFetch({
+      status: 400,
+      body: {
+        ok: false,
+        description: `Bad\nRequest\r\n\u001b[31mred\u0000\u009f${'y'.repeat(400)}`,
+      },
+    });
+    const error = await caught(
+      createTelegramClient({ botToken: TOKEN, fetch }).setWebhook(
+        'https://x.example/hook',
+        'hook_secret-2',
+      ),
+    );
+    const { description } = error as TelegramApiError;
+    expect(description).not.toMatch(/\p{Cc}/u);
+    expect(description).toMatch(/^Bad Request \[31mred y+$/);
+    expect(description?.length).toBeLessThanOrEqual(TELEGRAM_DESCRIPTION_MAX_LENGTH);
   });
 
   it('is never kept for sendMessage, which runs on every alert', async () => {
