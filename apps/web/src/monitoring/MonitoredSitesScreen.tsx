@@ -407,6 +407,16 @@ export function MonitoredSitesScreen(props: {
   );
 }
 
+/** Only an active Agency subscription can buy more places, and only when every place is in use. */
+function isAgencyAtSiteLimit(
+  limits: NonNullable<MonitoringSitesResponse['limits']>,
+  accessState: MonitoringSitesResponse['access']['state'],
+): boolean {
+  return (
+    accessState === 'active' && limits.tier === 'Agency' && limits.activeSites >= limits.siteLimit
+  );
+}
+
 function SitesBody(props: {
   readonly data: MonitoringSitesResponse;
   readonly copy: SitesCopy;
@@ -455,6 +465,14 @@ function SitesBody(props: {
         })}
       </p>
       {access.state === 'grace' ? <p>{copy.graceSwitchingHint}</p> : null}
+      {isAgencyAtSiteLimit(limits, access.state) ? (
+        <div className="monitoring-subscription-link">
+          <p>{copy.siteLimitReached}</p>
+          <div className="button-row">
+            <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.extraSitesLink}</MonitoringLink>
+          </div>
+        </div>
+      ) : null}
       {sites.length === 0 ? (
         <EmptyState title={copy.emptyTitle} description={copy.emptyBody} />
       ) : (
