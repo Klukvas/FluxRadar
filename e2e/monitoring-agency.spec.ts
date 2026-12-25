@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
+import type { AlertsListResponse } from '../packages/contracts/src/monitoring-alerts';
 import type { MonthlyReportsResponse } from '../packages/contracts/src/monitoring-reports';
 import type { SiteDashboardResponse } from '../packages/contracts/src/monitoring-results';
 import type { MonitoringSitesResponse } from '../packages/contracts/src/monitoring-sites';
@@ -21,6 +22,7 @@ const SITE_COUNT = 10;
 const FIRST_SITE_ID = 'ms-agency-1';
 const FIRST_SITE_HOST = 'clinic-1.example';
 const DASHBOARD_FIXTURES = '../apps/api/src/monitoring/dashboard/fixtures';
+const ALERT_FIXTURES = '../apps/api/src/monitoring/alerts/fixtures';
 const REPORT_FIXTURES = '../apps/api/src/monitoring/reports/fixtures';
 // The month of the sample list that has a PDF and a partial scan.
 const PDF_MONTH_KEY = 'sm-2027-02-10';
@@ -42,6 +44,8 @@ const reportsSample = readSample<MonthlyReportsResponse>(
   REPORT_FIXTURES,
   'reports-list.sample.json',
 );
+
+const alertsSample = readSample<AlertsListResponse>(ALERT_FIXTURES, 'alerts-list.sample.json');
 
 const dashboard: SiteDashboardResponse = {
   ...dashboardSample,
@@ -209,6 +213,10 @@ async function installAgencyFixture(page: Page): Promise<Fixture> {
     }
     if (path === '/monitoring/sites' && method === 'GET') return json(route, sites);
     if (path === `/monitoring/sites/${FIRST_SITE_ID}/dashboard`) return json(route, dashboard);
+    if (path === '/monitoring/alerts') {
+      // The dashboard's "Open alerts" panel; the alerts are the API's own sample.
+      return json(route, alertsSample);
+    }
     if (path === `/monitoring/sites/${FIRST_SITE_ID}/actions`) {
       // The dashboard's "What to fix" panel; an empty list is enough for this journey.
       return json(route, {
