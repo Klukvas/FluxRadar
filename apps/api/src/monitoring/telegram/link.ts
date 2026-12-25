@@ -23,7 +23,7 @@ export const LINK_CODE_TTL_MS = 15 * 60 * 1000;
 /** What a code can look like when it comes back from a chat: base64url, as Telegram allows. */
 const CODE_SHAPE = /^[A-Za-z0-9_-]{1,64}$/;
 /** A Telegram username: 5-32 of letters, digits and _; anything else is not stored. */
-const USERNAME_SHAPE = /^[A-Za-z0-9_]{1,32}$/;
+const USERNAME_SHAPE = /^[A-Za-z0-9_]{5,32}$/;
 
 export type UnlinkReason = 'user-disconnect' | 'user-stop' | 'blocked';
 

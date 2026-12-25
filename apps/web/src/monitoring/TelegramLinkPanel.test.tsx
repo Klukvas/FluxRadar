@@ -290,6 +290,42 @@ describe('connecting', () => {
     expect(screen.getByRole('status').textContent).toBe(en.linkedNow);
   });
 
+  it.each([
+    ['the same Telegram username', 'old_chat'],
+    ['no username at all', null],
+  ])(
+    'does not call a link "expired" when %s pressed Start in the chat that was already linked',
+    async (_name, username) => {
+      // The server consumed the code and the bot said "connected", but the answer never changes.
+      const already = { ...LINKED, username };
+      const { calls, link } = await renderWithLink('2027-01-12T09:00:00Z', already, {
+        create: () => envelope({ ...sample, status: 'linked', username }),
+        reads: [() => envelope(view(already))],
+      });
+      fireEvent.click(link);
+      await advance(TELEGRAM_POLL_LIMIT_MS + TELEGRAM_POLL_MS);
+      expect(reads(calls)).toBeGreaterThan(170);
+      const notice = screen.getByRole('status').textContent;
+      expect(notice).toBe(en.stillLinked(username));
+      expect(notice).not.toBe(en.expired);
+      expect(notice).toContain(username === null ? 'a Telegram chat' : `@${username}`);
+      if (username === null) expect(notice).not.toContain('@');
+      expect(screen.getByRole('button', { name: en.moveChat })).toBeTruthy();
+      expect(screen.getByRole('button', { name: en.disconnect })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: en.openTelegram })).toBeNull();
+    },
+  );
+
+  it('still says "expired" when the wait began linked and the chat was disconnected meanwhile', async () => {
+    const { link } = await renderWithLink('2027-01-12T09:00:00Z', LINKED, {
+      create: () => envelope({ ...sample, status: 'linked', username: 'old_chat' }),
+      reads: [() => envelope(view({ ...NONE, status: 'unlinked' }))],
+    });
+    fireEvent.click(link);
+    await advance(TELEGRAM_POLL_LIMIT_MS + TELEGRAM_POLL_MS);
+    expect(screen.getByRole('status').textContent).toBe(en.expired);
+  });
+
   it('stops polling and asks to sign in again after a 401', async () => {
     const { calls, link } = await renderWithLink('2027-01-12T09:30:00Z', NONE, {
       reads: [() => refusal(401, 'UNAUTHORIZED')],
@@ -347,6 +383,51 @@ describe('refusals', () => {
     render(<TelegramLinkPanel language="en" status={LINKED} />);
     fireEvent.click(screen.getByRole('button', { name: en.disconnect }));
     expect((await screen.findByRole('alert')).textContent).toBe(en.genericError);
+    expect(screen.getByText(en.linkedTo('old_chat'))).toBeTruthy();
+  });
+});
+
+describe('the limits and the words', () => {
+  it('polls every 5 seconds for at most 15 minutes', () => {
+    expect(TELEGRAM_POLL_MS).toBe(5000);
+    expect(TELEGRAM_POLL_LIMIT_MS).toBe(900_000);
+  });
+
+  it('says "still connected" in every language, with the chat name only when there is one', () => {
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      const copy = telegramCopy[language];
+      expect(copy.stillLinked('some_chat')).toContain('@some_chat');
+      expect(copy.stillLinked(null)).not.toContain('@');
+      expect(copy.stillLinked(null)).not.toBe(copy.expired);
+    }
+    expect(Object.values(telegramCopy).every((copy) => !('newLink' in copy))).toBe(true);
+  });
+});
+
+describe('a status that arrives after the panel is on screen', () => {
+  it('draws the panel once the screen hands in a configured status, and follows later changes', () => {
+    stubApi({});
+    const gone = { configured: false, status: 'none', username: null } as const;
+    const { container, rerender } = render(<TelegramLinkPanel language="en" status={gone} />);
+    expect(container.innerHTML).toBe('');
+    rerender(<TelegramLinkPanel language="en" status={LINKED} />);
+    expect(screen.getByText(en.linkedTo('old_chat'))).toBeTruthy();
+    rerender(<TelegramLinkPanel language="en" status={{ ...LINKED, username: 'work_chat' }} />);
+    expect(screen.getByText(en.linkedTo('work_chat'))).toBeTruthy();
+    rerender(<TelegramLinkPanel language="en" status={{ ...NONE, status: 'unlinked' }} />);
+    expect(screen.getByText(en.notLinkedLead)).toBeTruthy();
+  });
+
+  it('stops reading the link itself once a status is handed in', async () => {
+    const calls = stubApi({ reads: [() => envelope(view(NONE))] });
+    const { rerender } = render(<TelegramLinkPanel language="en" />);
+    rerender(<TelegramLinkPanel language="en" status={LINKED} />);
+    expect(await screen.findByText(en.linkedTo('old_chat'))).toBeTruthy();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    // The read begun at mount may have gone out, but its answer must not replace the screen's.
+    expect(reads(calls)).toBeLessThanOrEqual(1);
     expect(screen.getByText(en.linkedTo('old_chat'))).toBeTruthy();
   });
 });

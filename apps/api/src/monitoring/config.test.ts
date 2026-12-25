@@ -360,12 +360,12 @@ describe('MONITORING_* environment', () => {
       okEnv({
         MONITORING_TELEGRAM_BOT_TOKEN: 'a',
         MONITORING_TELEGRAM_BOT_USERNAME: 'b',
-        MONITORING_TELEGRAM_WEBHOOK_SECRET: 'c',
+        MONITORING_TELEGRAM_WEBHOOK_SECRET: 'c'.repeat(32),
       }).telegram,
     ).toEqual({
       botToken: 'a',
       botUsername: 'b',
-      webhookSecret: 'c',
+      webhookSecret: 'c'.repeat(32),
       apiBaseUrl: DEFAULT_TELEGRAM_API_BASE_URL,
       frontendOrigin: DEFAULT_FRONTEND_ORIGIN,
     });
@@ -386,7 +386,7 @@ describe('MONITORING_TELEGRAM_API_BASE_URL (D-C62 (a))', () => {
   const bot = {
     MONITORING_TELEGRAM_BOT_TOKEN: TOKEN,
     MONITORING_TELEGRAM_BOT_USERNAME: 'fluxradar_test_bot',
-    MONITORING_TELEGRAM_WEBHOOK_SECRET: 'secret_value-1',
+    MONITORING_TELEGRAM_WEBHOOK_SECRET: 'secret_value-0123456789_abcdefghij',
   } as const;
 
   it('defaults to Telegram itself', () => {
@@ -458,6 +458,20 @@ describe('MONITORING_TELEGRAM_API_BASE_URL (D-C62 (a))', () => {
       createTelegramClient({ botToken: TOKEN, apiBaseUrl: 'https://evil.example', fetch: spy }),
     ).toThrow();
     expect(urls).toHaveLength(1);
+  });
+
+  it('needs a webhook secret of at least 32 characters, up to 256, and never echoes it', () => {
+    const minimumSecret = 'short_but-valid_secret_31_chars_';
+    expect(minimumSecret).toHaveLength(32);
+    const secretOf = (secret: string) => ({ ...bot, MONITORING_TELEGRAM_WEBHOOK_SECRET: secret });
+    expect(okEnv(secretOf(minimumSecret)).telegram?.webhookSecret).toBe(minimumSecret);
+    expect(okEnv(secretOf('s'.repeat(256))).telegram?.webhookSecret).toHaveLength(256);
+    for (const refused of [minimumSecret.slice(1), 'a'.repeat(31), 'a'.repeat(257)]) {
+      const found = problems(secretOf(refused));
+      expect(found, String(refused.length)).toHaveLength(1);
+      expect(found[0]).toContain('MONITORING_TELEGRAM_WEBHOOK_SECRET');
+      expect(found.join(' ')).not.toContain(refused);
+    }
   });
 
   it('checks the shape of the bot variables by name, never by value', () => {

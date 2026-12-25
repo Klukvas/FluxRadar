@@ -20,7 +20,7 @@ import { createTelegramSender } from './sender.ts';
 import type { TelegramFetch } from './telegram-client.ts';
 
 const TOKEN = '424242:THE-real_bot-token';
-const SECRET = 'webhook_secret-value';
+const SECRET = 'webhook_secret-value_0123456789-abcdef';
 const BOT = 'fluxradar_test_bot';
 const ORIGIN = 'https://app.example.com';
 const SECRET_HEADER = 'X-Telegram-Bot-Api-Secret-Token';
@@ -557,5 +557,60 @@ describeDb('Telegram sender', () => {
     expect(lines.join('\n')).not.toContain(TOKEN);
     const row = await rowOf('run-5');
     expect(JSON.stringify(row)).not.toContain(TOKEN);
+  });
+
+  it('caps a huge retry_after at an hour and raises a zero one to a second, always a valid date', async () => {
+    const { accountId, siteId } = await linkedAccount();
+    await seedAlert(db.prisma, { accountId, siteId, healthRunId: 'run-6' });
+    await seedAlert(db.prisma, { accountId, siteId, healthRunId: 'run-7' });
+    const throttled = (seconds: number) => ({
+      status: 429,
+      body: { ok: false, error_code: 429, parameters: { retry_after: seconds } },
+    });
+    const { fetch: hugeFetch } = scriptedFetch([throttled(1e308)]);
+    expect(await sender(hugeFetch).sendRunAlerts(accountId, 'run-6')).toBe('queued');
+    const capped = await rowOf('run-6');
+    expect(capped.nextAttemptAt?.getTime()).toBe(TEST_NOW.getTime() + 60 * 60 * 1000);
+    const { fetch: zeroFetch } = scriptedFetch([throttled(0)]);
+    expect(await sender(zeroFetch).sendRunAlerts(accountId, 'run-7')).toBe('queued');
+    const floored = await rowOf('run-7');
+    expect(floored.nextAttemptAt?.getTime()).toBe(TEST_NOW.getTime() + 1000);
+  });
+
+  it('counts a 429 as one of the 5 attempts, so a chat that stays throttled still ends', async () => {
+    const { accountId, siteId } = await linkedAccount();
+    await seedAlert(db.prisma, { accountId, siteId, healthRunId: 'run-8' });
+    let clock = TEST_NOW;
+    const throttle = {
+      status: 429,
+      body: { ok: false, error_code: 429, parameters: { retry_after: 1 } },
+    };
+    const { calls, fetch } = scriptedFetch(Array.from({ length: 8 }, () => throttle));
+    const telegramSender = sender(fetch, spyLogger().logger, () => clock);
+    expect(await telegramSender.sendRunAlerts(accountId, 'run-8')).toBe('queued');
+    for (let attempt = 0; attempt < 7; attempt += 1) {
+      clock = new Date(clock.getTime() + 60_000);
+      await telegramSender.retryDue(20);
+    }
+    expect(calls).toHaveLength(5);
+    expect(await rowOf('run-8')).toMatchObject({ status: 'failed', attemptCount: 5 });
+  });
+
+  it('does not send a queued row from the sweep once alerts were switched off after it was queued', async () => {
+    const { accountId, siteId } = await linkedAccount();
+    await seedAlert(db.prisma, { accountId, siteId, healthRunId: 'run-9' });
+    let clock = TEST_NOW;
+    const { calls, fetch } = scriptedFetch([{ status: 500, body: null }]);
+    const telegramSender = sender(fetch, spyLogger().logger, () => clock);
+    expect(await telegramSender.sendRunAlerts(accountId, 'run-9')).toBe('queued');
+    expect(await rowOf('run-9')).toMatchObject({ status: 'failed', attemptCount: 1 });
+    await db.prisma.monitoringSettings.update({
+      where: { accountId },
+      data: { telegramAlertsEnabled: false },
+    });
+    clock = new Date(clock.getTime() + 24 * 60 * 60 * 1000);
+    expect(await telegramSender.retryDue(20)).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(await rowOf('run-9')).toMatchObject({ status: 'skipped', lastError: 'disabled' });
   });
 });

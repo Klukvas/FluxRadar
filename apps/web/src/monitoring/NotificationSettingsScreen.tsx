@@ -8,7 +8,7 @@
 // Save. A refusal is shown next to the control it is about, and focus goes
 // back to the control that was used once the save is over.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { ApiRequestError } from '../api';
 import { Checkbox, LoadingState, Window } from '../components';
@@ -28,7 +28,7 @@ import {
 } from './alerts-api';
 import { settingsCopy, type SettingsCopy } from './alerts-copy';
 import { MonitoringLink } from './MonitoringLink';
-import { TelegramLinkPanel } from './TelegramLinkPanel';
+import { TelegramLinkPanel, type TelegramLinkStatusView } from './TelegramLinkPanel';
 import '../styles/monitoring-base.css';
 import '../styles/monitoring-alerts.css';
 
@@ -116,6 +116,11 @@ function SettingsForm(props: {
   const hasNoMatch = query.trim() !== '' && matchCount === 0;
   const offeredZone = offeredBrowserZone(stored.timezone, zone, browserZone);
   const { telegram } = stored;
+  // The panel learns of a link or a disconnect first; the screen keeps the one copy the rest of
+  // the form reads (the hint under the checkbox), so the panel never reads the link a second time.
+  const updateTelegram = useCallback((next: TelegramLinkStatusView) => {
+    setStored((current) => ({ ...current, telegram: next }));
+  }, []);
 
   async function save() {
     setIsSaving(true);
@@ -195,7 +200,11 @@ function SettingsForm(props: {
             {copy.telegramHint}
             {telegram.status === 'linked' ? '' : ` ${telegramNote(telegram.status, copy)}`}
           </p>
-          <TelegramLinkPanel language={language} />
+          <TelegramLinkPanel
+            language={language}
+            status={telegram}
+            onStatusChange={updateTelegram}
+          />
         </fieldset>
       ) : null}
 

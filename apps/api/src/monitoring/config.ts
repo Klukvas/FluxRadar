@@ -337,8 +337,12 @@ const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '
 
 /** Characters a BotFather token is made of; anything else could bend the request path. */
 const BOT_TOKEN_CHARACTERS = /^[A-Za-z0-9:_-]{1,128}$/;
-/** What `setWebhook.secret_token` allows: 1-256 of A-Z, a-z, 0-9, _ and - (FACTS F). */
-const WEBHOOK_SECRET_CHARACTERS = /^[A-Za-z0-9_-]{1,256}$/;
+/**
+ * What `setWebhook.secret_token` allows (1-256 of A-Z, a-z, 0-9, _ and -; FACTS F), and at least
+ * 32 of them: the webhook is public, and a short secret can be guessed.
+ */
+export const WEBHOOK_SECRET_MIN_LENGTH = 32;
+const WEBHOOK_SECRET_CHARACTERS = new RegExp(`^[A-Za-z0-9_-]{${WEBHOOK_SECRET_MIN_LENGTH},256}$`);
 /** A bot username goes into the deep link; a leading "@" is a common paste and is dropped. */
 const BOT_USERNAME_CHARACTERS = /^[A-Za-z0-9_]{1,64}$/;
 
@@ -402,7 +406,7 @@ function telegramShapeProblems(
       : 'MONITORING_TELEGRAM_BOT_USERNAME must be the bot username (letters, digits and _)',
     WEBHOOK_SECRET_CHARACTERS.test(webhookSecret)
       ? null
-      : 'MONITORING_TELEGRAM_WEBHOOK_SECRET must be 1-256 of A-Z, a-z, 0-9, _ and -',
+      : `MONITORING_TELEGRAM_WEBHOOK_SECRET must be ${WEBHOOK_SECRET_MIN_LENGTH}-256 of A-Z, a-z, 0-9, _ and -`,
   ].filter((problem) => problem !== null);
 }
 

@@ -1,9 +1,11 @@
+import type { PrismaClient } from '@prisma/client';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { createTestDb, describeDb, type TestDb } from '../../test-utils/test-db.ts';
 import { TEST_NOW, seedAccountWithSite } from '../alerts/test-support.ts';
 import {
   LINK_CODE_TTL_MS,
+  cleanUsername,
   consumeLinkCode,
   hashLinkCode,
   issueLinkCode,
@@ -184,5 +186,53 @@ describeDb('Telegram link codes', () => {
       });
     }
     expect((await linkOf(accountId)).status).toBe('pending');
+  });
+
+  it('does not let an old code link when a new code replaced its hash between the lookup and the update', async () => {
+    const accountId = await account();
+    const old = await issueLinkCode(db.prisma, accountId, TEST_NOW);
+    let replacement: string | null = null;
+    // The lookup finds the row by the old hash; before the update runs, a new code replaces it.
+    const racing = {
+      telegramLink: {
+        findUnique: async (args: Parameters<typeof db.prisma.telegramLink.findUnique>[0]) => {
+          const found = await db.prisma.telegramLink.findUnique(args);
+          replacement = (await issueLinkCode(db.prisma, accountId, at(500))).code;
+          return found;
+        },
+        updateMany: (args: Parameters<typeof db.prisma.telegramLink.updateMany>[0]) =>
+          db.prisma.telegramLink.updateMany(args),
+      },
+    } as unknown as PrismaClient;
+    expect(await consumeLinkCode(racing, old.code, chat('800', 'racer_chat'), at(1000))).toEqual({
+      outcome: 'invalid',
+      accountId,
+    });
+    expect(await linkOf(accountId)).toMatchObject({
+      status: 'pending',
+      chatId: null,
+      linkCodeHash: hashLinkCode(replacement ?? ''),
+    });
+    expect(replacement).not.toBeNull();
+    expect(
+      (await consumeLinkCode(db.prisma, replacement ?? '', chat('801', 'real_chat'), at(2000)))
+        .outcome,
+    ).toBe('linked');
+  });
+
+  it('stores only usernames Telegram can issue: 5 to 32 of letters, digits and _', async () => {
+    const accountId = await account();
+    for (const [username, stored] of [
+      ['abcde', 'abcde'],
+      ['a'.repeat(32), 'a'.repeat(32)],
+      ['abcd', null],
+      ['a'.repeat(33), null],
+      ['bad name', null],
+    ] as const) {
+      const { code } = await issueLinkCode(db.prisma, accountId, TEST_NOW);
+      expect(cleanUsername(username)).toBe(stored);
+      await consumeLinkCode(db.prisma, code, chat('900', cleanUsername(username)), at(1000));
+      expect((await linkOf(accountId)).telegramUsername).toBe(stored);
+    }
   });
 });

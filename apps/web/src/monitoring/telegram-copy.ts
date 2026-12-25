@@ -19,7 +19,7 @@ export interface TelegramCopy {
   readonly waiting: string;
   readonly linkedNow: string;
   readonly expired: string;
-  readonly newLink: string;
+  readonly stillLinked: (username: string | null) => string;
   readonly disconnected: string;
   readonly loadFailed: string;
   readonly retry: string;
@@ -45,7 +45,8 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     waiting: 'Waiting for you to press Start in Telegram…',
     linkedNow: 'Telegram is connected.',
     expired: 'The link has expired. Create a new one to connect.',
-    newLink: 'Create a new link',
+    stillLinked: (username) =>
+      `Still connected to ${username === null ? 'a Telegram chat' : `@${username}`}. If you pressed Start in another chat, alerts now go there.`,
     disconnected: 'Telegram is disconnected. Nothing more is sent there.',
     loadFailed: 'The Telegram connection could not be loaded.',
     retry: 'Try again',
@@ -69,7 +70,8 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     waiting: 'Чекаємо, поки ви натиснете «Start» у Telegram…',
     linkedNow: 'Telegram підключено.',
     expired: 'Строк дії посилання минув. Створіть нове, щоб підключитися.',
-    newLink: 'Створити нове посилання',
+    stillLinked: (username) =>
+      `Досі підключено до ${username === null ? 'чату в Telegram' : `@${username}`}. Якщо ви натиснули «Start» в іншому чаті, попередження тепер надходять туди.`,
     disconnected: 'Telegram відключено. Туди більше нічого не надсилається.',
     loadFailed: 'Не вдалося завантажити підключення Telegram.',
     retry: 'Спробувати ще раз',
@@ -93,7 +95,8 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     waiting: 'Ждём, пока вы нажмёте «Start» в Telegram…',
     linkedNow: 'Telegram подключён.',
     expired: 'Срок действия ссылки истёк. Создайте новую, чтобы подключиться.',
-    newLink: 'Создать новую ссылку',
+    stillLinked: (username) =>
+      `По-прежнему подключено к ${username === null ? 'чату в Telegram' : `@${username}`}. Если вы нажали «Start» в другом чате, предупреждения теперь приходят туда.`,
     disconnected: 'Telegram отключён. Туда больше ничего не отправляется.',
     loadFailed: 'Не удалось загрузить подключение Telegram.',
     retry: 'Попробовать ещё раз',

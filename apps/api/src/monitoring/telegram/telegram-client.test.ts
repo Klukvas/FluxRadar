@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  TELEGRAM_DESCRIPTION_MAX_LENGTH,
   TELEGRAM_MESSAGE_MAX_LENGTH,
   TelegramApiError,
   createTelegramClient,
@@ -171,5 +172,39 @@ describe('setWebhook', () => {
       allowed_updates: ['message'],
       drop_pending_updates: true,
     });
+  });
+});
+
+describe('the reason Telegram gives', () => {
+  it('is kept for a refused setWebhook, with the token and the secret cut out and a length cap', async () => {
+    const { fetch } = stubFetch({
+      status: 400,
+      body: {
+        ok: false,
+        description: `Bad Request: bad webhook ${TOKEN} hook_secret-1 ${'x'.repeat(400)}`,
+      },
+    });
+    const error = await caught(
+      createTelegramClient({ botToken: TOKEN, fetch }).setWebhook(
+        'https://x.example/hook',
+        'hook_secret-1',
+      ),
+    );
+    const { description } = error as TelegramApiError;
+    expect(description).toMatch(/^Bad Request: bad webhook \[redacted\] \[redacted\] x+$/);
+    expect(description?.length).toBe(TELEGRAM_DESCRIPTION_MAX_LENGTH);
+    expect(serialised(error)).not.toContain(TOKEN);
+    expect(serialised(error)).not.toContain('hook_secret-1');
+  });
+
+  it('is never kept for sendMessage, which runs on every alert', async () => {
+    const { fetch } = stubFetch({
+      status: 400,
+      body: { ok: false, description: 'Bad Request: x' },
+    });
+    const error = await caught(
+      createTelegramClient({ botToken: TOKEN, fetch }).sendMessage('1', 'x'),
+    );
+    expect((error as TelegramApiError).description).toBeNull();
   });
 });

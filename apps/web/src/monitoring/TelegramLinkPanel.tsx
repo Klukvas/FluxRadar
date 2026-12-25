@@ -6,7 +6,10 @@
 // the link's own expiry; it stops as soon as the chat is connected and when the panel goes away.
 //
 // A linked chat stays linked while a new link is live: the panel then waits for a different
-// chat, and says which one is connected now. Without a bot on the server it draws nothing.
+// chat, and says which one is connected now. Pressing Start from the chat that is already linked
+// changes nothing the panel can see, so a wait that began linked and ends linked says so
+// ("still connected") instead of claiming the link expired. Without a bot on the server it draws
+// nothing.
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
@@ -49,11 +52,17 @@ interface Waiting {
 type Busy = 'connect' | 'disconnect' | null;
 type WaitEnd = 'expired' | 'signed-out';
 
+/** What the last answer said when the wait ran out; null when no answer ever arrived. */
+type LastAnswer = TelegramLinkView | null;
+
 function statusOf(view: TelegramLinkView): TelegramLinkStatusView {
   return { configured: view.configured, status: view.status, username: view.username };
 }
 
-/** A chat connected since the wait began: a first link, or another chat than before. */
+/**
+ * A chat connected since the wait began: a first link, or another chat than before. The same
+ * chat pressing Start again cannot be told apart from no Start at all, so it is not "new".
+ */
 function isNewLink(view: TelegramLinkView, before: TelegramLinkStatusView): boolean {
   if (view.status !== 'linked') return false;
   return before.status !== 'linked' || view.username !== before.username;
@@ -71,22 +80,25 @@ function errorText(caught: unknown, copy: TelegramCopy, rateLimited: string): st
 function useLinkPolling(
   waiting: Waiting | null,
   onLinked: (view: TelegramLinkView) => void,
-  onEnd: (reason: WaitEnd) => void,
+  onEnd: (reason: WaitEnd, last: LastAnswer) => void,
 ): void {
   useEffect(() => {
     if (waiting === null) return undefined;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let last: LastAnswer = null;
     const tick = async () => {
-      if (Date.now() >= waiting.deadline) return onEnd('expired');
+      if (Date.now() >= waiting.deadline) return onEnd('expired', last);
       try {
         const view = await loadTelegramLink();
         if (cancelled) return;
+        last = view;
         if (isNewLink(view, waiting.before)) return onLinked(view);
       } catch (caught) {
         if (cancelled) return;
         // A missed answer is tried again on the next tick; an ended session is not.
-        if (caught instanceof ApiRequestError && caught.status === 401) return onEnd('signed-out');
+        if (caught instanceof ApiRequestError && caught.status === 401)
+          return onEnd('signed-out', last);
       }
       timer = setTimeout(() => void tick(), TELEGRAM_POLL_MS);
     };
@@ -98,12 +110,30 @@ function useLinkPolling(
   }, [waiting, onLinked, onEnd]);
 }
 
-/** The link the screen handed in, or the one read from the API when it handed in none. */
+/**
+ * The link the screen handed in (kept in step when it hands in a different one later), or the one
+ * read from the API when it handed in none.
+ */
 function useInitialLink(given: TelegramLinkStatusView | undefined) {
   const [link, setLink] = useState<TelegramLinkStatusView | null>(given ?? null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const needsLoad = given === undefined;
+  const givenConfigured = given?.configured;
+  const givenStatus = given?.status;
+  const givenUsername = given?.username;
+  useEffect(() => {
+    if (givenConfigured === undefined || givenStatus === undefined || givenUsername === undefined) {
+      return;
+    }
+    setLink((current) =>
+      current?.configured === givenConfigured &&
+      current.status === givenStatus &&
+      current.username === givenUsername
+        ? current
+        : { configured: givenConfigured, status: givenStatus, username: givenUsername },
+    );
+  }, [givenConfigured, givenStatus, givenUsername]);
   useEffect(() => {
     if (!needsLoad) return undefined;
     let cancelled = false;
@@ -155,15 +185,19 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   const hintId = useId();
   const errorId = useId();
   const openRef = useRef<HTMLAnchorElement>(null);
-  const { onStatusChange } = props;
+  // Read through a ref so a parent that hands in a new function each render cannot restart the poll.
+  const onStatusChangeRef = useRef(props.onStatusChange);
+  useEffect(() => {
+    onStatusChangeRef.current = props.onStatusChange;
+  }, [props.onStatusChange]);
 
   const learn = useCallback(
     (view: TelegramLinkView) => {
       const next = statusOf(view);
       setLink(next);
-      onStatusChange?.(next);
+      onStatusChangeRef.current?.(next);
     },
-    [setLink, onStatusChange],
+    [setLink],
   );
   const onLinked = useCallback(
     (view: TelegramLinkView) => {
@@ -175,13 +209,15 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
     [learn, copy.linkedNow],
   );
   const onEnd = useCallback(
-    (reason: WaitEnd) => {
+    (reason: WaitEnd, last: LastAnswer = null) => {
       setWaiting(null);
       setCode(null);
-      if (reason === 'expired') setNotice(copy.expired);
-      else setError(copy.signInAgain);
+      if (reason === 'signed-out') setError(copy.signInAgain);
+      // The wait began linked and still is: the code may well have been used by the same chat.
+      else if (last?.status === 'linked') setNotice(copy.stillLinked(last.username));
+      else setNotice(copy.expired);
     },
-    [copy.expired, copy.signInAgain],
+    [copy],
   );
   useLinkPolling(waiting, onLinked, onEnd);
 

@@ -25,6 +25,9 @@ export const TELEGRAM_MESSAGE_MAX_LENGTH = 4096;
 
 export type TelegramMethod = 'sendMessage' | 'setWebhook';
 
+/** Telegram's own words for a refused `setWebhook`, cut here: a longer text is not a reason. */
+export const TELEGRAM_DESCRIPTION_MAX_LENGTH = 200;
+
 /** A Bot API call that did not succeed. Safe to log: it holds no token, no URL, no body. */
 export class TelegramApiError extends Error {
   readonly method: TelegramMethod;
@@ -32,8 +35,18 @@ export class TelegramApiError extends Error {
   readonly status: number;
   /** From a 429's `parameters.retry_after`; null otherwise. */
   readonly retryAfterSeconds: number | null;
+  /**
+   * Telegram's reason, kept for `setWebhook` only (the owner's script prints it); null for every
+   * request path. The bot token and the webhook secret are cut out of it.
+   */
+  readonly description: string | null;
 
-  constructor(method: TelegramMethod, status: number, retryAfterSeconds: number | null = null) {
+  constructor(
+    method: TelegramMethod,
+    status: number,
+    retryAfterSeconds: number | null = null,
+    description: string | null = null,
+  ) {
     super(
       status === 0
         ? `Telegram ${method} request failed before an answer`
@@ -43,6 +56,7 @@ export class TelegramApiError extends Error {
     this.method = method;
     this.status = status;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.description = description;
   }
 }
 
@@ -66,6 +80,16 @@ function retryAfterOf(payload: unknown): number | null {
   }
   const value = parameters.retry_after;
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function descriptionOf(payload: unknown, secrets: readonly string[]): string | null {
+  if (typeof payload !== 'object' || payload === null || !('description' in payload)) return null;
+  const { description } = payload;
+  if (typeof description !== 'string') return null;
+  const redacted = secrets
+    .filter((secret) => secret !== '')
+    .reduce((text, secret) => text.replaceAll(secret, '[redacted]'), description);
+  return redacted.slice(0, TELEGRAM_DESCRIPTION_MAX_LENGTH);
 }
 
 function isAccepted(payload: unknown): boolean {
@@ -92,7 +116,11 @@ export function createTelegramClient(options: TelegramClientOptions): TelegramCl
   }
   const timeoutMs = options.timeoutMs ?? TELEGRAM_TIMEOUT_MS;
 
-  async function call(method: TelegramMethod, body: Record<string, unknown>): Promise<void> {
+  async function call(
+    method: TelegramMethod,
+    body: Record<string, unknown>,
+    secrets: readonly string[] = [],
+  ): Promise<void> {
     let response: { readonly status: number; json(): Promise<unknown> };
     try {
       response = await options.fetch(`${baseUrl}/bot${options.botToken}/${method}`, {
@@ -113,6 +141,7 @@ export function createTelegramClient(options: TelegramClientOptions): TelegramCl
       method,
       response.status,
       response.status === 429 ? retryAfterOf(payload) : null,
+      method === 'setWebhook' ? descriptionOf(payload, [options.botToken, ...secrets]) : null,
     );
   }
 
@@ -124,11 +153,15 @@ export function createTelegramClient(options: TelegramClientOptions): TelegramCl
         link_preview_options: { is_disabled: true },
       }),
     setWebhook: (url, secretToken) =>
-      call('setWebhook', {
-        url,
-        secret_token: secretToken,
-        allowed_updates: ['message'],
-        drop_pending_updates: true,
-      }),
+      call(
+        'setWebhook',
+        {
+          url,
+          secret_token: secretToken,
+          allowed_updates: ['message'],
+          drop_pending_updates: true,
+        },
+        [secretToken],
+      ),
   };
 }

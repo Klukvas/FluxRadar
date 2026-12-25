@@ -8,8 +8,9 @@
 //  - a message goes out only while the link is `linked` and `telegramAlertsEnabled` is on;
 //  - a 403 from Telegram (the bot was blocked) unlinks the chat with reason `blocked` and ends
 //    every retry of it;
-//  - a 429 waits the `retry_after` Telegram asked for; other failures back off as email does,
-//    at most 5 attempts;
+//  - a 429 waits the `retry_after` Telegram asked for, between 1 second and an hour; other
+//    failures back off as email does. Every try counts, a 429 too, at most 5 attempts: a chat
+//    that stays throttled would otherwise keep a row retrying with nothing to end it;
 //  - the bot token reaches the client only; no log line carries it.
 
 import type { PrismaClient } from '@prisma/client';
@@ -49,6 +50,9 @@ export interface TelegramSenderDeps {
 export const TELEGRAM_ALERT_KIND = 'telegram-alert';
 export const TELEGRAM_MAX_ATTEMPTS = 5;
 export const TELEGRAM_LEASE_MS = 2 * 60 * 1000;
+/** A `retry_after` outside 1 s .. 1 h is clamped: no wait is dropped, and none outlives the alert. */
+export const TELEGRAM_MIN_RETRY_AFTER_SECONDS = 1;
+export const TELEGRAM_MAX_RETRY_AFTER_SECONDS = 60 * 60;
 const SENDABLE_STATUSES = ['pending', 'failed'];
 const LAST_ERROR_MAX_LENGTH = 200;
 
@@ -182,12 +186,19 @@ async function handleBlocked(context: SenderContext, row: ClaimedRow, chatId: st
   }
 }
 
+function clampRetryAfterSeconds(seconds: number): number {
+  return Math.min(
+    Math.max(TELEGRAM_MIN_RETRY_AFTER_SECONDS, seconds),
+    TELEGRAM_MAX_RETRY_AFTER_SECONDS,
+  );
+}
+
 async function handleFailure(context: SenderContext, row: ClaimedRow, error: unknown) {
   const { prisma, now, logger } = context.deps;
   const status = error instanceof TelegramApiError ? error.status : null;
   const waitMs =
     error instanceof TelegramApiError && error.retryAfterSeconds !== null
-      ? Math.max(1, error.retryAfterSeconds) * 1000
+      ? clampRetryAfterSeconds(error.retryAfterSeconds) * 1000
       : retryDelayMs(row.attemptCount);
   // A described error is redacted all the same: a bug elsewhere must not put the token in a log.
   const reason =
