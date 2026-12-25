@@ -236,9 +236,31 @@ describe('the page', () => {
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toContain(
       'noindex',
     );
+    expect(document.querySelectorAll('meta[name="referrer"]')).toHaveLength(1);
     view.unmount();
     expect(document.querySelector('meta[name="referrer"]')).toBeNull();
     expect(document.querySelector('meta[name="robots"]')).toBeNull();
+  });
+
+  it('reuses the referrer tag main.tsx already set, so the document holds exactly one', () => {
+    openLink(`?token=${TOKEN}&kind=digest`);
+    stubApi();
+    const earlier = document.createElement('meta');
+    earlier.name = 'referrer';
+    earlier.content = 'no-referrer';
+    document.head.appendChild(earlier);
+    const view = render(<UnsubscribeScreen language="en" />);
+    expect(document.querySelectorAll('meta[name="referrer"]')).toHaveLength(1);
+    expect(document.querySelector('meta[name="referrer"]')?.getAttribute('content')).toBe(
+      'no-referrer',
+    );
+    view.unmount();
+    // The policy main.tsx set stays for the rest of the page's life.
+    expect(document.querySelectorAll('meta[name="referrer"]')).toHaveLength(1);
+    expect(document.querySelector('meta[name="referrer"]')?.getAttribute('content')).toBe(
+      'no-referrer',
+    );
+    earlier.remove();
   });
 
   it('offers the three languages and reports the one chosen', () => {

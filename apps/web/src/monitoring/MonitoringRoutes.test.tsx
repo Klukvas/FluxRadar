@@ -228,15 +228,6 @@ describe('monitoringViewFor', () => {
 });
 
 describe('the notification and report addresses', () => {
-  async function drawn(pathname: string) {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => envelope({ plans: [], monitoringEnabled: true })),
-    );
-    window.history.replaceState(null, '', pathname);
-    render(<MonitoringRoutes app={appModel()} />);
-  }
-
   it('draws the notification settings at /monitoring/notifications', async () => {
     vi.stubGlobal(
       'fetch',
