@@ -63,14 +63,23 @@ export interface BudgetRowFigures {
 }
 
 /**
+ * What the row's cap still holds, whether or not a bound violation shut the row: the figure
+ * that tells a row that is really short from one that is merely held for review.
+ */
+export function budgetRowCapLeftMicroUsd(
+  row: Pick<BudgetRowFigures, 'capMicroUsd' | 'committedMicroUsd'>,
+): bigint {
+  const left = row.capMicroUsd - row.committedMicroUsd;
+  return left > 0n ? left : 0n;
+}
+
+/**
  * The one rule for what a budget row can still spend: nothing once a bound violation shut it,
  * otherwise its cap less what is committed, never below zero. Every reader of "what is left"
  * (the scheduler, the monthly handler, a grant's retry check) goes through here.
  */
 export function budgetRowLeftMicroUsd(row: BudgetRowFigures): bigint {
-  if (row.boundViolationAt !== null) return 0n;
-  const left = row.capMicroUsd - row.committedMicroUsd;
-  return left > 0n ? left : 0n;
+  return row.boundViolationAt !== null ? 0n : budgetRowCapLeftMicroUsd(row);
 }
 
 /** A row shut by a bound violation (held for the owner's review), as opposed to one that is just short. */
@@ -81,6 +90,8 @@ export function isBudgetRowHeld(row: Pick<BudgetRowFigures, 'boundViolationAt'>)
 /** What is left of a period's budget, and whether it is left at nothing because the row is held. */
 export interface PeriodBudgetStanding {
   readonly leftMicroUsd: bigint;
+  /** The cap less what is committed, ignoring a hold: what the row holds if it is released. */
+  readonly capLeftMicroUsd: bigint;
   readonly isHeld: boolean;
 }
 
@@ -96,7 +107,11 @@ export async function readBudgetStanding(
     select: { capMicroUsd: true, committedMicroUsd: true, boundViolationAt: true },
   });
   if (row === null) return null;
-  return { leftMicroUsd: budgetRowLeftMicroUsd(row), isHeld: isBudgetRowHeld(row) };
+  return {
+    leftMicroUsd: budgetRowLeftMicroUsd(row),
+    capLeftMicroUsd: budgetRowCapLeftMicroUsd(row),
+    isHeld: isBudgetRowHeld(row),
+  };
 }
 
 export async function budgetRemaining(

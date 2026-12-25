@@ -7,7 +7,8 @@
 //    and the JSON derived from it are emptied while the numbers (position,
 //    mention, cost) stay, so trends outlive the text they were read from;
 //  * health runs and their findings: 12 months;
-//  * delivered Telegram and monitoring e-mail records: 90 days;
+//  * delivered Telegram and monitoring e-mail records: 90 days, and the e-mail rows that ended
+//    `failed` or `skipped` (they hold a reason, never a body): 90 days from their creation;
 //  * action drafts: 12 months;
 //  * the free snapshot: until its own `expiresAt`;
 //  * the sites of a subscription that ended, and removed sites: 12 months.
@@ -18,17 +19,19 @@ import type { PrismaClient } from '@prisma/client';
 
 import { TERMINAL_SUBSCRIPTION_STATUSES } from '@fluxradar/contracts';
 
+import { EVIDENCE_KEPT_DAYS } from './retention-windows.ts';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const MONITORING_RETENTION_DAYS = {
   finishedJob: 30,
-  answerText: 365,
-  health: 365,
+  answerText: EVIDENCE_KEPT_DAYS,
+  health: EVIDENCE_KEPT_DAYS,
   deliveredNotification: 90,
   actionDraft: 365,
   endedSite: 365,
   /** A grant scan is a monthly report the customer paid for; it outlives the 30-day Basic scan. */
-  grantScan: 365,
+  grantScan: EVIDENCE_KEPT_DAYS,
 } as const;
 
 export interface MonitoringRetentionResult {
@@ -72,9 +75,16 @@ async function deleteOldNotifications(prisma: PrismaClient, now: Date): Promise<
   const telegram = await prisma.telegramNotification.deleteMany({
     where: { status: 'sent', sentAt: { lt: cutoff } },
   });
-  // Only monitoring's own e-mail kinds: the other notifications are kept by their own rules.
+  // Only monitoring's own e-mail kinds: the other notifications are kept by their own rules. A
+  // failed or skipped row has no `sentAt`; its age is its creation, far past any retry by then.
   const email = await prisma.emailNotification.deleteMany({
-    where: { kind: { startsWith: 'monitoring-' }, status: 'sent', sentAt: { lt: cutoff } },
+    where: {
+      kind: { startsWith: 'monitoring-' },
+      OR: [
+        { status: 'sent', sentAt: { lt: cutoff } },
+        { status: { in: ['failed', 'skipped'] }, createdAt: { lt: cutoff } },
+      ],
+    },
   });
   return telegram.count + email.count;
 }

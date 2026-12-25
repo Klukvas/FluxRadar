@@ -122,6 +122,12 @@ describe('FAQ answers', () => {
     ['a Russian spelled dot', 'See rival (точка) com for more.'],
     ['a Ukrainian spelled at-sign', 'Write to info[собака]rival.com.'],
     ['a Russian spelled at-sign', 'Write to info (собака) rival.com.'],
+    ['a Ukrainian "snail" at-sign', 'Write to info[равлик]rival.com.'],
+    ['a Ukrainian "little dog" at-sign', 'Write to info (собачка) rival.com.'],
+    ['a variation selector in a domain', 'See rival\uFE0F.com for more.'],
+    ['a Hangul filler in a domain', 'See riv\u3164al.com for more.'],
+    ['a Mongolian variation selector in a domain', 'See rival\u180B.com for more.'],
+    ['a Braille blank in a domain', 'See riv\u2800al.com for more.'],
   ])('refuses %s: the checks read the address a browser would', (_name, text) => {
     const items = [...GOOD.slice(0, 2), item('Anything else?', text)];
     expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
@@ -140,11 +146,78 @@ describe('FAQ answers', () => {
       ),
     ).toEqual([]);
     const ukrainian = [
-      item('Скільки коштує візит?', 'Візит коштує [ціна, грн].'),
+      item('Скільки коштує візит?', 'Візит коштує [ціна].'),
       item('Як записатися?', 'Напишіть нам: [телефон/email].'),
       item('Коли ви працюєте?', 'Ми працюємо [години роботи — пн–пт].'),
     ];
     expect(validateFaqAnswer(answer(ukrainian), UKRAINIAN_CONTEXT).ok).toBe(true);
+  });
+
+  it.each([
+    ['a currency word and another word', 'Whitening costs [price in USD].'],
+    ['a currency word and another word, in Ukrainian', 'Відбілювання коштує [ціна, грн].'],
+  ])('refuses %s in a bracket: it states a currency the input does not hold', (_name, text) => {
+    const items = [...GOOD.slice(0, 2), item('Anything else?', text)];
+    const context = text.startsWith('Відб') ? UKRAINIAN_CONTEXT : CONTEXT;
+    const checked = validateFaqAnswer(answer(items), context);
+    expect(checked.ok).toBe(false);
+  });
+
+  it('still accepts a bracket that names only a currency, or one the input already holds', () => {
+    expect(offInputFacts('Costs [USD] per visit.', INPUT)).toEqual([]);
+    expect(offInputFacts('Costs [price, UAH].', INPUT)).toEqual([]);
+    expect(offInputFacts('Costs [price in USD].', INPUT)).toEqual([
+      'currency not in the input: USD',
+    ]);
+  });
+
+  it('removes a Braille blank (U+2800) before reading an address, so it cannot split a domain unseen', () => {
+    expect(offInputFacts('See riv\u2800al.com for more.', INPUT)).toEqual([
+      'address not in the input: rival.com',
+    ]);
+  });
+
+  it('reads a bracket of ordinary words that merely begin like a currency word as a placeholder', () => {
+    expect(offInputFacts('Our clinic is at [European office address].', INPUT)).toEqual([]);
+    expect(offInputFacts('Read more in [рубрика блога].', INPUT)).toEqual([]);
+  });
+
+  it('reads a bracket that names a currency in the singular, plural or a case form as a fact', () => {
+    expect(offInputFacts('Costs [price in euros].', INPUT)).toEqual([
+      'currency not in the input: euros',
+    ]);
+    expect(offInputFacts('Costs [price in euro].', INPUT)).toEqual([
+      'currency not in the input: euro',
+    ]);
+    expect(offInputFacts('Коштує [ціна в рублях].', INPUT)).toEqual([
+      'currency not in the input: рублях',
+    ]);
+    expect(offInputFacts('Коштує [ціна, руб].', INPUT)).toEqual(['currency not in the input: руб']);
+  });
+
+  it('keeps refusing "рубль" forms outside brackets, and a plain "European" or "рубрика" is no currency', () => {
+    expect(offInputFacts('Це коштує 5 рублів.', INPUT).length).toBeGreaterThan(0);
+    expect(offInputFacts('A European clinic with a рубрика.', INPUT)).toEqual([]);
+  });
+
+  it('does not read "рублений" or "рубленый" ("chopped") as a currency', () => {
+    expect(offInputFacts('Рублений салат і рубленый лук.', INPUT)).toEqual([]);
+    expect(offInputFacts('Це коштує 5 рублів і 2 рубля.', INPUT).length).toBeGreaterThan(0);
+  });
+
+  it('names the email when the input holds the domain and the at-sign is spelled "равлик"', () => {
+    const input = `${INPUT}, site rival.com`;
+    expect(offInputFacts('Write to info [равлик] rival.com.', input)).toEqual([
+      'email not in the input: info@rival.com',
+    ]);
+  });
+
+  it('removes invisible characters before the compatibility folding, so a joiner cannot keep a letter and its mark apart', () => {
+    // "e" + U+034F (combining grapheme joiner) + U+0301 does not compose until the joiner is gone;
+    // folded the other way round the address would read as "cafe" + a stray mark and slip through.
+    expect(offInputFacts('Visit cafe\u034F\u0301.com today.', INPUT)).toEqual([
+      'address not in the input: caf\u00E9.com',
+    ]);
   });
 
   it.each([
@@ -155,6 +228,42 @@ describe('FAQ answers', () => {
   ])('still refuses %s inside brackets', (_name, text) => {
     const items = [...GOOD.slice(0, 2), item('Anything else?', text)];
     expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+  });
+
+  describe('what is stored', () => {
+    const SQUARE_CONTEXT = { ...CONTEXT, inputText: `${INPUT}, 2 floors` };
+    const storedAnswer = (text: string) => {
+      const items = [...GOOD.slice(0, 2), item('What is new?', text)];
+      const checked = validateFaqAnswer(answer(items), SQUARE_CONTEXT);
+      if (!checked.ok) throw new Error(checked.problems.join('; '));
+      return checked.value[2]?.a;
+    };
+
+    it('keeps a ZWJ emoji sequence, a variation selector on a heart and a flag as written', () => {
+      expect(
+        storedAnswer('Family friendly \u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F'),
+      ).toBe('Family friendly \u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F');
+    });
+
+    it('keeps the visible compatibility forms (m², …, ™) as written, and checks the folded copy', () => {
+      expect(storedAnswer('Our 2 floors cover 2 m\u00B2 \u2026 Smile\u2122')).toBe(
+        'Our 2 floors cover 2 m\u00B2 \u2026 Smile\u2122',
+      );
+      // The folded copy is what is checked: the superscript two is a digit run the input lacks.
+      const items = [...GOOD.slice(0, 2), item('Size?', 'We cover 7 m\u00B2.')];
+      expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+    });
+
+    it('takes the invisible characters out of the stored text, outside an emoji', () => {
+      expect(storedAnswer('Zero\u200Bwidth and soft\u00ADhyphen and fill\u3164er')).toBe(
+        'Zerowidth and softhyphen and filler',
+      );
+    });
+
+    it('refuses an item that is nothing but invisible characters', () => {
+      const items = [...GOOD.slice(0, 2), item('Anything?', '\u200B\u3164')];
+      expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+    });
   });
 
   it('keeps the numero sign instead of folding it to "No"', () => {

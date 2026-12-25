@@ -19,17 +19,65 @@ import type { HealthFindingDetail } from './finding-kinds.ts';
 export const UNAVAILABLE_RETRY_DELAY_MS = 30_000;
 export const PROBE_TIMEOUT_MS = 10_000;
 export const REQUEST_LIMIT_REACHED = 'health check request limit reached';
+export const SITEMAP_LIMIT_REACHED = 'health check sitemap limit reached';
 /** The message safe-fetch's RedirectLimitError carries, as a crawl snapshot keeps it. */
 const REDIRECT_LIMIT_MESSAGE = /^safe-fetch: redirect limit of \d+ exceeded$/;
 const BLOCKED_STATUSES: readonly number[] = [403, 429, 451];
-const CHALLENGE_MARKERS: readonly string[] = [
+/**
+ * What only a challenge page carries, on any status: the interstitial's own title (an ordinary
+ * page is never titled so) and the vendors' challenge scripts. A script a vendor injects into every
+ * page it merely fronts (Cloudflare's `/cdn-cgi/challenge-platform/scripts/jsd/`, Incapsula's
+ * `_incapsula_resource`, DDoS-Guard's `check.ddos-guard.net`, Sucuri's privacy-policy seal,
+ * Akamai's `errors.edgesuite.net`, or a bare vendor path prefix) says only that the site uses the
+ * vendor, so none of those is a marker anywhere in this file.
+ */
+const CHALLENGE_PAGE_MARKERS: readonly string[] = [
   '<title>just a moment...</title>',
-  '/cdn-cgi/challenge-platform/',
-  'cf-chl-',
-  '_incapsula_resource',
-  'captcha-delivery.com',
-  'px-captcha',
+  '<title>attention required! | cloudflare</title>',
+  '<title>ddos-guard</title>',
+  '/.well-known/ddos-guard/js-challenge',
+  // Sucuri's JavaScript challenge sets its cookie from this variable.
+  'sucuri_cloudproxy_js',
 ];
+
+/**
+ * AWS WAF answers a challenge with a 202 whose page loads its challenge script. The same script on
+ * a 200 is a site's own captcha widget, so the status is part of the marker.
+ */
+const AWS_WAF_CHALLENGE_STATUS = 202;
+const AWS_WAF_MARKERS: readonly string[] = ['awswaf', 'aws-waf-token'];
+
+/**
+ * Text that a challenge carries but an ordinary page can too (a seal, a blog post about bot
+ * checks). It decides only on an answer that is not a 2xx, or on a small document with no `<h1>`
+ * (see `isInterstitialShaped`): a real page has a heading and a body.
+ */
+const CHALLENGE_TEXT_MARKERS: readonly string[] = [
+  // Cloudflare
+  'cf-chl-',
+  '_cf_chl_opt',
+  '/cdn-cgi/challenge-platform/h/',
+  'cf-browser-verification',
+  'checking your browser',
+  'verifying you are human',
+  // Imperva Incapsula
+  'incapsula incident id',
+  // DataDome
+  'captcha-delivery.com',
+  // PerimeterX / HUMAN
+  'px-captcha',
+  // Sucuri
+  'sucuri website firewall',
+];
+
+/** An interstitial is a few KB of markup; a page this long is a real page. */
+const INTERSTITIAL_MAX_CHARS = 30_000;
+const HEADING_ONE = /<h1[\s>]/i;
+
+/** A document that can be an interstitial: short and without a main heading. */
+function isInterstitialShaped(html: string): boolean {
+  return html.length <= INTERSTITIAL_MAX_CHARS && !HEADING_ONE.test(html);
+}
 
 /** A failure on our side of the wire: the job is retried, the site is not blamed. */
 export class HealthCheckInterruptedError extends Error {
@@ -61,13 +109,22 @@ export function networkReason(error: unknown): UnavailableDetail['reason'] {
 }
 
 /**
- * A request this run stopped itself: over the request limit, or past the redirects one request may
- * follow. The site answered every hop, so it says nothing about the site being down.
+ * A request this run stopped itself: over the request or sitemap limit, or past the redirects one
+ * request may follow. The site answered every hop, so it says nothing about the site being down.
  */
 function stoppedByUs(error: unknown): boolean {
   if (error instanceof RedirectLimitError) return true;
   const message = error instanceof Error ? error.message : String(error);
-  return message === REQUEST_LIMIT_REACHED || REDIRECT_LIMIT_MESSAGE.test(message);
+  return (
+    message === REQUEST_LIMIT_REACHED ||
+    message === SITEMAP_LIMIT_REACHED ||
+    REDIRECT_LIMIT_MESSAGE.test(message)
+  );
+}
+
+/** A crawled page whose read ended at our own redirect cap: it was not read, whatever the site is. */
+export function stoppedAtRedirectCap(page: Pick<PageSnapshot, 'fetchError'>): boolean {
+  return page.fetchError !== undefined && REDIRECT_LIMIT_MESSAGE.test(page.fetchError);
 }
 
 export function headerValue(headers: Readonly<Record<string, string>>, name: string): string {
@@ -75,14 +132,29 @@ export function headerValue(headers: Readonly<Record<string, string>>, name: str
   return entry?.[1] ?? '';
 }
 
+/**
+ * Whether an answer is a bot-protection interstitial. `status` is the answer's HTTP status; left
+ * out, the answer is judged by its shape alone, like a 2xx.
+ */
 export function isBotChallenge(response: {
+  readonly status?: number;
   readonly headers: Readonly<Record<string, string>>;
   readonly html: string | null;
 }): boolean {
   if (headerValue(response.headers, 'cf-mitigated').toLowerCase() === 'challenge') return true;
   if (response.html === null) return false;
   const head = response.html.slice(0, 20_000).toLowerCase();
-  return CHALLENGE_MARKERS.some((marker) => head.includes(marker));
+  if (CHALLENGE_PAGE_MARKERS.some((marker) => head.includes(marker))) return true;
+  if (
+    response.status === AWS_WAF_CHALLENGE_STATUS &&
+    AWS_WAF_MARKERS.some((marker) => head.includes(marker))
+  ) {
+    return true;
+  }
+  const isSuccess =
+    response.status === undefined || (response.status >= 200 && response.status < 300);
+  if (isSuccess && !isInterstitialShaped(response.html)) return false;
+  return CHALLENGE_TEXT_MARKERS.some((marker) => head.includes(marker));
 }
 
 export type HomeVerdict =

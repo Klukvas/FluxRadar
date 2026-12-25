@@ -2,7 +2,7 @@
 //
 // Two things need history and are decided here: the slow-response finding (this run's home
 // time against the median of the previous runs) and the structured-data finding (markup a page
-// had in the previous readable run and no longer has). Then the run is applied to the open
+// had the last time it was read as HTML 200 and no longer has). Then the run is applied to the open
 // episodes with the fold the open-findings read uses (`advanceEpisodes`), under the alert
 // episodes' rule: a page episode whose page left the key-page set is retired here, as its alert is.
 
@@ -14,6 +14,7 @@ import {
   TTFB_OPEN_FACTOR,
   TTFB_OPEN_MIN_MS,
   advanceEpisodes,
+  type HealthPage,
   type HealthRunStatus,
   type HealthSummary,
   type OpenEpisode,
@@ -67,32 +68,37 @@ export function ttfbFinding(
 }
 
 /**
- * Pages that had JSON-LD types in the previous readable run, were fetched as HTML 200 in both
- * runs, and carry none now. A page that never had markup is not a page that lost it.
+ * Pages that carry no JSON-LD type now, are fetched as HTML 200 now, and had some the last time
+ * they were read as HTML 200 in a previous readable run. Each page is compared with its OWN latest
+ * such run, not with the newest run: a page the newest run did not read (outside its key pages, or
+ * an error) still has a history, and a page that never had markup is not a page that lost it.
+ * `previous` is newest first.
  */
 export function structuredDataFindings(
   current: HealthSummary,
-  previous: HealthSummary | null,
+  previous: readonly HealthSummary[],
 ): HealthFindingDetail[] {
-  if (previous === null) return [];
-  const okNow = new Map(
-    current.pages
-      .filter((page) => page.status === 200 && page.isHtml)
-      .map((page) => [page.url, page]),
-  );
-  return previous.pages.flatMap((before) => {
-    const now = okNow.get(before.url);
-    const hadMarkup =
-      before.status === 200 && before.isHtml && before.structuredDataTypes.length > 0;
-    if (!hadMarkup || now === undefined || now.structuredDataTypes.length > 0) return [];
+  return current.pages.flatMap((now) => {
+    if (now.status !== 200 || !now.isHtml || now.structuredDataTypes.length > 0) return [];
+    const before = lastReadOkPage(previous, now.url);
+    if (before === null || before.structuredDataTypes.length === 0) return [];
     return [
       {
         kind: 'structured-data-missing' as const,
-        url: before.url,
+        url: now.url,
         previousTypes: [...before.structuredDataTypes],
       },
     ];
   });
+}
+
+/** The page as the newest of the summaries that read it as HTML 200 had it. */
+function lastReadOkPage(summaries: readonly HealthSummary[], url: string): HealthPage | null {
+  for (const summary of summaries) {
+    const page = summary.pages.find((candidate) => candidate.url === url);
+    if (page !== undefined && page.status === 200 && page.isHtml) return page;
+  }
+  return null;
 }
 
 /** The findings of this run that only history can tell. `previous` is oldest first. */
@@ -101,11 +107,13 @@ export function historyFindings(
   previous: readonly RunWithFindings[],
 ): HealthFindingDetail[] {
   if (!isReadable(current.status)) return [];
-  const lastReadable = [...previous].reverse().find(({ run }) => isReadable(run.status));
+  const readableSummaries = [...previous]
+    .reverse()
+    .flatMap(({ run }) => (isReadable(run.status) && run.summary !== null ? [run.summary] : []));
   const slow = ttfbFinding(current.summary, ttfbBaseline(previous));
   return [
     ...(slow === null ? [] : [slow]),
-    ...structuredDataFindings(current.summary, lastReadable?.run.summary ?? null),
+    ...structuredDataFindings(current.summary, readableSummaries),
   ];
 }
 

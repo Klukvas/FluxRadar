@@ -153,6 +153,24 @@ describe('grant work access and the account row', () => {
     );
   });
 
+  it('reads a held row that is also short as budget-spent: the money is really missing', () => {
+    const shortAndHeld = row({
+      boundViolationAt: during,
+      committedMicroUsd: 3_900_000n - 97_999n,
+    });
+    expect(grantWorkDenial(withRows(shortAndHeld), during)).toBe('budget-spent');
+    // Exactly one more request fits: only the hold stops it.
+    const holdOnly = row({ boundViolationAt: during, committedMicroUsd: 3_900_000n - 98_000n });
+    expect(grantWorkDenial(withRows(holdOnly), during)).toBe('account-blocked');
+  });
+
+  it('answers wrong-period or inactive, not the hold, for a held row once the month is over', () => {
+    const held = withRows(row({ boundViolationAt: during }));
+    const nextMonth = { ...held, periodKey: 'sm-2026-12-10' };
+    expect(grantWorkDenial(nextMonth, during)).toBe('wrong-period');
+    expect(grantWorkDenial(held, PERIOD_END)).toBe('inactive');
+  });
+
   it('is denied as budget-spent, not account-blocked, when the grant itself is also spent', () => {
     const rich = withRows(row({ boundViolationAt: during }));
     const spent = { ...rich, committedMicroUsd: 1_300_000n };

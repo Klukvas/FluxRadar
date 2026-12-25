@@ -28,6 +28,7 @@ import {
   checkFaqDraftBound,
   createDraftDeps,
   faqDraftBoundMicroUsd,
+  faqDraftsEnabledFor,
   resetFaqDraftChecks,
   type FaqDraftDeps,
 } from './draft-deps.ts';
@@ -179,6 +180,29 @@ describe('the bound check at build (M7)', () => {
       reason: 'the draft model "mystery-model" has no price',
       boundMicroUsd: null,
     });
+  });
+
+  it('answers the action list and the draft routes from the same plan', () => {
+    const on = monitoringRuntimePlan({ MONITORING_ENABLED: 'true' });
+    const dear = monitoringRuntimePlan({
+      MONITORING_ENABLED: 'true',
+      MONITORING_DRAFT_MODEL: 'gemini-3.8-flash',
+    });
+    expect(faqDraftsEnabledFor(on)).toBe(true);
+    expect(faqDraftsEnabledFor(dear)).toBe(false);
+    expect(faqDraftsEnabledFor(monitoringRuntimePlan({}))).toBe(false);
+    const built = (plan: typeof on) =>
+      createDraftDeps({
+        prisma: {} as PrismaClient,
+        now: () => new Date('2027-01-20T10:00:00Z'),
+        plan,
+        logger: silentLogger,
+        alerter: new RecordingOwnerAlerter(),
+        provider: failingProvider(new Error('unused')),
+        ledger: new MemoryLedger(),
+      }).faq !== null;
+    expect(built(on)).toBe(faqDraftsEnabledFor(on));
+    expect(built(dear)).toBe(faqDraftsEnabledFor(dear));
   });
 
   it('logs, tells the owner once per UTC day, and builds no provider', async () => {

@@ -19,12 +19,11 @@ import {
   seedActionsWorld,
   type ActionsWorld,
 } from '../actions/test-support.ts';
-import { monitoringTiers } from '../config.ts';
-import { openGenerationMoney } from '../costs/generation-money.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { purgeMonitoringData } from '../retention.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
-import { draftAvailabilityFor } from './availability.ts';
+import type { ActionReadDeps } from '../actions/top-actions.ts';
+import { draftAvailability, draftAvailabilityFor } from './availability.ts';
 import { createDraftDeps, resetFaqDraftChecks } from './draft-deps.ts';
 import { claimDraftSlot, draftSlotKey, usedDraftSlots } from './draft-slots.ts';
 import { createDraftService } from './generate.ts';
@@ -128,12 +127,8 @@ describeDb('FAQ draft slots', () => {
 
   it('gives 12 concurrent FAQ requests 10 drafts and 2 DRAFT_LIMIT refusals', async () => {
     const seeded = await world();
-    // The scheduler opens the budget row (cap 0, then raised) before any customer asks; a
-    // reservation that races that first opening can see the cap at 0 and be refused.
-    const subscription = await db.prisma.subscription.findUniqueOrThrow({
-      where: { id: seeded.subscriptionId },
-    });
-    await openGenerationMoney(db.prisma, subscription, seeded.siteId, monitoringTiers(), FIRST_NOW);
+    // No warm-up: the first spend of a fresh period opens the generation money itself, and 12
+    // concurrent first spends must all find the month's allowance (D-C79).
     const drafts = service();
     const results = await Promise.allSettled(
       Array.from({ length: 12 }, () =>
@@ -254,5 +249,22 @@ describeDb('FAQ draft slots', () => {
       leftThisMonth: 0,
       nextSlotDate: null,
     });
+  });
+
+  it('takes the FAQ answer from the deps it is given, never from the process environment (D-C77)', async () => {
+    const seeded = await world();
+    const enabled = { ...readDeps(db.prisma, now), faqDraftsEnabled: true };
+    const told = { ...readDeps(db.prisma, now), faqDraftsEnabled: false };
+    const silent: ActionReadDeps = { prisma: db.prisma, now, graceDays: 7 };
+
+    expect((await draftAvailability(enabled, seeded.siteId)).leftThisMonth).toBe(10);
+    // The deps said FAQ drafts are off, or said nothing: only the free drafts are offered.
+    for (const deps of [told, silent]) {
+      expect(await draftAvailability(deps, seeded.siteId)).toEqual({
+        available: true,
+        leftThisMonth: 0,
+        nextSlotDate: null,
+      });
+    }
   });
 });

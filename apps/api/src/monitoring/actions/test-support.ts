@@ -40,7 +40,7 @@ export function testClock(start: Date = FIRST_NOW): { now: () => Date; set: (dat
 }
 
 export function readDeps(prisma: PrismaClient, now: () => Date): ActionReadDeps {
-  return { prisma, now, graceDays: 7 };
+  return { prisma, now, graceDays: 7, faqDraftsEnabled: true };
 }
 
 export async function seedActionsWorld(

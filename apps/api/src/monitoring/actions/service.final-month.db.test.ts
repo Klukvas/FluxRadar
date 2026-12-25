@@ -231,8 +231,9 @@ describeDb('the final month and the question order', () => {
       at: '2027-01-25T09:00:00.000Z',
       recordedAt: '2027-02-02T10:00:00.000Z',
       reason: 'source-returned',
-      params: { findingKind: 'certificate-expiring', daysLeft: 10 },
     });
+    // The params are the ones the first entry stored, so the reopen does not copy them.
+    expect((await historyOf(initial?.id ?? '')).at(-1)).not.toHaveProperty('params');
   });
 
   it("keeps the customer's top questions of different ages: priority 1 shown, priority 7 hidden", async () => {

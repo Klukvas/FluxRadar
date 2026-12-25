@@ -2,13 +2,15 @@
 // budgets), the injected clock and the helpers that read the counters back.
 // `useBudgetDb` registers the database hooks of a test file.
 
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient, Subscription } from '@prisma/client';
 import type { SpendScope } from '@fluxradar/ai';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 
 import { seedMonitoredSite, seedSubscription } from '../../test-utils/monitoring-seed.ts';
 import { createTestDb, seedAccountWithProfile, type TestDb } from '../../test-utils/test-db.ts';
 import { fixedClock } from '../clock.ts';
+import { currentServiceMonthSlice } from '../scheduler/billing-periods.ts';
+import { billingPeriodOf, MONTH_OPEN_JOB_KIND } from '../scheduler/period-budgets.ts';
 import { monitoringTiers } from '../config.ts';
 import { DbSpendLedger, ensureBudget, type AccountBudgetKind } from './budget.ts';
 import { RecordingOwnerAlerter } from './owner-alert.ts';
@@ -97,6 +99,7 @@ export async function fixture(
       cap,
     );
   }
+  if (budgets.generation !== undefined) await markServiceMonthOpened(subscription);
   return {
     accountId: account.accountId,
     siteId: site.id,
@@ -108,6 +111,30 @@ export async function fixture(
       billingPeriodStart: PERIOD_START.toISOString(),
     }),
   };
+}
+
+/**
+ * A fixture's budget rows carry the caps a test chose, so the service month counts as
+ * already opened (the scheduler leaves a row and its marker together): the ledger must
+ * not add the month's allowance on top when a generation asks for money (D-C79).
+ */
+async function markServiceMonthOpened(subscription: Subscription): Promise<void> {
+  const slice = currentServiceMonthSlice(billingPeriodOf(subscription), new Date(NOW));
+  await db.prisma.monitoringJob.create({
+    data: {
+      kind: MONTH_OPEN_JOB_KIND,
+      dedupKey: `${MONTH_OPEN_JOB_KIND}:${subscription.id}:${slice.key}`,
+      accountId: subscription.accountId,
+      status: 'done',
+      statusReason: 'marker',
+      payloadJson: JSON.stringify({
+        tier: subscription.tier,
+        siteLimit: subscription.siteLimit,
+        memberSiteIds: [],
+      }),
+      notBefore: new Date(NOW),
+    },
+  });
 }
 
 export async function committed(

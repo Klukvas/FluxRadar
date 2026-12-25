@@ -4,7 +4,10 @@
 // Pure: it reads and appends entries and rebuilds what an item looked like at a date, so a
 // past month's report is unchanged by anything that happens later. It never reads the clock.
 
+import { EVIDENCE_KEPT_DAYS, MONTH_FINAL_AFTER_DAYS } from '../retention-windows.ts';
 import type { ActionHistoryEntry, ActionSummaryStatus } from './top-actions.ts';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ActionParamValue = string | number;
 export type ActionParamMap = Readonly<Record<string, ActionParamValue>>;
@@ -86,9 +89,132 @@ export function writeItemState(state: ItemState): string {
   return JSON.stringify({ ...state.params, [HISTORY_KEY]: state.history });
 }
 
-/** A new state with the entry appended; the argument is never changed. */
-export function appendHistory(state: ItemState, entry: ActionHistoryEntry): ItemState {
-  return { params: state.params, history: [...state.history, entry] };
+/**
+ * How long an entry stays readable by a month's report. A month can be reported only while its
+ * evidence is kept, so an entry's evidence date (`at`) needs 365 days at most. The 7 days that a
+ * month takes to become final are for `recordedAt`: a report still reads what was written up to a
+ * week after the month's end. An entry counts from when it became known (`knownAtOf`), the later
+ * of the two.
+ */
+const HISTORY_KEPT_MS = (EVIDENCE_KEPT_DAYS + MONTH_FINAL_AFTER_DAYS) * DAY_MS;
+
+/**
+ * A high safety bound on the history of one item, not a retention rule. A source that flaps adds two
+ * entries a time and the column is read whole on every list, but two entries a week for a year is
+ * about 104: this is ten times that. Age decides what goes (`HISTORY_KEPT_MS`); only a pathological
+ * item reaches the bound, and then the oldest entries go with the same carry-in as by age.
+ */
+export const MAX_HISTORY_ENTRIES = 1000;
+
+/**
+ * What the entries before a cut must leave behind so a later snapshot reads the same: the entry
+ * that was last (the status carried into the kept part), the last `open` (openSince), the last
+ * `done` (doneAt) and the last one with a baseline (the impact comparison). Indexes into `prefix`.
+ */
+function carryInIndexes(prefix: readonly ActionHistoryEntry[]): ReadonlySet<number> {
+  const lastIndexWhere = (matches: (entry: ActionHistoryEntry) => boolean): number =>
+    prefix.findLastIndex(matches);
+  const indexes = [
+    prefix.length - 1,
+    lastIndexWhere((entry) => entry.status === 'open'),
+    lastIndexWhere((entry) => entry.status === 'done'),
+    lastIndexWhere((entry) => entry.baseline !== undefined),
+  ];
+  return new Set(indexes.filter((index) => index >= 0));
+}
+
+/**
+ * Drops the first `count` entries except their carry-in. The last params stored in what was
+ * dropped move onto the first kept `open` entry that carries none, so a past month still ranks and
+ * renders from its snapshot and never from the current params (D-C70). The argument is never changed.
+ */
+function dropOldest(
+  history: readonly ActionHistoryEntry[],
+  count: number,
+): readonly ActionHistoryEntry[] {
+  const carryIn = carryInIndexes(history.slice(0, count));
+  if (carryIn.size >= count) return history;
+  let inheritedParams: ActionParamMap | undefined;
+  let isFirstOpenSeen = false;
+  const kept: ActionHistoryEntry[] = [];
+  history.forEach((entry, index) => {
+    if (index < count && !carryIn.has(index)) {
+      if (entry.params !== undefined) inheritedParams = entry.params;
+      return;
+    }
+    const isFirstOpen = entry.status === 'open' && !isFirstOpenSeen;
+    if (isFirstOpen) isFirstOpenSeen = true;
+    kept.push(
+      isFirstOpen && entry.params === undefined && inheritedParams !== undefined
+        ? { ...entry, params: inheritedParams }
+        : entry,
+    );
+  });
+  return kept;
+}
+
+/**
+ * The entries to keep as of `nowMs`: nothing a still-reportable month reads is dropped. `onBoundHit`
+ * is told when the safety bound, not age, had to cut entries.
+ */
+function trimHistory(
+  history: readonly ActionHistoryEntry[],
+  nowMs: number,
+  onBoundHit: (() => void) | undefined,
+): readonly ActionHistoryEntry[] {
+  const cutoff = nowMs - HISTORY_KEPT_MS;
+  const firstRecent = history.findIndex((entry) => knownAtOf(entry) >= cutoff);
+  const byAge = dropOldest(history, firstRecent === -1 ? history.length : firstRecent);
+  if (byAge.length <= MAX_HISTORY_ENTRIES) return byAge;
+  onBoundHit?.();
+  return dropOldest(byAge, byAge.length - MAX_HISTORY_ENTRIES);
+}
+
+/**
+ * A new state with the entry appended and what no month can read any more trimmed off (see
+ * `trimHistory`); the argument is never changed. "Now" is the entry's own `recordedAt`: this file
+ * never reads the clock. `onBoundHit` runs when the safety bound cut entries: a flapping item the
+ * owner should look at, not a retention rule at work.
+ */
+export function appendHistory(
+  state: ItemState,
+  entry: ActionHistoryEntry,
+  onBoundHit?: () => void,
+): ItemState {
+  return {
+    params: state.params,
+    history: trimHistory([...state.history, entry], recordedAtOf(entry), onBoundHit),
+  };
+}
+
+/**
+ * The `baseline` a reopen entry should carry: the one the item was marked done with, unless the
+ * newest baseline stored in the history is the same (a reader falls back to it, so the entry says
+ * no less). Keeps an item that is marked done and reopened again from copying one baseline into
+ * every cycle.
+ */
+export function baselineForReopenEntry(
+  history: readonly ActionHistoryEntry[],
+  baseline: unknown,
+): { readonly baseline?: unknown } {
+  if (baseline === undefined) return {};
+  const [lastStored] = storedBaselines(history);
+  return lastStored !== undefined && JSON.stringify(lastStored) === JSON.stringify(baseline)
+    ? {}
+    : { baseline };
+}
+
+/**
+ * The `params` an `open` entry should carry: the params when they differ from the last ones stored
+ * in the history, nothing when they are the same (a reader falls back to the last stored snapshot,
+ * so the entry says no less). Keeps a flapping item from copying its params into every entry.
+ */
+export function paramsForOpenEntry(
+  history: readonly ActionHistoryEntry[],
+  params: ActionParamMap,
+): { readonly params?: ActionParamMap } {
+  const lastStored = [...history].reverse().find((entry) => entry.params !== undefined)?.params;
+  return lastStored !== undefined && sameParams(lastStored, params) ? {} : { params };
 }
 
 export function withParams(state: ItemState, params: ActionParamMap): ItemState {
@@ -110,7 +236,7 @@ export interface ItemSnapshot {
   readonly isRetired: boolean;
   /** The last time the item became open. */
   readonly openSince: string | null;
-  /** The last entry that changed anything, for "new or changed". */
+  /** The latest `max(at, recordedAt)` of any entry that changed anything, for "new or changed". */
   readonly lastChangeAt: string | null;
   /**
    * The params stored with the last `open` entry that carries them; null for an item written before
@@ -127,6 +253,14 @@ export interface SnapshotOptions {
 /** When the entry was written; for an entry from before `recordedAt` existed, its evidence date. */
 export function recordedAtOf(entry: ActionHistoryEntry): number {
   return Date.parse(entry.recordedAt ?? entry.at);
+}
+
+/**
+ * When the entry became known: the later of its evidence date and the day it was written. A reopen
+ * dated by an old first sighting was still news on the day it was written.
+ */
+function knownAtOf(entry: ActionHistoryEntry): number {
+  return Math.max(Date.parse(entry.at), recordedAtOf(entry));
 }
 
 /**
@@ -157,11 +291,10 @@ export function snapshotAsOf(
     openParams:
       [...seen].reverse().find((entry) => entry.status === 'open' && entry.params !== undefined)
         ?.params ?? null,
-    lastChangeAt: seen.reduce<string | null>(
-      (latest, entry) =>
-        latest === null || Date.parse(entry.at) > Date.parse(latest) ? entry.at : latest,
-      null,
-    ),
+    lastChangeAt: seen.reduce<string | null>((latest, entry) => {
+      const known = knownAtOf(entry);
+      return latest === null || known > Date.parse(latest) ? new Date(known).toISOString() : latest;
+    }, null),
   };
 }
 

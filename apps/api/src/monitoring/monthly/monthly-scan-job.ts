@@ -39,9 +39,10 @@ import { monitoringAccess } from '../../subscriptions/access.ts';
 import { latestMonitoringConsent } from '../consent.ts';
 import { readBudgetStanding } from '../costs/period-budget-rows.ts';
 import {
-  grantWorkDenial,
+  grantOwnDenial,
   isAccountBudgetSpent,
   type GrantAccessInput,
+  type GrantOwnDenial,
 } from '../grants/grant-access.ts';
 import type { HandlerOutcome, JobContext, MonitoringJobHandler } from '../queue/handler-types.ts';
 import { currentServiceMonthKey } from '../service-month.ts';
@@ -165,8 +166,11 @@ function inactiveOutcome(grant: LoadedGrant, context: JobContext, now: Date): Ha
 
 /**
  * What the account's `grant-scans` row of this grant's period says about making the scan:
- * `held` while the cost safeguard has it shut for review (the month's scans wait for the
- * owner's decision), `short` when it cannot pay for one more request, null when it can.
+ * `short` when its cap cannot pay for one more request (a held row that is also short is
+ * short: the money is really missing, as report-access reads it) or when the period has no
+ * row at all (the ledger refuses a reservation with no open row), `held` while the cost
+ * safeguard has a row that could still pay shut for review (the month's scans wait for the
+ * owner's decision), null when it can pay.
  */
 async function accountRowStateFor(
   prisma: PrismaClient,
@@ -179,9 +183,9 @@ async function accountRowStateFor(
     grant.billingPeriodStart,
     'grant-scans',
   );
-  if (standing === null) return null;
-  if (standing.isHeld) return 'held';
-  return isAccountBudgetSpent(standing.leftMicroUsd) ? 'short' : null;
+  if (standing === null) return 'short';
+  if (isAccountBudgetSpent(standing.capLeftMicroUsd)) return 'short';
+  return standing.isHeld ? 'held' : null;
 }
 
 /** The hold is the owner's to clear, so the month's scan waits a day and is looked at again. */
@@ -193,7 +197,7 @@ function heldOutcome(now: Date): HandlerOutcome {
   };
 }
 
-function skippedFor(denial: 'void' | 'wrong-period' | 'budget-spent'): HandlerOutcome {
+function skippedFor(denial: Exclude<GrantOwnDenial, 'inactive'>): HandlerOutcome {
   return { outcome: 'skipped', reason: denial === 'void' ? 'grant-void' : denial };
 }
 
@@ -242,13 +246,12 @@ export function createMonthlyScanHandler(
       return { outcome: 'skipped', reason: `site-${grant.site.status}` };
     }
 
-    const denial = grantWorkDenial(grant.access, now);
+    const denial = grantOwnDenial(grant.access, now);
     if (denial === 'inactive') return inactiveOutcome(grant, context, now);
-    if (denial === 'account-blocked') return heldOutcome(now);
     if (denial !== null) return skippedFor(denial);
     const accountRow = await accountRowStateFor(prisma, grant);
     if (accountRow === 'short') return { outcome: 'skipped', reason: SKIPPED.accountBudgetSpent };
-    // A held row keeps the month's scan, it does not forfeit it: the grant check above ends the
+    // A held row keeps the month's scan, it does not forfeit it: the month check above ends the
     // job as `wrong-period` once the service month is over.
     if (accountRow === 'held') return heldOutcome(now);
 

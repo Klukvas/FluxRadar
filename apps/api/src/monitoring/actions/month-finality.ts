@@ -5,7 +5,9 @@
 // final and nothing recorded later changes it. The PDF is offered only once the month is final, and
 // until then the web says "final on <date>". Pure: the time is an argument.
 
-export const MONTH_FINAL_AFTER_DAYS = 7;
+import { MONTH_FINAL_AFTER_DAYS } from '../retention-windows.ts';
+
+export { MONTH_FINAL_AFTER_DAYS };
 const MONTH_FINAL_AFTER_MS = MONTH_FINAL_AFTER_DAYS * 24 * 60 * 60 * 1000;
 
 /** The moment a month that ended at `monthEnd` becomes final: entries recorded up to it still count. */

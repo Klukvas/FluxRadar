@@ -447,6 +447,34 @@ export function createDraftService(deps: DraftServiceDeps) {
     }
   }
 
+  /** Stores a free draft; a failure is an ApiError like the FAQ path's, never the raw database error. */
+  async function storeFreeDraft(
+    action: ActionItem,
+    kind: ActionDraftKind,
+    ids: { readonly siteId: string; readonly actionId: string },
+    content: {
+      readonly contentText: string;
+      readonly modelId: string;
+      readonly costMicroUsd: number;
+    },
+  ): Promise<ActionDraftView> {
+    try {
+      return await store(action, kind, content);
+    } catch (error) {
+      logger.error('monitoring.draft.store-failed', {
+        ...ids,
+        kind,
+        // The name only: a database error's text can quote the row, which holds the draft.
+        errorName: error instanceof Error ? error.name : 'unknown',
+      });
+      throw new ApiError(
+        500,
+        'DRAFT_STORE_FAILED',
+        'the draft could not be saved; nothing was counted, try again',
+      );
+    }
+  }
+
   async function create(
     accountId: string,
     siteId: string,
@@ -475,11 +503,12 @@ export function createDraftService(deps: DraftServiceDeps) {
         });
         throw new ApiError(502, 'DRAFT_FAILED', "the draft could not be made from the site's data");
       }
-      return store(action, kind, {
-        contentText: built.value,
-        modelId: DETERMINISTIC_MODEL_ID,
-        costMicroUsd: 0,
-      });
+      return storeFreeDraft(
+        action,
+        kind,
+        { siteId: site.id, actionId: action.id },
+        { contentText: built.value, modelId: DETERMINISTIC_MODEL_ID, costMicroUsd: 0 },
+      );
     }
     const { faq } = deps.drafts;
     if (faq === null) {

@@ -143,6 +143,21 @@ describe('the monthly-scan handler with an account row that cannot pay', () => {
     expect(await db.prisma.scan.count({ where: { accountId: month.account.accountId } })).toBe(0);
   });
 
+  it('skips a row that is held AND short as spent, not as held: the money is really missing', async () => {
+    const month = await seedMonth(db.prisma);
+    await openAccountRow(month, { committed: CAP - BOUND + 1n, boundViolationAt: MONTH_NOW });
+
+    expect(await run(month.job)).toEqual({ outcome: 'skipped', reason: 'account-budget-spent' });
+    expect(await grantStatus(month.grant.id)).toBe('granted');
+  });
+
+  it('still defers a held row that could pay for exactly one more request', async () => {
+    const month = await seedMonth(db.prisma);
+    await openAccountRow(month, { committed: CAP - BOUND, boundViolationAt: MONTH_NOW });
+
+    expect(await run(month.job)).toMatchObject({ outcome: 'deferred', reason: 'account-held' });
+  });
+
   it('still skips a row that is short without a violation', async () => {
     const month = await seedMonth(db.prisma);
     await openAccountRow(month, { committed: CAP });
@@ -167,9 +182,10 @@ describe('the monthly-scan handler with an account row that cannot pay', () => {
     expect(await grantStatus(month.grant.id)).toBe('scan-created');
   });
 
-  it('is not held up by an account whose row is not open yet', async () => {
-    const month = await seedMonth(db.prisma);
+  it('reads a period with no row as spent, as report-access does: the ledger would refuse every call', async () => {
+    const month = await seedMonth(db.prisma, { accountBudgetCapMicroUsd: null });
 
-    expect(await run(month.job)).toEqual({ outcome: 'done' });
+    expect(await run(month.job)).toEqual({ outcome: 'skipped', reason: 'account-budget-spent' });
+    expect(await grantStatus(month.grant.id)).toBe('granted');
   });
 });
