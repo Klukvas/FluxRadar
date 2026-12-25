@@ -22,13 +22,36 @@ export const REQUEST_LIMIT_REACHED = 'health check request limit reached';
 /** The message safe-fetch's RedirectLimitError carries, as a crawl snapshot keeps it. */
 const REDIRECT_LIMIT_MESSAGE = /^safe-fetch: redirect limit of \d+ exceeded$/;
 const BLOCKED_STATUSES: readonly number[] = [403, 429, 451];
+/**
+ * What a bot-protection interstitial carries in its first 20 KB. Each marker is specific to the
+ * challenge page, never to a site that merely uses the vendor (a reCAPTCHA on a contact form, a
+ * CDN script), so a real page is not mistaken for one.
+ */
 const CHALLENGE_MARKERS: readonly string[] = [
+  // Cloudflare
   '<title>just a moment...</title>',
+  '<title>attention required! | cloudflare</title>',
   '/cdn-cgi/challenge-platform/',
   'cf-chl-',
+  'cf-browser-verification',
+  'checking your browser before accessing',
+  'verifying you are human',
+  // Imperva Incapsula
   '_incapsula_resource',
+  'incapsula incident id',
+  // DataDome
   'captcha-delivery.com',
+  // PerimeterX / HUMAN
   'px-captcha',
+  // DDoS-Guard
+  '/.well-known/ddos-guard/',
+  'check.ddos-guard.net',
+  '<title>ddos-guard</title>',
+  // Sucuri
+  'sucuri website firewall',
+  'sucuri.net/privacy-policy',
+  // Akamai
+  'errors.edgesuite.net',
 ];
 
 /** A failure on our side of the wire: the job is retried, the site is not blamed. */
@@ -68,6 +91,11 @@ function stoppedByUs(error: unknown): boolean {
   if (error instanceof RedirectLimitError) return true;
   const message = error instanceof Error ? error.message : String(error);
   return message === REQUEST_LIMIT_REACHED || REDIRECT_LIMIT_MESSAGE.test(message);
+}
+
+/** A crawled page whose read ended at our own redirect cap: it was not read, whatever the site is. */
+export function stoppedAtRedirectCap(page: Pick<PageSnapshot, 'fetchError'>): boolean {
+  return page.fetchError !== undefined && REDIRECT_LIMIT_MESSAGE.test(page.fetchError);
 }
 
 export function headerValue(headers: Readonly<Record<string, string>>, name: string): string {

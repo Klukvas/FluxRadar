@@ -216,18 +216,56 @@ describe('monitoring retention', () => {
             status: 'sent',
             sentAt: daysAgo(91),
           },
+          {
+            accountId: account.accountId,
+            eventKey: 'm-failed-old',
+            kind: 'monitoring-digest',
+            status: 'failed',
+            lastError: 'attempts-exhausted',
+            createdAt: daysAgo(91),
+          },
+          {
+            accountId: account.accountId,
+            eventKey: 'm-skipped-old',
+            kind: 'monitoring-alert',
+            status: 'skipped',
+            lastError: 'unsubscribed',
+            createdAt: daysAgo(91),
+          },
+          {
+            accountId: account.accountId,
+            eventKey: 'm-failed-recent',
+            kind: 'monitoring-alert',
+            status: 'failed',
+            createdAt: daysAgo(89),
+          },
+          {
+            accountId: account.accountId,
+            eventKey: 'm-pending-old',
+            kind: 'monitoring-alert',
+            status: 'pending',
+            createdAt: daysAgo(91),
+          },
+          {
+            accountId: account.accountId,
+            eventKey: 'o-failed-old',
+            kind: 'purchase-access',
+            status: 'failed',
+            createdAt: daysAgo(91),
+          },
         ],
       });
 
       const result = await purgeMonitoringData(db.prisma, NOW);
 
-      expect(result.deletedNotificationCount).toBe(2);
+      // Telegram: 1; e-mail: the sent, the failed and the skipped monitoring rows past 90 days.
+      expect(result.deletedNotificationCount).toBe(4);
       expect(
         (await db.prisma.telegramNotification.findMany()).map((row) => row.eventKey).sort(),
       ).toEqual(['new', 'queued']);
-      expect((await db.prisma.emailNotification.findMany()).map((row) => row.kind)).toEqual([
-        'purchase-access',
-      ]);
+      expect(
+        (await db.prisma.emailNotification.findMany()).map((row) => row.eventKey).sort(),
+      ).toEqual(['m-failed-recent', 'm-pending-old', 'o-failed-old', 'o-old']);
     });
 
     it('never deletes the site of an active subscriber, however old', async () => {

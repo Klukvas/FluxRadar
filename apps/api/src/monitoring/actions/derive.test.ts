@@ -244,8 +244,8 @@ describe('candidates from each source', () => {
     expect(eligible).toEqual([]);
   });
 
-  it('skips directories that are found, linked from the site, or have uncountable citations', () => {
-    const { eligible } = deriveCandidates(
+  it('skips directories that are found or have uncountable citations, and only refreshes one the site links to', () => {
+    const { eligible, selected } = deriveCandidates(
       sources({
         directories: [
           directory('found', 5, { presence: 'found-in-answers' }),
@@ -256,7 +256,15 @@ describe('candidates from each source', () => {
       }),
       NOW,
     );
-    expect(eligible.map((candidate) => candidate.sourceRef)).toEqual(['cited']);
+    // A linked directory suggests nothing new: it is eligible only to keep an open item current.
+    expect(eligible.map((candidate) => candidate.sourceRef).sort()).toEqual(['cited', 'linked']);
+    expect(eligible.find((candidate) => candidate.sourceRef === 'linked')?.isRefreshOnly).toBe(
+      true,
+    );
+    expect(eligible.find((candidate) => candidate.sourceRef === 'cited')?.isRefreshOnly).not.toBe(
+      true,
+    );
+    expect(selected.map((candidate) => candidate.sourceRef)).toEqual(['cited']);
   });
 
   it('drops a page finding whose page left the key-page set after a change, or now answers 404', () => {

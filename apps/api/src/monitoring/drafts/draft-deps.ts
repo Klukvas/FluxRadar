@@ -16,13 +16,7 @@ import type { AiProvider, SpendEstimator, SpendGuardEvent, SpendLedger } from '@
 import { createMailer, type Mailer } from '../../email/mailer.ts';
 import { describeError, stdoutLogger, type ApiLogger } from '../../http/logger.ts';
 import { createMonitoringProvider } from '../ai-factory.ts';
-import {
-  DEFAULT_MONITORING_MODELS,
-  monitoringPrices,
-  monitoringTiers,
-  readMonitoringEnv,
-  type MonitoringTiersConfig,
-} from '../config.ts';
+import { monitoringPrices, monitoringTiers, type MonitoringTiersConfig } from '../config.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
 import { createOwnerAlerter, type OwnerAlerter } from '../costs/owner-alert.ts';
 import { createPriceTable, type PriceTable } from '../costs/pricing.ts';
@@ -142,14 +136,13 @@ export function faqDraftCheckFor(modelId: string): FaqBoundCheck {
   }
 }
 
-/** The bound check for the draft model the environment is configured with. */
-export function currentFaqDraftCheck(
-  environment: Readonly<Record<string, string | undefined>> = process.env,
-): FaqBoundCheck {
-  const env = readMonitoringEnv(environment);
-  return faqDraftCheckFor(
-    env.state === 'ok' ? env.env.models.draft : DEFAULT_MONITORING_MODELS.draft,
-  );
+/**
+ * Whether FAQ drafts can spend at all for this process: monitoring is on and the plan's draft model
+ * passes the bound check. The one answer the action list and the draft routes both build on, so a
+ * button the list offers is never refused by the routes (and the reverse).
+ */
+export function faqDraftsEnabledFor(plan: MonitoringRuntimePlan): boolean {
+  return plan.enabled && plan.env !== null && faqDraftCheckFor(plan.env.models.draft).ok;
 }
 
 /** Forgets the memoised checks; for tests that change the files or the prices. */

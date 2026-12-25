@@ -7,12 +7,13 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
-  CRAWL_REQUEST_LIMIT,
+  MAX_SITEMAP_REQUESTS,
   REQUEST_LIMIT_REACHED,
   RequestMeter,
   countedFetch,
   defaultHealthProbes,
   homeTiming,
+  isBotChallenge,
   llmsTxtCheck,
   networkReason,
   runHealthChecks,
@@ -256,11 +257,49 @@ describe('runHealthChecks: a refused check is checker-blocked, never unavailable
     const about = outcome.summary.pages.find((page) => page.url === `${SITE}/about`);
     expect(implants).toMatchObject({ status: 200, isHtml: false, title: null });
     expect(about).toMatchObject({ status: 200, isHtml: true, title: 'Page' });
+    // The page was not read as the site's own, so the run did not see everything.
+    expect(outcome.status).toBe('partial');
     const ruleUrls = outcome.findings.flatMap((finding) =>
       finding.kind === 'page-rule' ? [finding.url] : [],
     );
     expect(ruleUrls).not.toContain(`${SITE}/implants`);
     expect(outcome.summary.keyPages).toEqual([`${SITE}/implants`, `${SITE}/about`]);
+  });
+
+  it('a key page past our own redirect cap is not read and the run is partial', async () => {
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: [`${SITE}/implants`, `${SITE}/about`] }),
+      fakeProbes(healthySite({ [`${SITE}/implants`]: { ...html(PAGE_HTML), redirectHops: 9 } })),
+    );
+    expect(outcome.status).toBe('partial');
+    expect(kinds(outcome.findings)).not.toContain('site-unavailable');
+    expect(outcome.summary.pages.find((page) => page.url === `${SITE}/about`)?.isHtml).toBe(true);
+  });
+
+  it.each([
+    ['DDoS-Guard', '<html><head><title>DDoS-Guard</title></head><body></body></html>'],
+    [
+      'DDoS-Guard script',
+      '<html><body><script src="/.well-known/ddos-guard/js-challenge/index.js"></script></body></html>',
+    ],
+    [
+      'Cloudflare attention page',
+      '<html><head><title>Attention Required! | Cloudflare</title></head></html>',
+    ],
+    [
+      'Cloudflare check',
+      '<html><body>Checking your browser before accessing smile.example</body></html>',
+    ],
+    ['Sucuri', '<html><body>Access Denied - Sucuri Website Firewall</body></html>'],
+    ['Imperva', '<html><body>Incapsula incident ID: 123-456</body></html>'],
+  ])('reads a %s interstitial as a bot challenge', (_name, page) => {
+    expect(isBotChallenge({ headers: {}, html: page })).toBe(true);
+  });
+
+  it('does not read an ordinary page that merely uses a bot-protection vendor as a challenge', () => {
+    const page =
+      '<html><head><title>Contact</title><script src="https://www.google.com/recaptcha/api.js"></script></head><body>Contact us. Protected by Cloudflare.</body></html>';
+    expect(isBotChallenge({ headers: {}, html: page })).toBe(false);
   });
 
   it('keeps the pinned wording', () => {
@@ -543,13 +582,13 @@ describe('the request limit', () => {
     expect(outcome.status).toBe('partial');
   });
 
-  it('stops a run that would need more than 25 requests and records it as partial', async () => {
-    const sitemaps = Array.from(
-      { length: 40 },
+  it('reads at most four sitemap files, so a large index leaves the home page and key pages their requests', async () => {
+    const children = Array.from(
+      { length: 30 },
       (_, index) => `${SITE}/sitemap-${String(index)}.xml`,
     );
     const routes = Object.fromEntries(
-      sitemaps.map((url, index) => [
+      children.map((url, index) => [
         url,
         text(
           200,
@@ -558,20 +597,28 @@ describe('the request limit', () => {
         ),
       ]),
     );
+    const index = `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${children
+      .map((url) => `<sitemap><loc>${url}</loc></sitemap>`)
+      .join('')}</sitemapindex>`;
     const probes = fakeProbes(
       healthySite({
         ...routes,
-        [`${SITE}/robots.txt`]: text(
-          200,
-          `User-agent: *\nAllow: /\n${sitemaps.map((url) => `Sitemap: ${url}`).join('\n')}\n`,
-        ),
+        [`${SITE}/sitemap.xml`]: text(200, index, 'application/xml'),
       }),
     );
-    const outcome = await runHealthChecks(checkInput(), probes);
-    expect(outcome.status).toBe('partial');
-    expect(outcome.summary.requestCount).toBeLessThanOrEqual(25);
-    expect(probes.calls.length + probes.tlsCalls).toBeLessThanOrEqual(25);
-    expect(CRAWL_REQUEST_LIMIT).toBe(17);
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: [`${SITE}/implants`, `${SITE}/about`] }),
+      probes,
+    );
+    const sitemapReads = probes.calls.filter((call) => /sitemap/.test(call.url));
+    expect(sitemapReads).toHaveLength(MAX_SITEMAP_REQUESTS);
+    expect(outcome.status).toBe('completed');
+    expect(outcome.summary.pages.map((page) => page.url)).toEqual([
+      HOME,
+      `${SITE}/implants`,
+      `${SITE}/about`,
+    ]);
+    expect(outcome.summary.requestCount).toBeLessThanOrEqual(MAX_HEALTH_REQUESTS);
   });
 });
 

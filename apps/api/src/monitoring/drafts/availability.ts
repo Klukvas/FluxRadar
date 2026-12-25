@@ -9,7 +9,6 @@
 import { allowsMonthlyWork } from '../../subscriptions/access.ts';
 import type { ActionReadDeps } from '../actions/top-actions.ts';
 import { loadPlan, monthKeyOf, serviceMonthEnd } from '../questions/store.ts';
-import { currentFaqDraftCheck } from './draft-deps.ts';
 import { FAQ_DRAFTS_PER_SERVICE_MONTH, usedDraftSlots } from './draft-slots.ts';
 
 export interface DraftAvailability {
@@ -28,11 +27,15 @@ const FREE_DRAFTS_ONLY: DraftAvailability = {
   nextSlotDate: null,
 };
 
+/**
+ * FAQ drafts count only when the reader was told they work (`deps.faqDraftsEnabled`, built from the
+ * same runtime plan as the draft routes); a reader that was told nothing offers the free drafts only.
+ */
 export function draftAvailability(
   deps: ActionReadDeps,
   siteId: string,
 ): Promise<DraftAvailability> {
-  return draftAvailabilityFor(deps, siteId, { faqEnabled: currentFaqDraftCheck().ok });
+  return draftAvailabilityFor(deps, siteId, { faqEnabled: deps.faqDraftsEnabled === true });
 }
 
 /** The same, with the bound check's answer handed in. */

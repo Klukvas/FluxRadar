@@ -343,7 +343,6 @@ describeDb('action list evidence and dates', () => {
         status: 'open',
         at: '2027-01-25T09:00:00.000Z',
         recordedAt: '2027-01-27T10:11:00.000Z',
-        params: { findingKind: 'certificate-expiring', daysLeft: 10 },
         evidenceRunId: back.id,
         reason: 'source-returned',
       });

@@ -104,6 +104,12 @@ export interface ActionCandidate {
    * that happened to notice it (N2).
    */
   readonly firstSeenAt: Date;
+  /**
+   * True for a source that suggests nothing new but keeps an item that is already open up to date
+   * (a directory the site now links to, whose answers count still moves). It is never selected for
+   * a new item and never reopens a closed one.
+   */
+  readonly isRefreshOnly?: boolean;
 }
 
 export const MAX_QUESTION_ACTIONS_PER_SITE = 5;
@@ -359,9 +365,12 @@ function directoryCandidates(sources: ActionSources, seenAt: Date): ActionCandid
   if (!sources.hasAnswers) return [];
   const evidenceAt = sources.answersRunAt ?? seenAt;
   return sources.directories.flatMap((directory): ActionCandidate[] => {
-    // Found in answers, or linked from the site: nothing to suggest. Citations that could not be
+    // Found in answers: nothing to suggest, and the item resolves. Citations that could not be
     // counted (cut off the shown list) are no evidence either way.
-    if (directory.presence !== 'not-found-in-answers' || directory.citations === null) return [];
+    if (directory.presence === 'found-in-answers' || directory.citations === null) return [];
+    // Linked from the site: nothing new to suggest, but an item that is already open keeps its
+    // params (the citations) current instead of sticking open with a frozen count.
+    const isRefreshOnly = directory.presence === 'linked-from-site';
     return [
       {
         kind: 'appear-in-directory',
@@ -380,6 +389,7 @@ function directoryCandidates(sources: ActionSources, seenAt: Date): ActionCandid
         lastSeenAt: evidenceAt,
         firstSeenAt: evidenceAt,
         evidenceRunId: null,
+        ...(isRefreshOnly ? { isRefreshOnly } : {}),
       },
     ];
   });
@@ -458,7 +468,11 @@ export function deriveCandidates(
     since: candidate.firstSeenAt,
   });
   const ranked = [...all].sort((a, b) => compareRankable(rankable(a), rankable(b)));
-  return { eligible: ranked, selected: capRanked(ranked) };
+  // A refresh-only source never makes a new item, so it takes no place under the caps either.
+  return {
+    eligible: ranked,
+    selected: capRanked(ranked.filter((entry) => entry.isRefreshOnly !== true)),
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -5,8 +5,9 @@
 // question generation would be refused. The ledger therefore opens the period's
 // budgets and the current service month on demand, through the very functions
 // the scheduler uses (both are idempotent, so the tick that follows finds them).
-// It does so only when the generation row is missing: a row that exists belongs to
-// the scheduler, and the ledger then only reads the month's terms.
+// Both are cheap no-ops once the scheduler (or an earlier call) has opened them, and
+// the opening is serialised on the month's marker row, so concurrent first spends of a
+// period all see the month's allowance (D-C79).
 //
 // A service month's generation allowance is sized by the site limit frozen when
 // the month opened. After a mid-month upgrade the sites above that limit would
@@ -27,7 +28,6 @@ import {
 import {
   billingPeriodOf,
   budgetKeyOf,
-  openedServiceMonth,
   openServiceMonth,
   provisionPeriodBudgets,
 } from '../scheduler/period-budgets.ts';
@@ -54,12 +54,14 @@ export async function openGenerationMoney(
   const hasRow =
     (await budgetRemaining(prisma, subscription.id, key.billingPeriodStart, 'generation')) !== null;
   const slice = currentServiceMonthSlice(billingPeriodOf(subscription), now);
-  // Opening is for a subscription the scheduler has not reached yet. Once its rows
-  // exist the scheduler owns them: this call only reads the month's frozen terms.
+  // The period's rows belong to the scheduler once they exist, but the month's opening
+  // never does: the rows are created with cap 0 and the opening raises the cap together
+  // with its marker row, in one transaction. A caller that finds the row from a
+  // concurrent first spend must not skip the opening (D-C79): it would reserve against
+  // cap 0 and be refused as spent. Opening is idempotent and waits for the winner's
+  // marker, so every caller leaves with the month's allowance already in the row.
   if (!hasRow) await provisionPeriodBudgets(prisma, subscription, tiers, now);
-  const terms = hasRow
-    ? await openedServiceMonth(prisma, subscription, slice)
-    : await openServiceMonth(prisma, subscription, slice, tiers, now);
+  const terms = await openServiceMonth(prisma, subscription, slice, tiers, now);
   if (terms === null || monitoredSiteId === undefined) return;
   if (subscription.siteLimit <= terms.siteLimit) return;
   if (terms.memberSiteIds.includes(monitoredSiteId)) return;

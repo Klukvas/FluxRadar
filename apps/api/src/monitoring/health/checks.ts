@@ -51,6 +51,7 @@ import {
   readHome,
   sameSite,
   servedHomeUrl,
+  stoppedAtRedirectCap,
   type HomeRead,
   type HomeVerdict,
 } from './home-read.ts';
@@ -71,6 +72,14 @@ export const TIMING_SAMPLES = 3;
 export const LLMS_TXT_MAX_BYTES = 64 * 1024;
 const TIMING_BODY_BYTES = 1024;
 const MAX_LLMS_REDIRECTS = 2;
+/**
+ * Sitemap files one crawl may fetch: the index (or the one sitemap) and three children. The crawler
+ * reads sitemaps before the home page and the seeds, so a large index must not spend the run's
+ * requests on files and leave the key pages unread.
+ */
+export const MAX_SITEMAP_REQUESTS = 4;
+const SITEMAP_LIMIT_REACHED = 'health check sitemap limit reached';
+const SITEMAP_PATH = /sitemap|\.xml(\.gz)?$/i;
 /**
  * Redirects one health request may follow, as many as a scan's: a home behind http → https →
  * www → a language path is an ordinary site. Each hop still counts as a request, so the run's
@@ -265,13 +274,33 @@ export interface HealthCheckOutcome {
   readonly bytes: number;
 }
 
+function isSitemapRequest(url: string): boolean {
+  try {
+    return SITEMAP_PATH.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** Refuses sitemap requests past the limit before they reach the meter; the crawler skips that file. */
+export function limitSitemapRequests(fetch: HealthFetch): HealthFetch {
+  let used = 0;
+  return (url, init) => {
+    if (isSitemapRequest(url)) {
+      if (used >= MAX_SITEMAP_REQUESTS) return Promise.reject(new Error(SITEMAP_LIMIT_REACHED));
+      used += 1;
+    }
+    return fetch(url, init);
+  };
+}
+
 async function crawlSite(
   input: HealthCheckInput,
   probes: HealthProbes,
   meter: RequestMeter,
 ): Promise<CrawlResult> {
   const seeds = input.previousKeyPages ?? [];
-  const fetcher = countedFetch(probes.fetch, meter, CRAWL_REQUEST_LIMIT);
+  const fetcher = limitSitemapRequests(countedFetch(probes.fetch, meter, CRAWL_REQUEST_LIMIT));
   return crawl(
     {
       origin: input.origin,
@@ -573,9 +602,28 @@ function unjudgedPageOf(page: PageSnapshot): HealthPage {
   return { ...healthPageOf(page), isHtml: false, title: null, h1: null, structuredDataTypes: [] };
 }
 
-function isPartial(meter: RequestMeter, home: HomeRead, result: CrawlResult): boolean {
+/**
+ * A page of the check that the run could not read as the site's own: a bot challenge, or a read that
+ * ended at our redirect cap. Whatever that page held is unknown, so the run did not see everything.
+ */
+function isUnreadPage(page: PageSnapshot): boolean {
+  return isBotChallenge(page) || stoppedAtRedirectCap(page);
+}
+
+function isPartial(
+  meter: RequestMeter,
+  home: HomeRead,
+  result: CrawlResult,
+  checked: readonly PageSnapshot[],
+): boolean {
   const stoppedShort = result.stoppedEarly && result.pendingQueue.length > 0;
-  return meter.limitReached || home.retried || home.verdict.kind !== 'ok' || stoppedShort;
+  return (
+    meter.limitReached ||
+    home.retried ||
+    home.verdict.kind !== 'ok' ||
+    stoppedShort ||
+    checked.some(isUnreadPage)
+  );
 }
 
 /** Runs every probe of one weekly check. Throws only for a failure that is ours. */
@@ -604,7 +652,7 @@ export async function runHealthChecks(
     (page) => judged(page) && isOkHtml(page) && inSet.has(page.normalizedUrl),
   );
   return {
-    status: isPartial(meter, home, result) ? 'partial' : 'completed',
+    status: isPartial(meter, home, result, checked) ? 'partial' : 'completed',
     summary: {
       version: 1,
       checkedUrl: keyPages.homeUrl,

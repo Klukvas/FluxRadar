@@ -239,19 +239,39 @@ describe('structured data: gone vs never present', () => {
     healthSummary({ pages: [healthPage(HOME, { structuredDataTypes: types })] });
 
   it('raises a page whose markup is gone', () => {
-    expect(structuredDataFindings(withTypes([]), withTypes(['Dentist']))).toEqual([
+    expect(structuredDataFindings(withTypes([]), [withTypes(['Dentist'])])).toEqual([
       { kind: 'structured-data-missing', url: HOME, previousTypes: ['Dentist'] },
     ]);
   });
 
   it('says nothing for a page that never had markup, or was not read now', () => {
-    expect(structuredDataFindings(withTypes([]), withTypes([]))).toEqual([]);
+    expect(structuredDataFindings(withTypes([]), [withTypes([])])).toEqual([]);
     expect(
       structuredDataFindings(
         healthSummary({ pages: [healthPage(HOME, { status: 503, isHtml: false })] }),
-        withTypes(['Dentist']),
+        [withTypes(['Dentist'])],
       ),
     ).toEqual([]);
+  });
+
+  it('compares a page with the latest run that read THAT page as HTML 200, not with the newest run', () => {
+    const about = 'https://example.com/about';
+    const aboutWith = (types: string[]) =>
+      healthSummary({ pages: [healthPage(about, { structuredDataTypes: types })] });
+    const homeOnly = withTypes(['Dentist']);
+    const aboutDown = healthSummary({
+      pages: [healthPage(about, { status: 503, isHtml: false })],
+    });
+    const now = healthSummary({
+      pages: [healthPage(HOME, { structuredDataTypes: ['Dentist'] }), healthPage(about)],
+    });
+    // Newest first: the last run did not read /about, the one before got a 503, the one before had markup.
+    expect(structuredDataFindings(now, [homeOnly, aboutDown, aboutWith(['FAQPage'])])).toEqual([
+      { kind: 'structured-data-missing', url: about, previousTypes: ['FAQPage'] },
+    ]);
+    // The latest run that read it fine had none: it never lost any.
+    expect(structuredDataFindings(now, [aboutWith([]), aboutWith(['FAQPage'])])).toEqual([]);
+    expect(structuredDataFindings(now, [homeOnly, aboutDown])).toEqual([]);
   });
 
   it('compares with the last readable run and asks nothing of an unreadable one', () => {

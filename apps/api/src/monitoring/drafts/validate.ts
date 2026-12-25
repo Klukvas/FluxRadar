@@ -58,16 +58,28 @@ const faqAnswerSchema = z.strictObject({
 /**
  * `[price]`, `[години роботи]`: a missing fact named for the customer to fill in. Only words:
  * a bracket holding a digit, a sign or a dot (`[500 UAH]`, `[info@rival.com]`) is a fact in
- * disguise and goes through every check like any other text.
+ * disguise and goes through every check like any other text, and so is a bracket that holds a
+ * currency word next to another word (`[price in USD]`): see `withoutPlaceholders`.
  */
 const PLACEHOLDER = /\[[\p{L}\p{M} '’,/–—()-]{1,60}\]/gu;
 /** What the redaction step leaves behind; never part of an answer for a customer's site. */
 const REDACTION_MARKER = /\[redacted/iu;
 /** `rival[.]com`, `info[at]rival.com`: a dot or an at-sign spelled to slip past the checks. */
 const OBFUSCATED_DOT = /\s*[[(]\s*(?:\.|dot|крапка|точка)\s*[\])]\s*/giu;
-const OBFUSCATED_AT = /\s*[[(]\s*(?:@|at|собака)\s*[\])]\s*/giu;
-/** Zero-width and other invisible format characters: they split a digit run or a domain unseen. */
-const INVISIBLE_FORMAT = /\p{Cf}/gu;
+const OBFUSCATED_AT = /\s*[[(]\s*(?:@|at|собака|собачк\p{L}*|равлик\p{L}*)\s*[\])]\s*/giu;
+/**
+ * Characters a reader never sees, whatever their category: zero-width and bidi marks, the soft
+ * hyphen, variation selectors, the Hangul and Braille fillers, tag characters. They split a digit
+ * run or a domain unseen (`\p{Cf}` alone misses the fillers and the variation selectors).
+ */
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
+/**
+ * An emoji with its variation selectors and zero-width joiners: the one place where invisible
+ * characters are part of what is shown (a family, a flag with a presentation selector).
+ */
+const EMOJI_SEQUENCE =
+  /\p{Extended_Pictographic}[\uFE0E\uFE0F]?(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F]?)*/gu;
+const KEPT_OR_INVISIBLE = new RegExp(`(${EMOJI_SEQUENCE.source})|${INVISIBLE.source}`, 'gu');
 /** The ideographic and the halfwidth full stop: read as a dot by a browser's address bar. */
 const IDEOGRAPHIC_FULL_STOPS = /[\u3002\uFF61]/gu;
 const NUMERO_SIGN = '№';
@@ -95,17 +107,39 @@ function digitsOnly(text: string): string {
 }
 
 /**
- * Compatibility forms folded (fullwidth digits, ligatures), invisible format characters
- * dropped and ideographic full stops read as dots, so a look-alike is read as what it is.
+ * A copy to CHECK, never to store: invisible characters dropped first (so they cannot hide a
+ * look-alike from the compatibility folding), then compatibility forms folded (fullwidth digits,
+ * ligatures) and ideographic full stops read as dots, so a look-alike is read as what it is.
  * The numero sign stays: NFKC would turn it into "No", and a clinic's "№1" is a name.
  */
 function normalised(text: string): string {
   return text
+    .replace(INVISIBLE, '')
     .split(NUMERO_SIGN)
     .map((part) => part.normalize('NFKC'))
     .join(NUMERO_SIGN)
-    .replace(INVISIBLE_FORMAT, '')
     .replace(IDEOGRAPHIC_FULL_STOPS, '.');
+}
+
+/**
+ * The text to STORE: what the model wrote, with the invisible characters taken out except inside an
+ * emoji, and nothing else changed. A visible compatibility form (`м²`, `…`, `™`) stays as written;
+ * the checks read a normalised copy of it instead.
+ */
+function stored(text: string): string {
+  return text.replace(KEPT_OR_INVISIBLE, (_match, emoji: string | undefined) => emoji ?? '');
+}
+
+/** A bracket of words holds a fact, not a gap to fill, when it names a currency next to another word. */
+function isFactBracket(bracket: string): boolean {
+  const inner = bracket.slice(1, -1);
+  const words = inner.split(/[\s/–—,()-]+/u).filter((word) => word !== '');
+  return words.length > 1 && matchesOf(inner, CURRENCY_WORD).length > 0;
+}
+
+/** The text with its placeholders blanked; a bracket that is a fact in disguise is left in. */
+function withoutPlaceholders(text: string): string {
+  return text.replace(PLACEHOLDER, (bracket) => (isFactBracket(bracket) ? bracket : ' '));
 }
 
 function unobfuscated(text: string): string {
@@ -148,7 +182,7 @@ function urlInInput(found: string, facts: InputFacts): boolean {
 export function offInputFacts(rawText: string, inputText: string): readonly string[] {
   const facts = inputFacts(inputText);
   const text = unobfuscated(normalised(rawText));
-  const stripped = text.replace(PLACEHOLDER, ' ');
+  const stripped = withoutPlaceholders(text);
   const problems: string[] = [];
   if (REDACTION_MARKER.test(text)) problems.push('contains a redaction marker');
   for (const email of matchesOf(stripped, EMAIL)) {
@@ -204,23 +238,12 @@ function withoutNames(text: string, names: readonly string[]): string {
   return names
     .map(normalised)
     .filter((name) => name.trim() !== '')
-    .reduce((rest, name) => rest.split(name).join(' '), text.replace(PLACEHOLDER, ' '));
-}
-
-/** Every string of a parsed answer folded to NFKC, so the caps and the checks see what is stored. */
-function normalisedPayload(value: unknown): unknown {
-  if (typeof value === 'string') return normalised(value);
-  if (Array.isArray(value)) return value.map(normalisedPayload);
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [normalised(key), normalisedPayload(child)]),
-    );
-  }
-  return value;
+    .reduce((rest, name) => rest.split(name).join(' '), withoutPlaceholders(text));
 }
 
 function itemProblems(item: FaqItem, index: number, context: FaqCheckContext): readonly string[] {
-  const text = `${item.q}\n${item.a}`;
+  // Checked as a normalised copy; the item itself is stored as written.
+  const text = normalised(`${item.q}\n${item.a}`);
   const problems = offInputFacts(text, context.inputText).map(
     (problem) => `item ${String(index + 1)}: ${problem}`,
   );
@@ -241,11 +264,18 @@ export function validateFaqAnswer(
   } catch {
     return { ok: false, problems: ['the answer is not JSON'] };
   }
-  const parsed = faqAnswerSchema.safeParse(normalisedPayload(payload));
+  const parsed = faqAnswerSchema.safeParse(payload);
   if (!parsed.success) {
     return { ok: false, problems: parsed.error.issues.map((issue) => issue.message) };
   }
-  const items = parsed.data.items.map((item) => ({ q: item.q, a: item.a }));
+  // The caps held for the text as written, and taking characters out only shortens it.
+  const items = parsed.data.items.map((item) => ({
+    q: stored(item.q).trim(),
+    a: stored(item.a).trim(),
+  }));
+  if (items.some((item) => item.q === '' || item.a === '')) {
+    return { ok: false, problems: ['an item has no visible text'] };
+  }
   const problems = items.flatMap((item, index) => itemProblems(item, index, context));
   return problems.length === 0 ? { ok: true, value: items } : { ok: false, problems };
 }

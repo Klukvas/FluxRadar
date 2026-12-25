@@ -87,6 +87,11 @@ export interface ActionReadDeps {
   readonly now: () => Date;
   readonly graceDays: number;
   /**
+   * Whether FAQ drafts work (the draft model passes its bound check), decided once from the runtime
+   * plan. Unset means they are not offered: only the free drafts are listed.
+   */
+  readonly faqDraftsEnabled?: boolean;
+  /**
    * Told when refreshing a site's actions failed; the reader then carries on with the stored items.
    * Optional so existing callers keep compiling; without it the failure goes to the logger (stdout).
    */

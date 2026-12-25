@@ -30,6 +30,7 @@ import {
 import { draftKindsFor } from './draft-kinds.ts';
 import {
   appendHistory,
+  paramsForOpenEntry,
   readItemState,
   sameParams,
   snapshotAsOf,
@@ -227,7 +228,7 @@ function reopened(
     status: 'open',
     at: reopenedAt(closedAtOf(row, state), candidate).toISOString(),
     recordedAt: now.toISOString(),
-    params: candidate.params,
+    ...paramsForOpenEntry(state.history, candidate.params),
     ...(candidate.evidenceRunId === null ? {} : { evidenceRunId: candidate.evidenceRunId }),
     reason: 'source-returned',
     ...(baseline === undefined ? {} : { baseline }),
@@ -266,6 +267,11 @@ function updateFor(
 ): ItemUpdate | null {
   const state = readItemState(row.paramsJson);
   const { now } = context;
+  // A refresh-only source keeps an open item's params current and does nothing else: a closed item
+  // is judged as if its source were absent, so it neither reopens nor resolves because of it.
+  if (candidate?.isRefreshOnly === true && row.status !== 'open') {
+    return updateFor(row, undefined, context);
+  }
   if (candidate === undefined) {
     if (row.status === 'resolved') return null;
     // A done or dismissed item stays the customer's record when its question or page goes away:
@@ -274,8 +280,13 @@ function updateFor(
     if (resolution === null || (isCustomerClosed(row) && resolution.kind === 'retire')) return null;
     return closedBy(row, state, resolution, now);
   }
+  // A retired item comes back when its source does, except a health finding: its source can look
+  // "here" only because the finding was never re-checked (a page that returned to the key-page set
+  // and then answered 503 or a bot challenge), so only a check that saw it after the retirement
+  // reopens it.
   const retired = snapshotAsOf(state.history, now)?.isRetired === true;
-  if (row.status === 'resolved' && (retired || sourceIsBack(row, state, candidate))) {
+  const needsNewEvidence = !retired || HEALTH_KINDS.has(row.kind);
+  if (row.status === 'resolved' && (!needsNewEvidence || sourceIsBack(row, state, candidate))) {
     return reopened(row, state, candidate, now);
   }
   if (row.status === 'done' && sourceIsBack(row, state, candidate)) {
@@ -664,7 +675,7 @@ async function statusUpdateFor(
       row.baselineJson === null ? undefined : (JSON.parse(row.baselineJson) as unknown);
     const next = appendHistory(state, {
       ...entry,
-      params: state.params,
+      ...paramsForOpenEntry(state.history, state.params),
       ...(baseline === undefined ? {} : { baseline }),
     });
     return { status: target, doneAt: null, baselineJson: null, paramsJson: writeItemState(next) };

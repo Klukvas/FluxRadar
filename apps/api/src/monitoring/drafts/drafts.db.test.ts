@@ -435,6 +435,48 @@ describeDb('action drafts', () => {
     expect(await slotsOf(seeded)).toBe(1);
   });
 
+  it('answers a failed store of a free draft with an ApiError and a log of names only, as the FAQ path does', async () => {
+    const seeded = await world();
+    const error = vi.fn();
+    const logger: ApiLogger = { info: vi.fn(), warn: vi.fn(), error };
+    const failingPrisma = new Proxy(db.prisma, {
+      get(target, property) {
+        if (property === 'actionDraft') {
+          return { create: () => Promise.reject(new Error('disk full: # Smile Clinic llms')) };
+        }
+        const value: unknown = Reflect.get(target, property);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const failing = createDraftService({
+      prisma: failingPrisma,
+      now,
+      graceDays: 7,
+      logger,
+      drafts: deps(),
+    });
+
+    const refusal = await failing
+      .create(seeded.accountId, seeded.siteId, seeded.llmsAction, 'llms-txt')
+      .catch((thrown: unknown) => thrown);
+
+    expect(refusal).toBeInstanceOf(ApiError);
+    expect(refusal).toMatchObject({ status: 500, code: 'DRAFT_STORE_FAILED' });
+    expect((refusal as ApiError).message).not.toMatch(/disk full|Smile/u);
+    expect((refusal as ApiError).message).toMatch(/nothing was counted/u);
+    expect((refusal as ApiError).cause).toBeUndefined();
+    expect(error).toHaveBeenCalledTimes(1);
+    const [message, context] = error.mock.calls[0] as [string, Record<string, unknown>];
+    expect(message).toBe('monitoring.draft.store-failed');
+    expect(context).toMatchObject({
+      siteId: seeded.siteId,
+      actionId: seeded.llmsAction,
+      kind: 'llms-txt',
+      errorName: 'Error',
+    });
+    expect(JSON.stringify(context)).not.toMatch(/disk full|Smile/u);
+  });
+
   it('stores a Cyrillic FAQ answer the output cap allows whose JSON-LD is over 8 KiB: the FAQ page has its own limit', async () => {
     const seeded = await world();
     await db.prisma.monitoredSite.update({

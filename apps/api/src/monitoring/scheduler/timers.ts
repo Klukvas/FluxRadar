@@ -203,6 +203,7 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     logger,
     frontendOrigin: env.frontendOrigin,
     telegram,
+    graceDays: env.graceDays,
   };
   const health = healthCrawlOptions(env, env.nodeEnv ?? undefined);
   const worker = createMonitoringWorker({

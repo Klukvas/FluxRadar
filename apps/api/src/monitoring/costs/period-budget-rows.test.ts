@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   budgetRemaining,
+  budgetRowCapLeftMicroUsd,
   budgetRowLeftMicroUsd,
   isBudgetRowHeld,
   readBudgetStanding,
@@ -45,6 +46,14 @@ describe('what a budget row can still spend', () => {
   it('is zero for a row a bound violation shut, whatever it still holds', () => {
     expect(budgetRowLeftMicroUsd(row({ boundViolationAt: violation }))).toBe(0n);
   });
+
+  it('reads the cap alone, hold aside, for the reading of a held row that is also short', () => {
+    expect(budgetRowCapLeftMicroUsd(row({ boundViolationAt: violation }))).toBe(3_900_000n);
+    expect(
+      budgetRowCapLeftMicroUsd(row({ boundViolationAt: violation, committedMicroUsd: 3_850_000n })),
+    ).toBe(50_000n);
+    expect(budgetRowCapLeftMicroUsd(row({ committedMicroUsd: 5_000_000n }))).toBe(0n);
+  });
 });
 
 describe('a held row against a short one', () => {
@@ -60,7 +69,8 @@ describe('a held row against a short one', () => {
       start,
       'grant-scans',
     );
-    expect(standing).toEqual({ leftMicroUsd: 0n, isHeld: true });
+    // The hold zeroes what can be spent, and the cap alone still says the money was there.
+    expect(standing).toEqual({ leftMicroUsd: 0n, capLeftMicroUsd: 3_900_000n, isHeld: true });
   });
 
   it('reads a short row as not held, with nothing left', async () => {
@@ -70,7 +80,7 @@ describe('a held row against a short one', () => {
       start,
       'grant-scans',
     );
-    expect(standing).toEqual({ leftMicroUsd: 0n, isHeld: false });
+    expect(standing).toEqual({ leftMicroUsd: 0n, capLeftMicroUsd: 0n, isHeld: false });
   });
 
   it('reads an unopened period as no standing', async () => {

@@ -255,7 +255,14 @@ Service-wide limits:
 | Creem fee per month, annual billing | $0.98 | $2.60 | $8.13 |
 | Margin after averaged worst-case API + fee, annual billing | $17.15 | $45.90 | $151.97 |
 
-Not included: email (Resend), Telegram (free), and crawl egress for the weekly health checks (≤ 11 pages per site per week, already counted by the existing egress accounting).
+Not included: email (Resend) and Telegram (free). Crawl egress is the one non-API cost that grows with monitoring, and both sources are metered per location by `recordEgressUsage` (`integrations/crawl-egress-usage.ts`) against the proxy's monthly allowance (`DEFAULT_MONTHLY_TRAFFIC_BYTES` = 1 TB; the log warns at 80%). The counter holds body bytes only, so it is a floor, not the bill (`vnstat` on the VPS is the authority):
+
+| Source | Counted where | Hard ceiling in code | Worst case per month |
+|---|---|---|---|
+| Weekly health check | `health/health-job.ts`, once per run, after the probes | `MAX_HEALTH_REQUESTS` = 25 requests per run (17 for the crawl, 8 kept back for TLS, timing, the unavailability re-try and `llms.txt`); a page body is capped at `CRAWL_LIMITS.maxHtmlBytes` (5 MiB), `llms.txt` at 64 KiB, a timing sample at 1 KiB; at most 4 sitemap files (index and 3 children) | 25 × 5 MiB = 125 MiB per site per run, 5 runs in a five-week month, so 625 MiB per site; 6.5 GB on an Agency account at its 10 sites, about 0.65% of the allowance |
+| Monthly full scan (grant scan) | `orchestrator/run-attempt.ts`, once after the crawl phase (`uncountedCrawlBytes`, so a resumed attempt never counts a page twice) | The Complete plan's `urlLimit` of 50,000 pages at 5 MiB a page, the same crawl as a one-time Complete scan; one scan per site per service month | Bounded by the page count of the site, not by a monitoring cap: a 1,000-page site reads at most 5.2 GB, about 0.5% of the allowance; the first sign of a site that large is the 80% log line |
+
+Neither counts toward the 30% rule (the API budgets above) and neither adds API spend: egress is a flat VPS plan, so the cost of overrunning it is an outage of every crawl, not a bill. The numbers are ceilings from the code; typical page weights are not measured here.
 
 ---
 

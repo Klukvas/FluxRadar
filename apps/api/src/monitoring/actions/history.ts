@@ -86,9 +86,34 @@ export function writeItemState(state: ItemState): string {
   return JSON.stringify({ ...state.params, [HISTORY_KEY]: state.history });
 }
 
-/** A new state with the entry appended; the argument is never changed. */
+/**
+ * The longest history an item keeps. A source that flaps (resolved, back, resolved, back) adds two
+ * entries a time, and the column is read whole on every list, so the oldest entries go first. Two
+ * entries a week for a year is about 104: this leaves room for that and a margin, and a month older
+ * than the reports' own retention can no longer be asked for.
+ */
+export const MAX_HISTORY_ENTRIES = 200;
+
+/** A new state with the entry appended (the oldest entries dropped past the cap); the argument is never changed. */
 export function appendHistory(state: ItemState, entry: ActionHistoryEntry): ItemState {
-  return { params: state.params, history: [...state.history, entry] };
+  const history = [...state.history, entry];
+  return {
+    params: state.params,
+    history: history.length > MAX_HISTORY_ENTRIES ? history.slice(-MAX_HISTORY_ENTRIES) : history,
+  };
+}
+
+/**
+ * The `params` an `open` entry should carry: the params when they differ from the last ones stored
+ * in the history, nothing when they are the same (a reader falls back to the last stored snapshot,
+ * so the entry says no less). Keeps a flapping item from copying its params into every entry.
+ */
+export function paramsForOpenEntry(
+  history: readonly ActionHistoryEntry[],
+  params: ActionParamMap,
+): { readonly params?: ActionParamMap } {
+  const lastStored = [...history].reverse().find((entry) => entry.params !== undefined)?.params;
+  return lastStored !== undefined && sameParams(lastStored, params) ? {} : { params };
 }
 
 export function withParams(state: ItemState, params: ActionParamMap): ItemState {
@@ -110,7 +135,7 @@ export interface ItemSnapshot {
   readonly isRetired: boolean;
   /** The last time the item became open. */
   readonly openSince: string | null;
-  /** The last entry that changed anything, for "new or changed". */
+  /** The latest `max(at, recordedAt)` of any entry that changed anything, for "new or changed". */
   readonly lastChangeAt: string | null;
   /**
    * The params stored with the last `open` entry that carries them; null for an item written before
@@ -127,6 +152,14 @@ export interface SnapshotOptions {
 /** When the entry was written; for an entry from before `recordedAt` existed, its evidence date. */
 export function recordedAtOf(entry: ActionHistoryEntry): number {
   return Date.parse(entry.recordedAt ?? entry.at);
+}
+
+/**
+ * When the entry became known: the later of its evidence date and the day it was written. A reopen
+ * dated by an old first sighting was still news on the day it was written.
+ */
+function knownAtOf(entry: ActionHistoryEntry): number {
+  return Math.max(Date.parse(entry.at), recordedAtOf(entry));
 }
 
 /**
@@ -157,11 +190,10 @@ export function snapshotAsOf(
     openParams:
       [...seen].reverse().find((entry) => entry.status === 'open' && entry.params !== undefined)
         ?.params ?? null,
-    lastChangeAt: seen.reduce<string | null>(
-      (latest, entry) =>
-        latest === null || Date.parse(entry.at) > Date.parse(latest) ? entry.at : latest,
-      null,
-    ),
+    lastChangeAt: seen.reduce<string | null>((latest, entry) => {
+      const known = knownAtOf(entry);
+      return latest === null || known > Date.parse(latest) ? new Date(known).toISOString() : latest;
+    }, null),
   };
 }
 

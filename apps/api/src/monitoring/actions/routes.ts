@@ -15,6 +15,7 @@ import { sendOk } from '../../http/envelope.ts';
 import { requiredParam } from '../../http/params.ts';
 import { parseInput } from '../../http/validate.ts';
 import type { MonitoringAreaDeps } from '../area-deps.ts';
+import { faqDraftsEnabledFor } from '../drafts/draft-deps.ts';
 import { changeActionStatus, listActions, viewOfItem, type ActionCommand } from './service.ts';
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
@@ -37,6 +38,7 @@ export function monitoringActionsRouter(deps: MonitoringAreaDeps): Router {
     prisma: deps.prisma,
     now: deps.now,
     graceDays: deps.graceDays,
+    faqDraftsEnabled: faqDraftsEnabledFor(deps.plan),
     ...(logger === undefined
       ? {}
       : {
