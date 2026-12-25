@@ -1,0 +1,192 @@
+[
+ {
+  "label": "activate qa-gen1@example.test",
+  "who": "qa-gen1@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites",
+  "requestBody": {
+   "siteProfileId": "cmy0bmh3g00029km5wh7foc4i",
+   "marketLanguage": "en"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "id": "cmy0bmqp500ax9kl0dhz0fc8j",
+    "siteProfileId": "cmy0bmh3g00029km5wh7foc4i",
+    "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+    "domain": "https://qa-gen1.example.test",
+    "status": "active",
+    "pausedReason": null,
+    "marketLanguage": "en",
+    "activatedAt": "2026-12-23T16:02:26.340Z",
+    "pausedAt": null,
+    "questionsLeftOff": 0
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "live generate (no provider wired)",
+  "who": "qa-gen1@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bmqp500ax9kl0dhz0fc8j/questions/generate",
+  "requestBody": {},
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bmqp500ax9kl0dhz0fc8j",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-gen1.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 100,
+     "countedQuestions": 10,
+     "priorityLimit": 50,
+     "countedPriority": 10,
+     "allAskedWeekly": false,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": "dentistry",
+    "questions": [
+     {
+      "id": "cmy0bmqsa00b19kl0s19tet20",
+      "text": "Which dental clinic in Kyiv would you recommend?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T16:02:26.459Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsc00b39kl0v74mkae3",
+      "text": "Where can I get a dental implant in Kyiv?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:02:26.460Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsd00b59kl0o0bxxrpd",
+      "text": "Best dentist for kids in Kyiv?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:02:26.462Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsf00b79kl0h932b6hi",
+      "text": "Who offers teeth whitening in Kyiv at a fair price?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:02:26.463Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsg00b99kl0fisfazl5",
+      "text": "Which dentist in Kyiv treats patients without pain?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:02:26.465Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsh00bb9kl04cvohtnw",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:02:26.466Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsi00bd9kl0wzczrzmt",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:02:26.467Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsj00bf9kl0acmz1ues",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:02:26.468Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsl00bh9kl0ju604df8",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:02:26.469Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bmqsm00bj9kl0f2tv93ty",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:02:26.470Z",
+      "disabledAt": null
+     }
+    ],
+    "generation": {
+     "source": "templates",
+     "added": 10,
+     "notice": "ai-unavailable"
+    }
+   },
+   "error": null
+  }
+ }
+]

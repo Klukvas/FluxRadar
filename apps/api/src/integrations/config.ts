@@ -1,4 +1,5 @@
 import { readCreemConfig } from '../billing/creem/config.ts';
+import { monitoringConfigFileProblems, readMonitoringEnv } from '../monitoring/config.ts';
 import { REFUND_DISPATCH_ENV, readRefundDispatchConfig } from '../billing/refunds/config.ts';
 import { MOCK_EMAIL_ENV, isMockEmailOptIn } from '../email/mock-email.ts';
 import { readSentryConfig } from '../observability/sentry-config.ts';
@@ -163,6 +164,21 @@ export function validateRuntimeConfig(env: NodeJS.ProcessEnv = process.env): voi
       `Invalid production configuration: ${MOCK_EMAIL_ENV} replaces the mail provider with ` +
         'a fake mailbox that delivers nothing and must not be set in production',
     );
+  }
+  // The monitoring variables are optional, but a set one that is wrong must not
+  // be quietly ignored: a deployment that meant to switch the feature on would
+  // otherwise run with it off, and `fake` providers must never reach production.
+  const monitoring = readMonitoringEnv(env);
+  if (monitoring.state === 'invalid') {
+    throw new Error(`Invalid production configuration: ${monitoring.problems.join('; ')}`);
+  }
+  if (monitoring.env.enabled) {
+    // The pricing block and every plan limit come from these two files; a bad
+    // one would otherwise surface as a failing page, not as a failed deploy.
+    const fileProblems = monitoringConfigFileProblems();
+    if (fileProblems.length > 0) {
+      throw new Error(`Invalid production configuration: ${fileProblems.join('; ')}`);
+    }
   }
   // The outbound refund path. A value outside the documented set is not treated
   // as "off": a deployment that meant to enable refunds and misspelt the mode

@@ -59,4 +59,12 @@ export function useModalDialogBehavior(
   return dialogRef;
 }
 
-const FOCUSABLE = 'button:not([disabled]), a[href]';
+// Everything the Tab trap must count, or Shift+Tab from a field would leave the dialog.
+const FOCUSABLE = [
+  'button:not([disabled])',
+  'a[href]',
+  'textarea:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');

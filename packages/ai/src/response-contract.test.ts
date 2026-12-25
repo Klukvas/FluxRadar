@@ -180,3 +180,103 @@ describe('validateNormalizedResponse — провайдерский web search',
     expect(validateNormalizedResponse(overCited)).toContain('citations 33 exceeds cap 32');
   });
 });
+
+// The monitoring engines pass the input they are billed across every model step
+// (COSTS §3). A one-time scan passes nothing and is held to one step, as before.
+describe('validateNormalizedResponse — per-request input allowance', () => {
+  const baseCaps = { maxInputTokens: 1500, maxReasoningUnits: 0, maxCitationUnits: 32 };
+  const engines = [
+    {
+      name: 'ChatGPT',
+      billedInput: 21_000,
+      caps: {
+        ...baseCaps,
+        maxOutputTokens: 2000,
+        maxSearchUnits: 1,
+        maxSearchContentTokens: 16_000,
+      },
+      searchUnits: 1,
+    },
+    {
+      name: 'Perplexity',
+      billedInput: 19_500,
+      caps: { ...baseCaps, maxOutputTokens: 1000, maxSearchUnits: 2, maxSearchContentTokens: 4000 },
+      searchUnits: 2,
+    },
+    {
+      name: 'Gemini',
+      billedInput: 2500,
+      caps: { ...baseCaps, maxOutputTokens: 1000, maxSearchUnits: 0, maxSearchContentTokens: 0 },
+      searchUnits: 0,
+    },
+    {
+      name: 'Claude',
+      billedInput: 21_000,
+      caps: {
+        ...baseCaps,
+        maxOutputTokens: 1000,
+        maxSearchUnits: 1,
+        maxSearchContentTokens: 16_000,
+      },
+      searchUnits: 1,
+    },
+  ] as const;
+
+  function responseWithInput(inputTokens: number, searchUnits: number) {
+    return makeResponse({
+      citations: [],
+      usage: { inputTokens, outputTokens: 100, totalTokens: inputTokens + 100, searchUnits },
+    });
+  }
+
+  for (const engine of engines) {
+    it(`${engine.name}: usage at the billed bound passes and one token above fails`, () => {
+      const options = { inputAllowanceTokens: engine.billedInput };
+      expect(
+        validateNormalizedResponse(
+          responseWithInput(engine.billedInput, engine.searchUnits),
+          engine.caps,
+          options,
+        ),
+      ).toEqual([]);
+      expect(
+        validateNormalizedResponse(
+          responseWithInput(engine.billedInput + 1, engine.searchUnits),
+          engine.caps,
+          options,
+        ),
+      ).toEqual([`usage.inputTokens ${engine.billedInput + 1} exceeds cap ${engine.billedInput}`]);
+    });
+  }
+
+  it('without options the allowance is the single-step one, unchanged', () => {
+    const chatgpt = engines[0];
+    // 1,500 + 1 search x 16,000 = 17,500: the multi-step figure is over it.
+    expect(validateNormalizedResponse(responseWithInput(17_500, 1), chatgpt.caps)).toEqual([]);
+    expect(validateNormalizedResponse(responseWithInput(21_000, 1), chatgpt.caps)).toEqual([
+      'usage.inputTokens 21000 exceeds cap 17500',
+    ]);
+    expect(validateNormalizedResponse(responseWithInput(21_000, 1), chatgpt.caps, {})).toEqual([
+      'usage.inputTokens 21000 exceeds cap 17500',
+    ]);
+  });
+
+  it('an allowance that is not a count is ignored, never trusted', () => {
+    const chatgpt = engines[0];
+    for (const bad of [Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY]) {
+      expect(
+        validateNormalizedResponse(responseWithInput(21_000, 1), chatgpt.caps, {
+          inputAllowanceTokens: bad,
+        }),
+      ).toEqual(['usage.inputTokens 21000 exceeds cap 17500']);
+    }
+  });
+
+  it('the allowance does not relax any other cap', () => {
+    const chatgpt = engines[0];
+    const tooManySearches = responseWithInput(1000, 2);
+    expect(
+      validateNormalizedResponse(tooManySearches, chatgpt.caps, { inputAllowanceTokens: 21_000 }),
+    ).toEqual(['usage.searchUnits 2 exceeds cap 1']);
+  });
+});

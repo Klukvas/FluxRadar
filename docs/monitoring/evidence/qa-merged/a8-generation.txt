@@ -1,0 +1,32 @@
+
+== 8a generation through the real API (MONITORING_PROVIDERS=fake)
+  ledger before: account generation cap/committed=0|0; service day committed=0
+PASS generate #1 -> 200  -- 200 undefined {"success":true,"data":{"site":{"id":"cmy0j1pjy00hy9k8gw9wg5wnx","name":"Gen gen 0","domain":"https://gen-gen-0.example.test","status":"active","marketLanguage":"en"},"access":{"state":"active","reaso
+  notice=undefined generationsUsed=1/2; sources=generated
+PASS generated questions came from the provider path (source ai), not only templates  -- ["generated"]
+PASS generationsUsed 1 of allowed 2  -- {"questionLimit":100,"countedQuestions":12,"priorityLimit":50,"countedPriority":12,"allAskedWeekly":false,"generationsAllowed":2,"generationsUsed":1,"pausedQuestions":0}
+  ledger after #1: account generation cap/committed=210000|206; service day committed=206
+PASS ledger: account generation budget row exists with a cap and a settled spend > 0  -- 210000|206
+PASS ledger: service-day committed grew by the same call  -- 0 -> 206
+PASS ledger: settled to actual (committed far below the cap; reservation not left at its bound)  -- committed=206 cap=210000
+  MonitoringJob rows: month-open|done|1;question-generation|done|1;weekly-cap|done|1
+PASS generate #2 on the same site -> 200, generationsUsed 2  -- 200 {"questionLimit":100,"countedQuestions":12,"priorityLimit":50,"countedPriority":12,"allAskedWeekly":false,"generationsAllowed":2,"generationsUsed":2,"pausedQuestions":0}
+PASS generate #3 on the same site refused: 409/429 or notice, and NO new spend  -- 409 GENERATION_LIMIT_REACHED notice=undefined used=undefined ledger 210000|412 -> 210000|412
+  active questions on site 0 after 3 attempts: 12
+PASS the second site has its own allowance: generate -> 200, generationsUsed 1  -- 200 {"questionLimit":100,"countedQuestions":24,"priorityLimit":50,"countedPriority":24,"allAskedWeekly":false,"generationsAllowed":2,"generationsUsed":1,"pausedQuestions":0}
+
+== 8b rate limit: 6 generate requests per account per 10 minutes
+  statuses: 200 200 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 429:RATE_LIMITED 429:RATE_LIMITED
+PASS first 6 attempts are not rate limited  -- 200 200 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 429:RATE_LIMITED 429:RATE_LIMITED
+PASS the 7th and 8th attempt answer 429 RATE_LIMITED  -- 200 200 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 409:GENERATION_LIMIT_REACHED 429:RATE_LIMITED 429:RATE_LIMITED
+  ledger after the burst: 210000|412
+
+== 8c ownership and access
+PASS another account's site: 404 (or 403), no spend on either account  -- 404 NOT_FOUND ledger=0|0
+PASS another account cannot list the site's questions (404/403)  -- 404
+PASS another account cannot add a question (404/403)  -- 404
+PASS no session -> 401  -- 401
+PASS account without a subscription cannot activate a site (403)  -- 403 MONITORING_NOT_AVAILABLE
+PASS unknown site id -> 404  -- 404
+PASS after a refund (access none) generation is refused (403/409) with no spend  -- 409 SITE_NOT_ACTIVE
+== summary: 18 PASS, 0 FAIL

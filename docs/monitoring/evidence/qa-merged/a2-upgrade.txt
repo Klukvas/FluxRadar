@@ -1,0 +1,28 @@
+
+== 2a Upgrade Monitor -> Pro: immediate, prorated charge, once
+PASS setup: Monitor active with one site  -- 201
+PASS POST /monitoring/subscription/plan {tier:Pro} -> 200  -- 200 {"success":true,"data":{"terms":{"renewalTermsVersion":"monitoring-renewal-terms-v1","noticeVersion":"monitoring-processing-notice-v1"},"openCheckout":null,"subscription":{"tier":"Pro","billingPeriod"
+PASS exactly one upgrade call to fake Creem  -- ["GET /v1/subscriptions?subscription_id=sub_my0itj6d_up_1","POST /v1/subscriptions/sub_my0itj6d_up_1/upgrade","GET /v1/subscriptions?subscription_id=sub_my0itj6d_up_1"]
+PASS upgrade call: product = Pro monthly, update_behavior = proration-charge-immediately  -- {"product_id":"prod_pro_m","update_behavior":"proration-charge-immediately"}
+PASS view: tier Pro at once, siteLimit 3, questionLimit 100, no pending change  -- {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T19:23:40.939Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS payments: initial 2900 + one upgrade proration 3100  -- initial|2900;proration|3100
+PASS D-C17: monthly items still follow Monitor until next service month  -- Monitor|2027-01-22 19:23:40.939
+  info: MonitoringJob rows 0
+
+== 2b repeat request does not charge twice
+PASS repeat {tier:Pro} -> 409 SAME_PLAN, no Creem upgrade call  -- 409 SAME_PLAN calls=[]
+PASS still two payments rows (initial + one proration)  -- 2
+PASS fake Creem holds exactly one proration transaction for this subscription  -- 2
+
+== 2c concurrent upgrade requests
+  statuses: 200:ok 409:PLAN_CHANGE_IN_PROGRESS 409:PLAN_CHANGE_IN_PROGRESS
+PASS 3 simultaneous upgrade requests: exactly one 200  -- 200:ok 409:PLAN_CHANGE_IN_PROGRESS 409:PLAN_CHANGE_IN_PROGRESS
+PASS the others answer PLAN_CHANGE_IN_PROGRESS (409)  -- 200:ok 409:PLAN_CHANGE_IN_PROGRESS 409:PLAN_CHANGE_IN_PROGRESS
+PASS exactly one upgrade call reached Creem  -- 1
+PASS one proration payment recorded (2 rows total)  -- 2
+PASS tier changed once to Pro  -- {"tier":"Pro","billingPeriod":"month","status":"active","siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingTier":"","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"","live":"t"}
+
+== 2d Upgrade failure at Creem leaves tier unchanged
+PASS Creem error -> 5xx/4xx to caller, tier still Monitor, one payment  -- 502 CREEM_API tier=Monitor pays=1
+PASS retry after failure succeeds  -- 200 undefined
+== summary: 17 PASS, 0 FAIL

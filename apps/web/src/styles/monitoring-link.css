@@ -1,0 +1,13 @@
+/* A link that looks and sizes like the shared button (monitoring-base.css makes
+   every .button 44px); base.css gives a focus ring to buttons only. */
+.monitoring-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.monitoring-link:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}

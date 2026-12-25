@@ -236,10 +236,32 @@ function evaluationTally(geo: GeoModuleResult): EvaluationTally {
   };
 }
 
-const QUESTION_METHOD =
+const QUESTION_METHOD_BASE =
   'AI-generated neutral discovery questions asked of each provider with its own web ' +
-  'search enabled, plus closed-book questions about the business asked without search ' +
-  'or tools';
+  'search enabled';
+const QUESTION_METHOD_CLOSED_BOOK =
+  'closed-book questions about the business asked without search or tools';
+
+/**
+ * Providers whose discovery questions run without search. Only Gemini: the Gemini
+ * API Additional Terms bar storing or analysing Grounded Results, so grounding is
+ * never switched on for it (see `buildGeoRequests`).
+ */
+function providersWithoutDiscoverySearch(askedProviders: readonly string[]): readonly string[] {
+  return askedProviders.includes('google') ? ['google'] : [];
+}
+
+/** The method names Gemini's exception only when this scan actually asked Gemini. */
+function questionMethod(askedProviders: readonly string[]): string {
+  const withoutSearch = providersWithoutDiscoverySearch(askedProviders);
+  const geminiClause =
+    withoutSearch.length > 0
+      ? ', except Gemini, which answers them without search so its discovery answers carry ' +
+        'no sources (Google Search grounding results may not be stored or analysed under ' +
+        'the Gemini API terms)'
+      : '';
+  return `${QUESTION_METHOD_BASE}${geminiClause}, plus ${QUESTION_METHOD_CLOSED_BOOK}`;
+}
 
 /** The Free preview's method (D-236): one question, one provider, no search. */
 const FREE_PREVIEW_QUESTION_METHOD =
@@ -260,8 +282,10 @@ function evaluationMethod(
   tally: EvaluationTally,
   evidence: GeoEvidenceSnapshot | null,
   scope: GeoScope,
+  askedProviders: readonly string[],
 ): string {
-  const method = scope === 'free-preview' ? FREE_PREVIEW_QUESTION_METHOD : QUESTION_METHOD;
+  const method =
+    scope === 'free-preview' ? FREE_PREVIEW_QUESTION_METHOD : questionMethod(askedProviders);
   if (evidence === null) {
     return `${method}; no answer was evaluated, because this scan sent no site evidence for judging`;
   }
@@ -470,6 +494,7 @@ export function geoModuleRow(
   scope: GeoScope = 'full',
 ): ModuleRowData {
   const reasonParts = statusReasonParts(geo, generation);
+  const askedProviders = [...new Set(geo.outcomes.map((outcome) => outcome.request.provider))];
   // Each answer's evaluation is a check of its own: a judge that could not run
   // has to lower coverage, not disappear behind a Completed module.
   const tally = evaluationTally(geo);
@@ -509,12 +534,17 @@ export function geoModuleRow(
         status: coverage.status,
         statusReason: coverage.statusReason,
         requiresConsent: true,
-        providers: [...new Set(geo.outcomes.map((outcome) => outcome.request.provider))],
+        providers: askedProviders,
         // Per purpose, because it is no longer one answer for the module: a
         // discovery question needs a searching assistant, a direct one is
         // answered from memory or not at all.
-        webSearch: { discovery: scope === 'full', closedBook: false },
-        method: evaluationMethod(tally, evidence, scope),
+        webSearch: {
+          discovery: scope === 'full',
+          closedBook: false,
+          // Providers asked in this scan whose discovery questions ran without search.
+          discoveryWithoutSearch: providersWithoutDiscoverySearch(askedProviders),
+        },
+        method: evaluationMethod(tally, evidence, scope, askedProviders),
         interpretation: evaluationInterpretation(tally, evidence),
         observations: geoObservations(geo),
         evidence: evidenceRecord(evidence),

@@ -691,3 +691,18 @@ const UK: ReportCopy = {
 };
 
 export const REPORT_COPY: Readonly<Record<FindingLanguage, ReportCopy>> = { en: EN, uk: UK };
+
+/**
+ * The reduced-limit label of a monthly grant scan (D-C66, §3 I item 6): a subscription's monthly
+ * scan asks fewer assistant requests than the one-time scan of the same plan, and every surface
+ * that shows one says so. The scan PDF prints it in en and uk; the monthly report in all three.
+ */
+export const GRANT_SCAN_REQUEST_LABEL: Readonly<
+  Record<'en' | 'uk' | 'ru', (requestLimit: number) => string>
+> = {
+  en: (limit) => `Subscription monthly scan: up to ${limit} assistant requests, 1 search each`,
+  uk: (limit) =>
+    `Щомісячне сканування за підпискою: до ${limit} запитів до асистентів, 1 пошук у кожному`,
+  ru: (limit) =>
+    `Ежемесячное сканирование по подписке: до ${limit} запросов к ассистентам, 1 поиск в каждом`,
+};

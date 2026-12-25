@@ -70,6 +70,17 @@ import { createDefaultPerformanceRunner } from './integrations/performance/index
 import { createDefaultAiProvider } from './orchestrator/geo.ts';
 import { createRenderRuntime } from './orchestrator/render-config.ts';
 import { sweepRetention } from './data-retention.ts';
+import type { QuestionGenerationDeps } from './monitoring/questions/generate.ts';
+import {
+  mountMonitoringPublicRoutes,
+  mountMonitoringRouter,
+  reportMonitoringBootState,
+  withGrantScanWorkerDeps,
+} from './monitoring/server-wiring.ts';
+import { monitoringRuntimePlan, type MonitoringRuntimePlan } from './monitoring/runtime-plan.ts';
+import type { ProviderRateLimiter } from './monitoring/queue/provider-limiter.ts';
+import { createSharedProviderLimiter, startMonitoring } from './monitoring/timers.ts';
+import { startSubscriptionSweeps } from './subscriptions/sweeps.ts';
 import type { DomainVerificationDeps } from './profiles/domain-verification.ts';
 import type { WorkerCrawlOptions, WorkerDeps } from './orchestrator/deps.ts';
 import { recoverClaimedJobs } from './orchestrator/claim.ts';
@@ -173,6 +184,16 @@ export interface CreateAppOptions {
    * from the CRAWL_EGRESS_PROXY_URL* environment and re-checks it on a timer.
    */
   readonly egress?: EgressLocationMonitor;
+  /**
+   * What this process does about the monitoring subscription. Test seam;
+   * production reads the MONITORING_* environment, and with none of it set
+   * every part of the feature is off.
+   */
+  readonly monitoring?: MonitoringRuntimePlan;
+  /** Test seam: what question generation spends with, instead of the configured provider and ledger. */
+  readonly monitoringGeneration?: QuestionGenerationDeps;
+  /** The provider limiter shared with the monitoring worker; `startServer` creates the one for the process. */
+  readonly monitoringProviderLimiter?: ProviderRateLimiter;
 }
 
 /** The monitor of every egress location this environment configures. */
@@ -202,6 +223,7 @@ export function createApp(options: CreateAppOptions): Express {
   const freeCheckAllowedOrigins =
     options.freeCheckAllowedOrigins ?? resolveFreeCheckAllowedOrigins(logger);
   const requestRateLimiter = options.requestRateLimiter ?? new RequestRateLimiter();
+  const monitoring = options.monitoring ?? monitoringRuntimePlan(process.env);
   const mailer = options.mailer ?? createMailer();
   const afterPurchaseRuns = options.conversionRuns ?? new BackgroundRuns();
   const creem = options.creem ?? readCreemConfig();
@@ -219,7 +241,7 @@ export function createApp(options: CreateAppOptions): Express {
   // Names and statuses only; see integrations/diagnostics.ts.
   logIntegrationStatuses(logger);
   logPerformanceAuditMode(logger);
-  const workerDeps: WorkerDeps = {
+  const baseWorkerDeps: WorkerDeps = {
     prisma: options.prisma,
     logger,
     now,
@@ -242,6 +264,16 @@ export function createApp(options: CreateAppOptions): Express {
     // accepted for a location its worker does not know.
     egressLocations: egress.configured,
   };
+  const workerDeps = withGrantScanWorkerDeps(baseWorkerDeps, {
+    plan: monitoring,
+    prisma: options.prisma,
+    now,
+    logger,
+    mailer,
+    providerLimiter: options.monitoringProviderLimiter,
+    explicitCreateAiProvider: options.createAiProvider,
+    explicitCrawl: options.crawl,
+  });
   void sweepRetention(options.prisma, now(), logger, objectStore);
   const scheduled = new Set<string>();
   const enqueueScan = (scanId: string): void => {
@@ -393,6 +425,8 @@ export function createApp(options: CreateAppOptions): Express {
       requestRateLimiter,
       optInAiProviders,
       egress,
+      monitoring,
+      logger,
       keepOpenAiOppref: openAiAds.state === 'configured',
       ...(options.creemFetch !== undefined ? { fetchImpl: options.creemFetch } : {}),
     }),
@@ -408,6 +442,18 @@ export function createApp(options: CreateAppOptions): Express {
       egress,
     }),
   );
+  // The unsubscribe link must keep working while monitoring is off, so it is mounted either way.
+  mountMonitoringPublicRoutes(app, { prisma: options.prisma, now, requestRateLimiter, logger });
+  mountMonitoringRouter(app, {
+    prisma: options.prisma,
+    now,
+    plan: monitoring,
+    requestRateLimiter,
+    logger,
+    mailer,
+    generation: options.monitoringGeneration,
+    providerLimiter: options.monitoringProviderLimiter,
+  });
   app.use(
     scansRouter({
       prisma: options.prisma,
@@ -514,9 +560,20 @@ export async function startServer(
   // Read once: the routes waive the Free limits for these origins and the worker
   // skips their Free GEO preview (D-236), so both must see the same set.
   const freeCheckAllowedOrigins = resolveFreeCheckAllowedOrigins(logger);
+  const monitoring = monitoringRuntimePlan(process.env);
+  await reportMonitoringBootState(prisma, logger, monitoring);
+  // One limiter for the process: question generation (HTTP) and the worker's runs draw on
+  // the same provider request rates.
+  const monitoringProviderLimiter = createSharedProviderLimiter(
+    monitoring,
+    () => new Date(),
+    logger,
+  );
   const app = createApp({
     prisma,
     logger,
+    monitoring,
+    ...(monitoringProviderLimiter === undefined ? {} : { monitoringProviderLimiter }),
     mailer,
     objectStore,
     actionPlanRuns,
@@ -533,7 +590,7 @@ export async function startServer(
     server.once('listening', resolveReady);
     server.once('error', reject);
   });
-  const workerDeps: WorkerDeps = {
+  const baseWorkerDeps: WorkerDeps = {
     prisma,
     logger,
     createAiProvider: (scan, profile) =>
@@ -545,6 +602,16 @@ export async function startServer(
     egressLocations: egress.configured,
     freeCheckAllowedOrigins,
   };
+  const workerDeps = withGrantScanWorkerDeps(baseWorkerDeps, {
+    plan: monitoring,
+    prisma,
+    now: () => new Date(),
+    logger,
+    mailer,
+    ...(monitoringProviderLimiter === undefined
+      ? {}
+      : { providerLimiter: monitoringProviderLimiter }),
+  });
   let queueDrainRunning = false;
   const drainQueue = async (): Promise<void> => {
     if (queueDrainRunning) return;
@@ -668,10 +735,29 @@ export async function startServer(
   }, QUEUE_RECOVERY_INTERVAL_MS);
   queueRecoveryTimer.unref();
   void drainQueue();
+  // After the server is up and the queue is recovered: the emergency stop
+  // (MONITORING_SCHEDULER_ENABLED=false) is simply that this starts nothing.
+  const monitoringTimers = startMonitoring(monitoring, {
+    prisma,
+    now: () => new Date(),
+    logger,
+    mailer,
+    providerLimiter: monitoringProviderLimiter,
+  });
+  // Whenever Creem subscriptions are configured, whatever the monitoring flag says: a paying
+  // customer is still renewed, cancelled and refunded correctly (and the owner told if the
+  // product they bought is off). Starting them again from the monitoring timers is a no-op.
+  const subscriptionSweeps = startSubscriptionSweeps({
+    prisma,
+    now: () => new Date(),
+    monitoringEnabled: monitoring.enabled,
+  });
   return {
     app,
     server,
     close: async () => {
+      subscriptionSweeps.stop();
+      monitoringTimers.stop();
       clearInterval(retentionTimer);
       clearInterval(pendingRefundTimer);
       clearInterval(refundDispatchTimer);

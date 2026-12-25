@@ -1,0 +1,46 @@
+
+== 1 purchase Monitor/month: checkout -> webhook -> re-read -> active
+PASS Monitor: before purchase view has no subscription, no access  -- {"terms":{"renewalTermsVersion":"monitoring-renewal-terms-v1","noticeVersion":"monitoring-processing-notice-v1"},"subscription":null,"openCheckout":null}
+PASS Monitor: POST checkout -> 201 with https url  -- 201 https://checkout.example.test/pay/ch_1
+PASS Monitor: checkout.completed webhook -> 200 processed  -- {"success":true,"data":{"received":1,"results":[{"eventId":"evt_d64s3z1xld","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Monitor: view active, tier and period right  -- {"tier":"Monitor","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T19:22:28.894Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS Monitor: entitlements in view = 1 site / 25 q  -- siteLimit=1 questionLimit=25
+PASS Monitor: subscription re-read from Creem after the trigger (do not trust webhook body)  -- ["POST /v1/checkouts","GET /v1/subscriptions?subscription_id=sub_my0irzgc_p-monitor_1"]
+PASS Monitor: exactly one initial payment recorded with right amount  -- 1|2900
+PASS Monitor: processing consent recorded  -- 1
+PASS Monitor: replayed checkout.completed -> 200, still one payment  -- 200 1
+PASS Monitor: 1 site(s) activate (201)  -- 1
+PASS Monitor: site #2 refused  -- 409 SITE_LIMIT_REACHED the site limit of this plan is reached
+PASS Monitor: GET /monitoring/sites limits = 1/25/competitors 3  -- {"tier":"Monitor","siteLimit":1,"activeSites":1,"activationsUsed":1,"activationsAllowed":2,"questionLimit":25,"competitorLimit":3}
+PASS Monitor: question cap enforced at 25  -- statuses=201,201,409,409 total=25 refusal=QUESTION_LIMIT_REACHED the question limit of this plan is reached
+
+== 1 purchase Pro/month: checkout -> webhook -> re-read -> active
+PASS Pro: before purchase view has no subscription, no access  -- {"terms":{"renewalTermsVersion":"monitoring-renewal-terms-v1","noticeVersion":"monitoring-processing-notice-v1"},"subscription":null,"openCheckout":null}
+PASS Pro: POST checkout -> 201 with https url  -- 201 https://checkout.example.test/pay/ch_2
+PASS Pro: checkout.completed webhook -> 200 processed  -- {"success":true,"data":{"received":1,"results":[{"eventId":"evt_4npr4qgbhs","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Pro: view active, tier and period right  -- {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T19:22:30.345Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS Pro: entitlements in view = 3 site / 100 q  -- siteLimit=3 questionLimit=100
+PASS Pro: subscription re-read from Creem after the trigger (do not trust webhook body)  -- ["POST /v1/checkouts","GET /v1/subscriptions?subscription_id=sub_my0irzgc_p-pro_2"]
+PASS Pro: exactly one initial payment recorded with right amount  -- 1|7900
+PASS Pro: processing consent recorded  -- 1
+PASS Pro: replayed checkout.completed -> 200, still one payment  -- 200 1
+PASS Pro: 3 site(s) activate (201)  -- 3
+PASS Pro: site #4 refused  -- 409 SITE_LIMIT_REACHED the site limit of this plan is reached
+PASS Pro: GET /monitoring/sites limits = 3/100/competitors 5  -- {"tier":"Pro","siteLimit":3,"activeSites":3,"activationsUsed":3,"activationsAllowed":4,"questionLimit":100,"competitorLimit":5}
+PASS Pro: question cap enforced at 100  -- statuses=201,201,409,409 total=100 refusal=QUESTION_LIMIT_REACHED the question limit of this plan is reached
+
+== 1 purchase Agency/month: checkout -> webhook -> re-read -> active
+PASS Agency: before purchase view has no subscription, no access  -- {"terms":{"renewalTermsVersion":"monitoring-renewal-terms-v1","noticeVersion":"monitoring-processing-notice-v1"},"subscription":null,"openCheckout":null}
+PASS Agency: POST checkout -> 201 with https url  -- 201 https://checkout.example.test/pay/ch_3
+PASS Agency: checkout.completed webhook -> 200 processed  -- {"success":true,"data":{"received":1,"results":[{"eventId":"evt_i1hxqcpawd","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Agency: view active, tier and period right  -- {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T19:22:32.384Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":10,"questionLimit":300,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS Agency: entitlements in view = 10 site / 300 q  -- siteLimit=10 questionLimit=300
+PASS Agency: subscription re-read from Creem after the trigger (do not trust webhook body)  -- ["POST /v1/checkouts","GET /v1/subscriptions?subscription_id=sub_my0irzgc_p-agency_3"]
+PASS Agency: exactly one initial payment recorded with right amount  -- 1|24900
+PASS Agency: processing consent recorded  -- 1
+PASS Agency: replayed checkout.completed -> 200, still one payment  -- 200 1
+PASS Agency: 10 site(s) activate (201)  -- 10
+PASS Agency: site #11 refused  -- 409 SITE_LIMIT_REACHED the site limit of this plan is reached
+PASS Agency: GET /monitoring/sites limits = 10/300/competitors 5  -- {"tier":"Agency","siteLimit":10,"activeSites":10,"activationsUsed":10,"activationsAllowed":11,"questionLimit":300,"competitorLimit":5}
+PASS Agency: question cap enforced at 300  -- statuses=201,201,409,409 total=300 refusal=QUESTION_LIMIT_REACHED the question limit of this plan is reached
+== summary: 39 PASS, 0 FAIL

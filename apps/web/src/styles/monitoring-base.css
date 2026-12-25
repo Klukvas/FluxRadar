@@ -1,0 +1,147 @@
+/* Monitoring screens. Same Platinum language as base.css: bevelled panels, 1px
+   rules, mono for figures. Shared by every monitoring screen; a screen with
+   styles of its own adds its own file beside this one. */
+
+.monitoring-window .panel + .panel,
+.monitoring-window .monitoring-sites + .panel {
+  margin-top: var(--sp-3);
+}
+/* Every control on a monitoring screen is a thumb-sized target: the shared
+   buttons and fields are 24px on a desktop and 40px on a touch device, and the
+   monitoring screens are used from a phone as much as from a desktop. The
+   selector outranks both shared rules (including the coarse-pointer one). */
+.monitoring-window .button,
+.monitoring-window .control {
+  min-height: 44px;
+}
+.monitoring-window .button {
+  min-width: 44px;
+}
+.monitoring-window .field__hint {
+  overflow-wrap: anywhere;
+}
+/* The Monitoring entry in the workspace header: the shared account-link style is
+   a 24px line, which is too small a target on a touch device. Scoped to this one
+   entry so the account link and the desktop are untouched. */
+@media (pointer: coarse) {
+  .desktop__account-link--monitoring {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    /* The shared rule draws its underline as a bottom border, which this taller
+       box would leave 20px under the text: draw it on the text instead. */
+    border-bottom: 0;
+    text-decoration: underline dotted;
+    text-underline-offset: 4px;
+  }
+  .desktop__account-link--monitoring:hover,
+  .desktop__account-link--monitoring.is-active {
+    text-decoration-style: solid;
+  }
+}
+.monitoring-list-title {
+  margin: var(--sp-3) 0 0;
+  font-size: inherit;
+}
+.monitoring-title {
+  margin: 0 0 var(--sp-2);
+  font-size: 15px;
+}
+.monitoring-load-error {
+  margin: var(--sp-3) 0;
+}
+.monitoring-load-error__body {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+/* Disabled buttons keep a readable label (the shared grey on the button face is
+   about 2.5:1); they still read as off by their flat, unpressed look. */
+.monitoring-window .button:disabled {
+  color: var(--plat-600);
+}
+.monitoring-site:focus,
+.monitoring-list-title:focus,
+.monitoring-title:focus,
+.monitoring-load-error:focus,
+#monitoring-intro:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.monitoring-limits {
+  margin: var(--sp-3) 0;
+  font-size: 12px;
+}
+.monitoring-sites {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.monitoring-site {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+}
+.monitoring-site[data-status='paused'] {
+  background: var(--plat-100);
+}
+.monitoring-site__head {
+  /* On a phone the status chip is always the line under the name, whatever the
+     name's length, so the cards read alike. */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+@media (min-width: 480px) {
+  /* A grid, not a wrapping row: a long name wraps inside its own column and the
+     chip stays at the top right, instead of dropping under the name once the
+     two no longer fit side by side. */
+  .monitoring-site__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--sp-2) var(--sp-3);
+  }
+  .monitoring-site__head > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+.monitoring-site__domain {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.monitoring-site__meta {
+  margin: 0;
+  font-size: 12px;
+}
+.monitoring-site__confirm p {
+  margin: 0 0 var(--sp-2);
+}
+.monitoring-add {
+  display: grid;
+  gap: var(--sp-3);
+  /* One column on a phone; the fields are full width and the button follows. */
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 720px) {
+  .monitoring-add {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Labels share one baseline row; a hint under the language field must not
+       push its label below the "Site" label next to it. */
+    align-items: start;
+  }
+  .monitoring-add > .button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+.monitoring-subscription-link {
+  margin: var(--sp-3) 0;
+}

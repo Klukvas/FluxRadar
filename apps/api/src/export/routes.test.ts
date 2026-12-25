@@ -38,6 +38,8 @@ function makeScan(overrides: Record<string, unknown> = {}): Record<string, unkno
     platformRetryCount: 0,
     moduleRetryCount: 0,
     purchaseId: 'purchase_1',
+    // The grant marker is part of the paid-access snapshot; a real row always has it.
+    monitoringGrantKey: null,
     // The paid-access snapshot the route loads with the scan (PAID_ACCESS_INCLUDE).
     // A paid scan with no readable purchase fails CLOSED, so it is part of the
     // fixture rather than something a test may forget.

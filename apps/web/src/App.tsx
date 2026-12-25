@@ -9,7 +9,7 @@ import { AccountRoute, PasswordResetRoute } from './AccountRoutes';
 import { AdminStatsScreen } from './AdminStats';
 import { useAppModel, type AppModel, type AppModelProps } from './app-model';
 import { publicPageRoute, publicPagePath, hasPrivateEntry } from './public-page-routing';
-import { isPublicDocument, type InitialRoute } from './app-routes';
+import { isPublicDocument, readInitialRoute, type InitialRoute } from './app-routes';
 import { accountCopy } from './account-copy';
 import { CookieConsent } from './CookieConsent';
 import { DesktopRoute, IntegrationsRoute, ReportsRoute } from './SiteRoutes';
@@ -29,6 +29,8 @@ import {
   ScanRoute,
 } from './ScanRoutes';
 import { CheckoutRecovery } from './Checkout';
+import { MonitoringRoutes } from './monitoring/MonitoringRoutes';
+import { UnsubscribeScreen } from './monitoring/UnsubscribeScreen';
 import { OfflineBanner } from './OfflineBanner';
 import { Styleguide } from './Styleguide';
 import { StartingFreeCheck } from './StartingFreeCheck';
@@ -40,10 +42,35 @@ import './styles/account.css';
 import './styles/narrow-screens.css';
 import { siteChromeCopy } from './site-chrome-copy';
 
-export function App({
-  initialRoute,
-  initialLanguage,
-}: { readonly initialRoute?: InitialRoute; readonly initialLanguage?: Language } = {}) {
+interface AppProps {
+  readonly initialRoute?: InitialRoute;
+  readonly initialLanguage?: Language;
+}
+
+/**
+ * The address decides, once, whether the app starts a session at all: the unsubscribe page
+ * from an email is public and must not read or restore one, so it never reaches the app model.
+ */
+export function App(props: AppProps = {}) {
+  const [entryRoute] = useState<InitialRoute>(() => props.initialRoute ?? readInitialRoute());
+  if (entryRoute.screen === 'unsubscribe') {
+    return <UnsubscribePage initialLanguage={props.initialLanguage} />;
+  }
+  return <SessionApp initialRoute={entryRoute} initialLanguage={props.initialLanguage} />;
+}
+
+function UnsubscribePage({ initialLanguage }: { readonly initialLanguage?: Language }) {
+  const [language, setLanguage] = useState<Language>(
+    () => initialLanguage ?? readInitialLanguage(),
+  );
+  const changeLanguage = useCallback((next: Language) => {
+    setLanguage(next);
+    storeLanguage(next);
+  }, []);
+  return <UnsubscribeScreen language={language} onLanguageChange={changeLanguage} />;
+}
+
+function SessionApp({ initialRoute, initialLanguage }: AppProps) {
   const [language, setLanguage] = useState<Language>(
     () => initialLanguage ?? readInitialLanguage(),
   );
@@ -319,6 +346,7 @@ function Workspace({ app, account, noticeElement }: WorkspaceProps) {
         />
       ) : null}
       {screen === 'integrations' ? <IntegrationsRoute app={app} /> : null}
+      {screen === 'monitoring' ? <MonitoringRoutes app={app} /> : null}
       {tourOpen && screen === 'desktop' ? (
         <OnboardingTour language={language} onFinish={finishOnboarding} onSkip={skipOnboarding} />
       ) : null}

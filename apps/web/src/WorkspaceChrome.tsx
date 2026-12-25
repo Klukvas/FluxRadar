@@ -10,6 +10,8 @@ import type { AppModel } from './app-model';
 import { EXAMPLE_REPORT_PATH } from './app-routes';
 import { Button, CreatedByFluxLab, MenuBar } from './components';
 import { copy, type Language } from './i18n';
+import { useMonitoringEnabled } from './monitoring/monitoring-api';
+import { sitesCopy } from './monitoring/sites-copy';
 
 /**
  * The menu bar over the desktop, which the boot screen and the workspace share.
@@ -48,6 +50,9 @@ export function WorkspaceHeader({
 }) {
   const { language, navigate, screen, signOutLocally } = app;
   const ac = accountCopy[language];
+  // The entry exists only where the server says monitoring does, so a deployment
+  // that has not switched it on shows exactly the header it always did.
+  const monitoringEnabled = useMonitoringEnabled();
   return (
     <header className="desktop__intro">
       <div>
@@ -55,6 +60,20 @@ export function WorkspaceHeader({
         <p>{copy[language].workspace.intro}</p>
       </div>
       <div className="button-row">
+        {monitoringEnabled ? (
+          <button
+            type="button"
+            className={
+              screen === 'monitoring'
+                ? 'desktop__account-link desktop__account-link--monitoring technical is-active'
+                : 'desktop__account-link desktop__account-link--monitoring technical'
+            }
+            aria-current={screen === 'monitoring' ? 'page' : undefined}
+            onClick={() => navigate('monitoring')}
+          >
+            {sitesCopy[language].navLabel}
+          </button>
+        ) : null}
         {/* The address is the way into the account: it is what the owner
             recognises as "me", and the menu bar's width is already spent. */}
         <button

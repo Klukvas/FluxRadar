@@ -16,6 +16,8 @@ import type { Issue, PrismaClient, Scan, ScanModule } from '@prisma/client';
 import type { FindingLanguage } from '@fluxradar/rules';
 
 import { localizedFindingTexts } from '../../issues/localized-text.ts';
+import { readMonitoringEnv } from '../../monitoring/config.ts';
+import { grantScanRequestLimit } from '../../monitoring/reports/grant-summary.ts';
 
 /** Findings per database round trip. Bounded memory, unbounded output. */
 export const ISSUE_PAGE_SIZE = 250;
@@ -68,6 +70,11 @@ export interface PdfReportHeader {
   readonly openRuleCount: number;
   /** One entry per (rule, severity, section): what the findings index lists. */
   readonly ruleGroups: readonly ReportRuleGroup[];
+  /**
+   * A monthly grant scan's request limit, for the reduced-limit label on page one; null for a
+   * one-time scan, or a grant that cannot be read.
+   */
+  readonly grantRequestLimit: number | null;
 }
 
 /** A keyset cursor over the findings of one scan. */
@@ -118,30 +125,32 @@ export async function loadReportHeader(
   prisma: PrismaClient,
   scan: Scan & { readonly modules: ScanModule[] },
 ): Promise<PdfReportHeader> {
-  const [total, open, severities, openSeverities, groups, openRules] = await Promise.all([
-    prisma.issue.count({ where: { scanId: scan.id } }),
-    prisma.issue.count({ where: { scanId: scan.id, status: { in: [...OPEN_STATUSES] } } }),
-    prisma.issue.groupBy({
-      by: ['severity'],
-      where: { scanId: scan.id },
-      _count: { _all: true },
-    }),
-    prisma.issue.groupBy({
-      by: ['severity'],
-      where: { scanId: scan.id, status: { in: [...OPEN_STATUSES] } },
-      _count: { _all: true },
-    }),
-    prisma.issue.groupBy({
-      by: ['ruleId', 'severity', 'module'],
-      where: { scanId: scan.id },
-      _count: { _all: true },
-    }),
-    prisma.issue.groupBy({
-      by: ['ruleId'],
-      where: { scanId: scan.id, status: { in: [...OPEN_STATUSES] } },
-      _count: { _all: true },
-    }),
-  ]);
+  const [total, open, severities, openSeverities, groups, openRules, grantLimit] =
+    await Promise.all([
+      prisma.issue.count({ where: { scanId: scan.id } }),
+      prisma.issue.count({ where: { scanId: scan.id, status: { in: [...OPEN_STATUSES] } } }),
+      prisma.issue.groupBy({
+        by: ['severity'],
+        where: { scanId: scan.id },
+        _count: { _all: true },
+      }),
+      prisma.issue.groupBy({
+        by: ['severity'],
+        where: { scanId: scan.id, status: { in: [...OPEN_STATUSES] } },
+        _count: { _all: true },
+      }),
+      prisma.issue.groupBy({
+        by: ['ruleId', 'severity', 'module'],
+        where: { scanId: scan.id },
+        _count: { _all: true },
+      }),
+      prisma.issue.groupBy({
+        by: ['ruleId'],
+        where: { scanId: scan.id, status: { in: [...OPEN_STATUSES] } },
+        _count: { _all: true },
+      }),
+      loadGrantRequestLimit(prisma, scan),
+    ]);
   const counted = severityCounts(severities);
   const ruleGroups = groups.map((row) => ({
     ruleId: row.ruleId,
@@ -159,7 +168,32 @@ export async function loadReportHeader(
     ruleGroupCount: new Set(ruleGroups.map((group) => group.ruleId)).size,
     ruleGroups,
     openRuleCount: openRules.length,
+    grantRequestLimit: grantLimit,
   };
+}
+
+/** The operator's own ceiling on a grant scan's requests (`MONITORING_SCAN_AI_REQUEST_LIMIT`). */
+function operatorGrantRequestLimit(): number | null {
+  const result = readMonitoringEnv();
+  return result.state === 'ok' ? result.env.scanAiRequestLimit : null;
+}
+
+/**
+ * The request limit a monthly grant scan ran with: the plan's, lowered by the grant's own and by
+ * the operator's (D-C67), through the same helper the worker uses.
+ */
+async function loadGrantRequestLimit(
+  prisma: PrismaClient,
+  scan: Pick<Scan, 'plan' | 'monitoringGrantKey'>,
+): Promise<number | null> {
+  // null means a one-time scan; a fixture written before the key existed has none and reads the same.
+  if (typeof scan.monitoringGrantKey !== 'string') return null;
+  const grant = await prisma.monthlyScanGrant.findUnique({
+    where: { id: scan.monitoringGrantKey },
+    select: { aiRequestLimit: true },
+  });
+  if (grant === null || typeof grant.aiRequestLimit !== 'number') return null;
+  return grantScanRequestLimit(scan.plan, grant.aiRequestLimit, operatorGrantRequestLimit());
 }
 
 /**

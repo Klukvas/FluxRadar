@@ -1,0 +1,132 @@
+// The words of the Telegram link panel, in every interface language. The panel sits inside the
+// Telegram block of the notification settings, so it uses the same word for an alert as that
+// block does ("попередження" / "предупреждения").
+
+import { INTL_LOCALES, type Language } from '../i18n';
+
+export interface TelegramCopy {
+  readonly notLinkedLead: string;
+  readonly connect: string;
+  readonly connecting: string;
+  readonly linkedTo: (username: string) => string;
+  readonly linkedNoName: string;
+  readonly moveLead: string;
+  readonly moveChat: string;
+  readonly disconnect: string;
+  readonly disconnecting: string;
+  readonly disconnectQuestion: (username: string | null) => string;
+  readonly keepConnected: string;
+  readonly cancel: string;
+  readonly openTelegram: string;
+  readonly openTelegramHint: (time: string) => string;
+  readonly waiting: string;
+  readonly expired: string;
+  readonly stillLinked: (username: string | null) => string;
+  readonly appliesRightAway: string;
+  readonly loadFailed: string;
+  readonly retry: string;
+  readonly codeRateLimited: string;
+  readonly signInAgain: string;
+  readonly genericError: string;
+}
+
+export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
+  en: {
+    notLinkedLead: 'Connect a Telegram chat to get the same alerts there.',
+    connect: 'Connect Telegram',
+    connecting: 'Creating a link…',
+    linkedTo: (username) => `Connected to @${username}.`,
+    linkedNoName: 'Connected to a Telegram chat.',
+    moveLead: 'Alerts keep going to this chat until you open a new link in another one.',
+    moveChat: 'Use another chat',
+    disconnect: 'Disconnect',
+    disconnecting: 'Disconnecting…',
+    disconnectQuestion: (username) =>
+      `Alerts will stop going to ${username === null ? 'this Telegram chat' : `@${username}`}.`,
+    keepConnected: 'Keep connected',
+    cancel: 'Cancel',
+    openTelegram: 'Open Telegram',
+    openTelegramHint: (time) =>
+      `Opens Telegram in a new tab. Press Start in the bot chat. It works once, until ${time}.`,
+    waiting: 'Waiting for you to press Start in Telegram…',
+    expired: 'The link has expired. Create a new one to connect.',
+    stillLinked: (username) =>
+      username === null
+        ? `Still connected to a Telegram chat. If you pressed Start in another chat, the bot’s reply there says whether alerts moved.`
+        : `Still connected to @${username}. No other chat used the link, and it has now expired. Create a new one to move alerts.`,
+    appliesRightAway: 'Connecting and disconnecting apply right away.',
+    loadFailed: 'The Telegram connection could not be loaded.',
+    retry: 'Try again',
+    codeRateLimited: 'Too many links were created in the last hour. Try again later.',
+    signInAgain: 'Your session has ended. Sign in again to continue.',
+    genericError: 'That did not work. Try again in a moment.',
+  },
+  uk: {
+    notLinkedLead: 'Підключіть чат у Telegram, щоб отримувати там ті самі попередження.',
+    connect: 'Підключити Telegram',
+    connecting: 'Створюємо посилання…',
+    linkedTo: (username) => `Підключено до @${username}.`,
+    linkedNoName: 'Підключено до чату в Telegram.',
+    moveLead: 'Попередження надходять у цей чат, доки ви не відкриєте нове посилання в іншому.',
+    moveChat: 'Використати інший чат',
+    disconnect: 'Відключити',
+    disconnecting: 'Відключаємо…',
+    disconnectQuestion: (username) =>
+      `Попередження більше не надходитимуть до ${username === null ? 'цього чату в Telegram' : `@${username}`}.`,
+    keepConnected: 'Залишити підключеним',
+    cancel: 'Скасувати',
+    openTelegram: 'Відкрити Telegram',
+    openTelegramHint: (time) =>
+      `Відкриє Telegram у новій вкладці. Натисніть Start / Почати в чаті з ботом. Посилання спрацює один раз, до ${time}.`,
+    waiting: 'Чекаємо, поки ви натиснете Start / Почати в Telegram…',
+    expired: 'Строк дії посилання минув. Створіть нове, щоб підключитися.',
+    stillLinked: (username) =>
+      username === null
+        ? `Досі підключено до чату в Telegram. Якщо ви натиснули Start / Почати в іншому чаті, відповідь бота там покаже, чи перейшли попередження.`
+        : `Досі підключено до @${username}. Жоден інший чат не скористався посиланням, і воно вже закінчилося. Створіть нове, щоб перенести попередження.`,
+    appliesRightAway: 'Підключення й відключення діють одразу.',
+    loadFailed: 'Не вдалося завантажити підключення Telegram.',
+    retry: 'Спробувати ще раз',
+    codeRateLimited: 'За останню годину створено забагато посилань. Спробуйте пізніше.',
+    signInAgain: 'Сеанс завершився. Увійдіть ще раз, щоб продовжити.',
+    genericError: 'Не вдалося. Спробуйте ще раз за мить.',
+  },
+  ru: {
+    notLinkedLead: 'Подключите чат в Telegram, чтобы получать там те же предупреждения.',
+    connect: 'Подключить Telegram',
+    connecting: 'Создаём ссылку…',
+    linkedTo: (username) => `Подключено к @${username}.`,
+    linkedNoName: 'Подключено к чату в Telegram.',
+    moveLead: 'Предупреждения приходят в этот чат, пока вы не откроете новую ссылку в другом.',
+    moveChat: 'Использовать другой чат',
+    disconnect: 'Отключить',
+    disconnecting: 'Отключаем…',
+    disconnectQuestion: (username) =>
+      `Предупреждения перестанут приходить в ${username === null ? 'этот чат Telegram' : `@${username}`}.`,
+    keepConnected: 'Оставить подключённым',
+    cancel: 'Отмена',
+    openTelegram: 'Открыть Telegram',
+    openTelegramHint: (time) =>
+      `Откроет Telegram в новой вкладке. Нажмите Start / Запустить в чате с ботом. Ссылка сработает один раз, до ${time}.`,
+    waiting: 'Ждём, пока вы нажмёте Start / Запустить в Telegram…',
+    expired: 'Срок действия ссылки истёк. Создайте новую, чтобы подключиться.',
+    stillLinked: (username) =>
+      username === null
+        ? `По-прежнему подключено к чату в Telegram. Если вы нажали Start / Запустить в другом чате, ответ бота там покажет, перешли ли предупреждения.`
+        : `По-прежнему подключено к @${username}. Ни один другой чат не воспользовался ссылкой, и она уже истекла. Создайте новую, чтобы перенести предупреждения.`,
+    appliesRightAway: 'Подключение и отключение действуют сразу.',
+    loadFailed: 'Не удалось загрузить подключение Telegram.',
+    retry: 'Попробовать ещё раз',
+    codeRateLimited: 'За последний час создано слишком много ссылок. Попробуйте позже.',
+    signInAgain: 'Сеанс завершился. Войдите снова, чтобы продолжить.',
+    genericError: 'Не получилось. Попробуйте ещё раз через минуту.',
+  },
+};
+
+/** The time a link stops working, as the reader's clock shows it. */
+export function formatExpiryTime(value: string, language: Language): string {
+  return new Date(value).toLocaleTimeString(INTL_LOCALES[language], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

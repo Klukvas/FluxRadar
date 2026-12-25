@@ -16,7 +16,7 @@ import { ADMIN_STATS_PATH } from './admin-stats';
 import { isReportReady, type Scan } from './api';
 import { isTerminalScanStatus } from './scan-status';
 import type { SeoPageId } from './seo';
-import { WORKSPACE_PATHS, type WorkspaceTabScreen } from './workspace-paths';
+import { MONITORING_PATH, WORKSPACE_PATHS, type WorkspaceTabScreen } from './workspace-paths';
 
 export type Screen =
   | 'home'
@@ -40,6 +40,8 @@ export type Screen =
   | 'geo-audit'
   | 'example-report'
   | 'account'
+  | 'monitoring'
+  | 'unsubscribe'
   | 'admin-stats'
   | 'print'
   | 'styleguide';
@@ -60,9 +62,16 @@ const WORKSPACE_SCREENS: readonly Screen[] = [
   'issues',
   'integrations',
   'account',
+  'monitoring',
   'admin-stats',
   'print',
 ];
+
+/**
+ * The page an unsubscribe link in an email opens. It needs no session, and it is not a
+ * workspace screen: a signed-out visitor stays on it instead of being asked to sign in.
+ */
+export const UNSUBSCRIBE_PATH = '/unsubscribe';
 
 /** The account screen's URL. Not a menu tab: it is reached from the header's address. */
 const ACCOUNT_PATH = '/account';
@@ -158,6 +167,10 @@ export function pathForScreen(screen: Screen, scanId: string | null): string {
       return scanId === null ? '/reports' : `/scans/${encodeURIComponent(scanId)}/report`;
     case 'account':
       return ACCOUNT_PATH;
+    case 'monitoring':
+      return MONITORING_PATH;
+    case 'unsubscribe':
+      return UNSUBSCRIBE_PATH;
     case 'admin-stats':
       return ADMIN_STATS_PATH;
     default:
@@ -298,6 +311,8 @@ export function readInitialRoute(): InitialRoute {
   const emailAction = emailActionFrom(window.location.search);
   if (new URLSearchParams(window.location.search).has('google_auth_error'))
     return plainRoute('auth');
+  // Public, with its token and kind in the query and nothing else to read from the address.
+  if (path === UNSUBSCRIBE_PATH) return plainRoute('unsubscribe');
   const publicRoute = publicPageRoute(path);
   if (
     publicRoute !== null &&
@@ -317,6 +332,10 @@ export function readInitialRoute(): InitialRoute {
   if (path === '/geo-audit') return plainRoute('geo-audit');
   if (path === '/faq') return plainRoute('faq');
   if (path === ACCOUNT_PATH) return plainRoute('account');
+  // The monitoring area keeps its own sub-addresses; the screen reads the rest.
+  if (path === MONITORING_PATH || path.startsWith(`${MONITORING_PATH}/`)) {
+    return plainRoute('monitoring');
+  }
   if (path === LOGIN_PATH) return plainRoute('auth');
   // Owner-only and linked from no menu; the API decides who sees numbers.
   if (path === ADMIN_STATS_PATH) return plainRoute('admin-stats');

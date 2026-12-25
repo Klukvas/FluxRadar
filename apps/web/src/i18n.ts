@@ -455,6 +455,8 @@ const BILINGUAL = {
         'A checkout for this site can still be paid. Complete it or let it expire, then try again.',
       deleteProfileOpenRefund:
         'A refund for this site is still being processed. The site can be deleted once it is complete.',
+      deleteProfileMonitored:
+        'This site is being monitored. Stop monitoring it on the Monitoring screen, then delete the site.',
       deleteProfileFailed: 'The site could not be deleted. Try again in a moment.',
       saving: 'Saving…',
       newScan: 'Check this site',
@@ -1573,6 +1575,8 @@ const BILINGUAL = {
         'Оплату для цього сайту ще можна завершити. Завершіть її або дочекайтеся, поки вона стане недійсною, і спробуйте знову.',
       deleteProfileOpenRefund:
         'Повернення коштів за цей сайт ще обробляється. Сайт можна буде видалити, щойно повернення буде завершено.',
+      deleteProfileMonitored:
+        'Цей сайт перебуває під моніторингом. Зупиніть моніторинг на екрані «Моніторинг», а потім видаліть сайт.',
       deleteProfileFailed: 'Не вдалося видалити сайт. Спробуйте ще раз трохи згодом.',
       saving: 'Збереження…',
       newScan: 'Перевірити сайт',

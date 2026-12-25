@@ -1,0 +1,204 @@
+/* The question set screen. Builds on monitoring-base.css and base.css tokens;
+   what it adds is the question list, touch-sized controls and wrapping for long
+   questions (Ukrainian ones run long and must never push the page sideways). */
+
+/* The 44px touch targets come from monitoring-base.css; this file adds only what
+   is particular to the question set. */
+.questions-screen textarea.control {
+  /* The shared control is a one-line field; a question runs to several lines. The
+     height grows with the text (QuestionEditor); this is the least it shows. */
+  min-height: 112px;
+  font: inherit;
+  line-height: 20px;
+  resize: vertical;
+}
+.questions-back {
+  margin-bottom: var(--sp-3);
+}
+.questions-title {
+  margin: 0 0 var(--sp-2);
+  font-size: 15px;
+}
+#questions-intro:focus,
+.questions-title:focus,
+.questions-heading:focus,
+.question:focus,
+#questions-empty:focus,
+#questions-outcome:focus,
+#questions-load-error:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+/* The shared disabled grey is about 2.5:1 on the button face; keep the label readable. */
+.questions-screen .button:disabled {
+  color: var(--plat-600);
+}
+.questions-screen .button[aria-pressed='true'] {
+  background: var(--plat-300);
+  box-shadow:
+    inset 1px 1px 0 var(--plat-400),
+    inset -1px -1px 0 #fff;
+  font-weight: 700;
+}
+.questions-screen .button[aria-pressed='true']::before {
+  content: '\2713\00a0';
+}
+.questions-load-error {
+  margin: var(--sp-3) 0;
+}
+.questions-load-error__body {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.question__error {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.question__error p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.questions-tools {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0 var(--sp-4);
+}
+.questions-tools > .button {
+  justify-self: start;
+}
+.questions-tools__panel {
+  display: grid;
+  gap: var(--sp-3);
+}
+.questions-screen h3.panel__label {
+  margin-top: 0;
+}
+.questions-site {
+  margin: var(--sp-2) 0 var(--sp-3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.questions-counters {
+  display: grid;
+  gap: var(--sp-1);
+  margin: var(--sp-3) 0;
+}
+.questions-counters p {
+  margin: 0;
+}
+.questions-counters .technical {
+  font-size: 12px;
+}
+.questions-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+  overflow-wrap: anywhere;
+}
+/* The status region stays in the accessibility tree for announcements. With
+   nothing to show (no text yet, or the text is shown beside its row) it is only
+   visually hidden: display:none would take it out of the tree until text arrives. */
+.questions-outcome[data-shown='false'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.questions-outcome__text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.questions-outcome__text p {
+  margin: 0;
+}
+.questions-note:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.questions-note {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border-left: 3px solid var(--selection);
+  background: var(--plat-100);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.questions-note p {
+  margin: 0;
+}
+.questions-screen .panel {
+  margin-top: var(--sp-3);
+}
+.questions-templates {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+}
+@media (min-width: 720px) {
+  .questions-templates {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.question-editor {
+  display: grid;
+  gap: var(--sp-2);
+}
+.questions-heading {
+  margin: var(--sp-4) 0 var(--sp-2);
+  font-size: 13px;
+}
+.questions-list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+  padding: 0;
+  list-style: none;
+}
+.question {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+}
+.question[data-status='disabled'],
+.question[data-status='paused'] {
+  background: var(--plat-100);
+}
+.question__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.question__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: 12px;
+}
+.questions-disabled {
+  margin-top: var(--sp-4);
+}
+.questions-disabled > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}

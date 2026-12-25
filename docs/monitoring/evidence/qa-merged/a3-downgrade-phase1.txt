@@ -1,0 +1,21 @@
+
+== 3a Pro -> Monitor with a period end 20 days away: scheduled, nothing sent to Creem
+PASS keep-candidates lists own 3 sites and 55 questions  -- 200 sites=3 q=55
+PASS downgrade over limits without a keep choice -> 400 VALIDATION  -- 400 VALIDATION choose which sites and questions stay active on the smaller plan
+PASS keep choice with 2 sites (limit 1) -> 400  -- 400 the choice keeps more than the smaller plan allows
+PASS POST plan {Monitor, keep} -> 200, pendingTier Monitor, tier still Pro  -- 200 {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:24:18.068Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":"Monitor","pendingChangeAt":"2027-01-09T19:24:18.068Z","planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS limits unchanged until period end (3 sites / 100 q)  -- 3/100
+PASS pendingChangeAt = period end - 72 h (D-C32)  -- pendingChangeAt=2027-01-09T19:24:18.068Z end=2027-01-12T19:24:18.068Z
+PASS no downgrade call and no Creem write at request time  -- []
+PASS sites untouched at request time (all active)  -- active,active,active
+
+== 3b Pro -> Monitor with a period end in 1 h: sweep must send proration-none
+PASS downgrade accepted, pending  -- 200 undefined
+PASS pendingChangeAt already due, not yet sent (waiting for the sweep)  -- t|t
+
+== 3c downgrade then cancel clears the pending downgrade; sweep skips it
+PASS cancel -> 200 and pendingTier cleared  -- {"tier":"Pro","billingPeriod":"month","status":"scheduled_cancel","accessState":"active","currentPeriodEnd":"2026-12-23T20:24:20.268Z","graceEndsAt":null,"cancelAtPeriodEnd":true,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":true,"refund":null}
+
+== 3d withdraw a pending downgrade by choosing the current plan again
+PASS same-tier request withdraws: pendingTier null, tier Pro  -- {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:24:21.236Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+== summary: 12 PASS, 0 FAIL

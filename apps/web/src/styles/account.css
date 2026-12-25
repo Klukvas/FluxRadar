@@ -149,3 +149,26 @@ html[data-offline] .alert--floating {
 .branding-file-label {
   width: fit-content;
 }
+
+/* A refusal of the account deletion, kept beside the button (a subscription or an open
+   payment is in the way) with the way to the subscription screen next to it. */
+.account-deletion-refusal {
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.account-deletion-refusal p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.account-deletion-refusal:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.account-deletion-refusal__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-decoration: none;
+}

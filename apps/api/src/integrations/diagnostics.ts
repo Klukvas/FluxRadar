@@ -6,6 +6,7 @@
 // variables that are missing. No value of any variable is read into a log
 // line, ever.
 
+import type { MonitoringRuntimePlan } from '../monitoring/runtime-plan.ts';
 import { readCreemConfig } from '../billing/creem/config.ts';
 import { readResendConfig } from '../email/resend-config.ts';
 import type { ApiLogger } from '../http/logger.ts';
@@ -127,5 +128,41 @@ export function logPerformanceAuditMode(
     devices: 1,
     samplesPerTarget: KEYLESS_AUDIT_LIMITS.samplesPerTarget,
     maxRequests: KEYLESS_AUDIT_LIMITS.maxRequests,
+  });
+}
+
+/**
+ * States what the monitoring subscription does in this process. Variable names
+ * only: some of the MONITORING_* values are secrets.
+ */
+export function logMonitoringState(logger: ApiLogger, plan: MonitoringRuntimePlan): void {
+  if (plan.problems.length > 0) {
+    logger.error('monitoring configuration is invalid; monitoring stays off', {
+      problems: plan.problems,
+    });
+    return;
+  }
+  logger.info('monitoring configuration', {
+    enabled: plan.enabled,
+    scheduler: plan.scheduler,
+    snapshot: plan.snapshot,
+    providers: plan.providers,
+  });
+}
+
+/**
+ * Customers hold paying subscriptions while the master flag is off: the monitoring they
+ * bought is not running. Said once at boot (the subscription sweep also tells the owner by
+ * email). Counts only; no customer detail.
+ */
+export function logSubscriptionsWhileMonitoringOff(
+  logger: ApiLogger,
+  plan: MonitoringRuntimePlan,
+  payingSubscriptions: number,
+): void {
+  if (plan.enabled || payingSubscriptions === 0) return;
+  logger.warn('monitoring is switched off while customers hold paying subscriptions', {
+    payingSubscriptions,
+    variable: 'MONITORING_ENABLED',
   });
 }

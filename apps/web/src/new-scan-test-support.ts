@@ -9,7 +9,7 @@
 // Not a test file: the name ends in `-support`, so vitest's own `*.test.*`
 // pattern does not collect it.
 
-import { fireEvent } from '@testing-library/react';
+import { fireEvent, waitFor } from '@testing-library/react';
 
 /** The radio for one plan, or null while the form does not offer it. */
 export function queryPlanRadio(
@@ -29,6 +29,19 @@ export function planRadio(plan: string, container: ParentNode = document): HTMLI
 /** Chooses a plan the way a buyer does: by clicking its card. */
 export function choosePlanCard(plan: string, container: ParentNode = document): void {
   fireEvent.click(planRadio(plan, container));
+}
+
+/**
+ * Chooses a plan once the form offers it. The paid cards are drawn only after
+ * the checkout configuration has been read, which a test that has just seen the
+ * Free form cannot assume.
+ */
+export async function chooseOfferedPlanCard(
+  plan: string,
+  container: ParentNode = document,
+): Promise<void> {
+  await waitFor(() => planRadio(plan, container));
+  choosePlanCard(plan, container);
 }
 
 /** The identifier of the chosen plan, or null when no card is chosen. */

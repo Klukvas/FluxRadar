@@ -1,0 +1,4557 @@
+[
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 400,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "VALIDATION",
+    "message": "text: Too small: expected string to have >=6 characters; text: must contain letters"
+   }
+  }
+ },
+ {
+  "label": "edit burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": {
+   "text": ""
+  },
+  "status": 429,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "RATE_LIMITED",
+    "message": "too many requests, try again later"
+   }
+  }
+ },
+ {
+  "label": "templates after burst",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions/templates",
+  "requestBody": {
+   "nicheKey": "dentistry"
+  },
+  "status": 429,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "RATE_LIMITED",
+    "message": "too many requests, try again later"
+   }
+  }
+ },
+ {
+  "label": "read after burst",
+  "who": "qa-gen4@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bodqe00c99kl0f9lrv6oe",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-gen4.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 10,
+     "priorityLimit": 25,
+     "countedPriority": 10,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 1,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": "dentistry",
+    "questions": [
+     {
+      "id": "cmy0bodrd003t9kffgvemwm5r",
+      "text": "Which dental clinic in Kyiv would you recommend?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T16:03:42.889Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrf003v9kffhuixh5as",
+      "text": "Where can I get a dental implant in Kyiv?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:03:42.891Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrg003x9kffz01kyvnl",
+      "text": "Best dentist for kids in Kyiv?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:03:42.892Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrh003z9kfflm57aiu3",
+      "text": "Who offers teeth whitening in Kyiv at a fair price?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:03:42.893Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrj00419kffifiewwin",
+      "text": "Which dentist in Kyiv treats patients without pain?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:03:42.895Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrk00439kfffcnec8pp",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:03:42.896Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrk00459kff506lpkas",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:03:42.897Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrl00479kffc4xx8mqt",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:03:42.898Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrm00499kffro5p1fmm",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:03:42.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrn004b9kffyt96pat6",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:03:42.899Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "other account ok",
+  "who": "qa-gen5@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "access": {
+     "state": "active",
+     "reason": null,
+     "accessEndsAt": "2027-01-23T16:03:36.006Z"
+    },
+    "limits": {
+     "tier": "Monitor",
+     "siteLimit": 1,
+     "activeSites": 1,
+     "activationsUsed": 1,
+     "activationsAllowed": 2,
+     "questionLimit": 25,
+     "competitorLimit": 3
+    },
+    "sites": [
+     {
+      "id": "cmy0boeas00cf9kl0xmtpecp5",
+      "siteProfileId": "cmy0bo8mv00029kswzpmh9dmn",
+      "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+      "domain": "https://qa-gen5.example.test",
+      "status": "active",
+      "pausedReason": null,
+      "marketLanguage": "en",
+      "activatedAt": "2026-12-23T16:03:43.584Z",
+      "pausedAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ }
+]
