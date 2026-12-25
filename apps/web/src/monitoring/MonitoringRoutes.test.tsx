@@ -323,7 +323,7 @@ describe('the reports screen when the site in the address changes', () => {
 });
 
 describe('a scan issue opened from the dashboard', () => {
-  it('pushes the scan address, so Back comes home, and opens the scan on its issues', async () => {
+  function stubDashboardApi(): void {
     const dashboard = JSON.parse(
       readFileSync(
         resolve(
@@ -349,22 +349,50 @@ describe('a scan issue opened from the dashboard', () => {
         return envelope(dashboard);
       }),
     );
+  }
+
+  const openButtonName = /Open the scan’s issues for: Search engines blocked by robots\.txt/;
+
+  it('pushes the scan address, so Back comes home, and opens the scan on its issues', async () => {
+    stubDashboardApi();
     const openScanById = vi.fn();
     window.history.replaceState(null, '', '/monitoring/sites/site_sample_1');
     render(<MonitoringRoutes app={appModel(vi.fn(), openScanById)} />);
 
-    fireEvent.click(
-      await screen.findByRole(
-        'button',
-        { name: /Open the scan report for: Search engines blocked by robots\.txt/ },
-        { timeout: 3000 },
-      ),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: openButtonName }, { timeout: 3000 }));
 
     expect(openScanById).toHaveBeenCalledWith('scan_jan', 'issues');
     expect(window.location.pathname).toBe('/scans/scan_jan/issues');
     window.history.back();
     await waitFor(() => expect(window.location.pathname).toBe('/monitoring/sites/site_sample_1'));
+  });
+
+  it('pushes one history entry and opens the scan once on a double click', async () => {
+    stubDashboardApi();
+    let finishOpening: () => void = () => undefined;
+    const openScanById = vi.fn(
+      () =>
+        new Promise<void>((resolveOpening) => {
+          finishOpening = resolveOpening;
+        }),
+    );
+    window.history.replaceState(null, '', '/monitoring/sites/site_sample_1');
+    const entriesBefore = window.history.length;
+    render(<MonitoringRoutes app={appModel(vi.fn(), openScanById)} />);
+
+    const button = await screen.findByRole('button', { name: openButtonName }, { timeout: 3000 });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(openScanById).toHaveBeenCalledTimes(1);
+    expect(window.history.length).toBe(entriesBefore + 1);
+    finishOpening();
+    // Once the open ended, the next click is a new attempt; it does not push the same address again.
+    await waitFor(() => {
+      fireEvent.click(button);
+      expect(openScanById).toHaveBeenCalledTimes(2);
+    });
+    expect(window.history.length).toBe(entriesBefore + 1);
   });
 });
 

@@ -119,7 +119,8 @@ function PdfBlock(props: {
               key={reportLanguage}
               disabled={active !== null || props.isRefused}
               aria-busy={isRunning}
-              aria-label={isRunning ? copy.preparing : copy.downloadPdfFor(name, range)}
+              // The name keeps the month while it prepares; "preparing" is said once, by the status line.
+              aria-label={copy.downloadPdfFor(name, range)}
               onClick={() => props.onDownload(reportLanguage)}
             >
               {/* Both texts sit in one grid cell, so the button keeps the width of the longer one

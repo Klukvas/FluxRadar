@@ -30,6 +30,10 @@ export interface DraftCopy {
   readonly copyFailed: string;
   readonly close: string;
   readonly errors: Readonly<Record<string, string>>;
+  /** The draft could not be made, and it used one of the month's FAQ drafts. */
+  readonly draftFailedCounted: string;
+  /** The draft could not be made, and nothing was counted (schema and llms.txt are never counted). */
+  readonly draftFailedNotCounted: string;
   readonly genericError: string;
   readonly dismissError: string;
 }
@@ -71,6 +75,8 @@ const EN: DraftCopy = {
       'This item is no longer in the list, so no draft can be made for it. Close this window and reload the list.',
     RATE_LIMITED: 'You have reached the limit of 20 drafts per hour. Try again in a little while.',
   },
+  draftFailedCounted: 'The FAQ draft could not be made. It still counts as one of this month’s 10.',
+  draftFailedNotCounted: 'The draft could not be made from your site’s data; nothing was counted.',
   genericError: 'The draft could not be made. Try again.',
   dismissError: 'Dismiss this message',
 };
@@ -116,6 +122,9 @@ const UK: DraftCopy = {
       'Цього пункту вже немає в списку, тож чернетку для нього не створити. Закрийте це вікно й оновіть список.',
     RATE_LIMITED: 'Досягнуто ліміт: 20 чернеток на годину. Спробуйте трохи згодом.',
   },
+  draftFailedCounted:
+    'Чернетку FAQ не вдалося створити. Вона все одно зарахована в 10 цього місяця.',
+  draftFailedNotCounted: 'Чернетку не вдалося створити з даних вашого сайту; нічого не зараховано.',
   genericError: 'Не вдалося створити чернетку. Спробуйте ще раз.',
   dismissError: 'Закрити це повідомлення',
 };
@@ -162,6 +171,8 @@ const RU: DraftCopy = {
       'Этого пункта больше нет в списке, поэтому черновик для него не создать. Закройте это окно и обновите список.',
     RATE_LIMITED: 'Достигнут лимит: 20 черновиков в час. Попробуйте чуть позже.',
   },
+  draftFailedCounted: 'Черновик FAQ не удалось создать. Он всё равно засчитан в 10 этого месяца.',
+  draftFailedNotCounted: 'Черновик не удалось создать из данных вашего сайта; ничего не засчитано.',
   genericError: 'Не удалось создать черновик. Попробуйте ещё раз.',
   dismissError: 'Закрыть это сообщение',
 };
@@ -189,6 +200,11 @@ export function DraftDialog(props: {
   readonly onClose: () => void;
   /** Told once a draft exists, so the list can keep its own FAQ counter in step. */
   readonly onCreated: (kind: ActionDraftKind) => void;
+  /**
+   * Told when an FAQ draft failed after it was counted (the model was paid, or the text could not
+   * be saved): no draft exists, yet one of the month's slots is used, so the list lowers its counter.
+   */
+  readonly onSlotUsed: () => void;
   /** Told when the API says every FAQ draft of the month is used, so the list drops its FAQ button. */
   readonly onLimitReached: () => void;
 }) {
@@ -206,7 +222,10 @@ export function DraftDialog(props: {
   const resultRef = useRef<HTMLTextAreaElement>(null);
   const isOpenRef = useRef(true);
   const [draft, setDraft] = useState<ActionDraftView | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{
+    readonly code: string | null;
+    readonly text: string;
+  } | null>(null);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [faqLeft, setFaqLeft] = useState(props.draftsLeftThisMonth);
 
@@ -231,6 +250,8 @@ export function DraftDialog(props: {
 
   const isFaq = kind === 'faq';
   const hasNoSlot = isFaq && faqLeft <= 0;
+  // Spending on the account is stopped: pressing the button again can only meet the same refusal.
+  const isBlocked = problem?.code === 'BUDGET_BLOCKED';
 
   async function generate() {
     // The button stays focusable while busy (so Tab cannot leave the dialog), so it guards itself.
@@ -249,12 +270,23 @@ export function DraftDialog(props: {
       const code = refusalCode(caught);
       // The list learns of a used-up month even if this dialog is gone.
       if (code === 'DRAFT_LIMIT') props.onLimitReached();
+      const isCounted = isFaq && (code === 'DRAFT_FAILED' || code === 'DRAFT_STORE_FAILED');
+      if (isCounted) props.onSlotUsed();
       if (!isOpenRef.current) return;
       if (code === 'DRAFT_LIMIT') setFaqLeft(0);
-      setProblem((code !== null ? copy.errors[code] : undefined) ?? copy.genericError);
+      if (isCounted) setFaqLeft((left) => Math.max(0, left - 1));
+      setProblem({ code, text: refusalText(code) });
     } finally {
       if (isOpenRef.current) setIsBusy(false);
     }
+  }
+
+  /** DRAFT_FAILED counts a slot for FAQ only, so its sentence depends on the kind. */
+  function refusalText(code: string | null): string {
+    if (code === 'DRAFT_FAILED') {
+      return isFaq ? copy.draftFailedCounted : copy.draftFailedNotCounted;
+    }
+    return (code !== null ? copy.errors[code] : undefined) ?? copy.genericError;
   }
 
   async function copyText() {
@@ -312,7 +344,7 @@ export function DraftDialog(props: {
             )}
             {problem === null ? null : (
               <div className="alert actions__error" role="alert">
-                <p>{problem}</p>
+                <p>{problem.text}</p>
                 <button className="button" type="button" onClick={() => setProblem(null)}>
                   {copy.dismissError}
                 </button>
@@ -350,7 +382,7 @@ export function DraftDialog(props: {
               ref={generateRef}
               className="button button--primary"
               type="button"
-              disabled={hasNoSlot}
+              disabled={hasNoSlot || isBlocked}
               aria-disabled={isBusy}
               aria-busy={isBusy}
               onClick={() => void generate()}

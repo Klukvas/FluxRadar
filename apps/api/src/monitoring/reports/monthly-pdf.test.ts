@@ -161,7 +161,7 @@ describe('the monthly PDF', () => {
     expect(silent).not.toContain('monthly cost limit');
   });
 
-  it('says a failed scan could not read the site, with no counts, in every language', async () => {
+  it('says a failed scan did not finish, as the web list does, with no counts, in every language', async () => {
     const failed = {
       status: 'failed' as const,
       plan: 'Complete' as const,
@@ -174,9 +174,9 @@ describe('the monthly PDF', () => {
       issues: null,
     };
     const lines = {
-      en: 'The scan could not read the site this month; see the scan report.',
-      uk: 'Цього місяця сканування не змогло прочитати сайт; дивіться звіт сканування.',
-      ru: 'В этом месяце сканирование не смогло прочитать сайт; см. отчёт сканирования.',
+      en: 'The scan did not finish this month.',
+      uk: 'Сканування цього місяця не завершилося.',
+      ru: 'Сканирование этого месяца не завершилось.',
     } as const;
     for (const language of ['en', 'uk', 'ru'] as const) {
       const text = textOf(

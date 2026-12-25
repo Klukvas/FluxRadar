@@ -56,6 +56,7 @@ function Dialog(props: {
   readonly language?: 'en' | 'uk' | 'ru';
   readonly onCreated?: (kind: ActionDraftKind) => void;
   readonly onLimitReached?: () => void;
+  readonly onSlotUsed?: () => void;
   readonly onClose?: () => void;
 }) {
   return (
@@ -71,6 +72,7 @@ function Dialog(props: {
       onClose={props.onClose ?? (() => undefined)}
       onCreated={props.onCreated ?? (() => undefined)}
       onLimitReached={props.onLimitReached ?? (() => undefined)}
+      onSlotUsed={props.onSlotUsed ?? (() => undefined)}
     />
   );
 }
@@ -242,6 +244,20 @@ describe('refusals that need their own honest sentence', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(en.errors[code]);
     expect(alert.textContent).not.toContain(en.genericError);
+  });
+
+  it('disables Generate while the stopped-budget refusal is shown and puts focus on Close', async () => {
+    stubDraftApi(() => refusal(409, 'BUDGET_BLOCKED'));
+    render(<Dialog kind="faq" />);
+    const generate = screen.getByRole('button', { name: en.generate }) as HTMLButtonElement;
+    fireEvent.click(generate);
+    await screen.findByRole('alert');
+    expect(generate.disabled).toBe(true);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: en.close })),
+    );
+    fireEvent.click(screen.getByRole('button', { name: en.dismissError }));
+    expect(generate.disabled).toBe(false);
   });
 
   it('tells a stopped budget from a plan limit that waiting would lift, in every language', () => {
@@ -457,4 +473,61 @@ describe('the review round', () => {
     expect(within(footer).getByRole('button', { name: en.close })).toBeTruthy();
     expect(body.contains(footer)).toBe(false);
   });
+});
+
+describe('a failure that still counts as one of the month’s FAQ drafts', () => {
+  const counterText = () => document.querySelector('[data-draft-counter="faq"]')?.textContent;
+
+  it.each([
+    [502, 'DRAFT_FAILED'],
+    [500, 'DRAFT_STORE_FAILED'],
+  ] as const)('lowers the FAQ counter and tells the list on %i %s', async (status, code) => {
+    stubDraftApi(() => refusal(status, code));
+    const onSlotUsed = vi.fn();
+    const onCreated = vi.fn();
+    render(<Dialog kind="faq" left={8} onSlotUsed={onSlotUsed} onCreated={onCreated} />);
+    expect(counterText()).toBe(en.faqLeft(8));
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(
+      code === 'DRAFT_FAILED' ? en.draftFailedCounted : en.errors.DRAFT_STORE_FAILED,
+    );
+    expect(counterText()).toBe(en.faqLeft(7));
+    expect(onSlotUsed).toHaveBeenCalledTimes(1);
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it('says the FAQ draft still counts, in every language', () => {
+    expect(en.draftFailedCounted).toBe(
+      'The FAQ draft could not be made. It still counts as one of this month’s 10.',
+    );
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      expect(draftCopy[language].draftFailedCounted).toMatch(/10/);
+      expect(draftCopy[language].draftFailedNotCounted.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('closes the slot when the last one is used by a failure', async () => {
+    stubDraftApi(() => refusal(502, 'DRAFT_FAILED'));
+    render(<Dialog kind="faq" left={1} />);
+    const generate = screen.getByRole('button', { name: en.generate }) as HTMLButtonElement;
+    fireEvent.click(generate);
+    await screen.findByRole('alert');
+    expect(counterText()).toBe(en.faqLeft(0));
+    expect(generate.disabled).toBe(true);
+  });
+
+  it.each(['schema', 'llms-txt'] as const)(
+    'says nothing was counted for a failed %s draft and leaves the list alone',
+    async (kind) => {
+      stubDraftApi(() => refusal(502, 'DRAFT_FAILED'));
+      const onSlotUsed = vi.fn();
+      render(<Dialog kind={kind} onSlotUsed={onSlotUsed} />);
+      fireEvent.click(screen.getByRole('button', { name: en.generate }));
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain(en.draftFailedNotCounted);
+      expect(alert.textContent).not.toContain('counts as one');
+      expect(onSlotUsed).not.toHaveBeenCalled();
+    },
+  );
 });

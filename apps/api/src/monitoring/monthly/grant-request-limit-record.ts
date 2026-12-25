@@ -54,6 +54,10 @@ export function recordedGrantRequestLimit(metadataJsons: Iterable<string>): numb
 /**
  * Writes the limit this attempt ran with on every module row of a grant scan. A scan that is not
  * a grant scan, or whose grant is gone, records nothing.
+ *
+ * A module retry runs the same scan again with whatever the grant and the operator say today, so
+ * it never raises a limit an earlier attempt recorded: the smaller of the two is kept. The rows
+ * are written in one transaction, so a failure leaves the scan with all of them or none.
  */
 export async function recordGrantRequestLimit(
   prisma: PrismaClient,
@@ -67,7 +71,7 @@ export async function recordGrantRequestLimit(
   });
   if (grant === null) return;
   if (!isGrantScanPlan(scan.plan)) return;
-  const limit = grantRequestLimit(
+  const appliedNow = grantRequestLimit(
     TARIFFS[scan.plan].aiRequestLimit,
     grant.aiRequestLimit,
     operatorAiRequestLimit,
@@ -76,10 +80,14 @@ export async function recordGrantRequestLimit(
     where: { scanId: scan.id },
     select: { id: true, metadataJson: true },
   });
-  for (const row of rows) {
-    await prisma.scanModule.update({
-      where: { id: row.id },
-      data: { metadataJson: withGrantRequestLimit(row.metadataJson, limit) },
-    });
-  }
+  const earlier = recordedGrantRequestLimit(rows.map((row) => row.metadataJson));
+  const limit = earlier === null ? appliedNow : Math.min(earlier, appliedNow);
+  await prisma.$transaction(
+    rows.map((row) =>
+      prisma.scanModule.update({
+        where: { id: row.id },
+        data: { metadataJson: withGrantRequestLimit(row.metadataJson, limit) },
+      }),
+    ),
+  );
 }

@@ -377,12 +377,17 @@ describe('downloading a PDF', () => {
     expect(calls.filter((call) => call.path.endsWith('.pdf'))).toHaveLength(1);
   });
 
-  it('says the PDF is being prepared in the accessible name of the button that was pressed', async () => {
+  it('keeps the month in the accessible name of the button that was pressed, and says "preparing" once, in the status line', async () => {
     stubApi([sample], () => new Promise<Response>(() => undefined));
     render(<ReportsScreen language="en" siteId={SITE} />);
     await screen.findByText(en.listTitle);
-    fireEvent.click(within(itemOf(PARTIAL)).getAllByRole('button')[0] as HTMLElement);
-    expect(await screen.findByRole('button', { name: en.preparing })).toBeTruthy();
+    const pressed = within(itemOf(PARTIAL)).getAllByRole('button')[0] as HTMLElement;
+    const name = pressed.getAttribute('aria-label');
+    fireEvent.click(pressed);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(en.preparing));
+    expect(pressed.getAttribute('aria-label')).toBe(name);
+    expect(name).toContain('February 2027');
+    expect(screen.queryByRole('button', { name: en.preparing })).toBeNull();
   });
 
   it('names a branded month file like the server does when the server stated no name', async () => {

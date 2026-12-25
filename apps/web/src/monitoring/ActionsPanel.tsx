@@ -96,10 +96,11 @@ function useAnnouncer(): readonly [string, (message: string) => void] {
   return [text, announce];
 }
 
-/** The moment the item's status line is about: when it was opened, done or fixed. */
+/** The moment the item's status line is about: when it was opened, done, dismissed or fixed. */
 function statusDate(item: ActionItemView): string | null {
   if (item.status === 'open') return item.openSince;
   if (item.status === 'done') return item.doneAt;
+  if (item.status === 'dismissed') return item.dismissedAt ?? null;
   if (item.status === 'resolved') return item.resolvedAt;
   return null;
 }
@@ -545,6 +546,7 @@ export function ActionsPanel(props: {
           displayTimeZone={view.list.displayTimeZone}
           onClose={() => closeDraftDialog(draftRequest)}
           onCreated={noteDraftCreated}
+          onSlotUsed={() => noteDraftCreated('faq')}
           onLimitReached={noteDraftLimitReached}
         />
       )}

@@ -6,6 +6,11 @@ import { actionDescription, actionTitle, type ActionCopyLanguage } from './actio
 // The web draws the actions panel from its own copy and the API writes the PDF and the digest from
 // this file; a customer sees both for one item. This test loads the web copy by its path (so the
 // API build never compiles web code) and holds the two to the same words.
+//
+// Loading the web copy runs the whole module graph under it (`actions-copy.ts` and what it
+// imports, such as `rule-titles.ts` and the i18n helpers) in this Node test, with no DOM: nothing
+// in that chain may run browser-only code at the top level (window, document, localStorage) or
+// import a stylesheet. If this test fails to load, look for such an import first.
 
 type Status = 'open' | 'done' | 'dismissed' | 'resolved';
 interface WebItem {

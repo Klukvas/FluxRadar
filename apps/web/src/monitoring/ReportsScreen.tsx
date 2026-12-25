@@ -20,6 +20,7 @@ import {
   downloadReport,
   fallbackFilename,
   isReportsResponse,
+  withDisplayTimeZone,
   loadReports,
   reportFailureOf,
   saveBlob,
@@ -211,7 +212,7 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
         if (!isReportsResponse(data)) throw new Error('not a reports list');
         // A read that a newer one overtook was not what the screen shows: it claims nothing.
         if (ticket !== latestRead.current) return false;
-        setState({ kind: 'ready', data });
+        setState({ kind: 'ready', data: withDisplayTimeZone(data) });
         return true;
       } catch (caught) {
         // A refresh that fails leaves the list that is on screen; the notice already says why

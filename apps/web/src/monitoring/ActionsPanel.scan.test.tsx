@@ -52,8 +52,9 @@ describe('opening the scan of a scan issue from the list', () => {
   });
 
   it('says the scan button in every language', () => {
-    expect(actionsCopy.uk.openScan).toBe('Відкрити звіт сканування');
-    expect(actionsCopy.ru.openScan).toBe('Открыть отчёт о скане');
+    expect(en.openScan).toBe('Open the scan’s issues');
+    expect(actionsCopy.uk.openScan).toBe('Відкрити проблеми сканування');
+    expect(actionsCopy.ru.openScan).toBe('Открыть проблемы скана');
     expect(actionsCopy.ru.openScan).not.toMatch(/месячн/);
   });
 });

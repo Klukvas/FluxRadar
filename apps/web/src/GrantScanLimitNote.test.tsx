@@ -81,16 +81,16 @@ afterEach(() => {
 });
 
 describe('the reduced-limit label of a subscription scan on the web report (D-C66)', () => {
-  it('draws the same sentence the monthly report and the PDF use, in every language', () => {
+  it('draws the report’s own sentence about the limit, in every language', () => {
     for (const language of ['en', 'uk', 'ru'] as const) {
       const { container, unmount } = render(
         <GrantScanLimitNote scan={{ grantRequestLimit: 50 }} language={language} />,
       );
-      expect(container.textContent).toBe(reportsCopy[language].requestLimit(50));
+      expect(container.textContent).toBe(reportsCopy[language].reportLimitNote(50));
       unmount();
     }
-    expect(reportsCopy.en.requestLimit(50)).toBe(
-      'Subscription monthly scan: up to 50 assistant requests, 1 search each',
+    expect(reportsCopy.en.reportLimitNote(50)).toBe(
+      'This monthly scan used up to 50 assistant requests, fewer than a one-time scan.',
     );
   });
 
@@ -115,7 +115,11 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
         onError={() => {}}
       />,
     );
-    expect(await screen.findByText(reportsCopy.en.requestLimit(100))).toBeTruthy();
+    const note = await screen.findByText(reportsCopy.en.reportLimitNote(100));
+    // Under the plan line, in the header group, not pages below it among the section cards.
+    expect(note.closest('[role="group"]')?.textContent).toContain('Plan');
+    expect(note.closest('.report-meta')).toBeNull();
+    expect(note.previousElementSibling?.className).toBe('report-meta');
     cleanup();
 
     const oneTime = dashboardOf(null);
@@ -148,6 +152,6 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
     );
     await waitFor(() => expect(document.querySelector('.print-document')).not.toBeNull());
     const cover = document.querySelector('.print-cover') as HTMLElement;
-    expect(cover.textContent).toContain(reportsCopy.uk.requestLimit(50));
+    expect(cover.textContent).toContain(reportsCopy.uk.reportLimitNote(50));
   });
 });

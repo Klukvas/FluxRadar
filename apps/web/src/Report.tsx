@@ -60,7 +60,6 @@ import { ReportNextStepsWithSummary, useIssueSummary } from './ReportNextSteps';
 import { useReportViewed } from './funnel-analytics';
 import { nothingWasChecked, reportFailureCopy, siteReadFailureOf } from './report-failure-copy';
 import { moduleLabel } from './rule-titles';
-import { GrantScanLimitNote } from './GrantScanLimitNote';
 import { checkTitles, PlanScope } from './PlanScope';
 import { ScanComparisonPanel } from './ScanComparison';
 import { SiteCoveragePanel } from './SiteCoverage';
@@ -457,7 +456,6 @@ export function ResultsScreen(props: {
             }
           />
         ) : null}
-        <GrantScanLimitNote scan={scan} language={props.language} />
         <PlanScope modules={dashboard.modules} plan={scan.plan} language={props.language} />
         {/* A report that checked nothing has nothing to open, print or export:
             an Issue Center with no findings, a PDF of "Nothing was checked" and

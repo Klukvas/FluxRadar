@@ -270,7 +270,16 @@ async function processClaimedJob(
           return await finishCancelledScan(prisma, scanId, activeJobId);
         }
         // The limit this attempt ran with, written down before any report can work it out again.
-        await recordGrantRequestLimit(prisma, scan, deps.grantSpend?.requestLimit ?? null);
+        // A failed write must not turn a finished scan into a platform failure that crawls again;
+        // the readers fall back to the limit computed today.
+        try {
+          await recordGrantRequestLimit(prisma, scan, deps.grantSpend?.requestLimit ?? null);
+        } catch (error) {
+          logger.warn('grant request limit not recorded', {
+            scanId,
+            error: error instanceof Error ? error.name : 'UnknownError',
+          });
+        }
         const outcome = await resolveScanOutcome(prisma, scanId);
         if (outcome.kind === 'ExternalRetryGranted') {
           // The retry is represented as a real Partial→Running budget in the

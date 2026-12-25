@@ -36,8 +36,11 @@ export interface AlertView {
   readonly returned: boolean;
   readonly openedAt: string;
   readonly resolvedAt: string | null;
-  /** Closed without a passing re-check (its page left the checked pages): never "fixed". */
-  readonly retired: boolean;
+  /**
+   * Closed without a passing re-check (its page left the checked pages): never "fixed". An answer
+   * from before the field existed leaves it out, and the validator accepts that.
+   */
+  readonly retired?: boolean;
 }
 
 export interface AlertsListResponse {
@@ -206,6 +209,10 @@ const UTC_ZONE_NAMES: ReadonlySet<string> = new Set([
   'Etc/GMT',
   'Etc/GMT0',
   'GMT0',
+  'Etc/GMT+0',
+  'Etc/GMT-0',
+  'GMT+0',
+  'GMT-0',
   'Etc/Greenwich',
   'Greenwich',
 ]);

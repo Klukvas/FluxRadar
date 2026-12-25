@@ -6,6 +6,7 @@
 
 import type { Language } from '../i18n';
 import type { ReportLanguage } from './reports-api';
+import { keepYearMark } from './year-mark';
 
 /**
  * A date that ends a sentence: the Ukrainian and Russian year abbreviation ("2027 р.", "2027 г.")
@@ -13,11 +14,6 @@ import type { ReportLanguage } from './reports-api';
  */
 function endingSentence(date: string): string {
   return date.endsWith('.') ? date.slice(0, -1) : date;
-}
-
-/** Keeps "р." / "г." with its year when a range wraps, in the one place a date can break. */
-function keepYearMark(date: string): string {
-  return date.replace(/\s([рг]\.)$/, '\u00A0$1');
 }
 
 export interface ReportsCopy {
@@ -52,6 +48,8 @@ export interface ReportsCopy {
   readonly scanLinkOpen: string;
   readonly scanLinkFor: (label: string, range: string) => string;
   readonly requestLimit: (limit: number) => string;
+  /** The web report's own sentence for the same fact: it also says how it differs from a one-time scan. */
+  readonly reportLimitNote: (limit: number) => string;
   readonly languageNames: Readonly<Record<ReportLanguage, string>>;
   readonly downloadPdf: (language: string) => string;
   readonly downloadPdfFor: (language: string, range: string) => string;
@@ -115,6 +113,8 @@ const EN: ReportsCopy = {
   scanLinkFor: (label, range) => `${label}: ${range}`,
   requestLimit: (limit) =>
     `Subscription monthly scan: up to ${limit} assistant requests, 1 search each`,
+  reportLimitNote: (limit) =>
+    `This monthly scan used up to ${limit} assistant requests, fewer than a one-time scan.`,
   languageNames: { en: 'English', uk: 'Ukrainian', ru: 'Russian' },
   downloadPdf: (language) => `Download PDF (${language})`,
   downloadPdfFor: (language, range) => `Download PDF (${language}) for ${range}`,
@@ -177,6 +177,8 @@ const UK: ReportsCopy = {
   scanLinkFor: (label, range) => `${label}: ${range}`,
   requestLimit: (limit) =>
     `Місячне сканування за підпискою: до ${limit} запитів до асистентів, по 1 пошуку на кожен`,
+  reportLimitNote: (limit) =>
+    `Це щомісячне сканування використало до ${limit} запитів до асистентів, менше, ніж разове сканування.`,
   languageNames: { en: 'англійською', uk: 'українською', ru: 'російською' },
   downloadPdf: (language) => `Завантажити PDF (${language})`,
   downloadPdfFor: (language, range) => `Завантажити PDF (${language}) за ${range}`,
@@ -240,6 +242,8 @@ const RU: ReportsCopy = {
   scanLinkFor: (label, range) => `${label}: ${range}`,
   requestLimit: (limit) =>
     `Месячное сканирование по подписке: до ${limit} запросов к ассистентам, по 1 поиску на каждый`,
+  reportLimitNote: (limit) =>
+    `Это ежемесячное сканирование использовало до ${limit} запросов к ассистентам, меньше, чем разовое сканирование.`,
   languageNames: { en: 'на английском', uk: 'на украинском', ru: 'на русском' },
   downloadPdf: (language) => `Скачать PDF (${language})`,
   downloadPdfFor: (language, range) => `Скачать PDF (${language}) за ${range}`,

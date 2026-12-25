@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { isReportsResponse, type ReportsResponse } from './reports-api';
 import { reportsCopy } from './reports-copy';
 import { ReportsScreen } from './ReportsScreen';
 import {
@@ -68,6 +69,19 @@ describe('the screen reads moments in the account display zone', () => {
     ).toBeTruthy();
   });
 
+  it('reads a list that names no zone in UTC instead of failing it', async () => {
+    const full = listOf([], { firstReportDate: LATE_EVENING });
+    const withoutZone = Object.fromEntries(
+      Object.entries(full).filter(([key]) => key !== 'displayTimeZone'),
+    );
+    stubApi([withoutZone as unknown as ReportsResponse]);
+    render(<ReportsScreen language="en" siteId={SITE} />);
+    expect(await screen.findByText(en.firstReport('17 March 2027'))).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(isReportsResponse(withoutZone)).toBe(true);
+    expect(isReportsResponse({ ...withoutZone, displayTimeZone: 5 })).toBe(false);
+  });
+
   it('survives a zone name the browser does not know', async () => {
     stubApi([listOf([], { firstReportDate: LATE_EVENING, displayTimeZone: 'Not/AZone' })]);
     render(<ReportsScreen language="en" siteId={SITE} />);
@@ -119,6 +133,10 @@ describe('the preparing button', () => {
     fireEvent.click(button);
     await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'));
     expect(screen.getByRole('status').textContent).toBe(en.preparing);
+    // The button still names its month, so "Preparing the PDF" is not announced twice.
+    expect(button.getAttribute('aria-label')).toBe(
+      en.downloadPdfFor(en.languageNames.en, en.monthRange('10 February 2027', '10 March 2027')),
+    );
     const texts = button.querySelectorAll('.reports__label-text');
     expect(texts).toHaveLength(2);
     expect(texts[0]?.getAttribute('data-hidden')).toBe('true');
@@ -178,8 +196,10 @@ describe('a month the server refused while the list is read again', () => {
     await waitFor(() => expect(releases).toHaveLength(2));
     expect(first.disabled).toBe(true);
     expect(other.disabled).toBe(true);
-    // The first read was started before the second refusal: it must not free the second month.
+    // The first read was overtaken by the second one, so it claims nothing: neither the month
+    // it was started for nor the one refused after it may be freed while the second read runs.
     await act(async () => releases[0]?.(envelope(sample)));
+    expect(first.disabled).toBe(true);
     expect(other.disabled).toBe(true);
     await act(async () => releases[1]?.(envelope(sample)));
     await waitFor(() => expect(other.disabled).toBe(false));

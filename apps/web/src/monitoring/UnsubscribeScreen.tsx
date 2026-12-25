@@ -189,9 +189,19 @@ export function UnsubscribeScreen(props: {
   const [request] = useState(() => readUnsubscribeRequest(window.location.search));
   // No token at all is a reload after unsubscribing, or a typed address: nothing is wrong with it.
   const [isBare] = useState(() => !new URLSearchParams(window.location.search).has('token'));
+  // A `kind` with no token is a link that lost its token on the way, not a finished unsubscribe:
+  // "you are done" would be false for it.
+  const [isMissingToken] = useState(
+    () => new URLSearchParams(window.location.search).has('kind') && isBare,
+  );
   useDocumentLanguage(props.language, copy.documentTitle);
   useMeta('referrer', 'no-referrer');
   useMeta('robots', 'noindex, nofollow');
+
+  function bareBodyOf(): string {
+    if (!isBare) return copy.invalidBody;
+    return isMissingToken ? copy.incompleteBody : copy.bareBody;
+  }
 
   return (
     <main className="unsubscribe-page">
@@ -201,7 +211,7 @@ export function UnsubscribeScreen(props: {
             <h2 id={UNSUBSCRIBE_TITLE_ID} tabIndex={-1} className="monitoring-title">
               {isBare ? copy.bareTitle : copy.invalidTitle}
             </h2>
-            <p>{isBare ? copy.bareBody : copy.invalidBody}</p>
+            <p>{bareBodyOf()}</p>
             <SettingsLink copy={copy} />
           </div>
         ) : (

@@ -8,7 +8,18 @@ describe('offering the browser zone', () => {
   });
 
   it('never offers a name for UTC itself, however the system spells it', () => {
-    for (const utcName of ['Etc/UTC', 'GMT', 'Etc/GMT', 'Zulu', 'UCT', 'Etc/Greenwich']) {
+    for (const utcName of [
+      'Etc/UTC',
+      'GMT',
+      'Etc/GMT',
+      'Zulu',
+      'UCT',
+      'Etc/Greenwich',
+      'Etc/GMT+0',
+      'Etc/GMT-0',
+      'GMT+0',
+      'GMT-0',
+    ]) {
       expect(isUtcZone(utcName)).toBe(true);
       expect(offeredBrowserZone('UTC', 'UTC', utcName)).toBeNull();
     }

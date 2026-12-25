@@ -52,12 +52,25 @@ export interface ReportsResponse {
   readonly items: readonly ReportMonthView[];
 }
 
+/** A list that passed the shape check; an older server leaves the time zone out. */
+export type UncheckedReportsResponse = Omit<ReportsResponse, 'displayTimeZone'> & {
+  readonly displayTimeZone?: string;
+};
+
+/** The zone the dates read in when the server named none. */
+const DEFAULT_DISPLAY_TIME_ZONE = 'UTC';
+
+export function withDisplayTimeZone(list: UncheckedReportsResponse): ReportsResponse {
+  return { ...list, displayTimeZone: list.displayTimeZone ?? DEFAULT_DISPLAY_TIME_ZONE };
+}
+
 function reportsPath(siteId: string): string {
   return `/monitoring/sites/${encodeURIComponent(siteId)}/reports`;
 }
 
-export function loadReports(siteId: string): Promise<ReportsResponse> {
-  return apiRequest<ReportsResponse>(reportsPath(siteId));
+/** The list as the server sent it: the screen checks it (`isReportsResponse`) before it trusts it. */
+export function loadReports(siteId: string): Promise<unknown> {
+  return apiRequest<unknown>(reportsPath(siteId));
 }
 
 const PERIOD_KEY = /^sm-\d{4}-\d{2}-\d{2}$/;
@@ -142,14 +155,15 @@ function isMonthView(value: unknown): value is ReportMonthView {
 }
 
 /** The answer of another endpoint (or a half-written one) is not a list the screen can draw. */
-export function isReportsResponse(value: unknown): value is ReportsResponse {
+export function isReportsResponse(value: unknown): value is UncheckedReportsResponse {
   if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<ReportsResponse>;
+  const candidate = value as Partial<UncheckedReportsResponse>;
   return (
     Array.isArray(candidate.items) &&
     candidate.items.every(isMonthView) &&
     typeof candidate.report === 'string' &&
-    typeof candidate.displayTimeZone === 'string' &&
+    // A list without a zone is still a list: its dates read in UTC (`withDisplayTimeZone`).
+    (candidate.displayTimeZone === undefined || typeof candidate.displayTimeZone === 'string') &&
     typeof candidate.site?.domain === 'string'
   );
 }

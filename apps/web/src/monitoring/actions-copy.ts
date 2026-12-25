@@ -11,7 +11,7 @@
 // in the item's description.
 
 import { INTL_LOCALES, type Language } from '../i18n';
-import { ruleTitle } from '../rule-titles';
+import { interfaceRuleTitle } from '../rule-titles';
 import type {
   ActionDraftKind,
   ActionItemView,
@@ -21,6 +21,7 @@ import type {
 } from './actions-api';
 import { formatShare, formatWindowRange, type WeekRange } from './dashboard-api';
 import { counted, type PluralForms } from './subscription-plural';
+import { keepYearMark } from './year-mark';
 
 type Localized = Readonly<Record<Language, string>>;
 type Params = ActionItemView['params'];
@@ -28,15 +29,20 @@ type Params = ActionItemView['params'];
 const DATE_LOCALES: Readonly<Record<Language, string>> = { ...INTL_LOCALES, en: 'en-GB' };
 const MAX_PARAM_TEXT = 120;
 
-/** A calendar day in the account's display time zone; an unknown zone falls back to UTC. */
+/**
+ * A calendar day in the account's display time zone; an unknown zone falls back to UTC. The year
+ * mark ("р." / "г.") stays with its year when the line wraps.
+ */
 export function formatActionDay(iso: string, timeZone: string, language: Language): string {
   const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
   const date = new Date(iso);
   try {
-    return new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone }).format(date);
+    return keepYearMark(
+      new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone }).format(date),
+    );
   } catch {
-    return new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone: 'UTC' }).format(
-      date,
+    return keepYearMark(
+      new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone: 'UTC' }).format(date),
     );
   }
 }
@@ -273,14 +279,14 @@ export function actionTitle(item: TitledItem, language: Language): string {
     case 'fix-health': {
       const findingKind = String(params.findingKind ?? '');
       if (findingKind === 'page-rule' && typeof params.ruleId === 'string') {
-        return ruleTitle(params.ruleId, language);
+        return interfaceRuleTitle(params.ruleId, language);
       }
       return (HEALTH_TITLES[findingKind] ?? GENERIC_HEALTH_TITLE)[language];
     }
     case 'add-llms-txt':
       return LLMS_TITLE[language];
     case 'fix-scan-issue':
-      return ruleTitle(String(params.ruleId ?? ''), language);
+      return interfaceRuleTitle(String(params.ruleId ?? ''), language);
     case 'appear-in-directory':
       return params.origin === 'found-in-answers'
         ? ANSWER_FOUND_DIRECTORY_TITLE[language]
@@ -526,7 +532,7 @@ const EN: ActionsCopy = {
       case 'done':
         return date === null ? 'Marked done' : `Marked done on ${date}`;
       case 'dismissed':
-        return 'Dismissed';
+        return date === null ? 'Dismissed' : `Dismissed on ${date}`;
       case 'resolved':
         return date === null ? 'Fixed' : `Fixed: the check on ${date} no longer found this`;
     }
@@ -554,8 +560,8 @@ const EN: ActionsCopy = {
     `${{ done: 'Marked done', dismiss: 'Dismissed', reopen: 'Reopened' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
     `This issue is described in the scan report. Open “${reportsLabel}” at the top of this page.`,
-  openScan: 'Open the scan report',
-  openScanFor: (title) => `Open the scan report for: ${title}`,
+  openScan: 'Open the scan’s issues',
+  openScanFor: (title) => `Open the scan’s issues for: ${title}`,
   draftButton: { faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' },
   draftButtonFor: (kind, title) =>
     `${{ faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' }[kind]}: ${title}`,
@@ -598,7 +604,7 @@ const UK: ActionsCopy = {
       case 'done':
         return date === null ? 'Позначено виконаним' : `Позначено виконаним ${date}`;
       case 'dismissed':
-        return 'Відхилено';
+        return date === null ? 'Відхилено' : `Відхилено ${date}`;
       case 'resolved':
         return date === null ? 'Виправлено' : `Виправлено: перевірка ${date} цього вже не знайшла`;
     }
@@ -626,8 +632,8 @@ const UK: ActionsCopy = {
     `${{ done: 'Позначено виконаним', dismiss: 'Відхилено', reopen: 'Відкрито знову' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
     `Цю проблему описано у звіті сканування. Відкрийте «${reportsLabel}» угорі сторінки.`,
-  openScan: 'Відкрити звіт сканування',
-  openScanFor: (title) => `Відкрити звіт сканування: ${title}`,
+  openScan: 'Відкрити проблеми сканування',
+  openScanFor: (title) => `Відкрити проблеми сканування: ${title}`,
   draftButton: {
     faq: 'Чернетка FAQ',
     schema: 'Чернетка розмітки schema',
@@ -681,7 +687,7 @@ const RU: ActionsCopy = {
       case 'done':
         return date === null ? 'Отмечено выполненным' : `Отмечено выполненным ${date}`;
       case 'dismissed':
-        return 'Отклонено';
+        return date === null ? 'Отклонено' : `Отклонено ${date}`;
       case 'resolved':
         return date === null ? 'Исправлено' : `Исправлено: проверка ${date} этого уже не нашла`;
     }
@@ -709,8 +715,8 @@ const RU: ActionsCopy = {
     `${{ done: 'Отмечено выполненным', dismiss: 'Отклонено', reopen: 'Открыто снова' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
     `Эта проблема описана в отчёте о скане. Откройте «${reportsLabel}» вверху страницы.`,
-  openScan: 'Открыть отчёт о скане',
-  openScanFor: (title) => `Открыть отчёт о скане: ${title}`,
+  openScan: 'Открыть проблемы скана',
+  openScanFor: (title) => `Открыть проблемы скана: ${title}`,
   draftButton: {
     faq: 'Черновик FAQ',
     schema: 'Черновик разметки schema',

@@ -46,6 +46,7 @@ export interface ReportSite {
   readonly accountId: string;
   readonly subscriptionId: string | null;
   readonly activatedAt: Date;
+  readonly status: string;
 }
 
 export interface ReportMonth {
@@ -261,9 +262,12 @@ export async function findFinishedMonth(
 
 /**
  * While no month of the site has finished: when its first report will be final, the current
- * service month's `finalAt`. Null without a live subscription.
+ * service month's `finalAt`. Null without a live subscription, and null while the site is
+ * paused: a paused site is not scanned, so nothing is on its way, and a paused site with no month
+ * listed may only have months older than the evidence kept (never "your first report is coming").
  */
 export async function firstReportDate(db: Db, site: ReportSite, now: Date): Promise<Date | null> {
+  if (site.status === 'paused') return null;
   const live = await db.subscription.findFirst({
     where: { accountId: site.accountId, accountActiveKey: site.accountId },
   });

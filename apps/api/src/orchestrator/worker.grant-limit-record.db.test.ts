@@ -1,9 +1,13 @@
 // The request limit a monthly grant scan ran with is written down when its attempt ends, so a
 // report read later does not print a number the scan never had (8b carry-over, D-C66).
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { grantRequestLimitOfMetadata } from '../monitoring/monthly/grant-request-limit-record.ts';
+import {
+  grantRequestLimitOfMetadata,
+  recordedGrantRequestLimit,
+  recordGrantRequestLimit,
+} from '../monitoring/monthly/grant-request-limit-record.ts';
 import {
   grantRunDeps,
   queueGrantScan,
@@ -89,5 +93,75 @@ describe('a grant scan records the request limit it ran with', () => {
     const { scanId } = await queueGrantScan(db.prisma);
     await db.prisma.scan.update({ where: { id: scanId }, data: { monitoringGrantKey: null } });
     expect(await loadGrantRequestLimit(db.prisma, await scanWithModules(scanId))).toBeNull();
+  });
+});
+
+describe('recording the limit never costs a finished scan', () => {
+  it('leaves the scan outcome and its job as they would be when the record throws', async () => {
+    const { scanId } = await queueGrantScan(db.prisma);
+    const update = db.prisma.scanModule.update.bind(db.prisma.scanModule) as (
+      args: unknown,
+    ) => unknown;
+    let refusedWrites = 0;
+    const failing = vi.spyOn(db.prisma.scanModule, 'update').mockImplementation(((args: {
+      readonly data: { readonly metadataJson?: unknown };
+    }) => {
+      const metadata = args.data.metadataJson;
+      if (typeof metadata === 'string' && metadata.includes('grantRequestLimit')) {
+        refusedWrites += 1;
+        throw new Error('record write failed');
+      }
+      return update(args);
+    }) as never);
+
+    const result = await processScan(depsWithOperatorLimit(20), scanId);
+    failing.mockRestore();
+
+    expect(refusedWrites).toBeGreaterThan(0);
+    expect(result.outcome).not.toBe('Failed');
+    const scan = await db.prisma.scan.findUniqueOrThrow({
+      where: { id: scanId },
+      include: { job: true, modules: true },
+    });
+    expect(scan.status).toBe(result.outcome);
+    expect(scan.platformRetryCount).toBe(0);
+    // A failed grant scan's job ends Done too: finishJob runs on every settled outcome.
+    expect(scan.job?.status).toBe('Done');
+    expect(recordedGrantRequestLimit(scan.modules.map((row) => row.metadataJson))).toBeNull();
+  });
+
+  it('never raises a limit a module retry finds recorded already', async () => {
+    const { scanId } = await queueGrantScan(db.prisma);
+    await processScan(depsWithOperatorLimit(20), scanId);
+    const scan = await db.prisma.scan.findUniqueOrThrow({ where: { id: scanId } });
+    const recordedLimit = async () =>
+      recordedGrantRequestLimit(
+        (await db.prisma.scanModule.findMany({ where: { scanId } })).map((row) => row.metadataJson),
+      );
+
+    await recordGrantRequestLimit(db.prisma, scan, 90);
+    expect(await recordedLimit()).toBe(20);
+    await recordGrantRequestLimit(db.prisma, scan, 10);
+    expect(await recordedLimit()).toBe(10);
+  });
+});
+
+describe('a grant scan that fails twice', () => {
+  it('ends Failed with its job Done, so nothing waits on a job that never finishes', async () => {
+    const { scanId } = await queueGrantScan(db.prisma);
+    const broken = vi
+      .spyOn(db.prisma.scanCheckpoint, 'findUnique')
+      .mockRejectedValue(new Error('checkpoint store down'));
+
+    const result = await processScan(depsWithOperatorLimit(20), scanId);
+    broken.mockRestore();
+
+    expect(result.outcome).toBe('Failed');
+    const scan = await db.prisma.scan.findUniqueOrThrow({
+      where: { id: scanId },
+      include: { job: true },
+    });
+    expect(scan.status).toBe('Failed');
+    expect(scan.job?.status).toBe('Done');
   });
 });
