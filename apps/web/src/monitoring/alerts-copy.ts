@@ -292,7 +292,7 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     timeZoneHint: 'Dates in emails, alerts and results are shown in this time zone.',
     useBrowserZone: (zone) => `Use my browser's zone (${zone})`,
     useBrowserZoneHint: 'Nothing is saved until you press Save.',
-    timeZoneNoMatch: 'No time zone matches that search.',
+    timeZoneNoMatch: 'No other time zone matches that search.',
     timeZoneResults: (count) =>
       `${counted('en', count, ['time zone found', 'time zones found', 'time zones found'])}`,
     timeZoneUnknown: 'This time zone is not known. Pick one from the list.',
@@ -333,7 +333,7 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     timeZoneHint: 'Дати в листах, попередженнях і результатах показано в цьому поясі.',
     useBrowserZone: (zone) => `Використати пояс мого браузера (${zone})`,
     useBrowserZoneHint: 'Нічого не збережеться, доки ви не натиснете «Зберегти».',
-    timeZoneNoMatch: 'За цим запитом часових поясів не знайдено.',
+    timeZoneNoMatch: 'Інших часових поясів за цим запитом не знайдено.',
     timeZoneResults: (count) =>
       `${counted('uk', count, ['часовий пояс знайдено', 'часові пояси знайдено', 'часових поясів знайдено'])}`,
     timeZoneUnknown: 'Цей часовий пояс невідомий. Оберіть один зі списку.',
@@ -374,7 +374,7 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     timeZoneHint: 'Даты в письмах, предупреждениях и результатах показаны в этом поясе.',
     useBrowserZone: (zone) => `Использовать пояс моего браузера (${zone})`,
     useBrowserZoneHint: 'Ничего не сохранится, пока вы не нажмёте «Сохранить».',
-    timeZoneNoMatch: 'По этому запросу часовых поясов не найдено.',
+    timeZoneNoMatch: 'Других часовых поясов по этому запросу не найдено.',
     timeZoneResults: (count) =>
       `${counted('ru', count, ['часовой пояс найден', 'часовых пояса найдено', 'часовых поясов найдено'])}`,
     timeZoneUnknown: 'Этот часовой пояс неизвестен. Выберите один из списка.',

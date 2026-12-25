@@ -243,6 +243,13 @@ function SettingsForm(props: {
           <span id={searchHintId} className="field__hint">
             {copy.timeZoneSearchHint}
           </span>
+          <span className="field__hint zone-search-status" aria-live="polite" aria-atomic="true">
+            {hasNoMatch
+              ? copy.timeZoneNoMatch
+              : query.trim() === ''
+                ? ''
+                : copy.timeZoneResults(matchCount)}
+          </span>
         </div>
         <div className="field">
           <label className="field__label" htmlFor={SETTINGS_ZONE_ID}>
@@ -283,13 +290,6 @@ function SettingsForm(props: {
               </span>
             </div>
           )}
-          <span className="field__hint zone-search-status" aria-live="polite" aria-atomic="true">
-            {hasNoMatch
-              ? copy.timeZoneNoMatch
-              : query.trim() === ''
-                ? ''
-                : copy.timeZoneResults(matchCount)}
-          </span>
           {zoneProblem === null ? null : (
             <span id={zoneErrorId} className="field__error" role="alert">
               {zoneProblem}

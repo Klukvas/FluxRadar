@@ -306,6 +306,12 @@ describe('the unsubscribe page styles', () => {
     );
   });
 
+  it('keeps the selected language filled while the pointer is over it', () => {
+    expect(css).toMatch(
+      /\.unsubscribe-languages \.button\[aria-pressed='true'\]:hover \{[^}]*background: var\(--plat-300\);[^}]*inset 1px 1px/s,
+    );
+  });
+
   it('gives the unsubscribe link a visible focus ring', () => {
     expect(css).toMatch(
       /\.unsubscribe-link:focus-visible \{[^}]*outline: 2px dotted var\(--selection\);[^}]*outline-offset: 1px;/,

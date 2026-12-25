@@ -409,6 +409,19 @@ describe('the time zone', () => {
     expect(region.textContent).toBe(en.timeZoneResults(1));
   });
 
+  it('puts the search status right under the search hint, before the zone select', async () => {
+    await renderScreen();
+    const search = screen.getByRole('searchbox', { name: en.timeZoneSearchLabel });
+    const status = document.querySelector('.zone-search-status') as HTMLElement;
+    expect(search.parentElement).toBe(status.parentElement);
+    expect(status.previousElementSibling?.id).toBe(search.getAttribute('aria-describedby'));
+  });
+
+  it('keeps the status line a fixed minimum height in the stylesheet', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-alerts.css'), 'utf8');
+    expect(css).toMatch(/\.zone-search-status \{[^}]*min-height: 1\.5em;/s);
+  });
+
   it('says so when nothing matches the search', async () => {
     await renderScreen();
     fireEvent.change(screen.getByRole('searchbox', { name: en.timeZoneSearchLabel }), {
@@ -443,6 +456,16 @@ describe('the time zone', () => {
 });
 
 describe('the time zone search words', () => {
+  it.each([
+    ['київ', 'Europe/Kyiv'],
+    ['киев', 'Europe/Kyiv'],
+    ['варшава', 'Europe/Warsaw'],
+    ['лондон', 'Europe/London'],
+  ])('matches "%s" to its zone without the selected-zone shortcut', (query, zone) => {
+    const zones = ['Europe/Kyiv', 'Europe/Warsaw', 'Europe/London', 'Asia/Tokyo'];
+    expect(matchingTimeZones(zones, query)).toEqual([zone]);
+  });
+
   it('folds ё, apostrophes and hyphens the same way on both sides', () => {
     expect(matchingTimeZones(['America/New_York'], 'нью-йорк')).toEqual(['America/New_York']);
     expect(matchingTimeZones(['Europe/Moscow', 'Europe/Kyiv'], 'КИЕВ')).toEqual(['Europe/Kyiv']);
