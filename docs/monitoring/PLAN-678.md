@@ -1805,6 +1805,12 @@ After a per-request bound violation the account's grant-scan budget is held unti
 
 - **8b final review carry-overs for §6.3 (2026-12-25, approve-with-changes):** (1) a paused site's report anchors on its last finished week, which can predate retention: measure the evidence window from the earliest week the report actually reads and answer 404 / skip the month like the list does; (2) drop `health` from the report's retention minimum or comment why; (3) contract docs: "at most 12 months, only months whose evidence retention still keeps" and the D-C75c branding rule; (4) the as-of reader header says raw SQL passes through (or pin `$queryRaw`); (5) verify a failed grant scan's job always ends `Done`, else treat a finished job as ready in grant-summary; (6) a deleted grant scan with a kept grant row reads "no longer kept", not "not run"; (7) for 8c: refresh the list on a 404 download, never promise 12 months, a void month's failed scan has no report path, a non-void Cancelled scan wording.
 
+- **D-C76 (orchestrator, 2026-12-25, 6c review):** 6c may edit `apps/web/src/main.tsx` so that on `/unsubscribe` it sets `<meta name="referrer" content="no-referrer">` synchronously and starts no analytics (Plausible, Google tag) before the first render, and may add `/unsubscribe` to the `$private_page_robots` map in `deploy/nginx.conf`. A customer on UTC keeps UTC selected; a "Use my browser's zone (<zone>)" button offers the browser zone. Why: the token left in the Referer of the first same-origin script request and was forwarded to plausible.io; and a silent zone change on Save misleads. Caddy changes (strip Referer to Plausible, per-path Referrer-Policy, log filter) are OWNER-QUEUE 32.
+
+- **D-C77 (orchestrator, 2026-12-25):** 7b may change only the `draftKinds` assertion of `apps/api/src/monitoring/actions/service.db.test.ts` (~384) from `['schema']` to `['faq', 'schema']`, because the stub said drafts were unavailable and real drafts now offer FAQ. Accepted 7b deviations: FAQ calls use `runAiRequest` + `withSpendGuard` as questions/generate.ts does (`sendThroughRoad` lives in the frozen runs/ and knows only run budgets); drafts only for open or done items; FAQ in grace answers 409 MONITORING_IN_GRACE while free drafts still work; GET returns `{ items }`.
+
+- **D-C78 (orchestrator, 2026-12-25, 7b review):** FAQ draft slots stay per frozen domain while money stays capped per account by the generation budget row. A Pro or Agency account that keeps adding new domains gets ten new slots each time, but cannot spend past the account row; drafts on churned domains may use up generation money the other sites would have used. Accepted for launch: the row is the money cap the 30% rule rests on, and site replacement is already rate-limited. Spelled-out numbers and addresses ("fifteen years", "rival dot com") are a known validator gap covered by the "check every fact" banner of the draft dialog.
+
 ## 8. Risks and the cut plan
 
 | Risk | Effect | Handling |
@@ -1835,3 +1841,17 @@ After a per-request bound violation the account's grant-scan budget is held unti
 4. **Agency branding.** 8b's last commit is not merged. Every PDF is plain, and the Agency QA scenario is marked "plain PDF; branding not finished".
 
 Never cut: 678-0, 6a, 6b, 6c (email alerts, digest, unsubscribe), 7a and 7c (action list), 8a (grant scans), the plain PDF (8b) and 8c. A work package that stays blocked after three fix rounds is recorded as blocked with an honest note. It does not move the cut line on its own.
+
+### 6c carry-overs (for §6.3)
+
+- `apps/web/src/monitoring/actions-copy.ts` still says "AI crawlers" for the robots finding; the alerts panel says "assistant crawlers". Use one term in both (en/uk/ru).
+- `offeredBrowserZone` (alerts-api.ts ~259): treat `Etc/UTC` and `GMT` as UTC so no "Use my browser's zone (Etc/UTC)" offer appears.
+- Reloading `/unsubscribe` after a successful unsubscribe shows "This unsubscribe link is not valid."; a softer line for a bare `/unsubscribe` is optional.
+
+### 8c carry-overs (for §6.3)
+
+- Interface H carries no display time zone; the reports screen shows dates in the browser zone, so a month starting near midnight UTC can show a day different from its period key or the PDF. Add `displayTimeZone` to the list (as actions and alerts have) or format the screen and the PDF in one zone.
+- The subscription screen has no anchor for the extra-sites panel; the Agency "Add extra sites" link lands at the top of the page.
+- The scan-report PDF download in `apps/web/src/Report.tsx` (~786 `saveBlob`, ~795 `download`) revokes the object URL right after `click()`, the iOS Safari failure fixed for monthly reports in 8c. Keep the URL for a minute there too.
+- Reports screen state (8c re-review 2): a superseded read returns success (`ReportsScreen.tsx` ~207: return `ticket === latestRead.current`); `notice` and `refusedPeriodKey` survive a site change (key ReportsScreen by `view.siteId` in MonitoringRoutes.tsx ~118 or reset both); keep a set of refused months, not one; the refused button reads "Preparing…" during the refresh; test comment says jsdom (it is happy-dom).
+- 8c design LOWs: uk/ru double full stop after a date ("2027 г..") in the `notFinal`/`firstReport` templates of reports-copy.ts; the uk/ru month range wraps "г."/"р." onto its own line at 360 (non-breaking space before the suffix); the "preparing" button shrinks (min-width) and nothing announces it (aria-busy or status text).

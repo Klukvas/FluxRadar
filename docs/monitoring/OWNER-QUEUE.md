@@ -127,3 +127,8 @@ On a Russian page, an action that points at a monthly scan issue shows the issue
 ## 31. Monthly report after a site-profile edit (recommended: accept for launch)
 
 A final month's PDF reads names and competitors from the current site profile. If the brand name or competitor list is edited after the month ends, the "named instead of you" and directory sections of that old month can shift. Snapshotting the profile per month needs a new column; not in this delivery. The PDF says its names are matched against the current profile when the profile changed after the month.
+
+## 32. Unsubscribe tokens in the access log (recommended: add `token` to the Caddy log filter before the first digest email)
+
+Digest and alert emails link to `/unsubscribe?token=…&kind=…`. The Caddyfile access-log filter already strips `reset_token` and `verify_email` but not `token`, so each click would write a working unsubscribe token to the log. The token only turns emails off for one account (no sign-in, no data), but it should not sit in logs. The Caddyfile is outside this delivery; add `token` to the same query filter. The page itself sends no referrer and is marked noindex.
+Also for the Caddyfile (same go-ahead): add `header_up -Referer` to the `@plausible` reverse_proxy, so no page's query string (unsubscribe, and the existing reset, verify and sign-in links) is forwarded to plausible.io; and, if wanted, a per-path `Referrer-Policy: no-referrer` for `/unsubscribe` placed after the global header block (Caddy sets that header and replaces nginx's). The web side already starts no analytics on `/unsubscribe` and sets the referrer policy before any request.
