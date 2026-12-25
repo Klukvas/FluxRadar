@@ -381,7 +381,7 @@ describeDb('action list service', () => {
       advance(MINUTES_11);
       const pages = (await list()).filter((item) => item.kind === 'page-for-question');
       expect(pages).toHaveLength(2);
-      expect(pages[0]?.draftKinds).toEqual(['schema']);
+      expect(pages[0]?.draftKinds).toEqual(['faq', 'schema']);
       await db.prisma.monitoredQuestion.updateMany({
         where: { monitoredSiteId: world.siteId, text: { contains: 'імплантація' } },
         data: { status: 'disabled' },
