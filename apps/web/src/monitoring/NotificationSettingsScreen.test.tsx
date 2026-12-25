@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -13,6 +13,8 @@ import {
 } from './alerts-api';
 import { settingsCopy } from './alerts-copy';
 import { NotificationSettingsScreen } from './NotificationSettingsScreen';
+import { TELEGRAM_POLL_MS } from './TelegramLinkPanel';
+import { telegramCopy } from './telegram-copy';
 
 // The API's own sample is the payload the real route sends; the screen is tested against it.
 const SAMPLE_PATH = '../api/src/monitoring/alerts/fixtures/notification-settings.sample.json';
@@ -98,6 +100,7 @@ function stubZoneList(zones: string[]) {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -171,6 +174,192 @@ describe('Telegram', () => {
   });
 });
 
+describe('Telegram link panel inside the screen', () => {
+  const tg = telegramCopy.en;
+  const NOT_CONNECTED = new RegExp(en.telegramNotLinked);
+  const noChat = { configured: true, status: 'none', username: null } as const;
+
+  /** Answers the settings read, and each Telegram call with what `script` says; records all. */
+  function stubTelegram(view: NotificationSettingsView, script: Record<string, () => unknown>) {
+    const calls: { method: string; path: string }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const call = { method: init?.method ?? 'GET', path: new URL(url).pathname };
+        calls.push(call);
+        if (call.path === '/monitoring/notifications') return envelope(view);
+        const answer = script[`${call.method} ${call.path}`];
+        return answer === undefined ? refusal(500, 'X') : envelope(answer());
+      }),
+    );
+    return calls;
+  }
+
+  const linkView = (status: string, username: string | null, code: unknown = null) => ({
+    configured: true,
+    status,
+    username,
+    code,
+  });
+
+  async function openScreen() {
+    render(<NotificationSettingsScreen language="en" />);
+    await screen.findByRole('button', { name: en.save });
+  }
+
+  function stayOnPage(event: Event) {
+    if ((event.target as Element | null)?.closest?.('a') != null) event.preventDefault();
+  }
+
+  it('reads the link from the settings: one GET of the settings, no GET of the link, no alert', async () => {
+    const calls = stubTelegram(viewWith({ telegram: noChat }), {});
+    await openScreen();
+    expect(screen.getByRole('button', { name: tg.connect })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(calls).toEqual([{ method: 'GET', path: '/monitoring/notifications' }]);
+  });
+
+  it('updates the screen’s Telegram status when the chat is disconnected', async () => {
+    const calls = stubTelegram(sample, {
+      'DELETE /monitoring/telegram/link': () => linkView('unlinked', null),
+    });
+    await openScreen();
+    expect(screen.queryByText(new RegExp(en.telegramUnlinked))).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: tg.disconnect }));
+    fireEvent.click(screen.getByRole('button', { name: tg.disconnect }));
+    expect(await screen.findByText(new RegExp(en.telegramUnlinked))).toBeTruthy();
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      'GET /monitoring/notifications',
+      'DELETE /monitoring/telegram/link',
+    ]);
+  });
+
+  it('updates the screen’s Telegram status when a chat gets linked', async () => {
+    document.addEventListener('click', stayOnPage, true);
+    const code = {
+      deepLink: 'https://t.me/fluxradar_test_bot?start=abc',
+      expiresAt: '2027-01-12T09:45:00Z',
+    };
+    const calls = stubTelegram(viewWith({ telegram: noChat }), {
+      'POST /monitoring/telegram/link-code': () => linkView('pending', null, code),
+      'GET /monitoring/telegram/link': () => linkView('linked', 'new_chat'),
+    });
+    await openScreen();
+    expect(screen.getByText(NOT_CONNECTED)).toBeTruthy();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-12T09:30:00Z'));
+    fireEvent.click(screen.getByRole('button', { name: tg.connect }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    fireEvent.click(screen.getByRole('link', { name: tg.openTelegram }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TELEGRAM_POLL_MS);
+    });
+    document.removeEventListener('click', stayOnPage, true);
+    expect(screen.getByText(tg.linkedTo('new_chat'))).toBeTruthy();
+    expect(screen.queryByText(NOT_CONNECTED)).toBeNull();
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      'GET /monitoring/notifications',
+      'POST /monitoring/telegram/link-code',
+      'GET /monitoring/telegram/link',
+    ]);
+  });
+
+  it('keeps the polling going while the form is edited, whatever the screen re-renders', async () => {
+    document.addEventListener('click', stayOnPage, true);
+    const code = {
+      deepLink: 'https://t.me/fluxradar_test_bot?start=abc',
+      expiresAt: '2027-01-12T09:45:00Z',
+    };
+    const calls = stubTelegram(viewWith({ telegram: noChat }), {
+      'POST /monitoring/telegram/link-code': () => linkView('pending', null, code),
+      'GET /monitoring/telegram/link': () => linkView('pending', null),
+    });
+    await openScreen();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-12T09:30:00Z'));
+    fireEvent.click(screen.getByRole('button', { name: tg.connect }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    fireEvent.click(screen.getByRole('link', { name: tg.openTelegram }));
+    for (let beat = 0; beat < 3; beat += 1) {
+      fireEvent.click(screen.getByRole('checkbox', { name: en.alertsLabel }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(TELEGRAM_POLL_MS);
+      });
+    }
+    document.removeEventListener('click', stayOnPage, true);
+    expect(calls.filter((call) => call.path === '/monitoring/telegram/link')).toHaveLength(3);
+  });
+});
+
+describe('a save that is in flight while the Telegram link changes', () => {
+  it('does not take the link the panel learned back: the save answers with the old one', async () => {
+    const tg = telegramCopy.en;
+    const noChat = { configured: true, status: 'none', username: null } as const;
+    const code = {
+      deepLink: 'https://t.me/fluxradar_test_bot?start=abc',
+      expiresAt: '2027-01-12T09:45:00Z',
+    };
+    const linkView = (status: string, username: string | null, withCode: unknown = null) => ({
+      configured: true,
+      status,
+      username,
+      code: withCode,
+    });
+    const stored = viewWith({ telegram: noChat });
+    let finishSave: () => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        const path = new URL(url).pathname;
+        if (path === '/monitoring/notifications' && method === 'GET') return envelope(stored);
+        if (path === '/monitoring/notifications') {
+          // The answer is built now, before the poll below learns of the chat, and sent later.
+          const answer = envelope(stored);
+          await new Promise<void>((resolveSave) => {
+            finishSave = resolveSave;
+          });
+          return answer;
+        }
+        if (method === 'POST') return envelope(linkView('pending', null, code));
+        return envelope(linkView('linked', 'new_chat'));
+      }),
+    );
+    const stayOnPage = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.('a') != null) event.preventDefault();
+    };
+    document.addEventListener('click', stayOnPage, true);
+    render(<NotificationSettingsScreen language="en" />);
+    await screen.findByRole('button', { name: en.save });
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-12T09:30:00Z'));
+    fireEvent.click(screen.getByRole('button', { name: tg.connect }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    fireEvent.click(screen.getByRole('link', { name: tg.openTelegram }));
+    // The save starts first and is still out when the poll finds the chat.
+    fireEvent.click(saveButton());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TELEGRAM_POLL_MS);
+    });
+    expect(screen.getByText(tg.linkedTo('new_chat'))).toBeTruthy();
+    await act(async () => {
+      finishSave();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    document.removeEventListener('click', stayOnPage, true);
+    vi.useRealTimers();
+    expect(screen.getByText(en.saved)).toBeTruthy();
+    expect(screen.getByText(tg.linkedTo('new_chat'))).toBeTruthy();
+    expect(screen.queryByText(tg.notLinkedLead)).toBeNull();
+  });
+});
+
 describe('Telegram status words', () => {
   it('says "not connected yet" for a link never made, and "not connected" for a removed one', async () => {
     await renderScreen(
@@ -217,7 +406,9 @@ describe('saving', () => {
 
   it('tells a screen reader the save went through, in a live region', async () => {
     await renderScreen(sample, 'en', () => envelope(sample));
-    const region = screen.getByRole('status');
+    // The Telegram panel has a live region of its own; the save note is the one by the button.
+    const region = saveButton().parentElement?.querySelector('[role="status"]');
+    if (region == null) throw new Error('the save note is missing');
     expect(region.textContent).toBe('');
     fireEvent.click(saveButton());
     await waitFor(() => expect(region.textContent).toBe(en.saved));

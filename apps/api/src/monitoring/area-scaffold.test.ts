@@ -1,7 +1,6 @@
 // The scaffold of packages 6, 7 and 8: stubs that must stay inert, the pinned health reads
 // (the only logic here) and the server wiring helper.
 
-import { Router } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -14,8 +13,6 @@ import {
 } from '../test-utils/test-db.ts';
 import { seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-seed.ts';
 import type { WorkerDeps } from '../orchestrator/deps.ts';
-import type { MonitoringAreaDeps } from './area-deps.ts';
-import { readMonitoringEnv } from './config.ts';
 import {
   ALERTING_KINDS,
   HEALTH_FINDING_KINDS,
@@ -39,8 +36,6 @@ import {
 import { grantScanWorkerDeps } from './monthly/grant-scan-wiring.ts';
 import { monitoringRuntimePlan } from './runtime-plan.ts';
 import { withGrantScanWorkerDeps } from './server-wiring.ts';
-import { createTelegramSender } from './telegram/sender.ts';
-import { monitoringTelegramRouter } from './telegram/routes.ts';
 
 const wiring = vi.hoisted(() => ({
   override: null as null | (() => Record<string, unknown>),
@@ -337,31 +332,10 @@ describe('stubs stay inert', () => {
   const prisma = {} as unknown as PrismaClient;
   const now = () => new Date('2027-01-11T09:00:00Z');
 
-  it('has no Telegram sender, and no grant-scan wiring while monitoring is off, so grant spend stays fail-closed', () => {
-    const env = readMonitoringEnv({
-      MONITORING_TELEGRAM_BOT_TOKEN: 't',
-      MONITORING_TELEGRAM_BOT_USERNAME: 'u',
-      MONITORING_TELEGRAM_WEBHOOK_SECRET: 's',
-    });
-    if (env.state !== 'ok') throw new Error('env should be valid');
-    expect(
-      createTelegramSender(env.env.telegram, { prisma, now, logger: silentLogger }),
-    ).toBeNull();
+  it('has no grant-scan wiring while monitoring is off, so grant spend stays fail-closed', () => {
     expect(
       grantScanWorkerDeps({ plan: monitoringRuntimePlan({}), prisma, now, logger: silentLogger }),
     ).toEqual({});
-  });
-
-  it('mounts no route in the area routers that are still stubs', () => {
-    const area: MonitoringAreaDeps = {
-      prisma,
-      now,
-      plan: monitoringRuntimePlan({}),
-      graceDays: 7,
-      frontendOrigin: 'http://x',
-    };
-    const routers: readonly Router[] = [monitoringTelegramRouter(area)];
-    for (const router of routers) expect(router.stack).toHaveLength(0);
   });
 
   it('refuses a QA origin map that points anywhere but loopback', () => {
