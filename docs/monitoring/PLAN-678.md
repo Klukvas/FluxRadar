@@ -1867,3 +1867,17 @@ Never cut: 678-0, 6a, 6b, 6c (email alerts, digest, unsubscribe), 7a and 7c (act
 - `availability.ts` reads the draft model from process.env while routes use `deps.plan.env`; pass the FAQ check (or plan) into `ActionReadDeps` in actions/** so both use one source.
 - DraftDialog (web) has no entry for the new 409 `BUDGET_BLOCKED`; add an honest sentence (en/uk/ru) instead of the generic error.
 - 7b final re-review: fix the warm-up comment in draft-slots.db.test.ts (~132) to name the D-C79 race and add an `it.fails` reproducing it without the warm-up until the ledger is fixed; validator: `\p{Default_Ignorable_Code_Point}` instead of `\p{Cf}`, strip before NFKC, add "равлик"/"собачк…" to the @ words; store the model text with ZWJ emoji sequences and visible NFKC changes (м², …, ™) kept, checking a normalised copy instead; a bracket holding a currency word plus another word is a fact, not a placeholder; wrap a failed store of a free schema/llms.txt draft in ApiError like the FAQ path (generate.ts ~478); DraftDialog entries for `DRAFT_STORE_FAILED` and `BUDGET_BLOCKED` (en/uk/ru).
+
+### 6d carry-overs (for INT-3; 6d merged after verify PASS ×3, review approve-with-changes, design PASS, 2 fix rounds)
+
+- Cancel leaves the code live on the server: either a small revoke route (clears `linkCodeHash`/`codeExpiresAt`, keeps a linked chat, ownership-checked, rate-limited) called by Cancel, or say "The link still works until HH:MM" and re-read the link on `visibilitychange`/`focus`, so a later Start never leaves the panel and the hint stale.
+- A link opened without the click handler (middle-click, copied to a phone) is never polled: do one final read before ending as expired; a new link → linked, same chat → stillLinked.
+- A successful Disconnect announces only a call to action: add a short "Disconnected." notice (en/uk/ru).
+- The settings save keeps `current.telegram` always: keep it only if it changed during the save, else take `saved.telegram` (NotificationSettingsScreen.tsx ~139).
+- Focus target and live region are one element (possible double read) and the `:focus` rule adds padding/border (layout shift ~18px, shown to mouse users): focus a non-live wrapper, keep a separate visually hidden role=status, constant padding with a transparent border and `:focus-visible` only.
+- "Lost focus" is guessed from `activeElement === body`: record at `askFocus` time whether focus was inside the panel.
+- set-webhook "did not run" wording (the request may have reached Telegram; suggest getWebhookInfo); an unparsable FRONTEND_ORIGIN reports "set FRONTEND_ORIGIN" although it is set.
+- Redaction: also replace `\p{Cf}` and U+2028/U+2029 in the Telegram description.
+- Copy: drop the "Still connected to…" prefix of stillLinked (the status line says it); an `expiredWhileLinked` variant ("To move alerts to another chat, create a new one."); shorten `notLinkedLead` (the checkbox hint already says it); uk "строк його дії минув", ru "срок её действия истёк"; en "Opens Telegram in a new tab" is wrong on phones ("Opens Telegram").
+- `keepConnected()` clears a stale error; Escape closes the disconnect question; `if (cancelled) return` before `onEnd` and before re-arming in telegram-link-hooks.ts ~80-86; the deadline uses the client clock against the server `expiresAt` (end from the server time or keep a margin).
+- Go-live gates (OWNER-QUEUE 33, 34): Caddy log filter for the secret header before registering the webhook; the production env has no Telegram trio or a 32+ character secret before the deploy that carries 6d.
