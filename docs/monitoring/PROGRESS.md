@@ -38,4 +38,4 @@ Status notes (2026-12-23):
 
 - Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
 
-Next step: all of 6, 7 and 8 merged (6d last, e8db6f07). INT-1 (API core) and INT-2 (web, reports, copy) in development per D-C81; then INT-3 (Telegram wiring, 6d carry-overs, cross-package QA of §6.3), package 9, QA-REPORT, PR description.
+Next step: INT-1 (API core) merged after 2 fix rounds (D-C79 ledger race fixed, history trimmed by age, vendor scripts never decide a challenge). INT-2 (web, reports, copy) in fix round 1. Then INT-3 (Telegram wiring, 6d and INT-1 carry-overs, cross-package QA of §6.3), package 9, QA-REPORT, PR description.
