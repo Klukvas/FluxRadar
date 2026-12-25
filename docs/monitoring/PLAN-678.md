@@ -1881,3 +1881,13 @@ Never cut: 678-0, 6a, 6b, 6c (email alerts, digest, unsubscribe), 7a and 7c (act
 - Copy: drop the "Still connected to…" prefix of stillLinked (the status line says it); an `expiredWhileLinked` variant ("To move alerts to another chat, create a new one."); shorten `notLinkedLead` (the checkbox hint already says it); uk "строк його дії минув", ru "срок её действия истёк"; en "Opens Telegram in a new tab" is wrong on phones ("Opens Telegram").
 - `keepConnected()` clears a stale error; Escape closes the disconnect question; `if (cancelled) return` before `onEnd` and before re-arming in telegram-link-hooks.ts ~80-86; the deadline uses the client clock against the server `expiresAt` (end from the server time or keep a margin).
 - Go-live gates (OWNER-QUEUE 33, 34): Caddy log filter for the secret header before registering the webhook; the production env has no Telegram trio or a 32+ character secret before the deploy that carries 6d.
+
+### INT-1 carry-overs (for INT-3; INT-1 merged after verify PASS, review approve-with-changes, 2 fix rounds)
+
+- health/home-read.ts ~59: `/cdn-cgi/challenge-platform/h/` may also prefix Cloudflare's per-page JSD script (`/h/b/scripts/jsd/`, `/h/g/`): drop it or narrow to `/h/b/orchestrate/`; add `/h/b/scripts/jsd/` cases to the 200 app-shell and 503 tests.
+- Missed challenges that now read as a false "read": the Imperva JS challenge (page marker for the challenge iframe `_incapsula_resource?cwudnsai=`), AWS WAF CAPTCHA on 405 (`captcha.awswaf.com`; gate on 202 or 405).
+- sitemap-limit.ts: never add the home or `previousKeyPages` to `knownSitemaps`, so a site that declares its home as a sitemap cannot starve it.
+- reports/report-months.ts: use `EVIDENCE_KEPT_DAYS` from `monitoring/retention-windows.ts` instead of its own min over three retention values (INT-2 owns reports; do it in INT-3 after both merge).
+- `top-actions.ts` ~48 comment: baselines are "kept while a reportable month can read it", not "never deleted". PR note: `baselineForReopenEntry` rarely skips (each baseline carries its own doneAt), so it is not a size control.
+- Tests: service.ts call sites of `baselineForReopenEntry` and `onBoundHit` (db); `isUnreadPage`'s redundant `refusedByUs` term (keep or remove, with a comment); split `health/checks.test.ts` (903 lines) under 800.
+- Not measured: real vendor challenge pages; marker lists come from vendor documentation and common page shapes.
