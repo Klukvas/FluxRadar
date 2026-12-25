@@ -55,6 +55,12 @@ export interface ReportsCopy {
     readonly tooLarge: string;
     readonly rateLimited: string;
     readonly generic: string;
+    /** Added to a refusal that says the list was out of date, once the list has been read again. */
+    readonly listRefreshed: string;
+    /** Added instead when the list could not be read again: the refusal still stands. */
+    readonly listNotRefreshed: string;
+    /** The link under the signed-out refusal. */
+    readonly signInLink: string;
   };
 }
 
@@ -103,16 +109,17 @@ const EN: ReportsCopy = {
   voided: 'This month was refunded or disputed, so it has no report.',
   downloadStarted: 'The PDF download has started.',
   downloadErrors: {
-    notFound: 'This month is no longer listed. The list has been refreshed.',
-    notInPlan: 'Monthly PDF reports are part of Pro and Agency. The list has been refreshed.',
-    voided:
-      'This month was refunded or disputed, so it has no report. The list has been refreshed.',
-    notFinal: (date) =>
-      `This month's report is not final yet. It is final on ${date}. The list has been refreshed.`,
+    notFound: 'This month is no longer listed.',
+    notInPlan: 'Monthly PDF reports are part of Pro and Agency.',
+    voided: 'This month was refunded or disputed, so it has no report.',
+    notFinal: (date) => `This month's report is not final yet. It is final on ${date}.`,
     signedOut: 'Your session has expired. Sign in again to download the PDF.',
     tooLarge: "This month's report is too large to make as a PDF.",
     rateLimited: 'Too many downloads in a short time. Try again in a few minutes.',
     generic: 'The PDF could not be downloaded. Try again.',
+    listRefreshed: 'The list has been refreshed.',
+    listNotRefreshed: 'The list could not be refreshed. Reload the page.',
+    signInLink: 'Sign in',
   },
 };
 
@@ -162,15 +169,17 @@ const UK: ReportsCopy = {
   voided: 'За цей місяць кошти повернено або оскаржено, тому звіту немає.',
   downloadStarted: 'Завантаження PDF почалося.',
   downloadErrors: {
-    notFound: 'Цього місяця вже немає в списку. Список оновлено.',
-    notInPlan: 'Місячні PDF-звіти входять у тарифи Pro та Agency. Список оновлено.',
-    voided: 'За цей місяць кошти повернено або оскаржено, тому звіту немає. Список оновлено.',
-    notFinal: (date) =>
-      `Звіт за цей місяць ще не остаточний. Він стане остаточним ${date}. Список оновлено.`,
+    notFound: 'Цього місяця вже немає в списку.',
+    notInPlan: 'Місячні PDF-звіти входять у тарифи Pro та Agency.',
+    voided: 'За цей місяць кошти повернено або оскаржено, тому звіту немає.',
+    notFinal: (date) => `Звіт за цей місяць ще не остаточний. Він стане остаточним ${date}.`,
     signedOut: 'Сесія завершилася. Увійдіть знову, щоб завантажити PDF.',
     tooLarge: 'Звіт за цей місяць завеликий для PDF.',
     rateLimited: 'Забагато завантажень за короткий час. Спробуйте за кілька хвилин.',
     generic: 'Не вдалося завантажити PDF. Спробуйте знову.',
+    listRefreshed: 'Список оновлено.',
+    listNotRefreshed: 'Не вдалося оновити список. Перезавантажте сторінку.',
+    signInLink: 'Увійти',
   },
 };
 
@@ -221,15 +230,18 @@ const RU: ReportsCopy = {
   voided: 'За этот месяц деньги возвращены или оспорены, поэтому отчёта нет.',
   downloadStarted: 'Скачивание PDF началось.',
   downloadErrors: {
-    notFound: 'Этого месяца уже нет в списке. Список обновлён.',
-    notInPlan: 'Месячные PDF-отчёты входят в тарифы Pro и Agency. Список обновлён.',
-    voided: 'За этот месяц деньги возвращены или оспорены, поэтому отчёта нет. Список обновлён.',
+    notFound: 'Этого месяца уже нет в списке.',
+    notInPlan: 'Месячные PDF-отчёты входят в тарифы Pro и Agency.',
+    voided: 'За этот месяц деньги возвращены или оспорены, поэтому отчёта нет.',
     notFinal: (date) =>
-      `Отчёт за этот месяц ещё не окончательный. Он станет окончательным ${date}. Список обновлён.`,
+      `Отчёт за этот месяц ещё не окончательный. Он станет окончательным ${date}.`,
     signedOut: 'Сессия истекла. Войдите снова, чтобы скачать PDF.',
     tooLarge: 'Отчёт за этот месяц слишком большой для PDF.',
     rateLimited: 'Слишком много скачиваний за короткое время. Попробуйте через несколько минут.',
     generic: 'Не удалось скачать PDF. Попробуйте снова.',
+    listRefreshed: 'Список обновлён.',
+    listNotRefreshed: 'Не удалось обновить список. Перезагрузите страницу.',
+    signInLink: 'Войти',
   },
 };
 

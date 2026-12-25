@@ -266,7 +266,10 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
 // Polled: a window that has just opened is still growing to its size for a moment.
 async function expectThumbSized(control: Locator): Promise<void> {
   await expect
-    .poll(async () => (await control.boundingBox())?.height ?? 0)
+    .poll(async () => {
+      const box = await control.boundingBox();
+      return Math.min(box?.width ?? 0, box?.height ?? 0);
+    })
     .toBeGreaterThanOrEqual(44);
 }
 
@@ -283,7 +286,7 @@ test.describe('monitoring for an Agency account', () => {
     await expect(page.getByRole('link', { name: /^Results of clinic-/ })).toHaveCount(SITE_COUNT);
 
     // At the limit the screen offers more places, on the subscription screen.
-    await expect(page.getByText('All sites your plan includes are in use.')).toBeVisible();
+    await expect(page.getByText("You're using every site your plan includes.")).toBeVisible();
     await page.getByRole('link', { name: 'Add extra sites' }).click();
     await expect(page).toHaveURL(/\/monitoring\/subscription$/);
     await expect(page.getByRole('heading', { name: 'Extra sites', exact: true })).toBeVisible();

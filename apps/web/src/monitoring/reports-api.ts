@@ -74,13 +74,32 @@ export async function downloadReport(
   return { blob, filename: safePdfFilename(filename) };
 }
 
-/** A name for the saved file when the server stated none; a branded month is named as its PDF is. */
+/**
+ * The host the server puts in a file name: `host` of the stored address (the port included),
+ * anything but letters, digits, dot and dash turned into a dash. Same rule as the API's own.
+ */
+export function reportFileHost(domain: string): string {
+  let host = domain;
+  try {
+    host = new URL(domain).host;
+  } catch {
+    // Not an address: the stored value is cleaned as it is, as the server does.
+  }
+  const cleaned = host.replaceAll(/[^A-Za-z0-9.-]/g, '-');
+  return cleaned === '' ? 'site' : cleaned;
+}
+
+/**
+ * A name for the saved file when the server stated none, built as the server builds it:
+ * `fluxradar-<host>-<period>-<language>.pdf`, and `report-…` for a branded month.
+ */
 export function fallbackFilename(
+  domain: string,
   periodKey: string,
   language: ReportLanguage,
   isBranded: boolean,
 ): string {
-  return `${isBranded ? 'report' : 'fluxradar'}-${periodKey}-${language}.pdf`;
+  return `${isBranded ? 'report' : 'fluxradar'}-${reportFileHost(domain)}-${periodKey}-${language}.pdf`;
 }
 
 /**
@@ -109,8 +128,8 @@ const SCAN_STATUSES: ReadonlySet<string> = new Set<GrantScanStatus>([
 ]);
 
 /** A status this build does not know reads as "no scan", never as a gap in the screen's tables. */
-export function scanStatusOf(scan: GrantScanView | null): GrantScanStatus {
-  return scan !== null && SCAN_STATUSES.has(scan.status) ? scan.status : 'none';
+export function scanStatusOf(scan: GrantScanView | null | undefined): GrantScanStatus {
+  return scan != null && SCAN_STATUSES.has(scan.status) ? scan.status : 'none';
 }
 
 function isMonthView(value: unknown): value is ReportMonthView {
@@ -121,7 +140,9 @@ function isMonthView(value: unknown): value is ReportMonthView {
     typeof month.from === 'string' &&
     typeof month.to === 'string' &&
     typeof month.finalAt === 'string' &&
-    typeof month.available === 'boolean'
+    typeof month.available === 'boolean' &&
+    // `null` is "no scan this month"; a month that leaves the field out is not one this build knows.
+    typeof month.grantScan === 'object'
   );
 }
 

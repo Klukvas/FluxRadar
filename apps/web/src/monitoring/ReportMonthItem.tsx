@@ -32,12 +32,12 @@ export interface ActiveDownload {
 
 function ScanBlock(props: {
   readonly copy: ReportsCopy;
-  readonly scan: GrantScanView | null;
+  readonly scan: GrantScanView | null | undefined;
   readonly range: string;
 }) {
   const { copy, scan, range } = props;
   const status = scanStatusOf(scan);
-  if (scan === null || status === 'none') {
+  if (scan == null || status === 'none') {
     return <p className="reports__scan-text">{copy.scanNone}</p>;
   }
   const path = scanScreenPath(scan.reportPath);
@@ -85,6 +85,7 @@ function PdfBlock(props: {
   readonly item: ReportMonthView;
   readonly range: string;
   readonly active: ActiveDownload | null;
+  readonly isRefused: boolean;
   readonly onDownload: (language: ReportLanguage) => void;
 }) {
   const { copy, language, item, range, active } = props;
@@ -107,7 +108,7 @@ function PdfBlock(props: {
           return (
             <Button
               key={reportLanguage}
-              disabled={active !== null}
+              disabled={active !== null || props.isRefused}
               aria-label={isRunning ? copy.preparing : copy.downloadPdfFor(name, range)}
               onClick={() => props.onDownload(reportLanguage)}
             >
@@ -126,6 +127,8 @@ export function ReportMonthItem(props: {
   readonly language: Language;
   readonly item: ReportMonthView;
   readonly active: ActiveDownload | null;
+  /** The server just said this month is out of date and the list has not been read again. */
+  readonly isRefused: boolean;
   readonly onDownload: (language: ReportLanguage) => void;
 }) {
   const { copy, language, item } = props;
@@ -146,6 +149,7 @@ export function ReportMonthItem(props: {
             item={item}
             range={range}
             active={props.active}
+            isRefused={props.isRefused}
             onDownload={props.onDownload}
           />
         </>

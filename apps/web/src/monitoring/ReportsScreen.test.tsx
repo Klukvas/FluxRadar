@@ -17,112 +17,24 @@ import {
 } from './reports-api';
 import { reportsCopy } from './reports-copy';
 import { ReportsScreen } from './ReportsScreen';
-
-// The API's own sample is the payload the real list route sends; the screen is tested against it.
-const SAMPLE_PATH = '../api/src/monitoring/reports/fixtures/reports-list.sample.json';
-const sample = JSON.parse(
-  readFileSync(resolve(process.cwd(), SAMPLE_PATH), 'utf8'),
-) as ReportsResponse;
-const en = reportsCopy.en;
-const SITE = 'site_1';
-const LIST_PATH = `/monitoring/sites/${SITE}/reports`;
-
-const RUNNING = 'sm-2027-03-10';
-const PARTIAL = 'sm-2027-02-10';
-const MONITOR_MONTH = 'sm-2027-01-10';
-const FAILED = 'sm-2026-12-10';
-
-function envelope(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify({ success: status < 400, data, error: null }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
-function refusal(status: number, code: string): Response {
-  return new Response(
-    JSON.stringify({ success: false, data: null, error: { code, message: 'server text' } }),
-    { status, headers: { 'content-type': 'application/json' } },
-  );
-}
-
-const PDF_BYTES = new Uint8Array([37, 80, 68, 70]);
-
-function pdf(filename: string | null): Response {
-  const headers: Record<string, string> = { 'content-type': 'application/pdf' };
-  if (filename !== null) headers['content-disposition'] = `attachment; filename="${filename}"`;
-  return new Response(PDF_BYTES, { status: 200, headers });
-}
-
-interface Call {
-  readonly method: string;
-  readonly path: string;
-  readonly query: string;
-}
-
-/** Answers the list with `lists` in turn (the last one repeats) and a PDF with `onPdf`. */
-function stubApi(
-  lists: readonly (ReportsResponse | Response)[],
-  onPdf: (call: Call) => Response | Promise<Response> = () => pdf(null),
-): Call[] {
-  const calls: Call[] = [];
-  let listReads = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const parsed = new URL(url);
-      const call = { method: init?.method ?? 'GET', path: parsed.pathname, query: parsed.search };
-      calls.push(call);
-      if (call.path === LIST_PATH) {
-        const next = lists[Math.min(listReads, lists.length - 1)] as ReportsResponse | Response;
-        listReads += 1;
-        return next instanceof Response ? next.clone() : envelope(next);
-      }
-      return await onPdf(call);
-    }),
-  );
-  return calls;
-}
-
-function scan(overrides: Partial<GrantScanView>): GrantScanView {
-  return {
-    status: 'finished',
-    plan: 'Complete',
-    scanId: 'scan_x',
-    reportPath: '/scans/scan_x',
-    partialReason: null,
-    requestLimit: 100,
-    ...overrides,
-  };
-}
-
-/** One available month with the given scan, as the list would send it. */
-function month(overrides: Partial<ReportMonthView> = {}): ReportMonthView {
-  return {
-    periodKey: 'sm-2027-02-10',
-    from: '2027-02-10T12:00:00.000Z',
-    to: '2027-03-10T11:59:59.999Z',
-    finalAt: '2027-03-17T11:59:59.999Z',
-    available: true,
-    unavailableReason: null,
-    branded: false,
-    grantScan: scan({}),
-    ...overrides,
-  };
-}
-
-function listOf(
-  items: readonly ReportMonthView[],
-  overrides: Partial<ReportsResponse> = {},
-): ReportsResponse {
-  return { ...sample, items, ...overrides };
-}
-
-function itemOf(periodKey: string): HTMLElement {
-  const element = document.querySelector<HTMLElement>(`[data-period="${periodKey}"]`);
-  if (element === null) throw new Error(`no month ${periodKey} on screen`);
-  return element;
-}
+import {
+  FAILED,
+  LIST_PATH,
+  MONITOR_MONTH,
+  PARTIAL,
+  RUNNING,
+  SITE,
+  en,
+  itemOf,
+  listOf,
+  month,
+  pdf,
+  refusal,
+  sample,
+  scan,
+  stubApi,
+  type Call,
+} from './reports-test-support';
 
 const saved: { filename: string; href: string }[] = [];
 let revoked: string[] = [];
@@ -180,8 +92,13 @@ describe('the saved file', () => {
   });
 
   it('names a branded month report-… and the others fluxradar-…', () => {
-    expect(fallbackFilename(PARTIAL, 'uk', true)).toBe(`report-${PARTIAL}-uk.pdf`);
-    expect(fallbackFilename(PARTIAL, 'uk', false)).toBe(`fluxradar-${PARTIAL}-uk.pdf`);
+    const domain = 'https://clinic.example.com';
+    expect(fallbackFilename(domain, PARTIAL, 'uk', true)).toBe(
+      `report-clinic.example.com-${PARTIAL}-uk.pdf`,
+    );
+    expect(fallbackFilename(domain, PARTIAL, 'uk', false)).toBe(
+      `fluxradar-clinic.example.com-${PARTIAL}-uk.pdf`,
+    );
   });
 });
 
@@ -431,7 +348,7 @@ describe('downloading a PDF', () => {
       }),
     );
     await screen.findByText(en.downloadStarted);
-    expect(saved[0]?.filename).toBe(`fluxradar-${PARTIAL}-en.pdf`);
+    expect(saved[0]?.filename).toBe(`fluxradar-clinic.example.com-${PARTIAL}-en.pdf`);
   });
 
   it('sends one request for a double click and disables the other buttons meanwhile', async () => {
@@ -477,7 +394,7 @@ describe('downloading a PDF', () => {
       }),
     );
     await screen.findByText(en.downloadStarted);
-    expect(saved[0]?.filename).toBe(`report-${PARTIAL}-ru.pdf`);
+    expect(saved[0]?.filename).toBe(`report-clinic.example.com-${PARTIAL}-ru.pdf`);
   });
 
   it.each(['../../evil.pdf', 'name with spaces.pdf', 'report.exe', 'тест.pdf', '.pdf'])(
@@ -492,7 +409,7 @@ describe('downloading a PDF', () => {
         }),
       );
       await screen.findByText(en.downloadStarted);
-      expect(saved[0]?.filename).toBe(`fluxradar-${PARTIAL}-en.pdf`);
+      expect(saved[0]?.filename).toBe(`fluxradar-clinic.example.com-${PARTIAL}-en.pdf`);
     },
   );
 
@@ -539,16 +456,18 @@ describe('a download that is refused', () => {
   it('404: says the month is gone and reads the list again', async () => {
     const without = listOf(sample.items.filter((item) => item.periodKey !== PARTIAL));
     const { calls, alert } = await refuseWith(refusal(404, 'NOT_FOUND'), [sample, without]);
-    expect(alert.textContent).toBe(en.downloadErrors.notFound);
+    expect(alert.textContent).toContain(en.downloadErrors.notFound);
     await waitFor(() => expect(document.querySelector(`[data-period="${PARTIAL}"]`)).toBeNull());
     expect(listReads(calls)).toBe(2);
-    // The refusal stays on screen after the refresh.
-    expect(screen.getByRole('alert').textContent).toBe(en.downloadErrors.notFound);
+    // The refusal stays on screen after the refresh, and now says the list was refreshed.
+    expect(screen.getByRole('alert').textContent).toBe(
+      `${en.downloadErrors.notFound} ${en.downloadErrors.listRefreshed}`,
+    );
   });
 
   it('409 REPORT_NOT_FINAL: says when it is final and refreshes', async () => {
     const { calls, alert } = await refuseWith(refusal(409, 'REPORT_NOT_FINAL'));
-    expect(alert.textContent).toBe(
+    expect(alert.textContent).toContain(
       en.downloadErrors.notFinal(formatDate('2027-03-17T11:59:59.999Z', 'en')),
     );
     await waitFor(() => expect(listReads(calls)).toBe(2));
@@ -556,13 +475,13 @@ describe('a download that is refused', () => {
 
   it('403 REPORT_NOT_IN_PLAN: names the plans and refreshes', async () => {
     const { calls, alert } = await refuseWith(refusal(403, 'REPORT_NOT_IN_PLAN'));
-    expect(alert.textContent).toBe(en.downloadErrors.notInPlan);
+    expect(alert.textContent).toContain(en.downloadErrors.notInPlan);
     await waitFor(() => expect(listReads(calls)).toBe(2));
   });
 
   it('403 REPORT_VOID: says the month was refunded and refreshes', async () => {
     const { calls, alert } = await refuseWith(refusal(403, 'REPORT_VOID'));
-    expect(alert.textContent).toBe(en.downloadErrors.voided);
+    expect(alert.textContent).toContain(en.downloadErrors.voided);
     await waitFor(() => expect(listReads(calls)).toBe(2));
   });
 
@@ -580,7 +499,7 @@ describe('a download that is refused', () => {
 
   it('401: asks to sign in again and does not refresh', async () => {
     const { calls, alert } = await refuseWith(refusal(401, 'UNAUTHORIZED'));
-    expect(alert.textContent).toBe(en.downloadErrors.signedOut);
+    expect(within(alert).getByText(en.downloadErrors.signedOut)).toBeTruthy();
     expect(en.downloadErrors.signedOut).toMatch(/Sign in again/);
     expect(listReads(calls)).toBe(1);
   });
@@ -600,7 +519,11 @@ describe('a download that is refused', () => {
       refusal(500, 'INTERNAL') as unknown as ReportsResponse,
     ]);
     await waitFor(() => expect(listReads(calls)).toBe(2));
-    expect(alert.textContent).toBe(en.downloadErrors.notFound);
+    await waitFor(() =>
+      expect(alert.textContent).toBe(
+        `${en.downloadErrors.notFound} ${en.downloadErrors.listNotRefreshed}`,
+      ),
+    );
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.queryByText(en.loadFailed)).toBeNull();
     expect(document.querySelector(`[data-period="${PARTIAL}"]`)).not.toBeNull();

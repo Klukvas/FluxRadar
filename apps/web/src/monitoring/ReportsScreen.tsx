@@ -15,6 +15,7 @@ import type { Language } from '../i18n';
 import { MonitoringLink } from './MonitoringLink';
 import { ReportMonthItem, type ActiveDownload } from './ReportMonthItem';
 import {
+  REPORT_LANGUAGES,
   STALE_LIST_FAILURES,
   downloadReport,
   fallbackFilename,
@@ -38,11 +39,23 @@ type LoadState =
   | { readonly kind: 'failed'; readonly reason: LoadFailure }
   | { readonly kind: 'ready'; readonly data: ReportsResponse };
 
-/** What the last download said: a refusal (an alert) or the start of a download (a status). */
-interface Notice {
-  readonly kind: 'error' | 'status';
-  readonly text: string;
-}
+/** Where the list read that follows a "list is out of date" refusal stands; the notice says no more. */
+type RefreshOutcome = 'none' | 'running' | 'refreshed' | 'failed';
+
+/**
+ * What the last download said: a refusal (an alert) or the start of a download (a status).
+ * A refusal keeps its own sentence apart from the list refresh, which is only claimed once it
+ * has happened (or said not to have).
+ */
+type Notice =
+  | { readonly kind: 'status'; readonly id: number; readonly text: string }
+  | {
+      readonly kind: 'error';
+      readonly id: number;
+      readonly failure: ReportFailure;
+      readonly text: string;
+      readonly refresh: RefreshOutcome;
+    };
 
 const TITLE_ID = 'monitoring-reports-title';
 const LOAD_ERROR_ID = 'monitoring-reports-load-error';
@@ -89,6 +102,14 @@ function failureMessage(
   }
 }
 
+function noticeText(copy: ReportsCopy, notice: Notice): string {
+  if (notice.kind === 'status' || notice.refresh === 'none' || notice.refresh === 'running') {
+    return notice.text;
+  }
+  const errors = copy.downloadErrors;
+  return `${notice.text} ${notice.refresh === 'refreshed' ? errors.listRefreshed : errors.listNotRefreshed}`;
+}
+
 function hostOf(domain: string): string {
   try {
     return new URL(domain).hostname;
@@ -102,6 +123,7 @@ function ReportsList(props: {
   readonly language: Language;
   readonly data: ReportsResponse;
   readonly active: ActiveDownload | null;
+  readonly refusedPeriodKey: string | null;
   readonly onDownload: (item: ReportMonthView, language: ReportLanguage) => void;
 }) {
   const { copy, language, data } = props;
@@ -136,6 +158,7 @@ function ReportsList(props: {
                 language={language}
                 item={item}
                 active={props.active}
+                isRefused={item.periodKey === props.refusedPeriodKey}
                 onDownload={(reportLanguage) => props.onDownload(item, reportLanguage)}
               />
             ))}
@@ -152,15 +175,29 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [active, setActive] = useState<ActiveDownload | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // The month the server just refused as out of date. Its buttons stay off until the list has
+  // been read again: a failed refresh leaves the old list on screen, and the old list still
+  // offers that month.
+  const [refusedPeriodKey, setRefusedPeriodKey] = useState<string | null>(null);
   // A synchronous guard: `active` only disables the buttons after the next render, so a fast
   // double click would otherwise render the same PDF twice.
   const isDownloading = useRef(false);
   const wasRetry = useRef(false);
+  const lastNoticeId = useRef(0);
+  // The button a successful download came from: it was disabled while the PDF was made, so it
+  // lost focus, and gets it back once it is enabled again.
+  const focusAfterDownload = useRef<ActiveDownload | null>(null);
   const latestRead = useRef(0);
 
-  /** Reads the list; `keepShown` leaves the list on screen while it is read again. */
+  /**
+   * Reads the list; `keepShown` leaves the list on screen while it is read again. Says whether
+   * the list was read.
+   */
   const read = useCallback(
-    async (options: { readonly isRetry: boolean; readonly keepShown: boolean }) => {
+    async (options: {
+      readonly isRetry: boolean;
+      readonly keepShown: boolean;
+    }): Promise<boolean> => {
       const ticket = ++latestRead.current;
       wasRetry.current = options.isRetry;
       if (!options.keepShown) setState({ kind: 'loading' });
@@ -168,12 +205,14 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
         const data = await loadReports(siteId);
         if (!isReportsResponse(data)) throw new Error('not a reports list');
         if (ticket === latestRead.current) setState({ kind: 'ready', data });
+        return true;
       } catch (caught) {
         // A refresh that fails leaves the list that is on screen; the notice already says why
         // it was being read again.
         if (ticket === latestRead.current && !options.keepShown) {
           setState({ kind: 'failed', reason: loadFailureOf(caught) });
         }
+        return false;
       }
     },
     [siteId],
@@ -193,9 +232,22 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
   }, [siteId]);
   // A refused download puts focus on its alert: the clicked button is disabled meanwhile, so
   // focus would otherwise drop to the page, and the alert can sit above the fold on a phone.
+  const errorNoticeId = notice?.kind === 'error' ? notice.id : null;
   useEffect(() => {
-    if (notice?.kind === 'error') document.getElementById(NOTICE_ERROR_ID)?.focus();
-  }, [notice]);
+    if (errorNoticeId !== null) document.getElementById(NOTICE_ERROR_ID)?.focus();
+  }, [errorNoticeId]);
+  useEffect(() => {
+    const target = focusAfterDownload.current;
+    if (active !== null || target === null) return;
+    focusAfterDownload.current = null;
+    const buttons = document
+      .querySelector(`[data-period="${target.periodKey}"]`)
+      ?.querySelectorAll<HTMLButtonElement>('.reports__downloads button');
+    const button = buttons?.[REPORT_LANGUAGES.indexOf(target.language)];
+    const focused = document.activeElement;
+    // Only a focus the disabling dropped: if the reader moved on meanwhile, it stays there.
+    if (focused === null || focused === document.body || focused === button) button?.focus();
+  }, [active]);
   useEffect(() => {
     if (state.kind === 'failed') document.getElementById(LOAD_ERROR_ID)?.focus();
     else if (state.kind === 'ready' && wasRetry.current) {
@@ -206,20 +258,44 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
   async function download(item: ReportMonthView, reportLanguage: ReportLanguage): Promise<void> {
     if (isDownloading.current) return;
     isDownloading.current = true;
+    const noticeId = ++lastNoticeId.current;
+    const domain = state.kind === 'ready' ? state.data.site.domain : '';
     setActive({ periodKey: item.periodKey, language: reportLanguage });
     setNotice(null);
     try {
       const { blob, filename } = await downloadReport(siteId, item.periodKey, reportLanguage);
-      saveBlob(filename ?? fallbackFilename(item.periodKey, reportLanguage, item.branded), blob);
-      setNotice({ kind: 'status', text: copy.downloadStarted });
+      saveBlob(
+        filename ?? fallbackFilename(domain, item.periodKey, reportLanguage, item.branded),
+        blob,
+      );
+      focusAfterDownload.current = { periodKey: item.periodKey, language: reportLanguage };
+      setNotice({ kind: 'status', id: noticeId, text: copy.downloadStarted });
     } catch (caught) {
       const failure = reportFailureOf(caught);
-      setNotice({ kind: 'error', text: failureMessage(copy, failure, item, language) });
-      if (STALE_LIST_FAILURES.has(failure)) await read({ isRetry: false, keepShown: true });
+      const isListStale = STALE_LIST_FAILURES.has(failure);
+      setNotice({
+        kind: 'error',
+        id: noticeId,
+        failure,
+        text: failureMessage(copy, failure, item, language),
+        refresh: isListStale ? 'running' : 'none',
+      });
+      if (isListStale) await refreshAfterRefusal(item.periodKey, noticeId);
     } finally {
       isDownloading.current = false;
       setActive(null);
     }
+  }
+
+  async function refreshAfterRefusal(periodKey: string, noticeId: number): Promise<void> {
+    setRefusedPeriodKey(periodKey);
+    const isRead = await read({ isRetry: false, keepShown: true });
+    if (isRead) setRefusedPeriodKey(null);
+    setNotice((current) =>
+      current?.kind === 'error' && current.id === noticeId
+        ? { ...current, refresh: isRead ? 'refreshed' : 'failed' }
+        : current,
+    );
   }
 
   const isMissingSite = state.kind === 'failed' && state.reason === 'not-found';
@@ -237,7 +313,19 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
       {state.kind === 'ready' ? <p>{copy.lead(hostOf(state.data.site.domain))}</p> : null}
       {notice?.kind === 'error' ? (
         <div id={NOTICE_ERROR_ID} tabIndex={-1} className="alert reports__notice" role="alert">
-          {notice.text}
+          <span>{noticeText(copy, notice)}</span>
+          {notice.failure === 'signed-out' ? (
+            <div className="button-row">
+              {/* A plain address on purpose: the page loads again, a signed-out visitor is asked
+                  to sign in and comes back to this very address. */}
+              <a
+                className="button button--default monitoring-link"
+                href={`/monitoring/sites/${encodeURIComponent(siteId)}/reports`}
+              >
+                {copy.downloadErrors.signInLink}
+              </a>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {/* Mounted from the start and empty: a live region announces text put into it, not one
@@ -268,6 +356,7 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
           language={language}
           data={state.data}
           active={active}
+          refusedPeriodKey={refusedPeriodKey}
           onDownload={(item, reportLanguage) => void download(item, reportLanguage)}
         />
       ) : null}
