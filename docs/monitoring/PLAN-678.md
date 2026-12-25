@@ -1811,6 +1811,8 @@ After a per-request bound violation the account's grant-scan budget is held unti
 
 - **D-C78 (orchestrator, 2026-12-25, 7b review):** FAQ draft slots stay per frozen domain while money stays capped per account by the generation budget row. A Pro or Agency account that keeps adding new domains gets ten new slots each time, but cannot spend past the account row; drafts on churned domains may use up generation money the other sites would have used. Accepted for launch: the row is the money cap the 30% rule rests on, and site replacement is already rate-limited. Spelled-out numbers and addresses ("fifteen years", "rival dot com") are a known validator gap covered by the "check every fact" banner of the draft dialog.
 
+- **D-C79 (orchestrator, 2026-12-25, 7b re-verify):** the generation-budget opening in `generation-money.ts` (`openGenerationMoney`) races on the first spend of a billing period: `provisionPeriodBudgets` creates the `generation` row with cap 0 and `openServiceMonth` raises the cap in a later transaction, so a concurrent reserve that sees the row skips opening and is refused as spent. No money or slot is lost (the refusal releases the slot and counts nothing), but a paying customer can be told "monthly limit reached" at the start of a month. 7b only warms the budget in its concurrency test; the ledger fix (create the row with its cap in the same transaction, or re-open and re-read before refusing) belongs to the §6.3 integration step, with a db test of 12 concurrent first spends.
+
 ## 8. Risks and the cut plan
 
 | Risk | Effect | Handling |
@@ -1860,3 +1862,4 @@ Never cut: 678-0, 6a, 6b, 6c (email alerts, digest, unsubscribe), 7a and 7c (act
 
 - `availability.ts` reads the draft model from process.env while routes use `deps.plan.env`; pass the FAQ check (or plan) into `ActionReadDeps` in actions/** so both use one source.
 - DraftDialog (web) has no entry for the new 409 `BUDGET_BLOCKED`; add an honest sentence (en/uk/ru) instead of the generic error.
+- 7b final re-review: fix the warm-up comment in draft-slots.db.test.ts (~132) to name the D-C79 race and add an `it.fails` reproducing it without the warm-up until the ledger is fixed; validator: `\p{Default_Ignorable_Code_Point}` instead of `\p{Cf}`, strip before NFKC, add "равлик"/"собачк…" to the @ words; store the model text with ZWJ emoji sequences and visible NFKC changes (м², …, ™) kept, checking a normalised copy instead; a bracket holding a currency word plus another word is a fact, not a placeholder; wrap a failed store of a free schema/llms.txt draft in ApiError like the FAQ path (generate.ts ~478); DraftDialog entries for `DRAFT_STORE_FAILED` and `BUDGET_BLOCKED` (en/uk/ru).
