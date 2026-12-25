@@ -11,7 +11,14 @@ export const REPORT_LANGUAGES = ['en', 'uk', 'ru'] as const;
 export type ReportLanguage = (typeof REPORT_LANGUAGES)[number];
 
 export type ReportUnavailableReason = 'void' | 'not-in-plan' | 'not-final';
-export type GrantScanStatus = 'none' | 'running' | 'finished' | 'partial' | 'failed';
+export type GrantScanStatus =
+  | 'none'
+  | 'running'
+  | 'finished'
+  | 'partial'
+  | 'failed'
+  /** The month made a scan and its report is no longer kept. */
+  | 'removed';
 export type ReportKind = 'none' | 'pdf' | 'branded-pdf';
 
 export interface GrantScanView {
@@ -40,6 +47,8 @@ export interface ReportsResponse {
   readonly site: { readonly id: string; readonly domain: string };
   readonly report: ReportKind;
   readonly firstReportDate: string | null;
+  /** The account's notification time zone: moments (final on, first report) read in it. */
+  readonly displayTimeZone: string;
   readonly items: readonly ReportMonthView[];
 }
 
@@ -102,22 +111,7 @@ export function fallbackFilename(
   return `${isBranded ? 'report' : 'fluxradar'}-${reportFileHost(domain)}-${periodKey}-${language}.pdf`;
 }
 
-/**
- * How long a saved file's object URL stays valid. Safari on iOS reads the blob after `click()`
- * returns, so revoking at once would break the download; a minute is far past that and far
- * short of holding a PDF in memory for the life of the page.
- */
-export const OBJECT_URL_LIFETIME_MS = 60_000;
-
-/** Hands the bytes to the browser as a download under `filename`. */
-export function saveBlob(filename: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
-}
+export { OBJECT_URL_LIFETIME_MS, saveBlob } from '../save-blob';
 
 const SCAN_STATUSES: ReadonlySet<string> = new Set<GrantScanStatus>([
   'none',
@@ -125,6 +119,7 @@ const SCAN_STATUSES: ReadonlySet<string> = new Set<GrantScanStatus>([
   'finished',
   'partial',
   'failed',
+  'removed',
 ]);
 
 /** A status this build does not know reads as "no scan", never as a gap in the screen's tables. */
@@ -154,6 +149,7 @@ export function isReportsResponse(value: unknown): value is ReportsResponse {
     Array.isArray(candidate.items) &&
     candidate.items.every(isMonthView) &&
     typeof candidate.report === 'string' &&
+    typeof candidate.displayTimeZone === 'string' &&
     typeof candidate.site?.domain === 'string'
   );
 }

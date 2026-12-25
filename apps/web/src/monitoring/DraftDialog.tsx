@@ -60,6 +60,10 @@ const EN: DraftCopy = {
   errors: {
     DRAFT_LIMIT: 'All 10 FAQ drafts of this month are used.',
     BUDGET_STOPPED: 'Drafts are paused for now because of your plan’s cost limit.',
+    BUDGET_BLOCKED:
+      'Drafts are paused for your account because spending on it was stopped. Waiting will not change that and nothing was counted. Please contact support.',
+    DRAFT_STORE_FAILED:
+      'The draft was made but could not be saved, so it is lost. This FAQ draft still counts as one of this month’s 10. Please contact support.',
     CONSENT_REQUIRED: 'Drafts need your consent to process your site data, and it is missing now.',
     DRAFT_KIND_NOT_APPLICABLE: 'This kind of draft does not fit this item.',
     MONITORING_NOT_AVAILABLE: 'Drafts need an active subscription.',
@@ -101,6 +105,10 @@ const UK: DraftCopy = {
   errors: {
     DRAFT_LIMIT: 'Усі 10 чернеток FAQ цього місяця використано.',
     BUDGET_STOPPED: 'Чернетки поки призупинено через ліміт вартості вашого тарифу.',
+    BUDGET_BLOCKED:
+      'Чернетки призупинено для вашого облікового запису, бо витрати на ньому зупинено. Очікування цього не змінить, і нічого не зараховано. Зверніться до підтримки.',
+    DRAFT_STORE_FAILED:
+      'Чернетку створено, але не вдалося зберегти, тож вона втрачена. Ця чернетка FAQ усе одно зарахована в 10 цього місяця. Зверніться до підтримки.',
     CONSENT_REQUIRED: 'Для чернеток потрібна ваша згода на обробку даних сайту, її зараз немає.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такий вид чернетки не підходить до цього пункту.',
     MONITORING_NOT_AVAILABLE: 'Для чернеток потрібна активна підписка.',
@@ -142,6 +150,10 @@ const RU: DraftCopy = {
   errors: {
     DRAFT_LIMIT: 'Все 10 черновиков FAQ этого месяца использованы.',
     BUDGET_STOPPED: 'Черновики пока приостановлены из-за лимита стоимости вашего тарифа.',
+    BUDGET_BLOCKED:
+      'Черновики приостановлены для вашей учётной записи, потому что расходы по ней остановлены. Ожидание этого не изменит, и ничего не засчитано. Обратитесь в поддержку.',
+    DRAFT_STORE_FAILED:
+      'Черновик создан, но его не удалось сохранить, поэтому он потерян. Этот черновик FAQ всё равно засчитан в 10 этого месяца. Обратитесь в поддержку.',
     CONSENT_REQUIRED:
       'Для черновиков нужно ваше согласие на обработку данных сайта, сейчас его нет.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такой вид черновика не подходит к этому пункту.',

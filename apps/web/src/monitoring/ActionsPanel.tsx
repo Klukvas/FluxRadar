@@ -144,6 +144,8 @@ interface ItemViewContext {
   readonly onCommand: (item: ActionItemView, command: ActionCommand) => void;
   readonly onDraft: (item: ActionItemView, kind: ActionDraftKind) => void;
   readonly onDismissProblem: (itemId: string) => void;
+  /** Opens a scan's issues inside the app; without it the item only points at the scan report. */
+  readonly onOpenScan: ((scanId: string) => void) | undefined;
 }
 
 function ItemButtons(props: { readonly item: ActionItemView; readonly view: ItemViewContext }) {
@@ -213,11 +215,23 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
       {hasCitations ? (
         <p className="technical">{copy.evidence(item.evidence?.citations ?? 0)}</p>
       ) : null}
-      {scanId === null ? null : (
-        // The API's address for the scan is not a page of the app, so this is text for now;
-        // the id stays on the element for the in-app navigation the integration step adds.
+      {scanId === null ? null : view.onOpenScan === undefined ? (
+        // The API's address for the scan is not a page of the app: without the app's own way
+        // to open a scan the item can only say where the report is.
         <p className="muted" data-scan-id={scanId}>
           {copy.scanPointer(dashboardCopy[language].reportsLink)}
+        </p>
+      ) : (
+        <p>
+          <button
+            className="button"
+            type="button"
+            data-scan-id={scanId}
+            aria-label={copy.openScanFor(actionTitle(item, language))}
+            onClick={() => view.onOpenScan?.(scanId)}
+          >
+            {copy.openScan}
+          </button>
         </p>
       )}
       <p className="muted actions__source">
@@ -326,8 +340,13 @@ function ActionsBody(props: {
   );
 }
 
-export function ActionsPanel(props: { readonly language: Language; readonly siteId: string }) {
-  const { language, siteId } = props;
+export function ActionsPanel(props: {
+  readonly language: Language;
+  readonly siteId: string;
+  /** Opens the issues of a scan inside the app (a `fix-scan-issue` item points at one). */
+  readonly onOpenScan?: (scanId: string) => void;
+}) {
+  const { language, siteId, onOpenScan } = props;
   const copy = actionsCopy[language];
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<LoadState | null>(null);
@@ -469,6 +488,7 @@ export function ActionsPanel(props: { readonly language: Language; readonly site
           onCommand: (item, command) => void runCommand(item, command),
           onDraft: (item, kind) => setDraftRequest({ item, kind }),
           onDismissProblem: (itemId) => setProblems((existing) => withoutKey(existing, itemId)),
+          onOpenScan,
         }
       : null;
 

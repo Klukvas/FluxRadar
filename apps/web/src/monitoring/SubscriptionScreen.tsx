@@ -24,6 +24,8 @@ import { endingText, pendingText } from './subscription-addon-text';
 import { focusFirstPresent } from './subscription-focus';
 import {
   CURRENT_HEADING_ID,
+  EXTRA_SITES_ANCHOR_ID,
+  EXTRA_SITES_HEADING_ID,
   INTRO_ID,
   LOAD_ERROR_ID,
   NOTICE_ID,
@@ -229,6 +231,21 @@ export function SubscriptionScreen(props: {
   useEffect(() => {
     void load(false);
   }, [load]);
+
+  // An address ending in `#subscription-extra-sites` (the Agency "add extra sites" link) opens the
+  // screen on that panel. The panel exists only once the subscription has loaded, and only for an
+  // Agency account, so this waits for it and does it once: a later reload must not pull the
+  // reader back from where they have scrolled to.
+  const hasHandledAnchor = useRef(false);
+  useEffect(() => {
+    if (hasHandledAnchor.current || state.kind !== 'ready') return;
+    hasHandledAnchor.current = true;
+    if (window.location.hash !== `#${EXTRA_SITES_ANCHOR_ID}`) return;
+    const panel = document.getElementById(EXTRA_SITES_ANCHOR_ID);
+    if (panel === null) return;
+    panel.scrollIntoView?.({ block: 'start' });
+    document.getElementById(EXTRA_SITES_HEADING_ID)?.focus({ preventScroll: true });
+  }, [state.kind]);
 
   useEffect(() => {
     // A disabled button cannot take focus, so wait until the request is over.

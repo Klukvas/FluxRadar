@@ -39,6 +39,7 @@ import { nothingWasChecked, siteReadFailureOf } from './report-failure-copy';
 import { ComparisonPrintBlock } from './ScanComparisonPrint';
 import { moduleLabel } from './rule-titles';
 import { FULL_SCORE_MAX, freeDialProps, freeScoreCopy } from './free-score-copy';
+import { GrantScanLimitNote } from './GrantScanLimitNote';
 import { displayDomain, moduleResultLabel, moduleScoreLabel } from './scan-status';
 import { useDelayedFlag } from './use-delayed-flag';
 import './styles/print-report.css';
@@ -354,6 +355,7 @@ function PrintCover(props: {
           <dd>{scored ? `${(overall.weightedCoverage * 100).toFixed(0)}%` : '—'}</dd>
         </div>
       </dl>
+      <GrantScanLimitNote scan={scan} language={props.language} />
       {/* A Free score is a quick check out of 40; the page says so beside the number (D-237). */}
       {freeNote === undefined ? null : <p className="muted">{freeNote}</p>}
     </header>

@@ -57,6 +57,7 @@ import { assertReportSnapshotReady } from './report-readiness.ts';
 import { overallScoreView } from './free-score-view.ts';
 import { sortModules } from './module-order.ts';
 import { toModuleDto, toScanDto } from './scan-dto.ts';
+import { loadGrantRequestLimit } from '../export/pdf/report-data.ts';
 import { listScanHistory } from './scan-history.ts';
 import { geoEvidenceFrom, geoObservationsFrom, geoVisibilitySummaryFrom } from './geo-report.ts';
 import { captureExecutionConfig, lockOwnProfile } from '../profiles/execution-config.ts';
@@ -250,7 +251,12 @@ export function scansRouter(deps: ScansRouterDeps): Router {
   router.get('/scans/:scanId', auth, async (req, res) => {
     const scanId = requiredParam(req.params.scanId, 'scanId');
     const scan = await findOwnReportScan(deps.prisma, accountIdFrom(res), scanId);
-    sendOk(res, toScanDto(scan, scan.modules));
+    sendOk(
+      res,
+      toScanDto(scan, scan.modules, {
+        grantRequestLimit: await loadGrantRequestLimit(deps.prisma, scan),
+      }),
+    );
   });
 
   router.get('/scans/:scanId/dashboard', auth, async (req, res) => {
@@ -296,7 +302,9 @@ export function scansRouter(deps: ScansRouterDeps): Router {
     // it is parsed once here rather than twice below.
     const geoEvidence = geoEvidenceFrom(geoModule?.metadataJson);
     sendOk(res, {
-      scan: toScanDto(scan, scan.modules),
+      scan: toScanDto(scan, scan.modules, {
+        grantRequestLimit: await loadGrantRequestLimit(deps.prisma, scan),
+      }),
       overall,
       modules: sortModules(scan.modules).map((module) => toModuleDto(module, scan.plan)),
       geoObservations: geoObservationsFrom(geoModule?.metadataJson, geoResponses, geoEvidence),

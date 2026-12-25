@@ -280,14 +280,15 @@ describe('the site dashboard on the sample from the API', () => {
     expect(document.activeElement?.id).toBe('dashboard-directories');
   });
 
-  it('points to "where to appear" under a 0% headline, and not otherwise', async () => {
+  it('points to the list of what to fix under a 0% headline, and not otherwise', async () => {
     await renderSample();
     expect(screen.queryByText(en.zeroNextStep)).toBeNull();
     cleanup();
     await renderSample(with_({ headline: { ...sample.headline, share: 0, mentioned: 0 } }));
     const next = screen.getByRole('link', { name: en.zeroNextStep });
+    expect(next.getAttribute('href')).toBe('#monitoring-actions');
     fireEvent.click(next);
-    expect(document.activeElement?.id).toBe('dashboard-directories');
+    expect(document.activeElement?.id).toBe('monitoring-actions');
   });
 
   it('shows the local directories with the next step for the ones not found', async () => {

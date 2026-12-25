@@ -7,6 +7,19 @@
 import type { Language } from '../i18n';
 import type { ReportLanguage } from './reports-api';
 
+/**
+ * A date that ends a sentence: the Ukrainian and Russian year abbreviation ("2027 р.", "2027 г.")
+ * already ends in a full stop, and a second one after it reads as a typo.
+ */
+function endingSentence(date: string): string {
+  return date.endsWith('.') ? date.slice(0, -1) : date;
+}
+
+/** Keeps "р." / "г." with its year when a range wraps, in the one place a date can break. */
+function keepYearMark(date: string): string {
+  return date.replace(/\s([рг]\.)$/, '\u00A0$1');
+}
+
 export interface ReportsCopy {
   readonly windowTitle: string;
   readonly pageTitle: string;
@@ -33,6 +46,8 @@ export interface ReportsCopy {
   readonly scanPartialBudget: string;
   readonly scanPartial: string;
   readonly scanFailed: string;
+  /** The month made a scan and its report is no longer kept. */
+  readonly scanRemoved: string;
   readonly scanLinkReport: string;
   readonly scanLinkOpen: string;
   readonly scanLinkFor: (label: string, range: string) => string;
@@ -76,11 +91,11 @@ const EN: ReportsCopy = {
   retry: 'Try again',
   emptyTitle: 'No finished month yet',
   emptyBody: 'A month appears here once it has ended.',
-  firstReport: (date) => `Your first report will be ready on ${date}.`,
+  firstReport: (date) => `Your first report will be ready on ${endingSentence(date)}.`,
   upsellText: 'Monthly PDF reports are part of Pro and Agency.',
   upsellLink: 'See your subscription',
   listTitle: 'Finished months',
-  monthRange: (from, to) => `${from} – ${to}`,
+  monthRange: (from, to) => `${keepYearMark(from)} – ${keepYearMark(to)}`,
   scanStatusLabels: {
     running: 'Running',
     finished: 'Finished',
@@ -93,7 +108,8 @@ const EN: ReportsCopy = {
   scanPartialBudget:
     'The monthly scan stopped early: the monthly cost limit was reached. Its report shows what it read.',
   scanPartial: 'The monthly scan did not cover everything. Its report shows what it read.',
-  scanFailed: 'The scan could not finish this month.',
+  scanFailed: 'The scan did not finish this month.',
+  scanRemoved: 'This month’s scan report is no longer kept.',
   scanLinkReport: 'Open the scan report',
   scanLinkOpen: 'Open the scan',
   scanLinkFor: (label, range) => `${label}: ${range}`,
@@ -104,7 +120,8 @@ const EN: ReportsCopy = {
   downloadPdfFor: (language, range) => `Download PDF (${language}) for ${range}`,
   preparing: 'Preparing the PDF…',
   brandedNote: 'This PDF carries your brand.',
-  notFinal: (date) => `This month's report is final on ${date}. The PDF can be downloaded then.`,
+  notFinal: (date) =>
+    `This month's report is final on ${endingSentence(date)}. The PDF can be downloaded then.`,
   notInPlan: 'No PDF for this month: it was on a plan without PDF reports.',
   voided: 'This month was refunded or disputed, so it has no report.',
   downloadStarted: 'The PDF download has started.',
@@ -112,7 +129,8 @@ const EN: ReportsCopy = {
     notFound: 'This month is no longer listed.',
     notInPlan: 'Monthly PDF reports are part of Pro and Agency.',
     voided: 'This month was refunded or disputed, so it has no report.',
-    notFinal: (date) => `This month's report is not final yet. It is final on ${date}.`,
+    notFinal: (date) =>
+      `This month's report is not final yet. It is final on ${endingSentence(date)}.`,
     signedOut: 'Your session has expired. Sign in again to download the PDF.',
     tooLarge: "This month's report is too large to make as a PDF.",
     rateLimited: 'Too many downloads in a short time. Try again in a few minutes.',
@@ -135,11 +153,11 @@ const UK: ReportsCopy = {
   retry: 'Спробувати знову',
   emptyTitle: 'Завершених місяців ще немає',
   emptyBody: 'Місяць з’являється тут, щойно закінчується.',
-  firstReport: (date) => `Ваш перший звіт буде готовий ${date}.`,
+  firstReport: (date) => `Ваш перший звіт буде готовий ${endingSentence(date)}.`,
   upsellText: 'Місячні PDF-звіти входять у тарифи Pro та Agency.',
   upsellLink: 'Відкрити підписку',
   listTitle: 'Завершені місяці',
-  monthRange: (from, to) => `${from} – ${to}`,
+  monthRange: (from, to) => `${keepYearMark(from)} – ${keepYearMark(to)}`,
   scanStatusLabels: {
     running: 'Триває',
     finished: 'Завершено',
@@ -152,7 +170,8 @@ const UK: ReportsCopy = {
   scanPartialBudget:
     'Місячне сканування зупинилося раніше: досягнуто місячного ліміту витрат. Його звіт показує те, що вдалося прочитати.',
   scanPartial: 'Місячне сканування охопило не все. Його звіт показує те, що вдалося прочитати.',
-  scanFailed: 'Сканування цього місяця не вдалося завершити.',
+  scanFailed: 'Сканування цього місяця не завершилося.',
+  scanRemoved: 'Звіт сканування за цей місяць більше не зберігається.',
   scanLinkReport: 'Відкрити звіт сканування',
   scanLinkOpen: 'Відкрити сканування',
   scanLinkFor: (label, range) => `${label}: ${range}`,
@@ -164,7 +183,7 @@ const UK: ReportsCopy = {
   preparing: 'Готуємо PDF…',
   brandedNote: 'Цей PDF містить ваш бренд.',
   notFinal: (date) =>
-    `Звіт за цей місяць стане остаточним ${date}. Тоді PDF можна буде завантажити.`,
+    `Звіт за цей місяць стане остаточним ${endingSentence(date)}. Тоді PDF можна буде завантажити.`,
   notInPlan: 'PDF за цей місяць немає: він був на тарифі без PDF-звітів.',
   voided: 'За цей місяць кошти повернено або оскаржено, тому звіту немає.',
   downloadStarted: 'Завантаження PDF почалося.',
@@ -172,7 +191,8 @@ const UK: ReportsCopy = {
     notFound: 'Цього місяця вже немає в списку.',
     notInPlan: 'Місячні PDF-звіти входять у тарифи Pro та Agency.',
     voided: 'За цей місяць кошти повернено або оскаржено, тому звіту немає.',
-    notFinal: (date) => `Звіт за цей місяць ще не остаточний. Він стане остаточним ${date}.`,
+    notFinal: (date) =>
+      `Звіт за цей місяць ще не остаточний. Він стане остаточним ${endingSentence(date)}.`,
     signedOut: 'Сесія завершилася. Увійдіть знову, щоб завантажити PDF.',
     tooLarge: 'Звіт за цей місяць завеликий для PDF.',
     rateLimited: 'Забагато завантажень за короткий час. Спробуйте за кілька хвилин.',
@@ -195,11 +215,11 @@ const RU: ReportsCopy = {
   retry: 'Попробовать снова',
   emptyTitle: 'Завершённых месяцев пока нет',
   emptyBody: 'Месяц появляется здесь, как только заканчивается.',
-  firstReport: (date) => `Ваш первый отчёт будет готов ${date}.`,
+  firstReport: (date) => `Ваш первый отчёт будет готов ${endingSentence(date)}.`,
   upsellText: 'Месячные PDF-отчёты входят в тарифы Pro и Agency.',
   upsellLink: 'Открыть подписку',
   listTitle: 'Завершённые месяцы',
-  monthRange: (from, to) => `${from} – ${to}`,
+  monthRange: (from, to) => `${keepYearMark(from)} – ${keepYearMark(to)}`,
   scanStatusLabels: {
     running: 'Идёт',
     finished: 'Завершено',
@@ -213,7 +233,8 @@ const RU: ReportsCopy = {
     'Месячное сканирование остановилось раньше: достигнут месячный лимит расходов. Его отчёт показывает то, что удалось прочитать.',
   scanPartial:
     'Месячное сканирование охватило не всё. Его отчёт показывает то, что удалось прочитать.',
-  scanFailed: 'Сканирование этого месяца не удалось завершить.',
+  scanFailed: 'Сканирование этого месяца не завершилось.',
+  scanRemoved: 'Отчёт сканирования за этот месяц больше не хранится.',
   scanLinkReport: 'Открыть отчёт сканирования',
   scanLinkOpen: 'Открыть сканирование',
   scanLinkFor: (label, range) => `${label}: ${range}`,
@@ -225,7 +246,7 @@ const RU: ReportsCopy = {
   preparing: 'Готовим PDF…',
   brandedNote: 'Этот PDF содержит ваш бренд.',
   notFinal: (date) =>
-    `Отчёт за этот месяц станет окончательным ${date}. Тогда PDF можно будет скачать.`,
+    `Отчёт за этот месяц станет окончательным ${endingSentence(date)}. Тогда PDF можно будет скачать.`,
   notInPlan: 'PDF за этот месяц нет: он был на тарифе без PDF-отчётов.',
   voided: 'За этот месяц деньги возвращены или оспорены, поэтому отчёта нет.',
   downloadStarted: 'Скачивание PDF началось.',
@@ -234,7 +255,7 @@ const RU: ReportsCopy = {
     notInPlan: 'Месячные PDF-отчёты входят в тарифы Pro и Agency.',
     voided: 'За этот месяц деньги возвращены или оспорены, поэтому отчёта нет.',
     notFinal: (date) =>
-      `Отчёт за этот месяц ещё не окончательный. Он станет окончательным ${date}.`,
+      `Отчёт за этот месяц ещё не окончательный. Он станет окончательным ${endingSentence(date)}.`,
     signedOut: 'Сессия истекла. Войдите снова, чтобы скачать PDF.',
     tooLarge: 'Отчёт за этот месяц слишком большой для PDF.',
     rateLimited: 'Слишком много скачиваний за короткое время. Попробуйте через несколько минут.',

@@ -427,6 +427,11 @@ export interface Scan {
    * (`moduleRetryCount < 1` on the server); absent from an older API.
    */
   readonly retry?: { readonly platform: number; readonly module: number };
+  /**
+   * The assistant requests a subscription's monthly scan was limited to (D-C66); null for a
+   * one-time scan, absent from an older API. The report says so wherever it names the plan.
+   */
+  readonly grantRequestLimit?: number | null;
   readonly startedAt: string | null;
   readonly completedAt: string | null;
   readonly createdAt: string;

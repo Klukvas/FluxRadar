@@ -92,3 +92,14 @@
   white-space: normal;
   text-align: center;
 }
+/* Both texts of a download button share one grid cell: the button keeps the width of the longer
+   one, so it does not jump when it starts preparing. The hidden one still takes up its room. */
+.reports__label {
+  display: inline-grid;
+}
+.reports__label-text {
+  grid-area: 1 / 1;
+}
+.reports__label-text[data-hidden='true'] {
+  visibility: hidden;
+}

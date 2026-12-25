@@ -33,6 +33,7 @@ import { geoAwareProblemOpener, GEO_SUMMARY_MODULE } from './geo-summary-rules';
 import { hasModuleChecks, ModuleChecksPanel, moduleChecksId } from './ModuleChecks';
 import { moduleResponsibilities, moduleStatusReasons } from './module-status';
 import { planIncludesExport, type PaidPlan } from './plan-modules';
+import { saveBlob } from './save-blob';
 import {
   chipStatusFor,
   displayDomain,
@@ -59,6 +60,7 @@ import { ReportNextStepsWithSummary, useIssueSummary } from './ReportNextSteps';
 import { useReportViewed } from './funnel-analytics';
 import { nothingWasChecked, reportFailureCopy, siteReadFailureOf } from './report-failure-copy';
 import { moduleLabel } from './rule-titles';
+import { GrantScanLimitNote } from './GrantScanLimitNote';
 import { checkTitles, PlanScope } from './PlanScope';
 import { ScanComparisonPanel } from './ScanComparison';
 import { SiteCoveragePanel } from './SiteCoverage';
@@ -455,6 +457,7 @@ export function ResultsScreen(props: {
             }
           />
         ) : null}
+        <GrantScanLimitNote scan={scan} language={props.language} />
         <PlanScope modules={dashboard.modules} plan={scan.plan} language={props.language} />
         {/* A report that checked nothing has nothing to open, print or export:
             an Issue Center with no findings, a PDF of "Nothing was checked" and
@@ -776,21 +779,6 @@ function ExportButtons(props: { scan: Scan; onError: (value: string) => void }) 
   );
 }
 
-/** Saves bytes the server already produced, without re-encoding them. */
-function saveBlob(filename: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
 function download(filename: string, content: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  saveBlob(filename, new Blob([content], { type }));
 }

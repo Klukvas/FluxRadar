@@ -17,6 +17,7 @@ import type { FindingLanguage } from '@fluxradar/rules';
 
 import { localizedFindingTexts } from '../../issues/localized-text.ts';
 import { readMonitoringEnv } from '../../monitoring/config.ts';
+import { recordedGrantRequestLimit } from '../../monitoring/monthly/grant-request-limit-record.ts';
 import { grantScanRequestLimit } from '../../monitoring/reports/grant-summary.ts';
 
 /** Findings per database round trip. Bounded memory, unbounded output. */
@@ -179,15 +180,20 @@ function operatorGrantRequestLimit(): number | null {
 }
 
 /**
- * The request limit a monthly grant scan ran with: the plan's, lowered by the grant's own and by
- * the operator's (D-C67), through the same helper the worker uses.
+ * The request limit a monthly grant scan ran with. The worker records it on the scan's module rows
+ * when an attempt ends; a scan from before that gets the limit computed today: the plan's, lowered
+ * by the grant's own and by the operator's (D-C67), through the same helper the worker uses.
  */
-async function loadGrantRequestLimit(
+export async function loadGrantRequestLimit(
   prisma: PrismaClient,
-  scan: Pick<Scan, 'plan' | 'monitoringGrantKey'>,
+  scan: Pick<Scan, 'plan' | 'monitoringGrantKey'> & {
+    readonly modules: readonly Pick<ScanModule, 'metadataJson'>[];
+  },
 ): Promise<number | null> {
   // null means a one-time scan; a fixture written before the key existed has none and reads the same.
   if (typeof scan.monitoringGrantKey !== 'string') return null;
+  const recorded = recordedGrantRequestLimit(scan.modules.map((module) => module.metadataJson));
+  if (recorded !== null) return recorded;
   const grant = await prisma.monthlyScanGrant.findUnique({
     where: { id: scan.monitoringGrantKey },
     select: { aiRequestLimit: true },

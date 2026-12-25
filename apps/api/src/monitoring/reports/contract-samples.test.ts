@@ -33,6 +33,14 @@ describe('reports list sample', () => {
     expect(data.firstReportDate).toBeNull();
   });
 
+  it('states the zone the screen reads moments in, and refuses a list without one', () => {
+    const data = sample();
+    expect(data.displayTimeZone).toBe('Europe/Kyiv');
+    const withoutZone: Partial<MonthlyReportsResponse> = { ...data };
+    delete withoutZone.displayTimeZone;
+    expect(monthlyReportsResponseSchema.safeParse(withoutZone).success).toBe(false);
+  });
+
   it('lists every month with its grant scan id, report path and request limit, Monitor month included', () => {
     for (const item of sample().items) {
       expect(item.grantScan?.scanId).toMatch(/^scan_sample_\d$/);
@@ -100,6 +108,21 @@ describe('the reports contract refuses inconsistent items', () => {
     expect(grantScanReportViewSchema.safeParse(failed).success).toBe(true);
     expect(
       grantScanReportViewSchema.safeParse({ ...failed, partialReason: 'budget' }).success,
+    ).toBe(false);
+  });
+
+  it('accepts a scan whose report is no longer kept, with no scan and no link', () => {
+    const removed = {
+      status: 'removed',
+      plan: 'Complete',
+      scanId: null,
+      reportPath: null,
+      partialReason: null,
+      requestLimit: 100,
+    } as const;
+    expect(grantScanReportViewSchema.safeParse(removed).success).toBe(true);
+    expect(
+      grantScanReportViewSchema.safeParse({ ...removed, reportPath: '/scans/scan_1' }).success,
     ).toBe(false);
   });
 

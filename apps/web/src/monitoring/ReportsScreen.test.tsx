@@ -367,7 +367,8 @@ describe('downloading a PDF', () => {
       (buttons[0] as HTMLElement).click();
       (buttons[1] as HTMLElement).click();
     });
-    await waitFor(() => expect(screen.getByText(en.preparing)).toBeTruthy());
+    // The live region says it, so a screen reader hears that the PDF is being made.
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(en.preparing));
     expect(
       screen.getAllByRole('button').every((button) => (button as HTMLButtonElement).disabled),
     ).toBe(true);

@@ -40,7 +40,7 @@ import {
 import { DIRECTORIES_ID, LocalDirectoriesPanel } from './LocalDirectoriesPanel';
 import { MonitoringLink } from './MonitoringLink';
 import { loadFailureOf, type LoadFailure } from './question-actions';
-import { ActionsPanel } from './ActionsPanel';
+import { ACTIONS_ID, ActionsPanel } from './ActionsPanel';
 import { AlertsPanel } from './AlertsPanel';
 import { SourcesPanel } from './SourcesPanel';
 import { UsagePanel } from './UsagePanel';
@@ -107,20 +107,25 @@ function Notice(props: { readonly children: string; readonly action?: ReactNode 
   );
 }
 
-/** A link inside the page: it scrolls to the "where to appear" panel and moves focus there. */
-function DirectoriesLink(props: { readonly children: ReactNode }) {
+/** A link inside the page: it scrolls to a panel's heading and moves focus there. */
+function PanelLink(props: { readonly targetId: string; readonly children: ReactNode }) {
   const jump = (event: MouseEvent<HTMLAnchorElement>) => {
-    const target = document.getElementById(DIRECTORIES_ID);
+    const target = document.getElementById(props.targetId);
     if (target === null) return;
     event.preventDefault();
     target.scrollIntoView({ block: 'start' });
     target.focus({ preventScroll: true });
   };
   return (
-    <a href={`#${DIRECTORIES_ID}`} onClick={jump}>
+    <a href={`#${props.targetId}`} onClick={jump}>
       {props.children}
     </a>
   );
+}
+
+/** The "where to appear" panel. */
+function DirectoriesLink(props: { readonly children: ReactNode }) {
+  return <PanelLink targetId={DIRECTORIES_ID}>{props.children}</PanelLink>;
 }
 
 function DirectoriesPointer({ copy, data }: ViewContext) {
@@ -254,7 +259,8 @@ function HeadlinePanel(props: ViewContext) {
       <TrendAndPosition {...props} engine="headline" />
       {data.headline.share === 0 && data.localDirectories.length > 0 ? (
         <p className="dash-next-step">
-          <DirectoriesLink>{copy.zeroNextStep}</DirectoriesLink>
+          {/* The list of what to fix is where "appear in a directory" and every other next step sit. */}
+          <PanelLink targetId={ACTIONS_ID}>{copy.zeroNextStep}</PanelLink>
         </p>
       ) : null}
     </section>
@@ -428,8 +434,10 @@ function QuestionsPanel(props: ViewContext) {
   );
 }
 
-function ReadyDashboard(props: ViewContext) {
-  const { copy, language, data } = props;
+function ReadyDashboard(
+  props: ViewContext & { readonly onOpenScan: ((scanId: string) => void) | undefined },
+) {
+  const { copy, language, data, onOpenScan } = props;
   const isEmpty = data.state === 'empty';
   const range = data.headline.window;
   return (
@@ -440,7 +448,7 @@ function ReadyDashboard(props: ViewContext) {
       {isEmpty ? (
         <>
           <EmptyState title={copy.emptyTitle} description={copy.emptyBody} />
-          <ActionsPanel language={language} siteId={data.site.id} />
+          <ActionsPanel language={language} siteId={data.site.id} onOpenScan={onOpenScan} />
         </>
       ) : (
         <>
@@ -448,7 +456,7 @@ function ReadyDashboard(props: ViewContext) {
             <HeadlinePanel {...props} />
             <CompetitorsPanel language={language} copy={copy} shareOfVoice={data.shareOfVoice} />
           </div>
-          <ActionsPanel language={language} siteId={data.site.id} />
+          <ActionsPanel language={language} siteId={data.site.id} onOpenScan={onOpenScan} />
           <EnginesPanel {...props} />
           <TrendPanel {...props} />
         </>
@@ -476,8 +484,13 @@ function ReadyDashboard(props: ViewContext) {
   );
 }
 
-export function SiteDashboard(props: { readonly language: Language; readonly siteId: string }) {
-  const { language, siteId } = props;
+export function SiteDashboard(props: {
+  readonly language: Language;
+  readonly siteId: string;
+  /** Opens a scan's issues inside the app, for a fix-scan-issue item. */
+  readonly onOpenScan?: (scanId: string) => void;
+}) {
+  const { language, siteId, onOpenScan } = props;
   const copy = dashboardCopy[language];
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const wasRetry = useRef(false);
@@ -568,6 +581,7 @@ export function SiteDashboard(props: { readonly language: Language; readonly sit
           language={language}
           copy={withPooledHeadline(copy, state.data.engines)}
           data={state.data}
+          onOpenScan={onOpenScan}
         />
       ) : null}
     </Window>

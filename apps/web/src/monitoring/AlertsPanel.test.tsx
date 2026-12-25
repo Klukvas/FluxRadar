@@ -80,6 +80,12 @@ describe('the alerts panel on the sample from the API', () => {
     expect(text).not.toContain('1450');
   });
 
+  it('draws a retired alert, closed without a re-check, as nothing at all: it was not fixed', async () => {
+    await renderList();
+    expect(document.body.textContent ?? '').not.toContain('ClaudeBot');
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
   it('says "came back" for an alert that returned, and only for that one', async () => {
     await renderList();
     const rows = screen.getAllByRole('listitem');

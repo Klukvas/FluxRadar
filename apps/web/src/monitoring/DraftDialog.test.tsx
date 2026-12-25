@@ -231,6 +231,29 @@ describe('a refusal that has its own sentence', () => {
   });
 });
 
+describe('refusals that need their own honest sentence', () => {
+  it.each([
+    [409, 'BUDGET_BLOCKED'],
+    [500, 'DRAFT_STORE_FAILED'],
+  ] as const)('says what happened on %i %s, not "try again"', async (status, code) => {
+    stubDraftApi(() => refusal(status, code));
+    render(<Dialog kind="faq" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(en.errors[code]);
+    expect(alert.textContent).not.toContain(en.genericError);
+  });
+
+  it('tells a stopped budget from a plan limit that waiting would lift, in every language', () => {
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      const errors = draftCopy[language].errors;
+      expect(errors.BUDGET_BLOCKED).toBeTruthy();
+      expect(errors.BUDGET_BLOCKED).not.toBe(errors.BUDGET_STOPPED);
+      expect(errors.DRAFT_STORE_FAILED).toMatch(/10/);
+    }
+  });
+});
+
 describe('closing while a draft is being made (N2)', () => {
   /** An answer the test releases by hand, so "busy" lasts as long as the test needs. */
   function stubHeldDraftApi(): { release: (response: Response) => void } {

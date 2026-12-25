@@ -122,7 +122,7 @@ describe('a capped open list (M3)', () => {
     };
     stubApi(withList({ items: manyOpen(5) }), () => envelope(done));
     render(<ActionsPanel language="en" siteId="site_1" />);
-    const title = 'Your robots.txt blocks AI crawlers';
+    const title = 'Your robots.txt blocks assistant crawlers';
     const buttons = await screen.findAllByRole('button', { name: en.commandFor('done', title) });
     fireEvent.click(buttons[4]!);
     await waitFor(() => expect(document.activeElement?.id).toBe('action-status-act_many_4'));
@@ -138,7 +138,7 @@ describe('a capped open list (M3)', () => {
 });
 
 describe('the reload after a stale answer (R1, R2, R3)', () => {
-  const robotsTitle = 'Your robots.txt blocks AI crawlers';
+  const robotsTitle = 'Your robots.txt blocks assistant crawlers';
   const liveText = () => document.querySelector('p.sr-only[aria-live="polite"]')?.textContent;
 
   /** The first list is `first`, every later one `later` (a list, or null for a failing reload). */

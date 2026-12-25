@@ -17,7 +17,13 @@
 // dashboard read of runs, consent, the subscription or the site would otherwise slip past the pin
 // unseen, so it fails the report's pin test until it is pinned here too.
 //
-// Writing is refused outright: a report never changes what it reports on.
+// Raw SQL is not pinned: `$queryRaw` (the dashboard's three result reads) passes straight through,
+// because its text cannot be rewritten safely. Each of them is keyed by run ids taken from the
+// pinned runs, so it can only read rows of runs this view already allowed. A new raw read must be
+// reviewed by hand against this list; the report's pin test cannot see it.
+//
+// Writing is refused outright: a report never changes what it reports on (`$executeRaw` and
+// `$transaction` included).
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { SubscriptionBillingPeriod, SubscriptionTier } from '@fluxradar/contracts';

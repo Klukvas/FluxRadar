@@ -81,7 +81,7 @@ export const uk: DashboardCopy = {
   excludedFailed: (count) => `Помилок, тож відповіді для підрахунку немає: ${count}.`,
   excludedRefused: (count) => `Асистент відмовився відповідати: ${count}.`,
   excludedSkipped: (count) => `Пропущено, щоб вкластися в ліміт перевірок вашого тарифу: ${count}.`,
-  zeroNextStep: 'Наступний крок: подивіться, де з’явитися.',
+  zeroNextStep: 'Наступний крок: подивіться, що виправити.',
   jumpToDirectories: 'Де з’явитися',
   jumpMissing: (count) => `Місць, де вас ще не названо: ${count}.`,
   enginesTitle: 'За асистентами',
@@ -297,7 +297,7 @@ export const ru: DashboardCopy = {
   excludedRefused: (count) => `Ассистент отказался отвечать: ${count}.`,
   excludedSkipped: (count) =>
     `Пропущено, чтобы уложиться в лимит проверок вашего тарифа: ${count}.`,
-  zeroNextStep: 'Следующий шаг: посмотрите, где появиться.',
+  zeroNextStep: 'Следующий шаг: посмотрите, что исправить.',
   jumpToDirectories: 'Где появиться',
   jumpMissing: (count) => `Мест, где вас ещё не назвали: ${count}.`,
   enginesTitle: 'По ассистентам',

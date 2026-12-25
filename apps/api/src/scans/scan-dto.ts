@@ -10,9 +10,16 @@ import { isReportSnapshotReady } from './report-readiness.ts';
 
 const TERMINAL_MODULE_STATUSES = new Set(['Completed', 'Partial', 'Unavailable', 'Not applicable']);
 
+/** What a report needs about the scan that the row alone cannot say. */
+export interface ScanDtoExtras {
+  /** Set only for a monthly grant scan: the assistant requests it was limited to (D-C66). */
+  readonly grantRequestLimit?: number | null;
+}
+
 export function toScanDto(
   scan: Scan & { readonly job?: { readonly status: string; readonly type?: string } | null },
   modules: readonly ScanModule[],
+  extras: ScanDtoExtras = {},
 ): Record<string, unknown> {
   const terminal = modules.filter((module) =>
     TERMINAL_MODULE_STATUSES.has(module.runtimeStatus),
@@ -24,6 +31,8 @@ export function toScanDto(
     domain: scan.domain,
     status: scan.status,
     reportReady: isReportSnapshotReady(scan, scan.job),
+    // Null for a one-time scan: the web report prints the reduced-limit label only for a grant scan.
+    grantRequestLimit: extras.grantRequestLimit ?? null,
     statusReason: scan.statusReason,
     scope: parseScope(scan.scopeJson),
     crawlSummary: parseCrawlSummary(scan.crawlSummaryJson),

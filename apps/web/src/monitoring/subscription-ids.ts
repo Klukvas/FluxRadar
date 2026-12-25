@@ -6,6 +6,9 @@ export const LOAD_ERROR_ID = 'subscription-load-error';
 export const CURRENT_HEADING_ID = 'subscription-current-heading';
 export const NOTICE_ID = 'subscription-notice';
 export const PLANS_HEADING_ID = 'subscription-plans-heading';
+/** The extra-sites panel; an address ending in `#subscription-extra-sites` opens the screen on it. */
+export const EXTRA_SITES_ANCHOR_ID = 'subscription-extra-sites';
+export const EXTRA_SITES_HEADING_ID = 'subscription-extra-sites-heading';
 
 export type ControlName =
   | 'subscribe'

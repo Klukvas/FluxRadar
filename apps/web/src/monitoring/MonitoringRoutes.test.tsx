@@ -1,4 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AppModel } from '../app-model';
@@ -13,8 +16,8 @@ function envelope(data: unknown): Response {
   });
 }
 
-function appModel(navigate = vi.fn()): AppModel {
-  return { language: 'en', profiles: [], navigate } as unknown as AppModel;
+function appModel(navigate = vi.fn(), openScanById = vi.fn()): AppModel {
+  return { language: 'en', profiles: [], navigate, openScanById } as unknown as AppModel;
 }
 
 beforeEach(() => resetMonitoringEnabledCache());
@@ -262,6 +265,7 @@ describe('the notification and report addresses', () => {
           site: { id: 's1', domain: 'https://shop.example' },
           report: 'pdf',
           firstReportDate: null,
+          displayTimeZone: 'UTC',
           items: [],
         });
       }),
@@ -273,6 +277,94 @@ describe('the notification and report addresses', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Monthly reports' })).toBeTruthy();
     expect(requested).toContain('/monitoring/sites/s1/reports');
     expect(screen.queryByText('Coming soon')).toBeNull();
+  });
+});
+
+describe('the reports screen when the site in the address changes', () => {
+  it('starts over for the other site: a refusal shown for the first is gone', async () => {
+    const sample = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), '../api/src/monitoring/reports/fixtures/reports-list.sample.json'),
+        'utf8',
+      ),
+    ) as { items: { periodKey: string; available: boolean }[] };
+    const downloadable = sample.items.find((item) => item.available)?.periodKey ?? '';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const path = new URL(url).pathname;
+        if (path === '/billing/prices') return envelope({ plans: [], monitoringEnabled: true });
+        if (path.endsWith('.pdf')) {
+          return new Response(
+            JSON.stringify({ success: false, data: null, error: { code: 'X', message: 'm' } }),
+            { status: 500, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return envelope({ ...sample, site: { id: 'any', domain: 'https://shop.example' } });
+      }),
+    );
+    window.history.replaceState(null, '', '/monitoring/sites/s1/reports');
+    render(<MonitoringRoutes app={appModel()} />);
+    await screen.findByText('Finished months');
+    fireEvent.click(
+      within(document.querySelector(`[data-period="${downloadable}"]`) as HTMLElement).getAllByRole(
+        'button',
+      )[0] as HTMLElement,
+    );
+    expect(await screen.findByRole('alert')).toBeTruthy();
+
+    act(() => {
+      window.history.pushState(null, '', '/monitoring/sites/s2/reports');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await screen.findByText('Finished months');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('a scan issue opened from the dashboard', () => {
+  it('pushes the scan address, so Back comes home, and opens the scan on its issues', async () => {
+    const dashboard = JSON.parse(
+      readFileSync(
+        resolve(
+          process.cwd(),
+          '../api/src/monitoring/dashboard/fixtures/site-dashboard.sample.json',
+        ),
+        'utf8',
+      ),
+    ) as unknown;
+    const actions = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), '../api/src/monitoring/actions/fixtures/actions-list.sample.json'),
+        'utf8',
+      ),
+    ) as unknown;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const path = new URL(url).pathname;
+        if (path === '/billing/prices') return envelope({ plans: [], monitoringEnabled: true });
+        if (path.endsWith('/actions')) return envelope(actions);
+        if (path === '/monitoring/alerts') return envelope({ items: [], displayTimeZone: 'UTC' });
+        return envelope(dashboard);
+      }),
+    );
+    const openScanById = vi.fn();
+    window.history.replaceState(null, '', '/monitoring/sites/site_sample_1');
+    render(<MonitoringRoutes app={appModel(vi.fn(), openScanById)} />);
+
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: /Open the scan report for: Search engines blocked by robots\.txt/ },
+        { timeout: 3000 },
+      ),
+    );
+
+    expect(openScanById).toHaveBeenCalledWith('scan_jan', 'issues');
+    expect(window.location.pathname).toBe('/scans/scan_jan/issues');
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe('/monitoring/sites/site_sample_1'));
   });
 });
 

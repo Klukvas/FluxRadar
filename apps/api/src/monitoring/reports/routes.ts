@@ -24,6 +24,7 @@ import { buildMonthlyReportData } from './monthly-report.ts';
 import { MonthlyPdfTooLargeError, renderMonthlyPdf } from './monthly-pdf.ts';
 import {
   currentReportKind,
+  displayTimeZoneOf,
   isBrandingEnabled,
   isWhiteLabelMonth,
   listItemOf,
@@ -102,6 +103,7 @@ export function monitoringReportsRouter(deps: MonitoringAreaDeps): Router {
       site: { id: site.id, domain: site.domain },
       report: await currentReportKind(deps.prisma, accountId),
       firstReportDate: first === null ? null : first.toISOString(),
+      displayTimeZone: await displayTimeZoneOf(deps.prisma, accountId),
       items,
     };
     sendOk(res, body);

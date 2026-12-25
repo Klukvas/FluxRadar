@@ -43,9 +43,9 @@ const HEALTH_TITLES: Readonly<Record<string, Localized>> = {
     ru: 'Ваш сайт заблокировал нашу проверку',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt blocks AI crawlers',
-    uk: 'Ваш robots.txt блокує ШІ-краулери',
-    ru: 'Ваш robots.txt блокирует ИИ-краулеры',
+    en: 'Your robots.txt blocks assistant crawlers',
+    uk: 'Ваш robots.txt блокує краулери асистентів',
+    ru: 'Ваш robots.txt блокирует краулеры ассистентов',
   },
   'certificate-expiring': {
     en: 'Your TLS certificate expires soon',
@@ -81,9 +81,9 @@ const HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
     ru: 'Нашу проверку заблокировали, поэтому мы не смогли прочитать страницы. Посетители могут видеть сайт без проблем.',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt asks some AI crawlers to stay away. Check that this is what you want.',
-    uk: 'Ваш robots.txt просить частину ШІ-краулерів не заходити. Перевірте, що це ваш намір.',
-    ru: 'Ваш robots.txt просит часть ИИ-краулеров не заходить. Проверьте, что это ваше намерение.',
+    en: 'Your robots.txt asks some assistant crawlers to stay away. Check that this is what you want.',
+    uk: 'Ваш robots.txt просить частину краулерів асистентів не заходити. Перевірте, що це ваш намір.',
+    ru: 'Ваш robots.txt просит часть краулеров ассистентов не заходить. Проверьте, что это ваше намерение.',
   },
   'certificate-expiring': {
     en: 'Renew the certificate before it expires, or browsers will warn your visitors.',
@@ -108,7 +108,7 @@ const HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
 };
 
 /**
- * What a closed (done or resolved) health item may say: past tense, and nothing that is a present
+ * What a closed (done, dismissed or resolved) health item may say: past tense, and nothing that is a present
  * warning, because the finding may no longer hold.
  */
 const CLOSED_HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
@@ -123,9 +123,9 @@ const CLOSED_HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
     ru: 'Нашу проверку тогда заблокировали, поэтому мы не смогли прочитать страницы.',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt asked some AI crawlers to stay away.',
-    uk: 'Ваш robots.txt просив частину ШІ-краулерів не заходити.',
-    ru: 'Ваш robots.txt просил часть ИИ-краулеров не заходить.',
+    en: 'Your robots.txt asked some assistant crawlers to stay away.',
+    uk: 'Ваш robots.txt просив частину краулерів асистентів не заходити.',
+    ru: 'Ваш robots.txt просил часть краулеров ассистентов не заходить.',
   },
   'certificate-expiring': {
     en: 'The certificate was close to its expiry date when it was checked.',
@@ -278,9 +278,12 @@ type TitledAction = {
 /** The description reads the status: what a closed item may say differs from an open one. */
 type DescribedAction = TitledAction & { readonly status: ActionCopyStatus };
 
-/** Done and resolved items must not state a finding that may no longer hold. */
+/**
+ * Done, dismissed and resolved items must not state a finding that may no longer hold. The web's
+ * actions-copy.ts draws the same line (action-copy.parity.test.ts keeps them together).
+ */
 function isClosed(status: ActionCopyStatus): boolean {
-  return status === 'done' || status === 'resolved';
+  return status === 'done' || status === 'dismissed' || status === 'resolved';
 }
 
 /** Title in the account's language. Scan issues use the rule catalogue. */

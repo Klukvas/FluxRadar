@@ -54,6 +54,8 @@ export interface AlertSeed {
   readonly domain?: string;
   readonly notify?: boolean;
   readonly returned?: boolean;
+  /** Closed without a passing re-check (alerts.ts `retireAlertEpisode`). */
+  readonly retired?: boolean;
   readonly createdAt?: Date;
   readonly resolvedAt?: Date | null;
   readonly metric?: readonly { name: string; value: number | string }[];
@@ -106,6 +108,7 @@ export async function seedAlert(prisma: PrismaClient, seed: AlertSeed): Promise<
         notify: seed.notify ?? true,
         metric: seed.metric ?? [{ name: 'daysLeft', value: 9 }],
         returned: seed.returned ?? false,
+        ...(seed.retired === true ? { retired: true } : {}),
         openedPeriodKey: '2027-W03',
         appPath: `/monitoring/sites/${seed.siteId}`,
       }),

@@ -74,7 +74,7 @@ describe('the Agency site limit', () => {
     stubApi(() => envelope(response({ limits: agencyLimits(10) })));
     render(<MonitoredSitesScreen language="en" profiles={[shop]} />);
     const link = await screen.findByRole('link', { name: sitesCopy.en.extraSitesLink });
-    expect(link.getAttribute('href')).toBe('/monitoring/subscription');
+    expect(link.getAttribute('href')).toBe('/monitoring/subscription#subscription-extra-sites');
     expect(screen.getByText(sitesCopy.en.siteLimitReached)).toBeTruthy();
     expect(link.classList.contains('button')).toBe(true);
   });

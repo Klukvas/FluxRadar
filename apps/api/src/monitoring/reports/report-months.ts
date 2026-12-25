@@ -13,9 +13,11 @@
 // `actionsForReport`, `monthFinalAt`, `isMonthFinal` and the dashboard's clock.
 //
 // A month is listed, and its PDF offered, only while everything it reads is still kept (D-C75):
-// retention empties answers' evidence and deletes grant scans and health runs after 365 days, so a
-// month whose evidence window began earlier would silently lose sections. Such a month is neither
-// listed nor downloadable (404), never printed half empty.
+// retention empties answers' evidence and deletes grant scans after 365 days, so a month whose
+// evidence window began earlier would silently lose sections. Such a month is neither listed nor
+// downloadable (404), never printed half empty. The window starts at the earliest week the report
+// really reads: a site that stopped being run before the month ended anchors its dashboard on its
+// last finished week, which can lie far before the month.
 
 import type { MonthlyScanGrant, Prisma, PrismaClient, Subscription } from '@prisma/client';
 import {
@@ -25,7 +27,8 @@ import {
 } from '@fluxradar/contracts';
 
 import { monthFinalAt } from '../actions/top-actions.ts';
-import { ROLLING_WEEKS } from '../metrics/visibility-metrics.ts';
+import { FINISHED_RUN_STATUSES } from '../dashboard/run-window.ts';
+import { ROLLING_WEEKS, shiftWeek } from '../metrics/visibility-metrics.ts';
 import { MONITORING_RETENTION_DAYS } from '../retention.ts';
 import {
   currentServiceMonthSlice,
@@ -33,7 +36,7 @@ import {
   type ServiceMonthSlice,
 } from '../scheduler/billing-periods.ts';
 import { billingPeriodOf, openedServiceMonth } from '../scheduler/period-budgets.ts';
-import { DAY_MS, isoWeekStartOf } from '../scheduler/periods.ts';
+import { DAY_MS, isoWeekStart, isoWeekStartOf } from '../scheduler/periods.ts';
 import { addUtcMonths, serviceMonthsPerPeriod } from '../service-month.ts';
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -67,13 +70,13 @@ export function monthEndOf(nextStart: Date): Date {
   return new Date(nextStart.getTime() - 1);
 }
 
-/** The shortest time retention keeps anything a monthly report reads. */
+/**
+ * The shortest time retention keeps anything a monthly report reads: answers' evidence and the
+ * month's grant scan. Health runs are not read (the report's actions come from their own history
+ * rows), so their retention does not limit a report.
+ */
 const EVIDENCE_KEPT_MS =
-  Math.min(
-    MONITORING_RETENTION_DAYS.answerText,
-    MONITORING_RETENTION_DAYS.grantScan,
-    MONITORING_RETENTION_DAYS.health,
-  ) * DAY_MS;
+  Math.min(MONITORING_RETENTION_DAYS.answerText, MONITORING_RETENTION_DAYS.grantScan) * DAY_MS;
 
 /**
  * The first instant a month's report reads: the month's first ISO week is a trend point that pools
@@ -83,9 +86,43 @@ export function evidenceWindowStart(monthStart: Date): Date {
   return new Date(isoWeekStartOf(monthStart).getTime() - (ROLLING_WEEKS - 1) * 7 * DAY_MS);
 }
 
-/** Whether retention still keeps the whole evidence window of a month that began at `monthStart`. */
-export function isEvidenceKept(monthStart: Date, now: Date): boolean {
-  return evidenceWindowStart(monthStart).getTime() >= now.getTime() - EVIDENCE_KEPT_MS;
+/** The Monday an ISO week key (`2027-W05`) starts on; null for anything else. */
+export function weekStartOf(weekKey: string): Date | null {
+  const match = /^(\d{4})-W(\d{2})$/.exec(weekKey);
+  return match === null ? null : isoWeekStart({ year: Number(match[1]), week: Number(match[2]) });
+}
+
+/**
+ * The first instant a month's report reads: the month's own evidence window, or earlier when the
+ * site's last finished weekly run as of the month's end lies before it (a paused site's windows
+ * end on that week).
+ */
+export async function evidenceReadStart(
+  db: Db,
+  siteId: string,
+  month: { readonly start: Date; readonly end: Date },
+): Promise<Date> {
+  const monthWindow = evidenceWindowStart(month.start);
+  const lastRun = await db.visibilityRun.findFirst({
+    where: {
+      monitoredSiteId: siteId,
+      cadence: 'weekly',
+      status: { in: [...FINISHED_RUN_STATUSES] },
+      scheduledFor: { lte: month.end },
+    },
+    orderBy: { periodKey: 'desc' },
+    select: { periodKey: true },
+  });
+  const lastWeekWindow =
+    lastRun === null ? null : weekStartOf(shiftWeek(lastRun.periodKey, -(ROLLING_WEEKS - 1)));
+  return lastWeekWindow !== null && lastWeekWindow.getTime() < monthWindow.getTime()
+    ? lastWeekWindow
+    : monthWindow;
+}
+
+/** Whether retention still keeps everything read from `readStart` on. */
+export function isEvidenceKept(readStart: Date, now: Date): boolean {
+  return readStart.getTime() >= now.getTime() - EVIDENCE_KEPT_MS;
 }
 
 interface PeriodCandidate {
@@ -159,8 +196,8 @@ function candidateSlices(
 
 /**
  * The site's finished service months, newest first, at most 12: each ended before `now`, began
- * after the site was switched on, still has its whole evidence window kept, and was opened (its
- * frozen tier is known).
+ * after the site was switched on, still has everything it reads kept (see `evidenceReadStart`),
+ * and was opened (its frozen tier is known).
  */
 export async function finishedServiceMonths(
   db: Db,
@@ -172,7 +209,8 @@ export async function finishedServiceMonths(
       ({ slice }) =>
         slice.end.getTime() <= now.getTime() &&
         site.activatedAt.getTime() < slice.end.getTime() &&
-        isEvidenceKept(slice.start, now),
+        // The cheap bound first: a month's own window can only be kept if its start is.
+        isEvidenceKept(evidenceWindowStart(slice.start), now),
     )
     .sort((a, b) => b.slice.start.getTime() - a.slice.start.getTime());
   const months: ReportMonth[] = [];
@@ -182,8 +220,10 @@ export async function finishedServiceMonths(
     if (seenKeys.has(slice.key)) continue;
     const terms = await openedServiceMonth(db as PrismaClient, subscription, slice);
     if (terms === null) continue;
-    seenKeys.add(slice.key);
     const end = monthEndOf(slice.end);
+    const readStart = await evidenceReadStart(db, site.id, { start: slice.start, end });
+    if (!isEvidenceKept(readStart, now)) continue;
+    seenKeys.add(slice.key);
     months.push({
       periodKey: slice.key,
       subscriptionId: subscription.id,

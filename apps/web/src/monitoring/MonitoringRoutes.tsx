@@ -2,7 +2,7 @@
 // path, draws the matching screen and follows Back and Forward inside the area.
 // App.tsx mounts it only while the monitoring screen is open.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { AppModel } from '../app-model';
 import { EmptyState, LoadingState, Window } from '../components';
@@ -107,15 +107,27 @@ function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+  const { openScanById } = app;
+  // A scan's issues are a screen of the app outside /monitoring. The entry is pushed first so Back
+  // comes home to this page; opening the scan then rewrites that entry with the scan's own address.
+  const openScanIssues = useCallback(
+    (scanId: string) => {
+      window.history.pushState(null, '', pathForScreen('issues', scanId));
+      void openScanById(scanId, 'issues');
+    },
+    [openScanById],
+  );
   switch (view.kind) {
     case 'subscription':
       return <SubscriptionScreen language={app.language} />;
     case 'notifications':
       return <NotificationSettingsScreen language={app.language} />;
     case 'site':
-      return <SiteDashboard language={app.language} siteId={view.siteId} />;
+      return (
+        <SiteDashboard language={app.language} siteId={view.siteId} onOpenScan={openScanIssues} />
+      );
     case 'reports':
-      return <ReportsScreen language={app.language} siteId={view.siteId} />;
+      return <ReportsScreen key={view.siteId} language={app.language} siteId={view.siteId} />;
     case 'questions':
       return <QuestionsScreen language={app.language} siteId={view.siteId} />;
     case 'question':

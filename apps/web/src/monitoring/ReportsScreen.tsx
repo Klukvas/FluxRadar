@@ -80,6 +80,7 @@ function failureMessage(
   failure: ReportFailure,
   item: ReportMonthView,
   language: Language,
+  timeZone: string,
 ): string {
   const errors = copy.downloadErrors;
   switch (failure) {
@@ -92,7 +93,7 @@ function failureMessage(
     case 'void':
       return errors.voided;
     case 'not-final':
-      return errors.notFinal(formatDate(item.finalAt, language));
+      return errors.notFinal(formatDate(item.finalAt, language, 'long', timeZone));
     case 'too-large':
       return errors.tooLarge;
     case 'rate-limited':
@@ -123,7 +124,7 @@ function ReportsList(props: {
   readonly language: Language;
   readonly data: ReportsResponse;
   readonly active: ActiveDownload | null;
-  readonly refusedPeriodKey: string | null;
+  readonly refusedPeriodKeys: ReadonlySet<string>;
   readonly onDownload: (item: ReportMonthView, language: ReportLanguage) => void;
 }) {
   const { copy, language, data } = props;
@@ -144,7 +145,9 @@ function ReportsList(props: {
           description={
             data.firstReportDate === null
               ? copy.emptyBody
-              : copy.firstReport(formatDate(data.firstReportDate, language))
+              : copy.firstReport(
+                  formatDate(data.firstReportDate, language, 'long', data.displayTimeZone),
+                )
           }
         />
       ) : (
@@ -156,9 +159,10 @@ function ReportsList(props: {
                 key={item.periodKey}
                 copy={copy}
                 language={language}
+                timeZone={data.displayTimeZone}
                 item={item}
                 active={props.active}
-                isRefused={item.periodKey === props.refusedPeriodKey}
+                isRefused={props.refusedPeriodKeys.has(item.periodKey)}
                 onDownload={(reportLanguage) => props.onDownload(item, reportLanguage)}
               />
             ))}
@@ -175,10 +179,11 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [active, setActive] = useState<ActiveDownload | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  // The month the server just refused as out of date. Its buttons stay off until the list has
+  // The months the server just refused as out of date. Their buttons stay off until the list has
   // been read again: a failed refresh leaves the old list on screen, and the old list still
-  // offers that month.
-  const [refusedPeriodKey, setRefusedPeriodKey] = useState<string | null>(null);
+  // offers those months. A set, because a second refusal can arrive while the first refresh runs.
+  const [refusedPeriodKeys, setRefusedPeriodKeys] = useState<ReadonlySet<string>>(new Set());
+  const refusedRef = useRef<ReadonlySet<string>>(new Set());
   // A synchronous guard: `active` only disables the buttons after the next render, so a fast
   // double click would otherwise render the same PDF twice.
   const isDownloading = useRef(false);
@@ -204,7 +209,9 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
       try {
         const data = await loadReports(siteId);
         if (!isReportsResponse(data)) throw new Error('not a reports list');
-        if (ticket === latestRead.current) setState({ kind: 'ready', data });
+        // A read that a newer one overtook was not what the screen shows: it claims nothing.
+        if (ticket !== latestRead.current) return false;
+        setState({ kind: 'ready', data });
         return true;
       } catch (caught) {
         // A refresh that fails leaves the list that is on screen; the notice already says why
@@ -260,6 +267,8 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
     isDownloading.current = true;
     const noticeId = ++lastNoticeId.current;
     const domain = state.kind === 'ready' ? state.data.site.domain : '';
+    const timeZone = state.kind === 'ready' ? state.data.displayTimeZone : 'UTC';
+    let isListStale = false;
     setActive({ periodKey: item.periodKey, language: reportLanguage });
     setNotice(null);
     try {
@@ -272,25 +281,33 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
       setNotice({ kind: 'status', id: noticeId, text: copy.downloadStarted });
     } catch (caught) {
       const failure = reportFailureOf(caught);
-      const isListStale = STALE_LIST_FAILURES.has(failure);
+      isListStale = STALE_LIST_FAILURES.has(failure);
       setNotice({
         kind: 'error',
         id: noticeId,
         failure,
-        text: failureMessage(copy, failure, item, language),
+        text: failureMessage(copy, failure, item, language, timeZone),
         refresh: isListStale ? 'running' : 'none',
       });
-      if (isListStale) await refreshAfterRefusal(item.periodKey, noticeId);
     } finally {
       isDownloading.current = false;
       setActive(null);
     }
+    // After the download is over: while the list is read again the refused month's button is
+    // off but says what it always says, not "Preparing the PDF", which nothing is doing.
+    if (isListStale) await refreshAfterRefusal(item.periodKey, noticeId);
   }
 
   async function refreshAfterRefusal(periodKey: string, noticeId: number): Promise<void> {
-    setRefusedPeriodKey(periodKey);
+    refusedRef.current = new Set([...refusedRef.current, periodKey]);
+    setRefusedPeriodKeys(refusedRef.current);
+    // Only the months refused before this read started are covered by it.
+    const covered = refusedRef.current;
     const isRead = await read({ isRetry: false, keepShown: true });
-    if (isRead) setRefusedPeriodKey(null);
+    if (isRead) {
+      refusedRef.current = new Set([...refusedRef.current].filter((key) => !covered.has(key)));
+      setRefusedPeriodKeys(refusedRef.current);
+    }
     setNotice((current) =>
       current?.kind === 'error' && current.id === noticeId
         ? { ...current, refresh: isRead ? 'refreshed' : 'failed' }
@@ -331,7 +348,7 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
       {/* Mounted from the start and empty: a live region announces text put into it, not one
           that appears already filled. */}
       <p className="reports__notice reports__status" role="status">
-        {notice?.kind === 'status' ? notice.text : ''}
+        {active !== null ? copy.preparing : notice?.kind === 'status' ? notice.text : ''}
       </p>
       {state.kind === 'loading' ? (
         <div role="status" aria-label={copy.loading}>
@@ -356,7 +373,7 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
           language={language}
           data={state.data}
           active={active}
-          refusedPeriodKey={refusedPeriodKey}
+          refusedPeriodKeys={refusedPeriodKeys}
           onDownload={(item, reportLanguage) => void download(item, reportLanguage)}
         />
       ) : null}

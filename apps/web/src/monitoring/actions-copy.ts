@@ -62,9 +62,9 @@ const HEALTH_TITLES: Readonly<Record<string, Localized>> = {
     ru: 'Ваш сайт заблокировал нашу проверку',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt blocks AI crawlers',
-    uk: 'Ваш robots.txt блокує ШІ-краулери',
-    ru: 'Ваш robots.txt блокирует ИИ-краулеры',
+    en: 'Your robots.txt blocks assistant crawlers',
+    uk: 'Ваш robots.txt блокує краулери асистентів',
+    ru: 'Ваш robots.txt блокирует краулеры ассистентов',
   },
   'certificate-expiring': {
     en: 'Your TLS certificate expires soon',
@@ -100,9 +100,9 @@ const HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
     ru: 'Нашу проверку заблокировали, поэтому мы не смогли прочитать страницы. Посетители могут видеть сайт без проблем.',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt asks some AI crawlers to stay away. Check that this is what you want.',
-    uk: 'Ваш robots.txt просить частину ШІ-краулерів не заходити. Перевірте, що це ваш намір.',
-    ru: 'Ваш robots.txt просит часть ИИ-краулеров не заходить. Проверьте, что это ваше намерение.',
+    en: 'Your robots.txt asks some assistant crawlers to stay away. Check that this is what you want.',
+    uk: 'Ваш robots.txt просить частину краулерів асистентів не заходити. Перевірте, що це ваш намір.',
+    ru: 'Ваш robots.txt просит часть краулеров ассистентов не заходить. Проверьте, что это ваше намерение.',
   },
   'certificate-expiring': {
     en: 'Renew the certificate before it expires, or browsers will warn your visitors.',
@@ -126,7 +126,7 @@ const HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
   },
 };
 
-/** A closed (done or resolved) health item says nothing that may no longer hold. */
+/** A closed (done, dismissed or resolved) health item says nothing that may no longer hold. */
 const CLOSED_HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
   'site-unavailable': {
     en: 'Our weekly check could not open your home page at the time.',
@@ -139,9 +139,9 @@ const CLOSED_HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
     ru: 'Нашу проверку тогда заблокировали, поэтому мы не смогли прочитать страницы.',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt asked some AI crawlers to stay away.',
-    uk: 'Ваш robots.txt просив частину ШІ-краулерів не заходити.',
-    ru: 'Ваш robots.txt просил часть ИИ-краулеров не заходить.',
+    en: 'Your robots.txt asked some assistant crawlers to stay away.',
+    uk: 'Ваш robots.txt просив частину краулерів асистентів не заходити.',
+    ru: 'Ваш robots.txt просил часть краулеров ассистентов не заходить.',
   },
   'certificate-expiring': {
     en: 'The certificate was close to its expiry date when it was checked.',
@@ -290,10 +290,19 @@ export function actionTitle(item: TitledItem, language: Language): string {
   }
 }
 
-/** Why it matters: one sentence. Done and resolved items speak in the past tense. */
+/**
+ * Done, dismissed and resolved items speak in the past tense: once an item is closed nothing
+ * re-checks it, so it must not state a finding that may no longer hold. The API's action-copy.ts
+ * draws the same line for the PDF.
+ */
+function isClosedStatus(status: ActionStatus): boolean {
+  return status === 'done' || status === 'dismissed' || status === 'resolved';
+}
+
+/** Why it matters: one sentence. Closed items speak in the past tense. */
 export function actionDescription(item: DescribedItem, language: Language): string {
   const { params } = item;
-  const isClosed = item.status === 'done' || item.status === 'resolved';
+  const isClosed = isClosedStatus(item.status);
   switch (item.kind) {
     case 'fix-health': {
       const findingKind = String(params.findingKind ?? '');
@@ -383,6 +392,8 @@ export interface ActionsCopy {
   readonly commandFor: (command: 'done' | 'dismiss' | 'reopen', title: string) => string;
   readonly announce: (command: 'done' | 'dismiss' | 'reopen', title: string) => string;
   readonly scanPointer: (reportsLabel: string) => string;
+  readonly openScan: string;
+  readonly openScanFor: (title: string) => string;
   readonly draftButton: Readonly<Record<ActionDraftKind, string>>;
   readonly draftButtonFor: (kind: ActionDraftKind, title: string) => string;
   readonly errors: Readonly<Record<string, string>>;
@@ -543,6 +554,8 @@ const EN: ActionsCopy = {
     `${{ done: 'Marked done', dismiss: 'Dismissed', reopen: 'Reopened' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
     `This issue is described in the scan report. Open “${reportsLabel}” at the top of this page.`,
+  openScan: 'Open the scan report',
+  openScanFor: (title) => `Open the scan report for: ${title}`,
   draftButton: { faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' },
   draftButtonFor: (kind, title) =>
     `${{ faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' }[kind]}: ${title}`,
@@ -613,6 +626,8 @@ const UK: ActionsCopy = {
     `${{ done: 'Позначено виконаним', dismiss: 'Відхилено', reopen: 'Відкрито знову' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
     `Цю проблему описано у звіті сканування. Відкрийте «${reportsLabel}» угорі сторінки.`,
+  openScan: 'Відкрити звіт сканування',
+  openScanFor: (title) => `Відкрити звіт сканування: ${title}`,
   draftButton: {
     faq: 'Чернетка FAQ',
     schema: 'Чернетка розмітки schema',
@@ -694,6 +709,8 @@ const RU: ActionsCopy = {
     `${{ done: 'Отмечено выполненным', dismiss: 'Отклонено', reopen: 'Открыто снова' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
     `Эта проблема описана в отчёте о скане. Откройте «${reportsLabel}» вверху страницы.`,
+  openScan: 'Открыть отчёт о скане',
+  openScanFor: (title) => `Открыть отчёт о скане: ${title}`,
   draftButton: {
     faq: 'Черновик FAQ',
     schema: 'Черновик разметки schema',

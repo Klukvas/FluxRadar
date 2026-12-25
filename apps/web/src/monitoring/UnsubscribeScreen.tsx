@@ -187,6 +187,8 @@ export function UnsubscribeScreen(props: {
   const copy = unsubscribeCopy[props.language];
   // Read once: the address of an opened link does not change while the page is up.
   const [request] = useState(() => readUnsubscribeRequest(window.location.search));
+  // No token at all is a reload after unsubscribing, or a typed address: nothing is wrong with it.
+  const [isBare] = useState(() => !new URLSearchParams(window.location.search).has('token'));
   useDocumentLanguage(props.language, copy.documentTitle);
   useMeta('referrer', 'no-referrer');
   useMeta('robots', 'noindex, nofollow');
@@ -197,9 +199,9 @@ export function UnsubscribeScreen(props: {
         {request === null ? (
           <div>
             <h2 id={UNSUBSCRIBE_TITLE_ID} tabIndex={-1} className="monitoring-title">
-              {copy.invalidTitle}
+              {isBare ? copy.bareTitle : copy.invalidTitle}
             </h2>
-            <p>{copy.invalidBody}</p>
+            <p>{isBare ? copy.bareBody : copy.invalidBody}</p>
             <SettingsLink copy={copy} />
           </div>
         ) : (

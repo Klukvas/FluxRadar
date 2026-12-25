@@ -110,6 +110,27 @@ describe('alert and notification routes', () => {
     expect(JSON.stringify(other.body)).not.toContain('owner.example.com');
   });
 
+  it('says which closed alerts were retired, never fixed: its page left the checked pages', async () => {
+    const { server, owner, sites } = await setup();
+    await seedAlert(db.prisma, {
+      accountId: owner.accountId,
+      siteId: sites.owner,
+      healthRunId: 'r3',
+      kind: 'robots-blocks-ai',
+      metric: [],
+      retired: true,
+      resolvedAt: new Date('2027-01-20T10:00:00Z'),
+      createdAt: new Date('2027-01-17T10:00:00Z'),
+    });
+    const own = await request(server).get('/monitoring/alerts').set('Cookie', owner.cookie);
+    const body = alertsListResponseSchema.parse(own.body.data);
+    expect(body.items.map((item) => [item.kind, item.resolvedAt !== null, item.retired])).toEqual([
+      ['certificate-expiring', false, false],
+      ['site-unavailable', true, false],
+      ['robots-blocks-ai', true, true],
+    ]);
+  });
+
   it('filters by site, and a site of someone else answers 404 like a missing one', async () => {
     const { server, owner, sites } = await setup();
     const own = await request(server)

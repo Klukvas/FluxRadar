@@ -87,7 +87,7 @@ describe('the data state (sample payload)', () => {
       .map((row) => row.querySelector('.actions__title')?.textContent);
     // Opened on 18 Jan (robots.txt) before opened on 12 Jan (scan issue): the newer one first.
     expect(titles).toEqual([
-      'Your robots.txt blocks AI crawlers',
+      'Your robots.txt blocks assistant crawlers',
       'Search engines blocked by robots.txt',
     ]);
   });
@@ -118,7 +118,7 @@ describe('the data state (sample payload)', () => {
     expect(uk.evidence(1)).toBe('Цитується у 1 відповіді за останні 4 тижні');
     expect(uk.evidence(7)).toBe('Цитується у 7 відповідях за останні 4 тижні');
     expect(actionsCopy.ru.evidence(21)).toBe('Цитируется в 21 ответе за последние 4 недели');
-    const robots = itemRow(/Your robots\.txt blocks AI crawlers/);
+    const robots = itemRow(/Your robots\.txt blocks assistant crawlers/);
     expect(within(robots).queryByText(/Cited in/)).toBeNull();
   });
 
@@ -349,7 +349,7 @@ describe('writable = false', () => {
   it('hides Done, Dismiss, Reopen and the draft buttons, and keeps the items readable', async () => {
     stubApi(withList({ writable: false }));
     render(<ActionsPanel language="en" siteId="site_1" />);
-    await screen.findByText('Your robots.txt blocks AI crawlers');
+    await screen.findByText('Your robots.txt blocks assistant crawlers');
     expect(screen.queryByRole('button', { name: /^(Done|Dismiss|Reopen|Draft)/ })).toBeNull();
     // Nothing is a control, and the scan issue is read as text.
     expect(screen.queryAllByRole('button')).toHaveLength(0);
@@ -373,7 +373,7 @@ describe('writable = false', () => {
   it('says nothing about it when the list can be changed or is empty', async () => {
     stubApi(sample);
     const { unmount } = render(<ActionsPanel language="en" siteId="site_1" />);
-    await screen.findByText('Your robots.txt blocks AI crawlers');
+    await screen.findByText('Your robots.txt blocks assistant crawlers');
     expect(screen.queryByText(en.readOnlyNote)).toBeNull();
     unmount();
     stubApi(withList({ writable: false, items: [] }));
@@ -385,15 +385,15 @@ describe('writable = false', () => {
   it('shows the buttons when it is writable', async () => {
     stubApi(sample);
     render(<ActionsPanel language="en" siteId="site_1" />);
-    await screen.findByText('Your robots.txt blocks AI crawlers');
+    await screen.findByText('Your robots.txt blocks assistant crawlers');
     expect(
       screen.getByRole('button', {
-        name: en.commandFor('done', 'Your robots.txt blocks AI crawlers'),
+        name: en.commandFor('done', 'Your robots.txt blocks assistant crawlers'),
       }),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', {
-        name: en.commandFor('dismiss', 'Your robots.txt blocks AI crawlers'),
+        name: en.commandFor('dismiss', 'Your robots.txt blocks assistant crawlers'),
       }),
     ).toBeTruthy();
     // A done item can be reopened, a fixed one cannot.
@@ -406,7 +406,7 @@ describe('writable = false', () => {
 });
 
 describe('Done, Dismiss and Reopen', () => {
-  const robotsTitle = 'Your robots.txt blocks AI crawlers';
+  const robotsTitle = 'Your robots.txt blocks assistant crawlers';
 
   it('marks done on the server, moves the item behind the disclosure and focuses its status line', async () => {
     const calls = stubApi(sample, () =>

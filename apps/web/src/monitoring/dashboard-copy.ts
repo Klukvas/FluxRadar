@@ -250,7 +250,7 @@ const en: DashboardCopy = {
   excludedRefused: (count) => `${count} were refused by the assistant.`,
   excludedSkipped: (count) =>
     `${count} were skipped to stay within your plan's checking allowance.`,
-  zeroNextStep: 'Next step: see where to appear.',
+  zeroNextStep: 'Next step: see what to fix.',
   jumpToDirectories: 'Where to appear',
   jumpMissing: (count) => `Places that do not name you yet: ${count}.`,
   enginesTitle: 'By assistant',
