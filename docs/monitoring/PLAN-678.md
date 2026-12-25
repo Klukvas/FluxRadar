@@ -1855,3 +1855,8 @@ Never cut: 678-0, 6a, 6b, 6c (email alerts, digest, unsubscribe), 7a and 7c (act
 - The scan-report PDF download in `apps/web/src/Report.tsx` (~786 `saveBlob`, ~795 `download`) revokes the object URL right after `click()`, the iOS Safari failure fixed for monthly reports in 8c. Keep the URL for a minute there too.
 - Reports screen state (8c re-review 2): a superseded read returns success (`ReportsScreen.tsx` ~207: return `ticket === latestRead.current`); `notice` and `refusedPeriodKey` survive a site change (key ReportsScreen by `view.siteId` in MonitoringRoutes.tsx ~118 or reset both); keep a set of refused months, not one; the refused button reads "Preparing…" during the refresh; test comment says jsdom (it is happy-dom).
 - 8c design LOWs: uk/ru double full stop after a date ("2027 г..") in the `notFinal`/`firstReport` templates of reports-copy.ts; the uk/ru month range wraps "г."/"р." onto its own line at 360 (non-breaking space before the suffix); the "preparing" button shrinks (min-width) and nothing announces it (aria-busy or status text).
+
+### 7b carry-overs (for §6.3)
+
+- `availability.ts` reads the draft model from process.env while routes use `deps.plan.env`; pass the FAQ check (or plan) into `ActionReadDeps` in actions/** so both use one source.
+- DraftDialog (web) has no entry for the new 409 `BUDGET_BLOCKED`; add an honest sentence (en/uk/ru) instead of the generic error.
