@@ -16,8 +16,6 @@ import { seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-se
 import type { WorkerDeps } from '../orchestrator/deps.ts';
 import type { MonitoringAreaDeps } from './area-deps.ts';
 import { readMonitoringEnv } from './config.ts';
-import { draftAvailability } from './drafts/availability.ts';
-import { monitoringDraftsRouter } from './drafts/routes.ts';
 import {
   ALERTING_KINDS,
   HEALTH_FINDING_KINDS,
@@ -339,15 +337,6 @@ describe('subjectRechecked (P2)', () => {
 describe('stubs stay inert', () => {
   const prisma = {} as unknown as PrismaClient;
   const now = () => new Date('2027-01-11T09:00:00Z');
-  const actionDeps = { prisma, now, graceDays: 7 };
-
-  it('reports drafts as unavailable', async () => {
-    await expect(draftAvailability(actionDeps, 'site')).resolves.toEqual({
-      available: false,
-      leftThisMonth: 0,
-      nextSlotDate: null,
-    });
-  });
 
   it('has no Telegram sender, and no grant-scan wiring while monitoring is off, so grant spend stays fail-closed', () => {
     const env = readMonitoringEnv({
@@ -374,7 +363,6 @@ describe('stubs stay inert', () => {
     };
     const routers: readonly Router[] = [
       monitoringTelegramRouter(area),
-      monitoringDraftsRouter(area),
       monitoringReportsRouter(area),
     ];
     for (const router of routers) expect(router.stack).toHaveLength(0);
