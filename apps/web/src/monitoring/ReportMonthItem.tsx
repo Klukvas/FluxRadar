@@ -10,6 +10,7 @@ import type { Language } from '../i18n';
 import {
   REPORT_LANGUAGES,
   scanScreenPath,
+  scanStatusOf,
   type GrantScanView,
   type ReportLanguage,
   type ReportMonthView,
@@ -35,16 +36,17 @@ function ScanBlock(props: {
   readonly range: string;
 }) {
   const { copy, scan, range } = props;
-  if (scan === null || scan.status === 'none') {
+  const status = scanStatusOf(scan);
+  if (scan === null || status === 'none') {
     return <p className="reports__scan-text">{copy.scanNone}</p>;
   }
   const path = scanScreenPath(scan.reportPath);
   const text =
-    scan.status === 'running'
+    status === 'running'
       ? copy.scanRunning
-      : scan.status === 'finished'
+      : status === 'finished'
         ? copy.scanFinished
-        : scan.status === 'failed'
+        : status === 'failed'
           ? copy.scanFailed
           : scan.partialReason === 'budget'
             ? copy.scanPartialBudget
@@ -52,13 +54,11 @@ function ScanBlock(props: {
   // A scan that read something has a report to open; one that is still running or did not
   // finish is opened as "the scan". Without a path there is nothing to link and nothing to say.
   const linkLabel =
-    scan.status === 'finished' || scan.status === 'partial'
-      ? copy.scanLinkReport
-      : copy.scanLinkOpen;
+    status === 'finished' || status === 'partial' ? copy.scanLinkReport : copy.scanLinkOpen;
   return (
     <>
       <div className="reports__scan-head">
-        <StatusChip status={CHIP_STATUS[scan.status]} label={copy.scanStatusLabels[scan.status]} />
+        <StatusChip status={CHIP_STATUS[status]} label={copy.scanStatusLabels[status]} />
         <span className="reports__scan-text">{text}</span>
       </div>
       {scan.requestLimit === null ? null : (
@@ -108,7 +108,7 @@ function PdfBlock(props: {
             <Button
               key={reportLanguage}
               disabled={active !== null}
-              aria-label={copy.downloadPdfFor(name, range)}
+              aria-label={isRunning ? copy.preparing : copy.downloadPdfFor(name, range)}
               onClick={() => props.onDownload(reportLanguage)}
             >
               {isRunning ? copy.preparing : copy.downloadPdf(name)}
@@ -133,7 +133,7 @@ export function ReportMonthItem(props: {
   const isVoid = item.unavailableReason === 'void';
   return (
     <li className="reports__month" data-period={item.periodKey}>
-      <h3 className="reports__month-title technical">{range}</h3>
+      <h4 className="reports__month-title technical">{range}</h4>
       {isVoid ? (
         // A refunded month has no report and no scan to show; nothing links to a scan.
         <p className="reports__pdf-note">{copy.voided}</p>

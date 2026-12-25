@@ -27,6 +27,13 @@
   margin: var(--sp-3) 0;
   overflow-wrap: anywhere;
 }
+.reports__notice:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.reports__status:empty {
+  margin: 0;
+}
 .reports__upsell {
   margin: var(--sp-3) 0;
 }

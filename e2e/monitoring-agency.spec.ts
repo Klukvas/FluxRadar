@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
 import type { MonthlyReportsResponse } from '../packages/contracts/src/monitoring-reports';
 import type { SiteDashboardResponse } from '../packages/contracts/src/monitoring-results';
@@ -263,6 +263,13 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+// Polled: a window that has just opened is still growing to its size for a moment.
+async function expectThumbSized(control: Locator): Promise<void> {
+  await expect
+    .poll(async () => (await control.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(44);
+}
+
 test.describe('monitoring for an Agency account', () => {
   test('lists ten sites at the limit, offers extra sites, reads a dashboard and downloads a branded PDF', async ({
     page,
@@ -276,7 +283,7 @@ test.describe('monitoring for an Agency account', () => {
     await expect(page.getByRole('link', { name: /^Results of clinic-/ })).toHaveCount(SITE_COUNT);
 
     // At the limit the screen offers more places, on the subscription screen.
-    await expect(page.getByText('Every place of your plan is in use.')).toBeVisible();
+    await expect(page.getByText('All sites your plan includes are in use.')).toBeVisible();
     await page.getByRole('link', { name: 'Add extra sites' }).click();
     await expect(page).toHaveURL(/\/monitoring\/subscription$/);
     await expect(page.getByRole('heading', { name: 'Extra sites', exact: true })).toBeVisible();
@@ -309,6 +316,9 @@ test.describe('monitoring for an Agency account', () => {
       month.getByRole('button', { name: /^Download PDF \(English\)/ }).click(),
     ]);
     expect(download.suggestedFilename()).toBe(BRANDED_FILENAME);
+    // What was saved is the PDF's bytes, not an error page or an empty file.
+    const savedPath = await download.path();
+    expect(readFileSync(savedPath).subarray(0, 4).toString('latin1')).toBe('%PDF');
     await expect(
       page.getByRole('status').filter({ hasText: 'download has started' }),
     ).toBeVisible();
@@ -331,18 +341,21 @@ test.describe('monitoring for an Agency account', () => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/monitoring');
     await dismissCookies(page);
-    await expect(page.getByRole('link', { name: 'Add extra sites' })).toBeVisible();
+    const extraSites = page.getByRole('link', { name: 'Add extra sites' });
+    await expect(extraSites).toBeVisible();
     await expectNoSidewaysScroll(page);
+    await expectThumbSized(extraSites);
 
     await page.goto(`/monitoring/sites/${FIRST_SITE_ID}/reports`);
     await expect(page.locator('[data-period]')).toHaveCount(reports.items.length);
     await expectNoSidewaysScroll(page);
-    // Every control is a thumb-sized target.
+    // Every control is a thumb-sized target: the PDF buttons and the links to the scans.
     const buttons = page.getByRole('button', { name: /^Download PDF/ });
-    for (const button of await buttons.all()) {
-      const box = await button.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-    }
+    expect(await buttons.count()).toBeGreaterThan(0);
+    for (const button of await buttons.all()) await expectThumbSized(button);
+    const scanLinks = page.getByRole('link', { name: /^Open the scan/ });
+    expect(await scanLinks.count()).toBeGreaterThan(0);
+    for (const link of await scanLinks.all()) await expectThumbSized(link);
     expect(fixture.unexpected).toEqual([]);
   });
 });

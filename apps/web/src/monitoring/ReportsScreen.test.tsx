@@ -1,11 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { formatDate } from '../format-date';
-import type { GrantScanView, ReportMonthView, ReportsResponse } from './reports-api';
+import {
+  OBJECT_URL_LIFETIME_MS,
+  fallbackFilename,
+  isReportsResponse,
+  safePdfFilename,
+  saveBlob,
+  type GrantScanView,
+  type ReportMonthView,
+  type ReportsResponse,
+} from './reports-api';
 import { reportsCopy } from './reports-copy';
 import { ReportsScreen } from './ReportsScreen';
 
@@ -142,6 +151,40 @@ afterEach(() => {
   URL.revokeObjectURL = originalRevoke;
 });
 
+describe('the saved file', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('releases the object URL only after a minute, not as the click returns', () => {
+    vi.useFakeTimers();
+    saveBlob('a.pdf', new Blob(['%PDF']));
+    expect(saved).toHaveLength(1);
+    vi.advanceTimersByTime(0);
+    expect(revoked).toEqual([]);
+    vi.advanceTimersByTime(OBJECT_URL_LIFETIME_MS - 1);
+    expect(revoked).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(revoked).toEqual(['blob:report-1']);
+    expect(OBJECT_URL_LIFETIME_MS).toBeGreaterThanOrEqual(60_000);
+  });
+
+  it('accepts only a plain .pdf filename from the server', () => {
+    expect(safePdfFilename('report-clinic.example.com-sm-2027-02-10-en.pdf')).toBe(
+      'report-clinic.example.com-sm-2027-02-10-en.pdf',
+    );
+    expect(safePdfFilename(null)).toBeNull();
+    for (const bad of ['a/b.pdf', '..\\x.pdf', 'a b.pdf', 'x.PDF', 'x.pdf.exe', '-x.pdf', '']) {
+      expect(safePdfFilename(bad)).toBeNull();
+    }
+  });
+
+  it('names a branded month report-… and the others fluxradar-…', () => {
+    expect(fallbackFilename(PARTIAL, 'uk', true)).toBe(`report-${PARTIAL}-uk.pdf`);
+    expect(fallbackFilename(PARTIAL, 'uk', false)).toBe(`fluxradar-${PARTIAL}-uk.pdf`);
+  });
+});
+
 describe('the sample list', () => {
   it('draws every month newest first with its scan, its PDF state and the request limit', async () => {
     stubApi([sample]);
@@ -250,6 +293,14 @@ describe('every scan status', () => {
       expect(view.queryByText(/assistant requests/)).toBeNull();
       cleanup();
     }
+  });
+
+  it('reads a status this build does not know as "no scan"', async () => {
+    const unknown = { ...scan({}), status: 'archived' } as unknown as GrantScanView;
+    const view = within(await show(month({ grantScan: unknown })));
+    expect(view.getByText(en.scanNone)).toBeTruthy();
+    expect(view.queryByRole('link')).toBeNull();
+    expect(view.queryByText(/undefined/)).toBeNull();
   });
 
   it('draws only a path the API issues as a link', async () => {
@@ -366,8 +417,8 @@ describe('downloading a PDF', () => {
     expect(request?.path).toBe(`${LIST_PATH}/${PARTIAL}.pdf`);
     expect(request?.query).toBe('?language=uk');
     expect(saved).toEqual([{ filename, href: 'blob:report-1' }]);
-    // The object URL is released once the browser has had its turn.
-    await waitFor(() => expect(revoked).toEqual(['blob:report-1']));
+    // The object URL outlives the click: iOS Safari reads the blob after it returns.
+    expect(revoked).toEqual([]);
   });
 
   it('names the file itself when the server stated no name', async () => {
@@ -392,9 +443,13 @@ describe('downloading a PDF', () => {
     render(<ReportsScreen language="en" siteId={SITE} />);
     await screen.findByText(en.listTitle);
     const buttons = within(itemOf(PARTIAL)).getAllByRole('button');
-    fireEvent.click(buttons[0] as HTMLElement);
-    fireEvent.click(buttons[0] as HTMLElement);
-    fireEvent.click(buttons[1] as HTMLElement);
+    // Both clicks land before React has rendered the disabled buttons, as a fast double tap
+    // does: only the synchronous guard in the handler stops the second one.
+    act(() => {
+      (buttons[0] as HTMLElement).click();
+      (buttons[0] as HTMLElement).click();
+      (buttons[1] as HTMLElement).click();
+    });
     await waitFor(() => expect(screen.getByText(en.preparing)).toBeTruthy());
     expect(
       screen.getAllByRole('button').every((button) => (button as HTMLButtonElement).disabled),
@@ -402,6 +457,55 @@ describe('downloading a PDF', () => {
     release(pdf(null));
     await screen.findByText(en.downloadStarted);
     expect(calls.filter((call) => call.path.endsWith('.pdf'))).toHaveLength(1);
+  });
+
+  it('says the PDF is being prepared in the accessible name of the button that was pressed', async () => {
+    stubApi([sample], () => new Promise<Response>(() => undefined));
+    render(<ReportsScreen language="en" siteId={SITE} />);
+    await screen.findByText(en.listTitle);
+    fireEvent.click(within(itemOf(PARTIAL)).getAllByRole('button')[0] as HTMLElement);
+    expect(await screen.findByRole('button', { name: en.preparing })).toBeTruthy();
+  });
+
+  it('names a branded month file like the server does when the server stated no name', async () => {
+    stubApi([listOf([month({ branded: true })])], () => pdf(null));
+    render(<ReportsScreen language="en" siteId={SITE} />);
+    await screen.findByText(en.listTitle);
+    fireEvent.click(
+      within(itemOf(PARTIAL)).getByRole('button', {
+        name: (name: string) => name.startsWith(en.downloadPdf(en.languageNames.ru)),
+      }),
+    );
+    await screen.findByText(en.downloadStarted);
+    expect(saved[0]?.filename).toBe(`report-${PARTIAL}-ru.pdf`);
+  });
+
+  it.each(['../../evil.pdf', 'name with spaces.pdf', 'report.exe', 'тест.pdf', '.pdf'])(
+    'does not use the server filename %j and names the file itself',
+    async (unsafeName) => {
+      stubApi([sample], () => pdf(unsafeName));
+      render(<ReportsScreen language="en" siteId={SITE} />);
+      await screen.findByText(en.listTitle);
+      fireEvent.click(
+        within(itemOf(PARTIAL)).getByRole('button', {
+          name: (name: string) => name.startsWith(en.downloadPdf(en.languageNames.en)),
+        }),
+      );
+      await screen.findByText(en.downloadStarted);
+      expect(saved[0]?.filename).toBe(`fluxradar-${PARTIAL}-en.pdf`);
+    },
+  );
+
+  it('keeps the status line mounted and empty until a download starts', async () => {
+    stubApi([sample]);
+    render(<ReportsScreen language="en" siteId={SITE} />);
+    await screen.findByText(en.listTitle);
+    const status = document.querySelector('.reports__status') as HTMLElement;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toBe('');
+    fireEvent.click(within(itemOf(PARTIAL)).getAllByRole('button')[0] as HTMLElement);
+    await waitFor(() => expect(status.textContent).toBe(en.downloadStarted));
+    expect(document.querySelector('.reports__status')).toBe(status);
   });
 
   it('gives each download button the month in its accessible name', async () => {
@@ -474,6 +578,35 @@ describe('a download that is refused', () => {
     expect(listReads(calls)).toBe(1);
   });
 
+  it('401: asks to sign in again and does not refresh', async () => {
+    const { calls, alert } = await refuseWith(refusal(401, 'UNAUTHORIZED'));
+    expect(alert.textContent).toBe(en.downloadErrors.signedOut);
+    expect(en.downloadErrors.signedOut).toMatch(/Sign in again/);
+    expect(listReads(calls)).toBe(1);
+  });
+
+  it.each([429, 413])(
+    '%i: moves focus to the alert, which a phone may have scrolled away',
+    async (status) => {
+      const { alert } = await refuseWith(refusal(status, 'X'));
+      await waitFor(() => expect(document.activeElement).toBe(alert));
+      expect(alert.getAttribute('tabindex')).toBe('-1');
+    },
+  );
+
+  it('keeps the old list and shows only the notice when the refresh after a refusal fails', async () => {
+    const { calls, alert } = await refuseWith(refusal(404, 'NOT_FOUND'), [
+      sample,
+      refusal(500, 'INTERNAL') as unknown as ReportsResponse,
+    ]);
+    await waitFor(() => expect(listReads(calls)).toBe(2));
+    expect(alert.textContent).toBe(en.downloadErrors.notFound);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByText(en.loadFailed)).toBeNull();
+    expect(document.querySelector(`[data-period="${PARTIAL}"]`)).not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(alert));
+  });
+
   it('anything else: a plain sentence, and the button works again', async () => {
     const { alert } = await refuseWith(refusal(500, 'INTERNAL'));
     expect(alert.textContent).toBe(en.downloadErrors.generic);
@@ -528,6 +661,13 @@ describe('loading the list', () => {
     stubApi([{ nonsense: true } as unknown as ReportsResponse]);
     render(<ReportsScreen language="en" siteId={SITE} />);
     expect(within(await screen.findByRole('alert')).getByText(en.loadFailed)).toBeTruthy();
+  });
+
+  it('treats a list with a half-written month as a failure', () => {
+    expect(isReportsResponse(sample)).toBe(true);
+    expect(isReportsResponse({ ...sample, items: [{ periodKey: 'sm-2027-02-10' }] })).toBe(false);
+    expect(isReportsResponse({ ...sample, items: [null] })).toBe(false);
+    expect(isReportsResponse({ ...sample, site: undefined })).toBe(false);
   });
 
   it('links back to the results of the site', async () => {

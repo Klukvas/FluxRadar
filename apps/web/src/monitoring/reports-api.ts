@@ -52,8 +52,15 @@ export function loadReports(siteId: string): Promise<ReportsResponse> {
 }
 
 const PERIOD_KEY = /^sm-\d{4}-\d{2}-\d{2}$/;
+// Letters, digits, dot, dash and underscore only, ending in .pdf: nothing a path or a shell reads.
+const SAFE_PDF_FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,200}\.pdf$/;
 
-/** The PDF of one month in one language: its bytes and the filename the server chose, if any. */
+/** The server's filename when it is a plain `.pdf` name, otherwise null (the caller names it). */
+export function safePdfFilename(filename: string | null): string | null {
+  return filename !== null && SAFE_PDF_FILENAME.test(filename) ? filename : null;
+}
+
+/** The PDF of one month in one language: its bytes and the server's filename, if it is a safe one. */
 export async function downloadReport(
   siteId: string,
   periodKey: string,
@@ -61,37 +68,85 @@ export async function downloadReport(
 ): Promise<{ readonly blob: Blob; readonly filename: string | null }> {
   // The key comes from the list; a malformed one never reaches the address.
   if (!PERIOD_KEY.test(periodKey)) throw new Error('not a service month key');
-  return apiDownload(`${reportsPath(siteId)}/${periodKey}.pdf?language=${language}`);
+  const { blob, filename } = await apiDownload(
+    `${reportsPath(siteId)}/${periodKey}.pdf?language=${language}`,
+  );
+  return { blob, filename: safePdfFilename(filename) };
 }
 
-/** A name for the saved file when the server stated none. */
-export function fallbackFilename(periodKey: string, language: ReportLanguage): string {
-  return `fluxradar-${periodKey}-${language}.pdf`;
+/** A name for the saved file when the server stated none; a branded month is named as its PDF is. */
+export function fallbackFilename(
+  periodKey: string,
+  language: ReportLanguage,
+  isBranded: boolean,
+): string {
+  return `${isBranded ? 'report' : 'fluxradar'}-${periodKey}-${language}.pdf`;
 }
 
 /**
- * Hands the bytes to the browser as a download under `filename`. The object URL is released once
- * the browser has had its turn to start the download.
+ * How long a saved file's object URL stays valid. Safari on iOS reads the blob after `click()`
+ * returns, so revoking at once would break the download; a minute is far past that and far
+ * short of holding a PDF in memory for the life of the page.
  */
+export const OBJECT_URL_LIFETIME_MS = 60_000;
+
+/** Hands the bytes to the browser as a download under `filename`. */
 export function saveBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
+}
+
+const SCAN_STATUSES: ReadonlySet<string> = new Set<GrantScanStatus>([
+  'none',
+  'running',
+  'finished',
+  'partial',
+  'failed',
+]);
+
+/** A status this build does not know reads as "no scan", never as a gap in the screen's tables. */
+export function scanStatusOf(scan: GrantScanView | null): GrantScanStatus {
+  return scan !== null && SCAN_STATUSES.has(scan.status) ? scan.status : 'none';
+}
+
+function isMonthView(value: unknown): value is ReportMonthView {
+  if (typeof value !== 'object' || value === null) return false;
+  const month = value as Partial<ReportMonthView>;
+  return (
+    typeof month.periodKey === 'string' &&
+    typeof month.from === 'string' &&
+    typeof month.to === 'string' &&
+    typeof month.finalAt === 'string' &&
+    typeof month.available === 'boolean'
+  );
 }
 
 /** The answer of another endpoint (or a half-written one) is not a list the screen can draw. */
 export function isReportsResponse(value: unknown): value is ReportsResponse {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Partial<ReportsResponse>;
-  return Array.isArray(candidate.items) && typeof candidate.report === 'string';
+  return (
+    Array.isArray(candidate.items) &&
+    candidate.items.every(isMonthView) &&
+    typeof candidate.report === 'string' &&
+    typeof candidate.site?.domain === 'string'
+  );
 }
 
 /** Why a download failed, as far as the screen words it. */
 export type ReportFailure =
-  'not-found' | 'not-in-plan' | 'void' | 'not-final' | 'too-large' | 'rate-limited' | 'other';
+  | 'signed-out'
+  | 'not-found'
+  | 'not-in-plan'
+  | 'void'
+  | 'not-final'
+  | 'too-large'
+  | 'rate-limited'
+  | 'other';
 
 /** The failures that say the list on screen is out of date: it is read again. */
 export const STALE_LIST_FAILURES: ReadonlySet<ReportFailure> = new Set([
@@ -103,6 +158,7 @@ export const STALE_LIST_FAILURES: ReadonlySet<ReportFailure> = new Set([
 
 export function reportFailureOf(caught: unknown): ReportFailure {
   if (!(caught instanceof ApiRequestError)) return 'other';
+  if (caught.status === 401) return 'signed-out';
   if (caught.status === 404) return 'not-found';
   if (caught.status === 429) return 'rate-limited';
   if (caught.status === 413) return 'too-large';

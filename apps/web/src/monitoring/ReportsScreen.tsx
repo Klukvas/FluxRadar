@@ -46,6 +46,7 @@ interface Notice {
 
 const TITLE_ID = 'monitoring-reports-title';
 const LOAD_ERROR_ID = 'monitoring-reports-load-error';
+const NOTICE_ERROR_ID = 'monitoring-reports-notice-error';
 const SUBSCRIPTION_PATH = '/monitoring/subscription';
 
 function loadFailureOf(caught: unknown): LoadFailure {
@@ -69,6 +70,8 @@ function failureMessage(
 ): string {
   const errors = copy.downloadErrors;
   switch (failure) {
+    case 'signed-out':
+      return errors.signedOut;
     case 'not-found':
       return errors.notFound;
     case 'not-in-plan':
@@ -166,7 +169,9 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
         if (!isReportsResponse(data)) throw new Error('not a reports list');
         if (ticket === latestRead.current) setState({ kind: 'ready', data });
       } catch (caught) {
-        if (ticket === latestRead.current) {
+        // A refresh that fails leaves the list that is on screen; the notice already says why
+        // it was being read again.
+        if (ticket === latestRead.current && !options.keepShown) {
           setState({ kind: 'failed', reason: loadFailureOf(caught) });
         }
       }
@@ -186,6 +191,11 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
   useEffect(() => {
     document.getElementById(TITLE_ID)?.focus({ preventScroll: true });
   }, [siteId]);
+  // A refused download puts focus on its alert: the clicked button is disabled meanwhile, so
+  // focus would otherwise drop to the page, and the alert can sit above the fold on a phone.
+  useEffect(() => {
+    if (notice?.kind === 'error') document.getElementById(NOTICE_ERROR_ID)?.focus();
+  }, [notice]);
   useEffect(() => {
     if (state.kind === 'failed') document.getElementById(LOAD_ERROR_ID)?.focus();
     else if (state.kind === 'ready' && wasRetry.current) {
@@ -200,7 +210,7 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
     setNotice(null);
     try {
       const { blob, filename } = await downloadReport(siteId, item.periodKey, reportLanguage);
-      saveBlob(filename ?? fallbackFilename(item.periodKey, reportLanguage), blob);
+      saveBlob(filename ?? fallbackFilename(item.periodKey, reportLanguage, item.branded), blob);
       setNotice({ kind: 'status', text: copy.downloadStarted });
     } catch (caught) {
       const failure = reportFailureOf(caught);
@@ -225,15 +235,16 @@ export function ReportsScreen(props: { readonly language: Language; readonly sit
         {copy.pageTitle}
       </h2>
       {state.kind === 'ready' ? <p>{copy.lead(hostOf(state.data.site.domain))}</p> : null}
-      {notice === null ? null : notice.kind === 'error' ? (
-        <div className="alert reports__notice" role="alert">
+      {notice?.kind === 'error' ? (
+        <div id={NOTICE_ERROR_ID} tabIndex={-1} className="alert reports__notice" role="alert">
           {notice.text}
         </div>
-      ) : (
-        <p className="reports__notice" role="status">
-          {notice.text}
-        </p>
-      )}
+      ) : null}
+      {/* Mounted from the start and empty: a live region announces text put into it, not one
+          that appears already filled. */}
+      <p className="reports__notice reports__status" role="status">
+        {notice?.kind === 'status' ? notice.text : ''}
+      </p>
       {state.kind === 'loading' ? (
         <div role="status" aria-label={copy.loading}>
           <LoadingState />

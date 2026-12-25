@@ -50,7 +50,8 @@ export interface ReportsCopy {
     readonly notFound: string;
     readonly notInPlan: string;
     readonly voided: string;
-    readonly notFinal: (date: string | null) => string;
+    readonly notFinal: (date: string) => string;
+    readonly signedOut: string;
     readonly tooLarge: string;
     readonly rateLimited: string;
     readonly generic: string;
@@ -99,16 +100,16 @@ const EN: ReportsCopy = {
   brandedNote: 'This PDF carries your brand.',
   notFinal: (date) => `This month's report is final on ${date}. The PDF can be downloaded then.`,
   notInPlan: 'No PDF for this month: it was on a plan without PDF reports.',
-  voided: 'This month was refunded, so it has no report.',
+  voided: 'This month was refunded or disputed, so it has no report.',
   downloadStarted: 'The PDF download has started.',
   downloadErrors: {
     notFound: 'This month is no longer listed. The list has been refreshed.',
     notInPlan: 'Monthly PDF reports are part of Pro and Agency. The list has been refreshed.',
-    voided: 'This month was refunded, so it has no report. The list has been refreshed.',
+    voided:
+      'This month was refunded or disputed, so it has no report. The list has been refreshed.',
     notFinal: (date) =>
-      date === null
-        ? "This month's report is not final yet. The list has been refreshed."
-        : `This month's report is not final yet. It is final on ${date}. The list has been refreshed.`,
+      `This month's report is not final yet. It is final on ${date}. The list has been refreshed.`,
+    signedOut: 'Your session has expired. Sign in again to download the PDF.',
     tooLarge: "This month's report is too large to make as a PDF.",
     rateLimited: 'Too many downloads in a short time. Try again in a few minutes.',
     generic: 'The PDF could not be downloaded. Try again.',
@@ -158,16 +159,15 @@ const UK: ReportsCopy = {
   notFinal: (date) =>
     `Звіт за цей місяць стане остаточним ${date}. Тоді PDF можна буде завантажити.`,
   notInPlan: 'PDF за цей місяць немає: він був на тарифі без PDF-звітів.',
-  voided: 'За цей місяць кошти повернено, тому звіту немає.',
+  voided: 'За цей місяць кошти повернено або оскаржено, тому звіту немає.',
   downloadStarted: 'Завантаження PDF почалося.',
   downloadErrors: {
     notFound: 'Цього місяця вже немає в списку. Список оновлено.',
     notInPlan: 'Місячні PDF-звіти входять у тарифи Pro та Agency. Список оновлено.',
-    voided: 'За цей місяць кошти повернено, тому звіту немає. Список оновлено.',
+    voided: 'За цей місяць кошти повернено або оскаржено, тому звіту немає. Список оновлено.',
     notFinal: (date) =>
-      date === null
-        ? 'Звіт за цей місяць ще не остаточний. Список оновлено.'
-        : `Звіт за цей місяць ще не остаточний. Він стане остаточним ${date}. Список оновлено.`,
+      `Звіт за цей місяць ще не остаточний. Він стане остаточним ${date}. Список оновлено.`,
+    signedOut: 'Сесія завершилася. Увійдіть знову, щоб завантажити PDF.',
     tooLarge: 'Звіт за цей місяць завеликий для PDF.',
     rateLimited: 'Забагато завантажень за короткий час. Спробуйте за кілька хвилин.',
     generic: 'Не вдалося завантажити PDF. Спробуйте знову.',
@@ -218,16 +218,15 @@ const RU: ReportsCopy = {
   notFinal: (date) =>
     `Отчёт за этот месяц станет окончательным ${date}. Тогда PDF можно будет скачать.`,
   notInPlan: 'PDF за этот месяц нет: он был на тарифе без PDF-отчётов.',
-  voided: 'За этот месяц деньги возвращены, поэтому отчёта нет.',
+  voided: 'За этот месяц деньги возвращены или оспорены, поэтому отчёта нет.',
   downloadStarted: 'Скачивание PDF началось.',
   downloadErrors: {
     notFound: 'Этого месяца уже нет в списке. Список обновлён.',
     notInPlan: 'Месячные PDF-отчёты входят в тарифы Pro и Agency. Список обновлён.',
-    voided: 'За этот месяц деньги возвращены, поэтому отчёта нет. Список обновлён.',
+    voided: 'За этот месяц деньги возвращены или оспорены, поэтому отчёта нет. Список обновлён.',
     notFinal: (date) =>
-      date === null
-        ? 'Отчёт за этот месяц ещё не окончательный. Список обновлён.'
-        : `Отчёт за этот месяц ещё не окончательный. Он станет окончательным ${date}. Список обновлён.`,
+      `Отчёт за этот месяц ещё не окончательный. Он станет окончательным ${date}. Список обновлён.`,
+    signedOut: 'Сессия истекла. Войдите снова, чтобы скачать PDF.',
     tooLarge: 'Отчёт за этот месяц слишком большой для PDF.',
     rateLimited: 'Слишком много скачиваний за короткое время. Попробуйте через несколько минут.',
     generic: 'Не удалось скачать PDF. Попробуйте снова.',
