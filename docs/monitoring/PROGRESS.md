@@ -38,4 +38,4 @@ Status notes (2026-12-23):
 
 - Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
 
-Next step: 6a, 6b, 6c, 7a, 7b, 7c, 8a, 8b, 8c merged; CI red on 56359ec7 from the 6c+8c join (integration fix int6c8c in verify). 6d (Telegram) in verify and review. Then the 678 integration step (§6.3) with all carry-overs.
+Next step: 6a, 6b, 6c, 7a, 7b, 7c, 8a, 8b, 8c merged; the 6c+8c join fix (int6c8c) merged and CI GREEN 13/13 on 0cd5ca60. 6d (Telegram) in fix round 1 after verify PASS and review approve-with-changes (D-C80). Then the 678 integration step (§6.3) with all carry-overs.
