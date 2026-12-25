@@ -110,6 +110,69 @@ describe('FAQ answers', () => {
     expect(validateFaqAnswer(answer(ukrainian), UKRAINIAN_CONTEXT).ok).toBe(true);
   });
 
+  it.each([
+    ['a zero-width space in a domain', 'See rival\u200B.com for more.'],
+    ['a zero-width joiner in a domain', 'See riv\u200Dal.com for more.'],
+    ['a word joiner in a domain', 'See rival\u2060.com for more.'],
+    ['a byte-order mark in a domain', 'See rival.\uFEFFcom for more.'],
+    ['a soft hyphen in a domain', 'See ri\u00ADval.com for more.'],
+    ['an ideographic full stop', 'See rival。com for more.'],
+    ['a halfwidth ideographic full stop', 'See rival\uFF61com for more.'],
+    ['a Ukrainian spelled dot', 'See rival[крапка]com for more.'],
+    ['a Russian spelled dot', 'See rival (точка) com for more.'],
+    ['a Ukrainian spelled at-sign', 'Write to info[собака]rival.com.'],
+    ['a Russian spelled at-sign', 'Write to info (собака) rival.com.'],
+  ])('refuses %s: the checks read the address a browser would', (_name, text) => {
+    const items = [...GOOD.slice(0, 2), item('Anything else?', text)];
+    expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+  });
+
+  it('refuses a phone split by zero-width characters whose digits are in another order', () => {
+    const items = [...GOOD.slice(0, 2), item('How do I book?', 'Call +380 44\u200B4567\u200B123.')];
+    expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+  });
+
+  it('accepts a bracketed placeholder with a comma, a slash, a dash or parentheses', () => {
+    expect(
+      offInputFacts(
+        'Costs [price, UAH], call [phone/email], open [days – hours] [name (full)].',
+        INPUT,
+      ),
+    ).toEqual([]);
+    const ukrainian = [
+      item('Скільки коштує візит?', 'Візит коштує [ціна, грн].'),
+      item('Як записатися?', 'Напишіть нам: [телефон/email].'),
+      item('Коли ви працюєте?', 'Ми працюємо [години роботи — пн–пт].'),
+    ];
+    expect(validateFaqAnswer(answer(ukrainian), UKRAINIAN_CONTEXT).ok).toBe(true);
+  });
+
+  it.each([
+    ['a number after a comma', 'Whitening costs [500, UAH].'],
+    ['a dot and a domain after a slash', 'Write to [info/rival.com].'],
+    ['an at-sign in parentheses text', 'Write to [info (info@rival.com)].'],
+    ['a currency sign after a dash', 'Whitening costs [price – $].'],
+  ])('still refuses %s inside brackets', (_name, text) => {
+    const items = [...GOOD.slice(0, 2), item('Anything else?', text)];
+    expect(validateFaqAnswer(answer(items), CONTEXT).ok).toBe(false);
+  });
+
+  it('keeps the numero sign instead of folding it to "No"', () => {
+    const context = {
+      inputText: 'brand: Клініка №1, city: Київ',
+      language: 'uk' as const,
+      names: [],
+    };
+    const items = [
+      item('Де ви?', 'Ми у місті [місто].'),
+      item('Коли ви працюєте?', 'Ми працюємо [години роботи].'),
+      item('Хто ви?', 'Ми Клініка №1.'),
+    ];
+    const checked = validateFaqAnswer(answer(items), context);
+    expect(checked).toMatchObject({ ok: true });
+    if (checked.ok) expect(checked.value[2]?.a).toBe('Ми Клініка №1.');
+  });
+
   it('still checks the language of the words around a bracket', () => {
     const items = [
       item('Скільки коштує візит?', 'Візит коштує [ціна].'),

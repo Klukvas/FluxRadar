@@ -10,6 +10,7 @@ import { createApp } from '../../index.ts';
 import { MONITORING_TEST_NOW, signInWithProfile } from '../../test-utils/monitoring-app.ts';
 import { createTestDb, type TestDb } from '../../test-utils/test-db.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
+import { resetFaqDraftChecks } from './draft-deps.ts';
 import { DRAFT_WRITE_LIMITS, DRAFT_WRITE_LIMIT_MESSAGE } from './routes.ts';
 
 class RecordingLimiter extends RequestRateLimiter {
@@ -27,6 +28,7 @@ describe('the drafts write limit', () => {
   let db: TestDb;
 
   beforeEach(async () => {
+    resetFaqDraftChecks();
     db = await createTestDb();
   });
 

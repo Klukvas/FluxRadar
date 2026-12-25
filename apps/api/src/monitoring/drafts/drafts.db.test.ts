@@ -9,13 +9,14 @@ import {
 } from '@fluxradar/ai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../../http/errors.ts';
 import { silentLogger, type ApiLogger } from '../../http/logger.ts';
 import { createTestDb, describeDb, type TestDb } from '../../test-utils/test-db.ts';
 import { FIRST_NOW, seedActionsWorld, type ActionsWorld } from '../actions/test-support.ts';
 import { LedgerBlockedError } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
-import { createDraftDeps, type DraftDeps } from './draft-deps.ts';
+import { createDraftDeps, resetFaqDraftChecks, type DraftDeps } from './draft-deps.ts';
 import { usedDraftSlots } from './draft-slots.ts';
 import { fakeDraftProvider } from './fake-drafts.ts';
 import { createDraftService } from './generate.ts';
@@ -67,6 +68,7 @@ describeDb('action drafts', () => {
   const now = () => FIRST_NOW;
 
   beforeEach(async () => {
+    resetFaqDraftChecks();
     db = await createTestDb();
   });
 
@@ -380,6 +382,8 @@ describeDb('action drafts', () => {
     expect(refusal).toMatchObject({ status: 409, code: 'BUDGET_BLOCKED' });
     expect((refusal as Error).message).not.toMatch(/monthly cost limit/u);
     expect((refusal as Error).message).toMatch(/spending on it was stopped/u);
+    // Waiting will not clear it: the customer is sent to support.
+    expect((refusal as Error).message).toMatch(/contact support/u);
     expect(await slotsOf(seeded)).toBe(0);
   });
 
@@ -404,9 +408,17 @@ describeDb('action drafts', () => {
       drafts: deps(),
     });
 
-    await expect(
-      failing.create(seeded.accountId, seeded.siteId, seeded.questionAction, 'faq'),
-    ).rejects.toThrow('disk full');
+    const refusal = await failing
+      .create(seeded.accountId, seeded.siteId, seeded.questionAction, 'faq')
+      .catch((thrown: unknown) => thrown);
+
+    // Not the raw database error: the general handler would log its text, which can quote the
+    // draft, and the customer would get a bare 500 for a slot that was used.
+    expect(refusal).toBeInstanceOf(ApiError);
+    expect(refusal).toMatchObject({ status: 500, code: 'DRAFT_STORE_FAILED' });
+    expect((refusal as ApiError).message).toMatch(/could not be saved.*one of this month/u);
+    expect((refusal as ApiError).message).not.toMatch(/disk full|section/u);
+    expect((refusal as ApiError).cause).toBeUndefined();
 
     expect(error).toHaveBeenCalledTimes(1);
     const [message, context] = error.mock.calls[0] as [string, Record<string, unknown>];

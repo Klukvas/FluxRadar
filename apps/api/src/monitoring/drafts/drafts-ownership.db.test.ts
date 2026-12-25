@@ -18,6 +18,7 @@ import {
 } from '../../test-utils/monitoring-app.ts';
 import { seedSubscription } from '../../test-utils/monitoring-seed.ts';
 import { createTestDb, describeDb, type TestDb } from '../../test-utils/test-db.ts';
+import { resetFaqDraftChecks } from './draft-deps.ts';
 
 const asApp = (server: Server): Express => server as unknown as Express;
 
@@ -32,6 +33,7 @@ describeDb('draft routes', () => {
   const servers: Server[] = [];
 
   beforeEach(async () => {
+    resetFaqDraftChecks();
     db = await createTestDb();
   });
 

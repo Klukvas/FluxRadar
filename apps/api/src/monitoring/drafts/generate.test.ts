@@ -12,7 +12,8 @@ import {
   type SpendLedger,
   type SpendReservation,
 } from '@fluxradar/ai';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QUESTION_GENERATIONS_PER_SERVICE_MONTH } from '@fluxradar/contracts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { silentLogger, type ApiLogger } from '../../http/logger.ts';
 import { monitoringPrices, monitoringTiers } from '../config.ts';
@@ -27,6 +28,7 @@ import {
   checkFaqDraftBound,
   createDraftDeps,
   faqDraftBoundMicroUsd,
+  resetFaqDraftChecks,
   type FaqDraftDeps,
 } from './draft-deps.ts';
 import { FAQ_DRAFTS_PER_SERVICE_MONTH } from './draft-slots.ts';
@@ -45,6 +47,10 @@ vi.mock('../ai-factory.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../ai-factory.ts')>()),
   createMonitoringProvider: factory.createMonitoringProvider,
 }));
+
+beforeEach(() => {
+  resetFaqDraftChecks();
+});
 
 afterEach(() => {
   factory.createMonitoringProvider.mockClear();
@@ -216,7 +222,9 @@ describe('the bound check at build (M7)', () => {
 
 describe('the bound multiplier of 12 (10 FAQ drafts + 2 question generations)', () => {
   it('counts the 10 drafts a month and the 2 generations of the same budget row', () => {
-    expect(FAQ_BOUND_MULTIPLIER).toBe(FAQ_DRAFTS_PER_SERVICE_MONTH + 2);
+    expect(FAQ_BOUND_MULTIPLIER).toBe(
+      FAQ_DRAFTS_PER_SERVICE_MONTH + QUESTION_GENERATIONS_PER_SERVICE_MONTH,
+    );
   });
 
   it('prices a generation like a FAQ draft: the same caps, so the same bound', () => {

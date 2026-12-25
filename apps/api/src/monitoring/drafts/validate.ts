@@ -60,12 +60,17 @@ const faqAnswerSchema = z.strictObject({
  * a bracket holding a digit, a sign or a dot (`[500 UAH]`, `[info@rival.com]`) is a fact in
  * disguise and goes through every check like any other text.
  */
-const PLACEHOLDER = /\[[\p{L}\p{M} '’-]{1,60}\]/gu;
+const PLACEHOLDER = /\[[\p{L}\p{M} '’,/–—()-]{1,60}\]/gu;
 /** What the redaction step leaves behind; never part of an answer for a customer's site. */
 const REDACTION_MARKER = /\[redacted/iu;
 /** `rival[.]com`, `info[at]rival.com`: a dot or an at-sign spelled to slip past the checks. */
-const OBFUSCATED_DOT = /\s*[[(]\s*(?:\.|dot)\s*[\])]\s*/giu;
-const OBFUSCATED_AT = /\s*[[(]\s*(?:@|at)\s*[\])]\s*/giu;
+const OBFUSCATED_DOT = /\s*[[(]\s*(?:\.|dot|крапка|точка)\s*[\])]\s*/giu;
+const OBFUSCATED_AT = /\s*[[(]\s*(?:@|at|собака)\s*[\])]\s*/giu;
+/** Zero-width and other invisible format characters: they split a digit run or a domain unseen. */
+const INVISIBLE_FORMAT = /\p{Cf}/gu;
+/** The ideographic and the halfwidth full stop: read as a dot by a browser's address bar. */
+const IDEOGRAPHIC_FULL_STOPS = /[\u3002\uFF61]/gu;
+const NUMERO_SIGN = '№';
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 const URL_LIKE = /\b(?:https?:\/\/|www\.)[^\s<>"'()\]]+/giu;
 /**
@@ -89,9 +94,18 @@ function digitsOnly(text: string): string {
   return text.replace(/\P{Nd}+/gu, '');
 }
 
-/** Compatibility forms folded (fullwidth digits, ligatures), so a look-alike is read as what it is. */
+/**
+ * Compatibility forms folded (fullwidth digits, ligatures), invisible format characters
+ * dropped and ideographic full stops read as dots, so a look-alike is read as what it is.
+ * The numero sign stays: NFKC would turn it into "No", and a clinic's "№1" is a name.
+ */
 function normalised(text: string): string {
-  return text.normalize('NFKC');
+  return text
+    .split(NUMERO_SIGN)
+    .map((part) => part.normalize('NFKC'))
+    .join(NUMERO_SIGN)
+    .replace(INVISIBLE_FORMAT, '')
+    .replace(IDEOGRAPHIC_FULL_STOPS, '.');
 }
 
 function unobfuscated(text: string): string {

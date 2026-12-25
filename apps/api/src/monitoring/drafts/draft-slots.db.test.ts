@@ -19,11 +19,13 @@ import {
   seedActionsWorld,
   type ActionsWorld,
 } from '../actions/test-support.ts';
+import { monitoringTiers } from '../config.ts';
+import { openGenerationMoney } from '../costs/generation-money.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { purgeMonitoringData } from '../retention.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
 import { draftAvailabilityFor } from './availability.ts';
-import { createDraftDeps } from './draft-deps.ts';
+import { createDraftDeps, resetFaqDraftChecks } from './draft-deps.ts';
 import { claimDraftSlot, draftSlotKey, usedDraftSlots } from './draft-slots.ts';
 import { createDraftService } from './generate.ts';
 
@@ -53,6 +55,7 @@ describeDb('FAQ draft slots', () => {
   const now = () => FIRST_NOW;
 
   beforeEach(async () => {
+    resetFaqDraftChecks();
     db = await createTestDb();
   });
 
@@ -125,6 +128,12 @@ describeDb('FAQ draft slots', () => {
 
   it('gives 12 concurrent FAQ requests 10 drafts and 2 DRAFT_LIMIT refusals', async () => {
     const seeded = await world();
+    // The scheduler opens the budget row (cap 0, then raised) before any customer asks; a
+    // reservation that races that first opening can see the cap at 0 and be refused.
+    const subscription = await db.prisma.subscription.findUniqueOrThrow({
+      where: { id: seeded.subscriptionId },
+    });
+    await openGenerationMoney(db.prisma, subscription, seeded.siteId, monitoringTiers(), FIRST_NOW);
     const drafts = service();
     const results = await Promise.allSettled(
       Array.from({ length: 12 }, () =>

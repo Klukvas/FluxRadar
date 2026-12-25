@@ -263,7 +263,7 @@ function refusalError(limit: SpendLimitKind): ApiError {
       // the customer can wait out.
       return conflict(
         'BUDGET_BLOCKED',
-        'FAQ drafts are paused for this account because spending on it was stopped; nothing was counted',
+        'FAQ drafts are paused for this account because spending on it was stopped, and waiting will not change that; nothing was counted, please contact support',
       );
     case 'budget':
       return conflict(
@@ -437,7 +437,13 @@ export function createDraftService(deps: DraftServiceDeps) {
         // The name only: a database error's text can quote the row, which holds the draft.
         errorName: error instanceof Error ? error.name : 'unknown',
       });
-      throw error;
+      // Not the raw error: the general handler logs its message and stack, and a database
+      // error can quote the call's arguments, which hold the draft.
+      throw new ApiError(
+        500,
+        'DRAFT_STORE_FAILED',
+        'the FAQ draft could not be saved; it counts as one of this month’s 10',
+      );
     }
   }
 
