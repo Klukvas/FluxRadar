@@ -234,3 +234,63 @@ describe.each(['uk', 'ru'] as const)('the panel in %s', (language) => {
     expect(blocked.textContent).toContain('HTTP 403');
   });
 });
+
+describe('the fold under the first three open alerts', () => {
+  const many = (count: number): AlertsListResponse => ({
+    ...sample,
+    items: Array.from({ length: count }, (_, index) =>
+      alert({
+        id: `alert-${index}`,
+        openedAt: `2026-12-${String(20 - index).padStart(2, '0')}T08:00:00.000Z`,
+      }),
+    ),
+  });
+
+  it('shows three alerts and folds the rest behind "Show N more open alerts"', async () => {
+    await renderList(many(5));
+    const summary = screen.getByText('Show 2 more open alerts');
+    const fold = summary.closest('details') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(document.querySelectorAll('.alerts__list')).toHaveLength(2);
+    expect(document.querySelectorAll('.alerts__list')[0]?.children).toHaveLength(3);
+    expect(fold.querySelectorAll('.alerts__item')).toHaveLength(2);
+  });
+
+  it('has no fold for three alerts or fewer', async () => {
+    await renderList(many(3));
+    expect(screen.queryByText(/^Show \d+ more/)).toBeNull();
+    expect(document.querySelectorAll('.alerts__item')).toHaveLength(3);
+  });
+
+  it('opens on a press and keeps the focus on the toggle', async () => {
+    await renderList(many(4));
+    expect(en.showMoreSummary(1)).toBe('Show 1 more open alert');
+    const summary = screen.getByText('Show 1 more open alert');
+    summary.focus();
+    fireEvent.click(summary);
+    expect((summary.closest('details') as HTMLDetailsElement).open).toBe(true);
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it.each(['uk', 'ru'] as const)('words the fold in %s', async (language) => {
+    await renderList(many(4), language);
+    expect(screen.getByText(alertsCopy[language].showMoreSummary(1))).toBeTruthy();
+    expect(alertsCopy[language].showMoreSummary(1)).not.toBe(en.showMoreSummary(1));
+  });
+
+  it('styles the fold toggle with a focus ring and a 44 px target', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-alerts.css'), 'utf8');
+    expect(css).toMatch(/\.alerts__more > summary \{[^}]*min-height: 44px;/);
+    expect(css).toMatch(
+      /\.alerts__more > summary:focus-visible \{[^}]*outline: 2px dotted var\(--selection\);/,
+    );
+  });
+});
+
+describe('the typographic apostrophe', () => {
+  it('is used in the Ukrainian strings, never the straight one between letters', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/monitoring/alerts-copy.ts'), 'utf8');
+    expect(source).not.toMatch(/[а-яіїєґ]'[а-яіїєґ]/i);
+    expect(alertsCopy.uk.returned).toBe('Знову з’явилося');
+  });
+});

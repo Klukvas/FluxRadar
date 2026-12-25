@@ -9,7 +9,13 @@ import { useEffect, useState } from 'react';
 
 import type { Language } from '../i18n';
 import { formatActionDay } from './actions-copy';
-import { isAlertsList, loadAlerts, openAlertsOf, type AlertView } from './alerts-api';
+import {
+  OPEN_ALERTS_SHOWN,
+  isAlertsList,
+  loadAlerts,
+  openAlertsOf,
+  type AlertView,
+} from './alerts-api';
 import { alertDetail, alertsCopy, alertTitle, type AlertsCopy } from './alerts-copy';
 import '../styles/monitoring-alerts.css';
 
@@ -53,6 +59,27 @@ function AlertRow(props: {
         {copy.opened(formatActionDay(alert.openedAt, timeZone, language))}
       </p>
     </li>
+  );
+}
+
+function AlertList(props: {
+  readonly items: readonly AlertView[];
+  readonly language: Language;
+  readonly timeZone: string;
+  readonly copy: AlertsCopy;
+}) {
+  return (
+    <ul className="alerts__list">
+      {props.items.map((alert) => (
+        <AlertRow
+          key={alert.id}
+          alert={alert}
+          language={props.language}
+          timeZone={props.timeZone}
+          copy={props.copy}
+        />
+      ))}
+    </ul>
   );
 }
 
@@ -117,17 +144,25 @@ export function AlertsPanel(props: { readonly language: Language; readonly siteI
         <p className="muted">{copy.none}</p>
       ) : null}
       {current?.kind === 'ready' && current.items.length > 0 ? (
-        <ul className="alerts__list">
-          {current.items.map((alert) => (
-            <AlertRow
-              key={alert.id}
-              alert={alert}
-              language={language}
-              timeZone={current.timeZone}
-              copy={copy}
-            />
-          ))}
-        </ul>
+        <>
+          <AlertList
+            items={current.items.slice(0, OPEN_ALERTS_SHOWN)}
+            language={language}
+            timeZone={current.timeZone}
+            copy={copy}
+          />
+          {current.items.length > OPEN_ALERTS_SHOWN ? (
+            <details className="alerts__more">
+              <summary>{copy.showMoreSummary(current.items.length - OPEN_ALERTS_SHOWN)}</summary>
+              <AlertList
+                items={current.items.slice(OPEN_ALERTS_SHOWN)}
+                language={language}
+                timeZone={current.timeZone}
+                copy={copy}
+              />
+            </details>
+          ) : null}
+        </>
       ) : null}
     </section>
   );

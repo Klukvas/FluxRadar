@@ -6,6 +6,7 @@
 // actions-api.ts does. The API's own sample files are the reference payloads.
 
 import { apiRequest } from '../api';
+import { foldSearchText, localizedZoneText } from './time-zone-aliases';
 
 export const NOTIFICATION_LANGUAGES = ['en', 'uk', 'ru'] as const;
 export type NotificationLanguage = (typeof NOTIFICATION_LANGUAGES)[number];
@@ -219,12 +220,12 @@ export function timeZoneChoices(stored: string, browser: string | null = null): 
 }
 
 function searchable(zone: string): string {
-  return zone.toLowerCase().replace(/[_/]+/g, ' ');
+  return `${foldSearchText(zone)} ${localizedZoneText(zone)}`;
 }
 
 /** The zones whose name holds every word typed; every zone for an empty search. */
 export function matchingTimeZones(zones: readonly string[], query: string): readonly string[] {
-  const words = searchable(query)
+  const words = foldSearchText(query)
     .split(/\s+/)
     .filter((word) => word !== '');
   if (words.length === 0) return zones;
@@ -258,3 +259,6 @@ export function offeredBrowserZone(
   if (browser === null || currentZoneName(stored) !== DEFAULT_TIME_ZONE) return null;
   return browser === DEFAULT_TIME_ZONE || browser === selected ? null : browser;
 }
+
+/** How many open alerts the panel shows before the rest sit behind "Show N more". */
+export const OPEN_ALERTS_SHOWN = 3;

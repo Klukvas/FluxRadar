@@ -21,6 +21,7 @@ export interface AlertsCopy {
   readonly loadFailed: string;
   readonly retry: string;
   readonly none: string;
+  readonly showMoreSummary: (count: number) => string;
   readonly severity: Readonly<Record<AlertSeverity, string>>;
   readonly opened: (date: string) => string;
   readonly returned: string;
@@ -181,6 +182,8 @@ export const alertsCopy: Readonly<Record<Language, AlertsCopy>> = {
     loadFailed: 'Alerts could not be loaded just now.',
     retry: 'Try again',
     none: 'No open alerts.',
+    showMoreSummary: (count) =>
+      `Show ${counted('en', count, ['more open alert', 'more open alerts', 'more open alerts'])}`,
     severity: { critical: 'Critical', warning: 'Warning', info: 'Info' },
     opened: (date) => `Opened ${date}`,
     returned: 'Came back',
@@ -194,9 +197,11 @@ export const alertsCopy: Readonly<Record<Language, AlertsCopy>> = {
     loadFailed: 'Зараз не вдалося завантажити попередження.',
     retry: 'Спробувати ще раз',
     none: 'Відкритих попереджень немає.',
+    showMoreSummary: (count) =>
+      `Показати ще ${counted('uk', count, ['відкрите попередження', 'відкриті попередження', 'відкритих попереджень'])}`,
     severity: { critical: 'Критично', warning: 'Увага', info: 'Інфо' },
     opened: (date) => `Відкрито ${date}`,
-    returned: "Знову з'явилося",
+    returned: 'Знову з’явилося',
     returnedNote: 'Раніше цієї проблеми вже не було, але вона повернулася.',
   },
   ru: {
@@ -207,6 +212,8 @@ export const alertsCopy: Readonly<Record<Language, AlertsCopy>> = {
     loadFailed: 'Сейчас не удалось загрузить предупреждения.',
     retry: 'Попробовать ещё раз',
     none: 'Открытых предупреждений нет.',
+    showMoreSummary: (count) =>
+      `Показать ещё ${counted('ru', count, ['открытое предупреждение', 'открытых предупреждения', 'открытых предупреждений'])}`,
     severity: { critical: 'Критично', warning: 'Внимание', info: 'Инфо' },
     opened: (date) => `Открыто ${date}`,
     returned: 'Появилось снова',
@@ -245,6 +252,7 @@ export interface SettingsCopy {
   readonly useBrowserZone: (zone: string) => string;
   readonly useBrowserZoneHint: string;
   readonly timeZoneNoMatch: string;
+  readonly timeZoneResults: (count: number) => string;
   readonly timeZoneUnknown: string;
   readonly save: string;
   readonly saving: string;
@@ -285,6 +293,8 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     useBrowserZone: (zone) => `Use my browser's zone (${zone})`,
     useBrowserZoneHint: 'Nothing is saved until you press Save.',
     timeZoneNoMatch: 'No time zone matches that search.',
+    timeZoneResults: (count) =>
+      `${counted('en', count, ['time zone found', 'time zones found', 'time zones found'])}`,
     timeZoneUnknown: 'This time zone is not known. Pick one from the list.',
     save: 'Save',
     saving: 'Saving…',
@@ -324,6 +334,8 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     useBrowserZone: (zone) => `Використати пояс мого браузера (${zone})`,
     useBrowserZoneHint: 'Нічого не збережеться, доки ви не натиснете «Зберегти».',
     timeZoneNoMatch: 'За цим запитом часових поясів не знайдено.',
+    timeZoneResults: (count) =>
+      `${counted('uk', count, ['часовий пояс знайдено', 'часові пояси знайдено', 'часових поясів знайдено'])}`,
     timeZoneUnknown: 'Цей часовий пояс невідомий. Оберіть один зі списку.',
     save: 'Зберегти',
     saving: 'Зберігаємо…',
@@ -363,6 +375,8 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     useBrowserZone: (zone) => `Использовать пояс моего браузера (${zone})`,
     useBrowserZoneHint: 'Ничего не сохранится, пока вы не нажмёте «Сохранить».',
     timeZoneNoMatch: 'По этому запросу часовых поясов не найдено.',
+    timeZoneResults: (count) =>
+      `${counted('ru', count, ['часовой пояс найден', 'часовых пояса найдено', 'часовых поясов найдено'])}`,
     timeZoneUnknown: 'Этот часовой пояс неизвестен. Выберите один из списка.',
     save: 'Сохранить',
     saving: 'Сохраняем…',

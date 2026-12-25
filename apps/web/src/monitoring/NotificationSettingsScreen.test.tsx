@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   filterTimeZones,
+  matchingTimeZones,
   offeredBrowserZone,
   timeZoneChoices,
   type NotificationSettingsView,
@@ -380,6 +381,34 @@ describe('the time zone', () => {
     expect(zoneSelect().value).toBe('America/New_York');
   });
 
+  it.each([
+    ['київ', 'Europe/Kyiv'],
+    ['киев', 'Europe/Kyiv'],
+    ['варшава', 'Europe/Warsaw'],
+    ['Лондон', 'Europe/London'],
+  ])('finds a zone by its Ukrainian or Russian name "%s"', async (query, zone) => {
+    stubZoneList(['Europe/Kyiv', 'Europe/Warsaw', 'Europe/London', 'Asia/Tokyo']);
+    await renderScreen();
+    fireEvent.change(screen.getByRole('searchbox', { name: en.timeZoneSearchLabel }), {
+      target: { value: query },
+    });
+    const names = Array.from(zoneSelect().options).map((option) => option.value);
+    expect(names).toContain(zone);
+    expect(names).not.toContain('Asia/Tokyo');
+  });
+
+  it('announces the result count and the no-match hint in a polite live region', async () => {
+    await renderScreen();
+    const search = screen.getByRole('searchbox', { name: en.timeZoneSearchLabel });
+    const region = document.querySelector('.zone-search-status') as HTMLElement;
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(region.textContent).toBe('');
+    fireEvent.change(search, { target: { value: 'zzzz' } });
+    expect(region.textContent).toBe(en.timeZoneNoMatch);
+    fireEvent.change(search, { target: { value: 'london' } });
+    expect(region.textContent).toBe(en.timeZoneResults(1));
+  });
+
   it('says so when nothing matches the search', async () => {
     await renderScreen();
     fireEvent.change(screen.getByRole('searchbox', { name: en.timeZoneSearchLabel }), {
@@ -410,6 +439,13 @@ describe('the time zone', () => {
     const choices = timeZoneChoices('Mars/Olympus');
     expect(choices).toContain('UTC');
     expect(choices).toContain('Mars/Olympus');
+  });
+});
+
+describe('the time zone search words', () => {
+  it('folds ё, apostrophes and hyphens the same way on both sides', () => {
+    expect(matchingTimeZones(['America/New_York'], 'нью-йорк')).toEqual(['America/New_York']);
+    expect(matchingTimeZones(['Europe/Moscow', 'Europe/Kyiv'], 'КИЕВ')).toEqual(['Europe/Kyiv']);
   });
 });
 

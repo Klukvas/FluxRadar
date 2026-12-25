@@ -293,3 +293,22 @@ describe('touch targets', () => {
     }
   });
 });
+
+describe('the unsubscribe page styles', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-alerts.css'), 'utf8');
+
+  it('shows the selected language, not only through aria-pressed', () => {
+    expect(css).toMatch(
+      /\.unsubscribe-languages \.button\[aria-pressed='true'\] \{[^}]*background: var\(--plat-300\);[^}]*inset 1px 1px[^}]*font-weight: 700;/s,
+    );
+    expect(css).toMatch(
+      /\.unsubscribe-languages \.button\[aria-pressed='true'\]::before \{[^}]*content: '\\2713/,
+    );
+  });
+
+  it('gives the unsubscribe link a visible focus ring', () => {
+    expect(css).toMatch(
+      /\.unsubscribe-link:focus-visible \{[^}]*outline: 2px dotted var\(--selection\);[^}]*outline-offset: 1px;/,
+    );
+  });
+});

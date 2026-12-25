@@ -112,7 +112,8 @@ function SettingsForm(props: {
     [stored.timezone, browserZone],
   );
   const shown = useMemo(() => filterTimeZones(zones, query, zone), [zones, query, zone]);
-  const hasNoMatch = query.trim() !== '' && matchingTimeZones(zones, query).length === 0;
+  const matchCount = matchingTimeZones(zones, query).length;
+  const hasNoMatch = query.trim() !== '' && matchCount === 0;
   const offeredZone = offeredBrowserZone(stored.timezone, zone, browserZone);
   const { telegram } = stored;
 
@@ -282,7 +283,13 @@ function SettingsForm(props: {
               </span>
             </div>
           )}
-          {hasNoMatch ? <span className="field__hint">{copy.timeZoneNoMatch}</span> : null}
+          <span className="field__hint zone-search-status" aria-live="polite" aria-atomic="true">
+            {hasNoMatch
+              ? copy.timeZoneNoMatch
+              : query.trim() === ''
+                ? ''
+                : copy.timeZoneResults(matchCount)}
+          </span>
           {zoneProblem === null ? null : (
             <span id={zoneErrorId} className="field__error" role="alert">
               {zoneProblem}
