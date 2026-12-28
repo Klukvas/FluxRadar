@@ -849,3 +849,14 @@ Real-answer parsing stays "not measured" until OWNER-QUEUE 23.
 - Already on main, not changed here: public menubar and language button focus rings (base.css:3421), the "Start with Complete" ring on the dark card, older in-text links in light /checks panels, header buttons on the blue desktop, landing lede and footer contrast. Follow-up.
 - /faq still prerenders "Is this a subscription? No… Nothing renews" while monitoring is on (owner item: changing it moves prerender pins).
 - The /pricing JSON-LD name keeps the one-time title after load.
+
+### INT-8 merged after 3 fix rounds (verify PASS, review approve)
+
+- Snapshot page copy for paused, kept, released, budget and partial endings; the next-day block was removed because the API frees claims at once; monthly-scan limit lines (web and PDF) no longer claim a search count; directory marks described as the code decides them.
+- `apps/api/src/monitoring/db-time.ts` converts every Date bound in raw SQL to UTC. No raw Date bind is left in apps/api/src (checked across 504 files).
+- Carry-over: the comment at packages/contracts/src/monitoring-reports.ts:90 still quotes "1 search each".
+
+### INT-9 merged after 2 fix rounds (verify PASS, review approve)
+
+- **D-C109 (orchestrator, 2026-12-29):** round 2 was a one-line change that the round-1 verifier had already written and tested in its own copy (319/319). It was merged without a separate re-verify; the author's full web suite (6765) and e2e (81) passed, and CI checks the merged result. *Reason:* the checker, not the author, wrote and proved the fix.
+- Carry-overs: a retry after a failed Google sign-in loses every deep link (already on main); under StrictMode only, a pending-tour Google return to non-monitoring screens ends on My sites; a Partial scan shows the score verdict "Completed" (already on main); with every ask answered 429, the provider back-off keeps a snapshot running for minutes.
