@@ -348,7 +348,7 @@ function fakeProviderSource(
           questionId: input.questionId,
           attempt: input.attempt,
           language: input.language,
-          brand: await brandOf(input.runId),
+          brand: input.subject ?? (await brandOf(input.runId)),
         },
       });
     },

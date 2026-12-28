@@ -17,6 +17,7 @@ export const MONITORING_JOB_KINDS = [
   'health-check',
   'weekly-digest',
   'monthly-scan',
+  'visibility-snapshot',
 ] as const;
 export type MonitoringJobKind = (typeof MONITORING_JOB_KINDS)[number];
 

@@ -2,7 +2,7 @@
 // claim, the lease and the heartbeat; a handler owns only its own work.
 
 import type { PrismaClient } from '@prisma/client';
-import type { SpendLedger } from '@fluxradar/ai';
+import type { AiProvider, SpendLedger } from '@fluxradar/ai';
 
 import type { Mailer } from '../../email/mailer.ts';
 import type { ApiLogger } from '../../http/logger.ts';
@@ -26,6 +26,8 @@ export interface JobContext {
   readonly graceDays: number;
   /** The engines a visibility run asks: every call through them is guarded and reserved. */
   readonly engines: VisibilityEngines;
+  /** Writes a free snapshot's questions; unguarded, so its caller reserves the money. */
+  readonly snapshotGeneration?: AiProvider;
   /**
    * The next four are optional so a handler test builds a context without them. Absent means:
    * a mailer that sends nothing, a notifier that does nothing, default crawl options and the

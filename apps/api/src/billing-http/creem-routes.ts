@@ -57,6 +57,7 @@ import type { ReportPaidOrder } from '../billing/openai-ads/report.ts';
 import type { MailPurchaseAccess } from '../billing/purchase-access.ts';
 import { isUniqueViolation } from '../billing/prisma-errors.ts';
 import type { FetchLike } from '../billing/fetch-like.ts';
+import { createFxCache, type FxCache } from './fx-cache.ts';
 import { WEBHOOK_OUTCOMES } from '../billing/webhook-outcomes.ts';
 import { assertOptInProvidersAvailable } from '../billing/opt-in-consent.ts';
 import { PAID_PLANS, planPriceUsd, planUrlLimit, type PaidPlan } from '../billing/plans.ts';
@@ -126,6 +127,8 @@ export interface CreemRouterDeps {
   readonly keepOpenAiOppref?: boolean;
   /** Whether the monitoring subscription is on; absent means it is not. */
   readonly monitoring?: MonitoringRuntimePlan;
+  /** Test seam for the exchange-rate requests. */
+  readonly fxFetch?: typeof fetch;
 }
 
 export interface CreemWebhookDeps {
@@ -169,9 +172,10 @@ function requireConfig(result: CreemConfigResult): CreemConfig {
 function safeSubscriptionOffers(
   monitoring: MonitoringRuntimePlan,
   deps: Pick<CreemRouterDeps, 'logger'>,
+  fx: FxCache | null,
 ): ReturnType<typeof subscriptionOffers> {
   try {
-    return subscriptionOffers(monitoring);
+    return subscriptionOffers(monitoring, fx?.current() ?? null);
   } catch (error) {
     (deps.logger ?? stdoutLogger).error(
       'monitoring offers could not be built; /billing/prices omits them',
@@ -182,11 +186,29 @@ function safeSubscriptionOffers(
   }
 }
 
+/** A test process never builds a real transport: it injects one or gets no rates. */
+function fxTransport(injected: typeof fetch | undefined): typeof fetch {
+  if (injected !== undefined) return injected;
+  if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') return globalThis.fetch;
+  return () => Promise.reject(new Error('no exchange-rate transport in a test process'));
+}
+
+/** Rates exist only while monitoring is on; off means no outbound request, ever. */
+function monitoringFxCache(deps: CreemRouterDeps): FxCache | null {
+  if (deps.monitoring?.enabled !== true) return null;
+  return createFxCache({
+    fetch: fxTransport(deps.fxFetch),
+    now: deps.now,
+    logger: deps.logger ?? stdoutLogger,
+  });
+}
+
 export function creemRouter(deps: CreemRouterDeps): Router {
   const router = Router();
   const auth = requireAuth(deps.prisma, deps.now);
   const requestRateLimiter = deps.requestRateLimiter ?? new RequestRateLimiter();
   const optInAiProviders = deps.optInAiProviders ?? availableOptInAiProviders();
+  const fx = monitoringFxCache(deps);
 
   // Lets the UI show a real setup state instead of guessing from a build flag.
   // Every checkout is a redirect to Creem's hosted page. The checkoutFlow/popup
@@ -229,7 +251,7 @@ export function creemRouter(deps: CreemRouterDeps): Router {
     sendOk(res, {
       plans: planOffers(deps.creem),
       monitoringEnabled: monitoring?.enabled === true,
-      subscriptions: monitoring === undefined ? null : safeSubscriptionOffers(monitoring, deps),
+      subscriptions: monitoring === undefined ? null : safeSubscriptionOffers(monitoring, deps, fx),
     });
   });
 

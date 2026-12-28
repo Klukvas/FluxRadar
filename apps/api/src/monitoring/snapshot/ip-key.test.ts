@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+
+import { ipPrefix, snapshotIpHash, snapshotIpSecret } from './ip-key.ts';
+
+describe('the address key of a snapshot', () => {
+  it('cuts IPv6 to its /56 and keeps IPv4 whole', () => {
+    expect(ipPrefix('2001:db8:1:ab01::1')).toBe(ipPrefix('2001:0DB8:0001:abff:1:2:3:4'));
+    expect(ipPrefix('2001:db8:1:ab00::1')).not.toBe(ipPrefix('2001:db8:1:ac00::1'));
+    expect(ipPrefix('203.0.113.7')).toBe('203.0.113.7');
+    expect(ipPrefix('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(ipPrefix('unknown')).toBe('unknown');
+  });
+
+  it('never holds the address', () => {
+    const hash = snapshotIpHash('secret', '203.0.113.7');
+
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(hash).not.toContain('203.0.113.7');
+    expect(snapshotIpHash('other', '203.0.113.7')).not.toBe(hash);
+  });
+
+  it('takes the session secret, else the encryption key, and never an empty one', () => {
+    expect(snapshotIpSecret({ SESSION_SECRET: 's', INTEGRATION_ENCRYPTION_KEY: 'k' })).toBe('s');
+    expect(snapshotIpSecret({ SESSION_SECRET: ' ', INTEGRATION_ENCRYPTION_KEY: 'k' })).toBe('k');
+    expect(snapshotIpSecret({})).toBeNull();
+  });
+});

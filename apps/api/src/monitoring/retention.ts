@@ -11,6 +11,8 @@
 //    `skipped` (they hold a reason, never a body): 90 days from their creation;
 //  * action drafts: 12 months;
 //  * the free snapshot: until its own `expiresAt`;
+//  * the account's claim on its one free snapshot: as long as the account;
+//  * the domain's claim on its one free snapshot (no account in it): 730 days;
 //  * the sites of a subscription that ended, and removed sites: 12 months.
 // Nothing here is allowed to touch an active subscriber's data: every rule below
 // is about age, and a site that is still `active` is never deleted.
@@ -30,6 +32,7 @@ export const MONITORING_RETENTION_DAYS = {
   deliveredNotification: 90,
   actionDraft: 365,
   endedSite: 365,
+  snapshotDomainClaim: 730,
   /** A grant scan is a monthly report the customer paid for; it outlives the 30-day Basic scan. */
   grantScan: EVIDENCE_KEPT_DAYS,
 } as const;
@@ -42,6 +45,7 @@ export interface MonitoringRetentionResult {
   readonly deletedNotificationCount: number;
   readonly deletedDraftCount: number;
   readonly deletedSnapshotCount: number;
+  readonly deletedSnapshotDomainClaimCount: number;
   readonly deletedSiteCount: number;
 }
 
@@ -143,6 +147,11 @@ export async function purgeMonitoringData(
   const snapshots = await prisma.visibilitySnapshot.deleteMany({
     where: { expiresAt: { lt: now } },
   });
+  const domainClaims = await prisma.visibilitySnapshotClaim.deleteMany({
+    where: {
+      claimedAt: { lt: before(now, MONITORING_RETENTION_DAYS.snapshotDomainClaim) },
+    },
+  });
   return {
     deletedJobCount: jobs.count,
     clearedAnswerCount: cleared.answers,
@@ -151,6 +160,7 @@ export async function purgeMonitoringData(
     deletedNotificationCount: notifications,
     deletedDraftCount: drafts.count,
     deletedSnapshotCount: snapshots.count,
+    deletedSnapshotDomainClaimCount: domainClaims.count,
     deletedSiteCount: await deleteEndedSites(prisma, now),
   };
 }

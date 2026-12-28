@@ -101,7 +101,7 @@ function activationWindow(subscription: SubscriptionRow, now: Date) {
 }
 
 /** `.pl` domains may be asked in Polish; nothing else may. Russian is never a default. */
-function resolveMarketLanguage(
+export function resolveMarketLanguage(
   domain: string,
   requested: MonitoringMarketLanguage | undefined,
   profileLanguage: string | null,

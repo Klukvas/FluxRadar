@@ -9,6 +9,7 @@
 import type { PrismaClient, Subscription } from '@prisma/client';
 
 import { monitoringAccess } from '../../subscriptions/access.ts';
+import { isOpenSnapshot } from '../snapshot/snapshot-record.ts';
 import { OPEN_RUN_STATUSES, type ClaimedJob } from './job-store.ts';
 
 interface JobSubject {
@@ -44,6 +45,18 @@ async function subjectOfJob(prisma: PrismaClient, job: ClaimedJob): Promise<JobS
   return { problem: null, subscriptionId: null };
 }
 
+async function snapshotProblem(prisma: PrismaClient, job: ClaimedJob): Promise<string | null> {
+  const snapshot =
+    job.refId === null
+      ? null
+      : await prisma.visibilitySnapshot.findUnique({
+          where: { id: job.refId },
+          select: { status: true },
+        });
+  if (snapshot === null) return 'snapshot-missing';
+  return isOpenSnapshot(snapshot.status) ? null : 'snapshot-finished';
+}
+
 async function subscriptionOfJob(
   prisma: PrismaClient,
   job: ClaimedJob,
@@ -70,6 +83,8 @@ export async function jobEntitlementProblem(
   now: Date,
   graceDays: number,
 ): Promise<string | null> {
+  // A free snapshot has no subscription behind it: only its own row is judged.
+  if (job.kind === 'visibility-snapshot') return snapshotProblem(prisma, job);
   const subject = await subjectOfJob(prisma, job);
   if (subject.problem !== null) return subject.problem;
   if (job.monitoredSiteId !== null) {

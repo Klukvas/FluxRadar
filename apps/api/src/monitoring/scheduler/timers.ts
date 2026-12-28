@@ -13,7 +13,11 @@ import type { PrismaClient } from '@prisma/client';
 import { createMailer, type Mailer } from '../../email/mailer.ts';
 import { describeError, stdoutLogger, type ApiLogger } from '../../http/logger.ts';
 import { noopAccessRefresher, type AccessRefresher } from '../access-port.ts';
-import { MonitoringBoundsError, createVisibilityEngines } from '../ai-factory.ts';
+import {
+  MonitoringBoundsError,
+  createMonitoringProvider,
+  createVisibilityEngines,
+} from '../ai-factory.ts';
 import { createAlertNotifier, runNotificationSweeps } from '../alerts/delivery.ts';
 import { monitoringPrices, monitoringTiers, type MonitoringEnv } from '../config.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
@@ -221,6 +225,11 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
       limiter,
       alerter,
       engines,
+      snapshotGeneration: createMonitoringProvider({
+        mode: env.providers,
+        models: env.models,
+        limiter,
+      }),
       graceDays: env.graceDays,
       mailer,
       notifier: createAlertNotifier(notification),

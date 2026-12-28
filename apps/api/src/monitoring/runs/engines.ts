@@ -78,6 +78,11 @@ export interface EngineAskInput {
   readonly sequence: number;
   readonly consent: AiConsent;
   readonly signal: AbortSignal;
+  /** The budget to draw on in place of the cadence's run budget (a free snapshot). */
+  readonly scope?: MonitoringSpendScope;
+  readonly cache?: false;
+  /** The business asked about, for a caller that has no VisibilityRun row to read it from. */
+  readonly subject?: { readonly name: string; readonly domain: string };
 }
 
 export interface EngineAnswer {
@@ -114,6 +119,13 @@ export interface ExtractionInput {
   readonly answerHash: string;
   readonly text: string;
   readonly signal: AbortSignal;
+  /** The budget to draw on; the call then rests on `consent`, not on a run row. */
+  readonly scope?: MonitoringSpendScope;
+  /** Neither read nor write the extraction cache. */
+  readonly cache?: false;
+  readonly subject?: { readonly name: string; readonly domain: string };
+  /** Read only together with `scope`; without it nothing is spent. */
+  readonly consent?: AiConsent;
 }
 
 export interface VisibilityEngines {
@@ -323,6 +335,7 @@ export async function sendThroughRoad(
     readonly runId: string;
     readonly consent: AiConsent | null;
     readonly signal: AbortSignal;
+    readonly scope?: MonitoringSpendScope;
   },
 ): Promise<Road> {
   if (call.signal.aborted) throw call.signal.reason ?? new AiRequestCancelledError();
@@ -347,7 +360,7 @@ export async function sendThroughRoad(
   }
 
   const trace = new SpendTrace();
-  const scope: MonitoringSpendScope = {
+  const scope: MonitoringSpendScope = call.scope ?? {
     kind: call.cadence === 'weekly' ? 'weekly-runs' : 'monthly-runs',
     runId: call.runId,
   };
@@ -494,6 +507,7 @@ export function createEngines(deps: EnginesDeps): VisibilityEngines {
       runId: input.runId,
       consent: input.consent,
       signal: input.signal,
+      ...(input.scope === undefined ? {} : { scope: input.scope }),
     });
     const configuredModel = inner.config.modelId;
     if (road.kind === 'failed') return failedAnswer(engine, request, configuredModel, road);
@@ -507,33 +521,48 @@ export function createEngines(deps: EnginesDeps): VisibilityEngines {
     return answerFrom(engine, request, road.response, road.costMicroUsd);
   }
 
-  async function extract(input: ExtractionInput): Promise<ExtractionResult> {
-    // A key that is not the hash of the text would serve one answer's lists for
-    // another's, so such a call neither reads nor writes the cache.
-    const isKeyTrusted = answerHash(input.text) === input.answerHash;
-    if (!isKeyTrusted) {
-      logger.warn('monitoring.extraction-cache-key-mismatch', { runId: input.runId });
+  /** Whose consent an extraction rests on and which run budget pays; null spends nothing. */
+  async function extractionRight(
+    input: ExtractionInput,
+  ): Promise<{ readonly consent: AiConsent; readonly cadence: VisibilityRunCadence } | null> {
+    // A caller that names the budget has no run row: it brings its own consent.
+    if (input.scope !== undefined) {
+      return input.consent === undefined ? null : { consent: input.consent, cadence: 'weekly' };
     }
-    const cached = isKeyTrusted ? await readExtractionCache(deps.prisma, input) : null;
-    if (cached !== null) return { ...cached, fallback: false, costMicroUsd: 0 };
-
     // The run decides whose money and whose consent this is; a run that is not
     // the account's spends nothing.
     const run = await deps.prisma.visibilityRun.findUnique({
       where: { id: input.runId },
       select: { accountId: true, cadence: true },
     });
-    if (run === null || run.accountId !== input.accountId) return fallbackResult(0);
+    if (run === null || run.accountId !== input.accountId) return null;
     const consent = await consentForRun(deps.prisma, input.accountId, input.runId);
-    if (consent === null || !consent.providers.includes('openai')) return fallbackResult(0);
+    if (consent === null) return null;
+    return { consent, cadence: run.cadence === 'monthly' ? 'monthly' : 'weekly' };
+  }
+
+  async function extract(input: ExtractionInput): Promise<ExtractionResult> {
+    // A key that is not the hash of the text would serve one answer's lists for
+    // another's, so such a call neither reads nor writes the cache.
+    const isHashOfText = answerHash(input.text) === input.answerHash;
+    if (!isHashOfText) {
+      logger.warn('monitoring.extraction-cache-key-mismatch', { runId: input.runId });
+    }
+    const isKeyTrusted = isHashOfText && input.cache !== false;
+    const cached = isKeyTrusted ? await readExtractionCache(deps.prisma, input) : null;
+    if (cached !== null) return { ...cached, fallback: false, costMicroUsd: 0 };
+
+    const right = await extractionRight(input);
+    if (right === null || !right.consent.providers.includes('openai')) return fallbackResult(0);
 
     const request = buildExtractionRequest(input);
     const inner = await deps.providers.forExtraction(input);
     const road = await sendThroughRoad(deps, request, inner, {
-      cadence: run.cadence === 'monthly' ? 'monthly' : 'weekly',
+      cadence: right.cadence,
       runId: input.runId,
-      consent,
+      consent: right.consent,
       signal: input.signal,
+      ...(input.scope === undefined ? {} : { scope: input.scope }),
     });
     if (road.kind === 'failed') return fallbackResult(road.costMicroUsd);
     if (road.kind === 'contract') return fallbackResult(road.costMicroUsd);
