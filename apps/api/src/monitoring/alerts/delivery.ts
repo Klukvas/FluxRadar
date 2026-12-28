@@ -23,7 +23,7 @@ import {
 } from '../telegram/sender.ts';
 import { alertsOfRun, prepareAlertEmail } from './alert-email-build.ts';
 import { readAlertPayload } from './alert-payload.ts';
-import { DIGEST_ACTIONS } from './digest-content.ts';
+import { DIGEST_ACTIONS_READ } from './digest-content.ts';
 import { prepareDigestEmail } from './digest-data.ts';
 import {
   EMAIL_SWEEP_BATCH,
@@ -84,14 +84,14 @@ export type DeliveryResult = 'sent' | 'skipped' | 'failed';
 
 export type ReadActions = (accountId: string) => Promise<readonly ActionSummary[]>;
 
-/** The digest's three actions; a refresh that fails costs the section, never the email. */
+/** The open actions the digest picks from; a refresh that fails costs the section, never the email. */
 export function actionsReader(deps: NotificationDeps): ReadActions {
   return async (accountId) => {
     try {
       return await topActionsForDigest(
         { prisma: deps.prisma, now: deps.now, graceDays: deps.graceDays ?? DEFAULT_GRACE_DAYS },
         accountId,
-        DIGEST_ACTIONS,
+        DIGEST_ACTIONS_READ,
       );
     } catch (error) {
       deps.logger.warn('monitoring.digest-actions-unavailable', {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { rollingWeekKeys, type SettledResult } from '../metrics/visibility-metrics.ts';
 import type { StoredCitation } from '../runs/answer-json.ts';
-import { buildSources, competitorHostsOf, isTrackedCompetitorHost } from './sources.ts';
+import { buildSources, competitorHostsOf, isNamedCompetitorHost } from './sources.ts';
 
 const WEEKS = rollingWeekKeys('2027-W02');
 
@@ -127,37 +127,65 @@ describe('competitorHostsOf', () => {
   });
 });
 
-describe('isTrackedCompetitorHost', () => {
+describe('buildSources with competitors named without an address', () => {
+  it('marks the cited site of a competitor the answers only named', () => {
+    const sources = buildSources({
+      results: [
+        answer(['https://dentcare.test/a', 'https://guide.example/b'], {
+          competitors: [{ name: 'DentCare', source: 'extracted', domain: null }],
+        }),
+      ],
+      weeks: WEEKS,
+      ownHost: 'smile.example',
+    });
+    const byDomain = Object.fromEntries(sources.map((source) => [source.domain, source]));
+    expect(byDomain['dentcare.test']).toMatchObject({ competitor: true });
+    expect(byDomain['guide.example']).toMatchObject({ competitor: false });
+  });
+});
+
+describe('isNamedCompetitorHost', () => {
   it('reads a tracked name that is an address as a site, subdomains included', () => {
-    expect(isTrackedCompetitorHost('shop.rival.example', ['https://www.rival.example/'])).toBe(
-      true,
-    );
-    expect(isTrackedCompetitorHost('other.example', ['rival.example'])).toBe(false);
+    expect(isNamedCompetitorHost('shop.rival.example', ['https://www.rival.example/'])).toBe(true);
+    expect(isNamedCompetitorHost('other.example', ['rival.example'])).toBe(false);
   });
 
   it('matches a brand name to a host label spelled the same way, ignoring spaces, case and hyphens', () => {
-    expect(isTrackedCompetitorHost('dental-rival.example', ['Dental Rival'])).toBe(true);
-    expect(isTrackedCompetitorHost('blog.dentalrival.co.uk', ['Dental Rival'])).toBe(true);
+    expect(isNamedCompetitorHost('dental-rival.example', ['Dental Rival'])).toBe(true);
+    expect(isNamedCompetitorHost('blog.dentalrival.co.uk', ['Dental Rival'])).toBe(true);
   });
 
   it('reads an address as that host and its subdomains, never its parent', () => {
-    expect(isTrackedCompetitorHost('rival.zocdoc.com', ['rival.zocdoc.com'])).toBe(true);
-    expect(isTrackedCompetitorHost('shop.rival.zocdoc.com', ['rival.zocdoc.com'])).toBe(true);
-    expect(isTrackedCompetitorHost('zocdoc.com', ['rival.zocdoc.com'])).toBe(false);
+    expect(isNamedCompetitorHost('rival.zocdoc.com', ['rival.zocdoc.com'])).toBe(true);
+    expect(isNamedCompetitorHost('shop.rival.zocdoc.com', ['rival.zocdoc.com'])).toBe(true);
+    expect(isNamedCompetitorHost('zocdoc.com', ['rival.zocdoc.com'])).toBe(false);
   });
 
   it('compares a name with the registrable label, not with a suffix or a subdomain in front of it', () => {
-    expect(isTrackedCompetitorHost('x.com.ua', ['Com'])).toBe(false);
-    expect(isTrackedCompetitorHost('kyiv.1551.ua', ['Kyiv'])).toBe(false);
-    expect(isTrackedCompetitorHost('clinic.kyiv.ua', ['Kyiv'])).toBe(false);
-    expect(isTrackedCompetitorHost('rival.shop.example', ['Rival'])).toBe(false);
-    expect(isTrackedCompetitorHost('kyiv.1551.ua', ['1551'])).toBe(true);
-    expect(isTrackedCompetitorHost('clinic.kyiv.ua', ['Clinic'])).toBe(true);
+    expect(isNamedCompetitorHost('x.com.ua', ['Com'])).toBe(false);
+    expect(isNamedCompetitorHost('kyiv.1551.ua', ['Kyiv'])).toBe(false);
+    expect(isNamedCompetitorHost('clinic.kyiv.ua', ['Kyiv'])).toBe(false);
+    expect(isNamedCompetitorHost('rival.shop.example', ['Rival'])).toBe(false);
+    expect(isNamedCompetitorHost('kyiv.1551.ua', ['1551'])).toBe(true);
+    expect(isNamedCompetitorHost('clinic.kyiv.ua', ['Clinic'])).toBe(true);
   });
 
   it('never matches a part of a label, the extension, or a name too short to mean anything', () => {
-    expect(isTrackedCompetitorHost('rivalry.example', ['Rival'])).toBe(false);
-    expect(isTrackedCompetitorHost('news.example', ['Example'])).toBe(false);
-    expect(isTrackedCompetitorHost('ab.example', ['AB'])).toBe(false);
+    expect(isNamedCompetitorHost('rivalry.example', ['Rival'])).toBe(false);
+    expect(isNamedCompetitorHost('news.example', ['Example'])).toBe(false);
+    expect(isNamedCompetitorHost('ab.example', ['AB'])).toBe(false);
+  });
+
+  it('meets a Cyrillic name at its Latin transliteration', () => {
+    expect(isNamedCompetitorHost('dentker.test', ['ДентКер'])).toBe(true);
+    expect(isNamedCompetitorHost('bilyi-zub.test', ['Білий Зуб'])).toBe(true);
+    expect(isNamedCompetitorHost('dentker-news.test', ['ДентКер'])).toBe(false);
+  });
+
+  it('lets an address leave off the kind of business only when two words remain', () => {
+    expect(isNamedCompetitorHost('brightteeth.test', ['Bright Teeth Clinic'])).toBe(true);
+    expect(isNamedCompetitorHost('bilyi-zub.test', ['Клініка Білий Зуб'])).toBe(true);
+    expect(isNamedCompetitorHost('kyiv.ua', ['Kyiv Clinic'])).toBe(false);
+    expect(isNamedCompetitorHost('bright.test', ['Bright Teeth Clinic'])).toBe(false);
   });
 });

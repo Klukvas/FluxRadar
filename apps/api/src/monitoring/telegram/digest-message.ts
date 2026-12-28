@@ -15,14 +15,13 @@ import {
   type DigestSiteContent,
 } from '../alerts/digest-content.ts';
 import { loadDigestSource } from '../alerts/digest-data.ts';
-import { appUrl, sitePageUrl } from '../alerts/notification-links.ts';
+import { appUrl, SITES_PATH, sitePageUrl } from '../alerts/notification-links.ts';
 import type { NotificationSettings } from '../alerts/settings.ts';
 import { stopFooter } from './messages.ts';
 
 /** More sites than this are summed up as "and N more": the message has to stay readable. */
 export const MAX_SITES_IN_DIGEST = 10;
 const MAX_DOMAIN_LENGTH = 100;
-const SITES_PATH = '/monitoring';
 
 interface DigestMessageCopy {
   readonly heading: string;

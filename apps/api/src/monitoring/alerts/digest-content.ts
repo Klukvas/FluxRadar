@@ -4,20 +4,26 @@
 //
 // The digest carries metrics, the customer's own question texts and links into the app. It never
 // carries answer text, entity names or cited URLs (D-C13, D-C63); nothing in a dashboard answer
-// that holds those (shareOfVoice, sources, positions) is read here.
+// that holds those (shareOfVoice, sources, positions) is read here. A directory the answers cited
+// is such a host too, so those actions make one line with a count (D-C84).
 
 import type { MonitoringEngine, SiteDashboardResponse } from '@fluxradar/contracts';
 
 import { plainText, type AlertEmailItem } from '../../email/monitoring-alert-email.ts';
-import { actionTitle, type ActionSummary } from '../actions/top-actions.ts';
+import { actionTitle, citedSitesTitle, type ActionSummary } from '../actions/top-actions.ts';
 import { shiftWeek } from '../metrics/visibility-metrics.ts';
-import { appUrl, sitePageUrl } from './notification-links.ts';
+import { appUrl, SITES_PATH, sitePageUrl } from './notification-links.ts';
 
 export type DigestLanguage = 'en' | 'uk' | 'ru';
 export type TrendDirection = 'up' | 'down' | 'stable' | 'not-enough-data';
 
 export const DIGEST_BEST_QUESTIONS = 3;
 export const DIGEST_ACTIONS = 3;
+/**
+ * How many open items the digest reads: more than it prints, because the repeated directory
+ * lines are counted before the first `DIGEST_ACTIONS` lines are taken.
+ */
+export const DIGEST_ACTIONS_READ = 500;
 /** Question texts listed under "what changed", per direction and site. */
 export const DIGEST_CHANGED_TEXTS = 5;
 const QUESTION_TEXT_LIMIT = 160;
@@ -236,6 +242,46 @@ function siteContent(source: DigestSiteSource, input: DigestSource): DigestSiteC
   };
 }
 
+function isCitedSite(action: ActionSummary): boolean {
+  return action.kind === 'appear-in-directory' && action.params.origin === 'found-in-answers';
+}
+
+function actionLine(
+  input: DigestSource,
+  action: ActionSummary,
+  title: string,
+  appPath: string,
+): DigestActionContent {
+  return {
+    title: plainText(title, 160),
+    url: appUrl(input.frontendOrigin, appPath),
+    severity: action.severity,
+    isNewOrChanged: action.isNewOrChanged,
+    openSince:
+      action.isNewOrChanged || action.openSince === null ? null : new Date(action.openSince),
+  };
+}
+
+/**
+ * The directories found in the answers as one line: new when any of them is, open since the
+ * oldest otherwise, linked to their site or to the site list when they are of several.
+ * `group` is not empty and has the new ones first.
+ */
+function citedSitesLine(
+  input: DigestSource,
+  first: ActionSummary,
+  group: readonly ActionSummary[],
+): DigestActionContent {
+  const hosts = new Set(group.map((action) => action.params.domain ?? action.id));
+  const [oldest = null] = group.flatMap((action) => action.openSince ?? []).sort();
+  return actionLine(
+    input,
+    { ...first, openSince: oldest },
+    citedSitesTitle(input.language, hosts.size),
+    group.every((action) => action.appPath === first.appPath) ? first.appPath : SITES_PATH,
+  );
+}
+
 /** New or changed items first, then the order they came in (the ranking is the actions package's). */
 function actionContent(input: DigestSource): DigestActionContent[] {
   const ranked = input.actions
@@ -244,15 +290,16 @@ function actionContent(input: DigestSource): DigestActionContent[] {
       (a, b) =>
         Number(b.action.isNewOrChanged) - Number(a.action.isNewOrChanged) || a.index - b.index,
     )
-    .slice(0, DIGEST_ACTIONS);
-  return ranked.map(({ action }) => ({
-    title: plainText(actionTitle(action, input.language), 160),
-    url: appUrl(input.frontendOrigin, action.appPath),
-    severity: action.severity,
-    isNewOrChanged: action.isNewOrChanged,
-    openSince:
-      action.isNewOrChanged || action.openSince === null ? null : new Date(action.openSince),
-  }));
+    .map(({ action }) => action);
+  const citedSites = ranked.filter(isCitedSite);
+  return ranked
+    .filter((action) => !isCitedSite(action) || action === citedSites[0])
+    .slice(0, DIGEST_ACTIONS)
+    .map((action) =>
+      isCitedSite(action)
+        ? citedSitesLine(input, action, citedSites)
+        : actionLine(input, action, actionTitle(action, input.language), action.appPath),
+    );
 }
 
 export function buildDigestContent(input: DigestSource): DigestContent {

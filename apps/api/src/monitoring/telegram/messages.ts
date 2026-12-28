@@ -10,6 +10,7 @@ import type { NotificationLanguage } from '@fluxradar/contracts';
 
 import {
   describeAlert,
+  endingSentence,
   formatDateInZone,
   plainText,
   type AlertEmailItem,
@@ -44,7 +45,7 @@ interface MessageCopy {
 const COPY: Record<NotificationLanguage, MessageCopy> = {
   en: {
     heading: (domain) => `FluxRadar: new alerts for ${domain}`,
-    intro: (date) => `${date}. Our weekly health check found:`,
+    intro: (date) => `${endingSentence(date)} Our weekly health check found:`,
     more: (count) => `…and ${count} more.`,
     open: 'Open your site in FluxRadar:',
     footer: 'Send /stop to turn off Telegram messages.',
@@ -58,7 +59,7 @@ const COPY: Record<NotificationLanguage, MessageCopy> = {
   },
   uk: {
     heading: (domain) => `FluxRadar: нові попередження для ${domain}`,
-    intro: (date) => `${date}. Наша щотижнева перевірка знайшла:`,
+    intro: (date) => `${endingSentence(date)} Наша щотижнева перевірка знайшла:`,
     more: (count) => `…і ще ${count}.`,
     open: 'Відкрити сайт у FluxRadar:',
     footer: 'Надішліть /stop, щоб вимкнути повідомлення в Telegram.',
@@ -72,7 +73,7 @@ const COPY: Record<NotificationLanguage, MessageCopy> = {
   },
   ru: {
     heading: (domain) => `FluxRadar: новые предупреждения для ${domain}`,
-    intro: (date) => `${date}. Наша еженедельная проверка нашла:`,
+    intro: (date) => `${endingSentence(date)} Наша еженедельная проверка нашла:`,
     more: (count) => `…и ещё ${count}.`,
     open: 'Открыть сайт в FluxRadar:',
     footer: 'Отправьте /stop, чтобы выключить сообщения в Telegram.',

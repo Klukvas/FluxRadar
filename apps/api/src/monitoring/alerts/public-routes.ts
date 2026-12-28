@@ -16,10 +16,10 @@ import { unsubscribeBodySchema, unsubscribeQuerySchema } from '@fluxradar/contra
 
 import type { RequestRateLimiter } from '../../auth/rate-limit.ts';
 import { sendOk } from '../../http/envelope.ts';
-import { ApiError } from '../../http/errors.ts';
 import type { ApiLogger } from '../../http/logger.ts';
 import { parseInput } from '../../http/validate.ts';
 import { unsubscribeByToken } from './settings.ts';
+import { bodyError, UNSUBSCRIBE_PATH } from './unsubscribe-body.ts';
 
 export interface MonitoringPublicRouterDeps {
   readonly prisma: PrismaClient;
@@ -28,7 +28,6 @@ export interface MonitoringPublicRouterDeps {
   readonly logger: ApiLogger;
 }
 
-export const UNSUBSCRIBE_PATH = '/monitoring/unsubscribe';
 /** Per IP, for the POST and the GET together. */
 export const UNSUBSCRIBE_LIMIT = { requests: 30, windowMs: 10 * 60 * 1000 } as const;
 /** The form body of a one-click POST is one short pair; a bigger one is refused. */
@@ -64,17 +63,10 @@ export function monitoringPublicRouter(deps: MonitoringPublicRouterDeps): Router
     next();
   };
   const parseForm = express.urlencoded({ extended: false, limit: FORM_BODY_LIMIT });
-  // The parser's own errors carry a status (413 for a body over the limit); say it as the API does.
   const formBody: RequestHandler = (req, res, next) => {
     parseForm(req, res, (error?: unknown) => {
       if (error === undefined) return next();
-      const status = (error as { status?: unknown }).status;
-      if (status === 413)
-        return next(new ApiError(413, 'PAYLOAD_TOO_LARGE', 'request body is too large'));
-      if (typeof status === 'number' && status >= 400 && status < 500) {
-        return next(new ApiError(400, 'VALIDATION', 'request body could not be read'));
-      }
-      return next(error);
+      return next(bodyError(error));
     });
   };
 

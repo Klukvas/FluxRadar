@@ -433,6 +433,39 @@ describe('buildLocalDirectories', () => {
     });
   });
 
+  describe('competitors the answers named without an address', () => {
+    const named = (name: string) => ({ name, source: 'extracted' as const, domain: null });
+    const cited = [
+      'https://dentcare.test/orthodontics',
+      'https://dentalux.test/prices',
+      'https://brightteeth.test/aligners',
+      'https://dentker.test/orthodontia',
+      'https://www.smile.example/braces',
+      'https://reviews.lviv-guide.test/braces',
+      'https://doc.ua/clinics',
+    ];
+    const results = [0, 1].map((): SettledResult => ({
+      ...answer(cited.map((url) => ({ url }))),
+      competitors: ['DentCare', 'Dentalux', 'Bright Teeth Clinic', 'ДентКер'].map(named),
+    }));
+    const views = buildLocalDirectories({
+      catalog: CATALOG,
+      results,
+      brand: BRAND,
+      competitorHosts: new Set(),
+    });
+
+    it('never lists their sites, or the site itself, as directories', () => {
+      const fromAnswers = views.filter((view) => view.origin === 'found-in-answers');
+      expect(fromAnswers.map((view) => view.domain)).toEqual(['reviews.lviv-guide.test']);
+    });
+
+    it('still lists the catalogue directories', () => {
+      const fromCatalog = views.filter((view) => view.origin === 'catalog');
+      expect(fromCatalog.map((view) => view.domain)).toEqual(CATALOG.map((entry) => entry.domain));
+    });
+  });
+
   it('matches the brand as a whole word, not as part of another word', () => {
     const views = buildLocalDirectories({
       catalog: CATALOG,

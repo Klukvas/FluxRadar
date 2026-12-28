@@ -26,6 +26,38 @@ function shorten(value: string | number | undefined, fallback: string): string {
   return text.length > MAX_PARAM_TEXT ? `${text.slice(0, MAX_PARAM_TEXT - 1)}…` : text;
 }
 
+const MAX_PAGE_TEXT = 60;
+const PAGE_TEXT_HEAD = 20;
+
+function decodedPath(url: string): string {
+  let path = url;
+  try {
+    const parsed = new URL(url);
+    path = `${parsed.pathname}${parsed.search}`;
+  } catch {
+    // Not an absolute address: it is shown as it is.
+  }
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * The page of the customer's own site a finding is about, as a readable path. A long one is cut
+ * in the middle, so two pages that differ only at the end still read differently.
+ */
+export function pagePathOf(url: string | number | undefined): string | null {
+  if (typeof url !== 'string') return null;
+  const path = decodedPath(url)
+    .replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ')
+    .trim();
+  if (path === '') return null;
+  if (path.length <= MAX_PAGE_TEXT) return path;
+  return `${path.slice(0, PAGE_TEXT_HEAD)}…${path.slice(PAGE_TEXT_HEAD + 1 - MAX_PAGE_TEXT)}`;
+}
+
 /** The scan report has no Russian rule titles; it reads the Ukrainian ones. */
 function reportLanguage(language: ActionCopyLanguage): FindingLanguage {
   return language === 'en' ? 'en' : 'uk';
@@ -191,14 +223,40 @@ function directoryTitle(language: ActionCopyLanguage, name: string): string {
 }
 
 /**
- * A directory found in the answers is a host the answers chose; its name stays in the app and the
- * PDF (D-C63), so a title, which the digest and other messages carry, never names it.
+ * A directory found in the answers has no name but its host. For the list and the PDF only:
+ * email and messages never carry that host and use `citedSitesTitle` (D-C63, D-C84).
  */
-const ANSWER_FOUND_DIRECTORY_TITLE: Localized = {
-  en: 'Appear on a site the answers often cite',
-  uk: 'З’явіться на сайті, який відповіді часто цитують',
-  ru: 'Появитесь на сайте, который ответы часто цитируют',
-};
+function answerFoundDirectoryTitle(language: ActionCopyLanguage, host: string): string {
+  switch (language) {
+    case 'en':
+      return `Appear on ${host}, which the answers often cite`;
+    case 'uk':
+      return `З’явіться на ${host}, який відповіді часто цитують`;
+    case 'ru':
+      return `Появитесь на ${host}, который ответы часто цитируют`;
+  }
+}
+
+/** One title, naming no host, for all the directories found in the answers. */
+export function citedSitesTitle(language: ActionCopyLanguage, count: number): string {
+  const singular = count % 10 === 1 && count % 100 !== 11;
+  switch (language) {
+    case 'en':
+      return count === 1
+        ? 'Appear on a site the answers often cite'
+        : `Appear on ${count} sites the answers often cite`;
+    case 'uk':
+      if (count === 1) return 'З’явіться на сайті, який відповіді часто цитують';
+      return singular
+        ? `З’явіться на ${count} сайті, який відповіді часто цитують`
+        : `З’явіться на ${count} сайтах, які відповіді часто цитують`;
+    case 'ru':
+      if (count === 1) return 'Появитесь на сайте, который ответы часто цитируют';
+      return singular
+        ? `Появитесь на ${count} сайте, который ответы часто цитируют`
+        : `Появитесь на ${count} сайтах, которые ответы часто цитируют`;
+  }
+}
 
 /** "in 1 answer", "in 2 answers": the plural each language needs for a count. */
 function answersPhrase(language: ActionCopyLanguage, count: number): string {
@@ -286,24 +344,36 @@ function isClosed(status: ActionCopyStatus): boolean {
   return status === 'done' || status === 'dismissed' || status === 'resolved';
 }
 
-/** Title in the account's language. Scan issues use the rule catalogue. */
+function healthTitle(params: ActionCopyParams, language: ActionCopyLanguage): string {
+  const findingKind = String(params.findingKind ?? '');
+  if (findingKind === 'page-rule' && typeof params.ruleId === 'string') {
+    return ruleTitle(params.ruleId, reportLanguage(language));
+  }
+  return (HEALTH_TITLES[findingKind] ?? GENERIC_HEALTH_TITLE)[language];
+}
+
+/**
+ * Title in the account's language. Scan issues use the rule catalogue. A health finding about
+ * one page ends with its path: the digest and the PDF have no detail line to tell pages apart.
+ */
 export function actionTitle(action: TitledAction, language: ActionCopyLanguage): string {
   const { params } = action;
   switch (action.kind) {
     case 'fix-health': {
-      const findingKind = String(params.findingKind ?? '');
-      if (findingKind === 'page-rule' && typeof params.ruleId === 'string') {
-        return ruleTitle(params.ruleId, reportLanguage(language));
-      }
-      return (HEALTH_TITLES[findingKind] ?? GENERIC_HEALTH_TITLE)[language];
+      const page = pagePathOf(params.url);
+      const title = healthTitle(params, language);
+      return page === null ? title : `${title} (${page})`;
     }
     case 'add-llms-txt':
       return LLMS_TITLE[language];
     case 'fix-scan-issue':
       return ruleTitle(String(params.ruleId ?? ''), reportLanguage(language));
-    case 'appear-in-directory':
-      if (params.origin === 'found-in-answers') return ANSWER_FOUND_DIRECTORY_TITLE[language];
-      return directoryTitle(language, shorten(params.directoryName, shorten(params.domain, '?')));
+    case 'appear-in-directory': {
+      const host = shorten(params.domain, '?');
+      return params.origin === 'found-in-answers'
+        ? answerFoundDirectoryTitle(language, host)
+        : directoryTitle(language, shorten(params.directoryName, host));
+    }
     case 'page-for-question':
       return questionTitle(language, shorten(params.question, '?'));
   }

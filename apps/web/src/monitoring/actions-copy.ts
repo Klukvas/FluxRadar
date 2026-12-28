@@ -56,6 +56,38 @@ function shorten(value: string | number | undefined, fallback: string): string {
   return text.length > MAX_PARAM_TEXT ? `${text.slice(0, MAX_PARAM_TEXT - 1)}…` : text;
 }
 
+const MAX_PAGE_TEXT = 60;
+const PAGE_TEXT_HEAD = 20;
+
+function decodedPath(url: string): string {
+  let path = url;
+  try {
+    const parsed = new URL(url);
+    path = `${parsed.pathname}${parsed.search}`;
+  } catch {
+    // Not an absolute address: it is shown as it is.
+  }
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * The page of the customer's own site a finding is about, as a readable path. A long one is cut
+ * in the middle, so two pages that differ only at the end still read differently.
+ */
+export function pagePathOf(url: string | number | undefined): string | null {
+  if (typeof url !== 'string') return null;
+  const path = decodedPath(url)
+    .replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ')
+    .trim();
+  if (path === '') return null;
+  if (path.length <= MAX_PAGE_TEXT) return path;
+  return `${path.slice(0, PAGE_TEXT_HEAD)}…${path.slice(PAGE_TEXT_HEAD + 1 - MAX_PAGE_TEXT)}`;
+}
+
 const HEALTH_TITLES: Readonly<Record<string, Localized>> = {
   'site-unavailable': {
     en: 'Your site could not be reached',
@@ -204,11 +236,17 @@ const SCAN_ISSUE_DESCRIPTION: Localized = {
   ru: 'Найдено месячным сканированием. Откройте проблемы сканирования в вашем кабинете, чтобы увидеть, где это и как исправить.',
 };
 
-const ANSWER_FOUND_DIRECTORY_TITLE: Localized = {
-  en: 'Appear on a site the answers often cite',
-  uk: 'З’явіться на сайті, який відповіді часто цитують',
-  ru: 'Появитесь на сайте, который ответы часто цитируют',
-};
+/** A directory found in the answers has no name but its host. */
+function answerFoundDirectoryTitle(language: Language, host: string): string {
+  switch (language) {
+    case 'en':
+      return `Appear on ${host}, which the answers often cite`;
+    case 'uk':
+      return `З’явіться на ${host}, який відповіді часто цитують`;
+    case 'ru':
+      return `Появитесь на ${host}, который ответы часто цитируют`;
+  }
+}
 
 const QUESTION_DESCRIPTION: Localized = {
   en: 'Your business was not mentioned for this question in the last 4 weeks, and no page of your site seems to address it.',
@@ -272,7 +310,7 @@ function directoryDescription(language: Language, name: string, isClosed: boolea
 type TitledItem = Pick<ActionItemView, 'kind' | 'params'>;
 type DescribedItem = TitledItem & Pick<ActionItemView, 'status'>;
 
-/** The item's title. Never names a host the answers chose (D-C63). */
+/** The item's title. A health card shows its page on the detail line; see `actionName`. */
 export function actionTitle(item: TitledItem, language: Language): string {
   const { params } = item;
   switch (item.kind) {
@@ -289,11 +327,21 @@ export function actionTitle(item: TitledItem, language: Language): string {
       return interfaceRuleTitle(String(params.ruleId ?? ''), language);
     case 'appear-in-directory':
       return params.origin === 'found-in-answers'
-        ? ANSWER_FOUND_DIRECTORY_TITLE[language]
+        ? answerFoundDirectoryTitle(language, shorten(params.domain, '?'))
         : directoryTitle(language, directoryName(params));
     case 'page-for-question':
       return questionTitle(language, shorten(params.question, '?'));
   }
+}
+
+/**
+ * The title with the page a health finding is about: what tells two cards of one kind apart
+ * where no detail line is beside it (button names, announcements, the draft dialog).
+ */
+export function actionName(item: TitledItem, language: Language): string {
+  const title = actionTitle(item, language);
+  const page = item.kind === 'fix-health' ? pagePathOf(item.params.url) : null;
+  return page === null ? title : `${title} (${page})`;
 }
 
 /**
@@ -500,7 +548,8 @@ function detailOf(
   if (item.kind === 'fix-scan-issue' && typeof params.targetUrl === 'string') {
     return `${labels.page}: ${shorten(params.targetUrl, '')}`;
   }
-  return null;
+  const page = item.kind === 'fix-health' ? pagePathOf(params.url) : null;
+  return page === null ? null : `${labels.page}: ${page}`;
 }
 
 const EN: ActionsCopy = {

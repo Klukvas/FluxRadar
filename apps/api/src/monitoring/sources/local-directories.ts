@@ -15,7 +15,7 @@ import {
 import { z } from 'zod';
 
 import { foldName, hostOf, type SettledResult } from '../metrics/visibility-metrics.ts';
-import { isTrackedCompetitorHost, isWithinDomain, sameSite } from './sources.ts';
+import { competitorNamesOf, isNamedCompetitorHost, isWithinDomain, sameSite } from './sources.ts';
 
 const DIRECTORY_FILE = new URL(
   '../../../config/monitoring/local-directories.json',
@@ -251,7 +251,7 @@ export function buildLocalDirectories(input: {
   readonly results: readonly SettledResult[];
   readonly brand: DirectoryBrand;
   readonly competitorHosts: ReadonlySet<string>;
-  /** The competitor names the customer tracks: their sites are no place to list the business either. */
+  /** The competitor names the customer tracks, whether or not an answer of the window named them. */
   readonly trackedCompetitors?: readonly string[];
 }): LocalDirectoryView[] {
   const { pages, answersByHost } = citedPages(input.results);
@@ -272,10 +272,14 @@ export function buildLocalDirectories(input: {
     };
   });
 
-  const trackedCompetitors = input.trackedCompetitors ?? [];
+  // Most answers name a competitor without its address, so the names count as much as the hosts.
+  const competitorNames = [
+    ...(input.trackedCompetitors ?? []),
+    ...competitorNamesOf(input.results),
+  ];
   const isCompetitor = (host: string): boolean =>
     [...input.competitorHosts].some((competitor) => isWithinDomain(host, competitor)) ||
-    isTrackedCompetitorHost(host, trackedCompetitors);
+    isNamedCompetitorHost(host, competitorNames);
   const known = (host: string): boolean =>
     sameSite(host, input.brand.host) ||
     isCompetitor(host) ||

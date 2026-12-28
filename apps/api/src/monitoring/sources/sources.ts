@@ -6,6 +6,7 @@
 import type { SourceDomainView } from '@fluxradar/contracts';
 import { parse as parseHost } from 'tldts';
 
+import { skeletonOf } from '../actions/derive.ts';
 import {
   foldName,
   hostOf,
@@ -35,30 +36,77 @@ export function isWithinDomain(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
-const MIN_TRACKED_NAME_LENGTH = 3;
+const MIN_COMPETITOR_NAME_LENGTH = 3;
 const HOST_SHAPE = /^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+const CYRILLIC = /\p{Script=Cyrillic}/u;
+/** Words for the kind of business, which an address often leaves off the name. */
+const BUSINESS_KIND_WORDS: ReadonlySet<string> = new Set(
+  [
+    'clinic studio center centre group company co ltd llc inc',
+    'клініка клиника студія студия центр група группа компанія компания',
+    'klinika centrum grupa firma',
+  ].flatMap((line) => line.split(' ')),
+);
+
+function wordsOf(text: string): string[] {
+  return foldName(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== '');
+}
 
 function squashed(text: string): string {
-  return foldName(text).replace(/[^\p{L}\p{N}]+/gu, '');
+  return wordsOf(text).join('');
 }
 
 /**
- * Whether a host is one of the competitors the customer tracks. The profile keeps
- * brand names, not addresses, so a name is read as an address when it is one
- * (`rival.example`: that host and its subdomains, not its parent) and otherwise
- * matches a host whose registrable label is spelled as the name does (`Smile Clinic`
- * and `smile-clinic.example`). Only that label counts: neither the public suffix
- * (`com`, `co.uk`, `com.ua`) nor a subdomain in front of it can make a match, so a
- * competitor called "Com" or "Kyiv" hides neither `x.com.ua` nor `kyiv.1551.ua`.
+ * The ways an address may spell a name: whole, and without a leading or trailing kind word
+ * when two words or more remain (`Bright Teeth Clinic` at `brightteeth`). One remaining
+ * word is not enough: `Kyiv Clinic` must not claim every host called `kyiv`.
  */
-export function isTrackedCompetitorHost(host: string, trackedNames: readonly string[]): boolean {
+function labelSpellings(name: string): string[] {
+  const words = wordsOf(name);
+  const isKindWord = (word: string | undefined): boolean => BUSINESS_KIND_WORDS.has(word ?? '');
+  const variants = [words];
+  if (words.length > 2) {
+    if (isKindWord(words[0])) variants.push(words.slice(1));
+    if (isKindWord(words.at(-1))) variants.push(words.slice(0, -1));
+  }
+  return variants
+    .map((variant) => variant.join(''))
+    .filter((spelling) => spelling.length >= MIN_COMPETITOR_NAME_LENGTH);
+}
+
+/** A Cyrillic name is met by its Latin transliteration: `ДентКер` at `dentker`. */
+function isSpelledAs(label: string, spelling: string): boolean {
+  return (
+    label === spelling || (CYRILLIC.test(spelling) && skeletonOf(label) === skeletonOf(spelling))
+  );
+}
+
+/**
+ * Whether a host is the site of one of these competitors. The customer's profile and most
+ * answers give brand names, not addresses, so a name is read as an address when it is one
+ * (`rival.example`: that host and its subdomains, not its parent) and otherwise matches a
+ * host whose registrable label is spelled as the name is (`Smile Clinic` and
+ * `smile-clinic.example`). Only that label counts: neither the public suffix (`com`,
+ * `co.uk`, `com.ua`) nor a subdomain in front of it can make a match, so a competitor
+ * called "Com" or "Kyiv" hides neither `x.com.ua` nor `kyiv.1551.ua`.
+ */
+export function isNamedCompetitorHost(host: string, names: readonly string[]): boolean {
   const registrableLabel = squashed(parseHost(host).domainWithoutSuffix ?? '');
-  return trackedNames.some((name) => {
+  return names.some((name) => {
     const asHost = hostOf(name);
     if (HOST_SHAPE.test(asHost)) return isWithinDomain(host, asHost);
-    const wanted = squashed(name);
-    return wanted.length >= MIN_TRACKED_NAME_LENGTH && registrableLabel === wanted;
+    return labelSpellings(name).some((spelling) => isSpelledAs(registrableLabel, spelling));
   });
+}
+
+/** Every business the answers named as a competitor, with or without an address. */
+export function competitorNamesOf(results: readonly SettledResult[]): string[] {
+  const names = results.flatMap((result) =>
+    result.competitors.map((competitor) => competitor.name),
+  );
+  return [...new Set(names)];
 }
 
 /** The hosts of the businesses the answers named as competitors, www-stripped. */
@@ -80,7 +128,8 @@ export function buildSources(input: {
   readonly ownHost: string;
 }): SourceDomainView[] {
   const answered = weeklyResultsIn(input.results, WEEKLY_ENGINES, input.weeks).filter(isAnswered);
-  const competitorHosts = competitorHostsOf(answered);
+  const competitorHosts = [...competitorHostsOf(answered)];
+  const competitorNames = competitorNamesOf(answered);
   const tallies = new Map<string, Tally>();
   for (const result of answered) {
     const domains = new Set<string>(result.sourceDomains.map(hostOf));
@@ -109,6 +158,8 @@ export function buildSources(input: {
       answers: tally.answers,
       citations: tally.urls.size,
       ownSite: sameSite(domain, input.ownHost),
-      competitor: [...competitorHosts].some((host) => isWithinDomain(domain, host)),
+      competitor:
+        competitorHosts.some((host) => isWithinDomain(domain, host)) ||
+        isNamedCompetitorHost(domain, competitorNames),
     }));
 }

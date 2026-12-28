@@ -34,6 +34,7 @@ import {
 } from './actions-api';
 import {
   actionDescription,
+  actionName,
   actionsCopy,
   actionTitle,
   formatActionDay,
@@ -153,7 +154,7 @@ interface ItemViewContext {
 function ItemButtons(props: { readonly item: ActionItemView; readonly view: ItemViewContext }) {
   const { item, view } = props;
   const { copy } = view;
-  const title = actionTitle(item, view.language);
+  const name = actionName(item, view.language);
   const isBusy = view.busyId === item.id;
   const commands: readonly ActionCommand[] = !view.list.writable
     ? []
@@ -173,7 +174,7 @@ function ItemButtons(props: { readonly item: ActionItemView; readonly view: Item
           className="button"
           type="button"
           disabled={isBusy}
-          aria-label={copy.commandFor(command, title)}
+          aria-label={copy.commandFor(command, name)}
           onClick={() => view.onCommand(item, command)}
         >
           {copy[command]}
@@ -186,7 +187,7 @@ function ItemButtons(props: { readonly item: ActionItemView; readonly view: Item
           className="button"
           type="button"
           aria-haspopup="dialog"
-          aria-label={copy.draftButtonFor(kind, title)}
+          aria-label={copy.draftButtonFor(kind, name)}
           onClick={() => view.onDraft(item, kind)}
         >
           {copy.draftButton[kind]}
@@ -229,7 +230,7 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
             className="button"
             type="button"
             data-scan-id={scanId}
-            aria-label={copy.openScanFor(actionTitle(item, language))}
+            aria-label={copy.openScanFor(actionName(item, language))}
             onClick={() => view.onOpenScan?.(scanId)}
           >
             {copy.openScan}
@@ -442,7 +443,7 @@ export function ActionsPanel(props: {
     try {
       const changed = await changeAction(siteId, item.id, command);
       updateList((list) => ({ ...list, items: withChangedItem(list.items, changed) }));
-      announce(copy.announce(command, actionTitle(item, language)));
+      announce(copy.announce(command, actionName(item, language)));
       setFocusTargets([statusLineId(item.id)]);
     } catch (caught) {
       const refusal = caught instanceof ApiRequestError ? caught : null;
@@ -540,7 +541,7 @@ export function ActionsPanel(props: {
           language={language}
           siteId={siteId}
           actionId={draftRequest.item.id}
-          itemTitle={actionTitle(draftRequest.item, language)}
+          itemTitle={actionName(draftRequest.item, language)}
           kind={draftRequest.kind}
           draftsLeftThisMonth={view.list.draftsLeftThisMonth}
           nextDraftSlotDate={view.list.nextDraftSlotDate}

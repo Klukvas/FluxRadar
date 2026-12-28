@@ -41,6 +41,9 @@ export function sitePageUrl(frontendOrigin: string, siteId: string): string {
   return `${originWithoutTrailingSlash(frontendOrigin)}${sitePath(siteId)}`;
 }
 
+/** The app path of the list of monitored sites. */
+export const SITES_PATH = '/monitoring';
+
 /** The path of a site inside the app: what an action or alert stores as `appPath`. */
 export function sitePath(siteId: string): string {
   return `/monitoring/sites/${encodeURIComponent(siteId)}`;

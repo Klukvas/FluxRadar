@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ActionItemView, ActionsListResponse } from './actions-api';
 import { actionsCopy, formatActionDay } from './actions-copy';
+import { draftCopy } from './DraftDialog';
 import { ActionsPanel } from './ActionsPanel';
 import { formatWindowRange } from './dashboard-api';
 import { dashboardCopy } from './dashboard-copy';
@@ -250,7 +251,7 @@ describe('the data state (sample payload)', () => {
 });
 
 describe('what the panel never shows in a title (D-C63)', () => {
-  it('leaves the host the answers chose out of the title and keeps it in the description', async () => {
+  it('names the host the answers chose in the title and in the description', async () => {
     stubApi(
       withList({
         items: [
@@ -267,12 +268,50 @@ describe('what the panel never shows in a title (D-C63)', () => {
       }),
     );
     render(<ActionsPanel language="en" siteId="site_1" />);
-    const title = await screen.findByText('Appear on a site the answers often cite');
-    expect(title.textContent).not.toContain('chosen-host.example');
+    const title = await screen.findByText(
+      'Appear on chosen-host.example, which the answers often cite',
+    );
     const row = title.closest('li') as HTMLElement;
     expect(
       within(row).getByText(/chosen-host\.example is a directory for your market/),
     ).toBeTruthy();
+  });
+});
+
+describe('health items about one page', () => {
+  const about = (id: string, path: string): ActionItemView => ({
+    ...withItem('act_directory', {}),
+    id,
+    kind: 'fix-health',
+    params: { findingKind: 'structured-data-missing', url: `https://smile.example${path}` },
+    evidence: null,
+    draftKinds: ['schema'],
+  });
+
+  it('shows each page, and names it on the buttons and in the draft dialog', async () => {
+    stubApi(
+      withList({
+        items: [about('act_a', '/services'), about('act_b', '/prices')],
+        writable: true,
+        draftsAvailable: true,
+      }),
+    );
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    await screen.findByText('Page: /services');
+    expect(screen.getByText('Page: /prices')).toBeTruthy();
+    const name = 'A page lost its structured data (/services)';
+    expect(screen.getByRole('button', { name: en.commandFor('done', name) })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: en.draftButtonFor('schema', name) }));
+    expect(screen.getByText(draftCopy.en.forItem(name))).toBeTruthy();
+  });
+
+  it.each([
+    ['uk', 'Сторінка: /ціни'],
+    ['ru', 'Страница: /ціни'],
+  ] as const)('labels the page in %s, reading an encoded path', async (language, line) => {
+    stubApi(withList({ items: [about('act_a', '/%D1%86%D1%96%D0%BD%D0%B8')] }));
+    render(<ActionsPanel language={language} siteId="site_1" />);
+    expect(await screen.findByText(line)).toBeTruthy();
   });
 });
 

@@ -256,6 +256,25 @@ describeDb('alert episodes and the daily cap', () => {
     expect(JSON.parse(reopened.payloadJson)).toMatchObject({ returned: false });
   });
 
+  it('records where a slow response was measured from, as the run says it', async () => {
+    await db.prisma.healthRun.create({
+      data: {
+        id: 'run-slow',
+        monitoredSiteId: owner.site.id,
+        periodKey: '2027-W03',
+        status: 'completed',
+        summaryJson: JSON.stringify(healthSummary({ egressLocation: 'Ukraine, Kyiv' })),
+        startedAt: NOW,
+        finishedAt: NOW,
+      },
+    });
+
+    await open(input('slow', { kind: 'ttfb-regressed', healthRunId: 'run-slow' }));
+
+    const alert = await db.prisma.alert.findFirstOrThrow();
+    expect(JSON.parse(alert.payloadJson)).toMatchObject({ egressLocation: 'Ukraine, Kyiv' });
+  });
+
   it('a site with no recurrence history opens with returned=false', async () => {
     const created = await open(input('fresh'));
     const row = await db.prisma.alert.findUniqueOrThrow({ where: { id: created.alertId } });

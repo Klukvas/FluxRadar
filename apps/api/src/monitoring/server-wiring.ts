@@ -14,6 +14,7 @@ import type { WorkerCrawlOptions, WorkerDeps } from '../orchestrator/deps.ts';
 import { countPayingSubscriptions } from '../subscriptions/monitoring-off-report.ts';
 import { defaultSubscriptionRuntime } from '../subscriptions/runtime-default.ts';
 import { monitoringPublicRouter } from './alerts/public-routes.ts';
+import { UNSUBSCRIBE_PATH, unreadableUnsubscribeBody } from './alerts/unsubscribe-body.ts';
 import { grantScanWorkerDeps, type GrantScanWiringOptions } from './monthly/grant-scan-wiring.ts';
 import { monitoringRouter, type MonitoringRouterDeps } from './router.ts';
 import type { MonitoringRuntimePlan } from './runtime-plan.ts';
@@ -32,6 +33,7 @@ export interface MonitoringPublicRoutesDeps {
  */
 export function mountMonitoringPublicRoutes(app: Express, deps: MonitoringPublicRoutesDeps): void {
   app.use(monitoringPublicRouter(deps));
+  app.use(UNSUBSCRIBE_PATH, unreadableUnsubscribeBody);
 }
 
 /**

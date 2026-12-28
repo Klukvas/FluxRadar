@@ -10,6 +10,7 @@ import { AI_CRAWLER_USER_AGENTS } from '@fluxradar/rules';
 import { renderEmailLayout } from './email-layout.ts';
 import { EMAIL_COLOR } from './email-brand.ts';
 import { emailText } from './mailer.ts';
+import { egressLocationName } from './monitoring-alert-email-location.ts';
 import type { RenderedEmail } from './verification-email.ts';
 
 export type EmailLanguage = 'en' | 'uk' | 'ru';
@@ -67,6 +68,11 @@ export function formatDateInZone(date: Date, language: EmailLanguage, timeZone: 
   }
 }
 
+/** A date as the end of a sentence: the uk and ru forms already end with a period ("р.", "г."). */
+export function endingSentence(date: string): string {
+  return date.endsWith('.') ? date : `${date}.`;
+}
+
 // The point of the pattern is to match control characters.
 const CONTROL_AND_BIDI_CHARACTERS =
   // eslint-disable-next-line no-control-regex
@@ -108,7 +114,7 @@ interface KindCopy {
   readonly robots: (agents: string) => string;
   readonly expiring: (days: number | null) => string;
   readonly invalid: string;
-  readonly ttfb: (ttfb: number | null, median: number | null) => string;
+  readonly ttfb: (ttfb: number | null, median: number | null, from: string | null) => string;
   readonly structuredData: string;
   readonly fallback: string;
   readonly returned: string;
@@ -129,8 +135,8 @@ const KIND_COPY: Record<EmailLanguage, KindCopy> = {
         ? 'The TLS certificate of your site expires soon.'
         : `The TLS certificate of your site expires in ${days} days.`,
     invalid: 'The TLS certificate of your site is not valid.',
-    ttfb: (ttfb, median) =>
-      `The home page response time rose${ttfb === null ? '' : ` to ${ttfb} ms`}${median === null ? '' : ` (median of recent checks: ${median} ms)`}, measured weekly.`,
+    ttfb: (ttfb, median, from) =>
+      `The home page response time rose${ttfb === null ? '' : ` to ${ttfb} ms`}${median === null ? '' : ` (median of recent checks: ${median} ms)`}, measured weekly${from === null ? '' : ` from ${from}`}.`,
     structuredData: 'A page that had structured data (JSON-LD) no longer has it.',
     fallback: 'Our weekly check found a problem on your site.',
     returned: 'This problem was fixed before and came back.',
@@ -149,8 +155,8 @@ const KIND_COPY: Record<EmailLanguage, KindCopy> = {
         ? 'TLS-сертифікат вашого сайту невдовзі спливе.'
         : `TLS-сертифікат вашого сайту спливає через ${days} дн.`,
     invalid: 'TLS-сертифікат вашого сайту недійсний.',
-    ttfb: (ttfb, median) =>
-      `Час відповіді головної сторінки зріс${ttfb === null ? '' : ` до ${ttfb} мс`}${median === null ? '' : ` (медіана останніх перевірок: ${median} мс)`}, вимірюється щотижня.`,
+    ttfb: (ttfb, median, from) =>
+      `Час відповіді головної сторінки зріс${ttfb === null ? '' : ` до ${ttfb} мс`}${median === null ? '' : ` (медіана останніх перевірок: ${median} мс)`}, вимірюється щотижня${from === null ? '' : ` (точка вимірювання: ${from})`}.`,
     structuredData: 'Сторінка, яка мала структуровані дані (JSON-LD), більше їх не має.',
     fallback: 'Наша щотижнева перевірка знайшла проблему на вашому сайті.',
     returned: 'Цю проблему вже виправляли, і вона повернулася.',
@@ -169,8 +175,8 @@ const KIND_COPY: Record<EmailLanguage, KindCopy> = {
         ? 'TLS-сертификат вашего сайта скоро истечёт.'
         : `TLS-сертификат вашего сайта истекает через ${days} дн.`,
     invalid: 'TLS-сертификат вашего сайта недействителен.',
-    ttfb: (ttfb, median) =>
-      `Время ответа главной страницы выросло${ttfb === null ? '' : ` до ${ttfb} мс`}${median === null ? '' : ` (медиана последних проверок: ${median} мс)`}, измеряется еженедельно.`,
+    ttfb: (ttfb, median, from) =>
+      `Время ответа главной страницы выросло${ttfb === null ? '' : ` до ${ttfb} мс`}${median === null ? '' : ` (медиана последних проверок: ${median} мс)`}, измеряется еженедельно${from === null ? '' : ` (точка измерения: ${from})`}.`,
     structuredData:
       'Страница, у которой были структурированные данные (JSON-LD), больше их не имеет.',
     fallback: 'Наша еженедельная проверка нашла проблему на вашем сайте.',
@@ -199,7 +205,11 @@ export function describeAlert(item: AlertEmailItem, language: EmailLanguage): st
       sentence = copy.invalid;
       break;
     case 'ttfb-regressed':
-      sentence = copy.ttfb(metricNumber(item, 'ttfbMs'), metricNumber(item, 'medianMs'));
+      sentence = copy.ttfb(
+        metricNumber(item, 'ttfbMs'),
+        metricNumber(item, 'medianMs'),
+        egressLocationName(metricValue(item, 'egressLocation'), language),
+      );
       break;
     case 'structured-data-missing':
       sentence = copy.structuredData;
@@ -224,7 +234,7 @@ const ALERT_COPY: Record<EmailLanguage, AlertCopy> = {
   en: {
     subject: (domain) => `FluxRadar: new alerts for ${domain}`,
     heading: 'New alerts for your site',
-    intro: (domain, date) => `${domain}, ${date}. Our weekly health check found:`,
+    intro: (domain, date) => `${domain}, ${endingSentence(date)} Our weekly health check found:`,
     cta: 'Open your site in FluxRadar',
     settingsLabel: 'Notification settings',
     unsubscribeLabel: 'Unsubscribe from alert emails',
@@ -233,7 +243,7 @@ const ALERT_COPY: Record<EmailLanguage, AlertCopy> = {
   uk: {
     subject: (domain) => `FluxRadar: нові попередження для ${domain}`,
     heading: 'Нові попередження про ваш сайт',
-    intro: (domain, date) => `${domain}, ${date}. Наша щотижнева перевірка знайшла:`,
+    intro: (domain, date) => `${domain}, ${endingSentence(date)} Наша щотижнева перевірка знайшла:`,
     cta: 'Відкрити сайт у FluxRadar',
     settingsLabel: 'Налаштування сповіщень',
     unsubscribeLabel: 'Відписатися від листів-попереджень',
@@ -242,7 +252,7 @@ const ALERT_COPY: Record<EmailLanguage, AlertCopy> = {
   ru: {
     subject: (domain) => `FluxRadar: новые предупреждения для ${domain}`,
     heading: 'Новые предупреждения о вашем сайте',
-    intro: (domain, date) => `${domain}, ${date}. Наша еженедельная проверка нашла:`,
+    intro: (domain, date) => `${domain}, ${endingSentence(date)} Наша еженедельная проверка нашла:`,
     cta: 'Открыть сайт в FluxRadar',
     settingsLabel: 'Настройки уведомлений',
     unsubscribeLabel: 'Отписаться от писем-предупреждений',

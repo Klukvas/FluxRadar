@@ -229,3 +229,41 @@ describe('digest email', () => {
     expect(email.text).toContain('Not enough data yet');
   });
 });
+
+describe('directories the answers cited, in the email', () => {
+  const HOSTS = ['dentker.test', 'brightteeth.test'];
+  const actions = HOSTS.map((domain, index) => ({
+    id: `dir-${index}`,
+    siteId: 'site_sample_1',
+    domain: 'smile.example',
+    kind: 'appear-in-directory' as const,
+    severity: 'warning' as const,
+    status: 'open' as const,
+    params: { origin: 'found-in-answers', domain, directoryName: domain, citations: 3 },
+    appPath: '/monitoring/sites/site_sample_1',
+    createdAt: '2027-01-01T00:00:00Z',
+    doneAt: null,
+    resolvedAt: null,
+    isNewOrChanged: false,
+    openSince: '2027-01-05T00:00:00Z',
+  }));
+
+  it.each([
+    ['en', 'Appear on 2 sites the answers often cite', 'Appear on'],
+    ['uk', 'З’явіться на 2 сайтах, які відповіді часто цитують', 'З’явіться на'],
+    ['ru', 'Появитесь на 2 сайтах, которые ответы часто цитируют', 'Появитесь на'],
+  ] as const)('are one line with a count and no host (%s)', (language, line, start) => {
+    const input = source({ language, actions });
+    const email = renderMonitoringDigestEmail({
+      language,
+      timeZone: input.timeZone,
+      content: buildDigestContent(input),
+      links: LINKS,
+    });
+    expect(email.text.split(line)).toHaveLength(2);
+    expect(email.text.split(start)).toHaveLength(2);
+    for (const part of [email.subject, email.text, email.html]) {
+      for (const host of HOSTS) expect(part).not.toContain(host);
+    }
+  });
+});

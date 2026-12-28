@@ -214,20 +214,70 @@ describe('digest content', () => {
     expect(content.actions[1]?.url).toBe('https://app.example.com/monitoring/sites/site_sample_1');
   });
 
-  it('never names a host the answers chose in an action title (D-C63)', () => {
-    const content = buildDigestContent(
-      source(
-        [site()],
-        [
-          action('dir-1', {
-            kind: 'appear-in-directory',
-            params: { origin: 'found-in-answers', directoryName: 'secret-host.example' },
-          }),
-        ],
-      ),
-    );
-    expect(content.actions[0]?.title).toBe('Appear on a site the answers often cite');
-    expect(JSON.stringify(content)).not.toContain('secret-host.example');
+  describe('directories the answers cited (D-C84)', () => {
+    const cited = (id: string, domain: string, overrides: Partial<ActionSummary> = {}) =>
+      action(id, {
+        kind: 'appear-in-directory',
+        params: { origin: 'found-in-answers', domain, directoryName: domain },
+        ...overrides,
+      });
+    const HOSTS = ['dentker.test', 'brightteeth.test', 'reviews.lviv-guide.test'];
+    const contentOf = (
+      actions: readonly ActionSummary[],
+      language: DigestSource['language'] = 'en',
+    ) => buildDigestContent({ ...source([site()], actions), language }).actions;
+
+    it('are one line with a count and no host, leaving room for the other actions', () => {
+      const lines = contentOf([
+        ...HOSTS.map((host, index) => cited(`dir-${index}`, host)),
+        action('health', {
+          params: { findingKind: 'structured-data-missing', url: 'https://smile.example/prices' },
+        }),
+        action('llms', { kind: 'add-llms-txt' }),
+      ]);
+      expect(lines.map((line) => line.title)).toEqual([
+        'Appear on 3 sites the answers often cite',
+        'A page lost its structured data (/prices)',
+        'Consider adding an llms.txt file',
+      ]);
+      for (const host of HOSTS) expect(JSON.stringify(lines)).not.toContain(host);
+    });
+
+    it.each([
+      [1, 'en', 'Appear on a site the answers often cite'],
+      [2, 'en', 'Appear on 2 sites the answers often cite'],
+      [1, 'uk', 'З’явіться на сайті, який відповіді часто цитують'],
+      [3, 'uk', 'З’явіться на 3 сайтах, які відповіді часто цитують'],
+      [11, 'uk', 'З’явіться на 11 сайтах, які відповіді часто цитують'],
+      [21, 'uk', 'З’явіться на 21 сайті, який відповіді часто цитують'],
+      [1, 'ru', 'Появитесь на сайте, который ответы часто цитируют'],
+      [5, 'ru', 'Появитесь на 5 сайтах, которые ответы часто цитируют'],
+      [21, 'ru', 'Появитесь на 21 сайте, который ответы часто цитируют'],
+    ] as const)('words %i of them in %s', (count, language, title) => {
+      const actions = Array.from({ length: count }, (_, i) => cited(`d${i}`, `host-${i}.test`));
+      expect(contentOf(actions, language).map((line) => line.title)).toEqual([title]);
+    });
+
+    it('count a host once when two sites have it, and then link to the site list', () => {
+      const [line] = contentOf([
+        cited('a', 'dentker.test'),
+        cited('b', 'dentker.test', { appPath: '/monitoring/sites/other' }),
+      ]);
+      expect(line).toMatchObject({
+        title: 'Appear on a site the answers often cite',
+        url: 'https://app.example.com/monitoring',
+      });
+    });
+
+    it('make a new line when any is new, else one open since the oldest, linked to the site', () => {
+      const older = cited('a', 'dentker.test', { openSince: '2027-01-02T00:00:00Z' });
+      const newer = cited('b', 'brightteeth.test', { openSince: '2027-01-09T00:00:00Z' });
+      const [repeat] = contentOf([newer, older]);
+      expect(repeat?.openSince?.toISOString()).toBe('2027-01-02T00:00:00.000Z');
+      expect(repeat?.url).toBe('https://app.example.com/monitoring/sites/site_sample_1');
+      const fresh = cited('c', 'doc.test', { isNewOrChanged: true, openSince: null });
+      expect(contentOf([older, fresh])[0]).toMatchObject({ isNewOrChanged: true, openSince: null });
+    });
   });
 
   it('has no actions section when the action list is empty', () => {

@@ -23,3 +23,19 @@ describe('the retired flag of an alert payload', () => {
     },
   );
 });
+
+describe('the egress location of an alert payload', () => {
+  const metric = [{ name: 'ttfbMs', value: 1500 }];
+
+  it('is read with the metrics, where every surface words the alert from', () => {
+    const payload = readAlertPayload(JSON.stringify({ metric, egressLocation: 'Ukraine, Kyiv' }));
+    expect(payload.metric).toEqual([...metric, { name: 'egressLocation', value: 'Ukraine, Kyiv' }]);
+  });
+
+  it.each([
+    ['absent', {}],
+    ['not text', { egressLocation: 5 }],
+  ])('adds nothing when %s', (_label, extra) => {
+    expect(readAlertPayload(JSON.stringify({ metric, ...extra })).metric).toEqual(metric);
+  });
+});
