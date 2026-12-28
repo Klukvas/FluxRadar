@@ -1923,3 +1923,12 @@ INT-3a (Telegram: one sender for alerts and the weekly digest, 6d carry-overs, Q
 - History bound logger: tests for the done, customer reopen and refresh reopen writes.
 - `incapsula incident id` text counts on any non-2xx: check against real Imperva 5xx origin-error pages so a down site behind Imperva is not read as blocked.
 
+### INT-3a carry-overs (merged after 2 fix rounds: verify PASS, review approve; design MEDIUM fixed in round 1)
+
+- delivery.ts `TELEGRAM_DIGEST_SPACING_MS` (6 days) is pinned only from below: add a test that a Telegram digest row from 7 days ago does not suppress this week's digest; consider 2 days (enough for the starvation fix, more slack for a late weekly job).
+- One word for alerts in uk/ru emails: apps/api/src/email/monitoring-alert-email.ts (~234-248) and monitoring-digest-email.ts (~120-121, ~152-153) still say "сповіщення / уведомления"; the web, the bot and the Telegram digest say "попередження / предупреждения". Update their tests.
+- retention.ts purges only `sent` Telegram rows: mirror the email rule (failed and skipped older than 90 days from createdAt); digest `skipped/disabled` rows add one row per linked account per week.
+- monitoring-disabled.integration.test.ts: add DELETE /monitoring/telegram/link-code to the kill-switch route list.
+- An offer that throws before its row is written comes back at the head of the batch each tick (transient only); a held alert can come back within 24 h when Telegram is switched on again, a held digest cannot (PR note).
+- TelegramLinkPanel: the sr-only region keeps the old-language notice after a language switch mid-wait (cosmetic).
+
