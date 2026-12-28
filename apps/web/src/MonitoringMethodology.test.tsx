@@ -281,6 +281,17 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
   });
 });
 
+it.each([
+  ['en', 'On Pro and Agency, Claude with web search'],
+  ['uk', 'На тарифах Pro і Agency Claude з пошуком'],
+  ['ru', 'На тарифах Pro и Agency Claude с поиском'],
+] as const)('joins the plans that ask Claude as a sentence reads, in %s', (language, sentence) => {
+  render(
+    <MonitoringMethodologyBlock language={language} offers={sample.subscriptions} id="method" />,
+  );
+  expect(document.body.textContent).toContain(sentence);
+});
+
 it('keeps llms.txt and FAQ markup as suggestions without a promise', () => {
   render(<MonitoringMethodologyBlock language="en" offers={sample.subscriptions} id="method" />);
   const text = document.body.textContent ?? '';
