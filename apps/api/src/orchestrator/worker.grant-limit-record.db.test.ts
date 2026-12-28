@@ -3,11 +3,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SearchCapEnforcingProvider } from '../monitoring/monthly/fake-search-cap-provider.ts';
 import {
   grantRequestLimitOfMetadata,
   recordedGrantRequestLimit,
 } from '../monitoring/monthly/grant-request-limit-record.ts';
 import {
+  fixtureSite,
   grantRunDeps,
   queueGrantScan,
   RecordingProvider,
@@ -27,9 +29,13 @@ afterEach(async () => {
   await db.cleanup();
 });
 
-/** The same worker deps with the operator's own ceiling on a grant scan's requests. */
-function depsWithOperatorLimit(operatorLimit: number) {
-  const deps = grantRunDeps(db.prisma, new RecordingProvider());
+/**
+ * The same worker deps with the operator's own ceiling on a grant scan's requests. The provider
+ * keeps to the one-search clamp as a real adapter does: the shared fixtures report more, which
+ * would trip the cost safeguard and leave a retry nothing it may send.
+ */
+function depsWithOperatorLimit(operatorLimit: number, provider = new RecordingProvider()) {
+  const deps = grantRunDeps(db.prisma, new SearchCapEnforcingProvider(provider));
   if (deps.grantSpend === undefined) throw new Error('the fixture deps have no grant spend');
   return { ...deps, grantSpend: { ...deps.grantSpend, requestLimit: operatorLimit } };
 }
@@ -88,6 +94,26 @@ describe('a grant scan records the request limit it ran with', () => {
     );
   });
 
+  it('records nothing for an attempt that could not read the site', async () => {
+    const { scanId } = await queueGrantScan(db.prisma);
+    const provider = new RecordingProvider();
+    const refused: typeof fixtureSite = async (...args) => ({
+      ...(await fixtureSite(...args)),
+      status: 403,
+    });
+
+    await processScan(
+      { ...depsWithOperatorLimit(20, provider), crawl: { fetcher: refused } },
+      scanId,
+    );
+
+    const { modules } = await scanWithModules(scanId);
+    const geo = modules.find((row) => row.module === 'AI SEO / GEO');
+    expect(geo?.runtimeStatus).toBe('Unavailable');
+    expect(provider.requests).toHaveLength(0);
+    expect(recordedGrantRequestLimit(modules.map((row) => row.metadataJson))).toBeNull();
+  });
+
   it('records nothing for a scan that is not a grant scan', async () => {
     const { scanId } = await queueGrantScan(db.prisma);
     await db.prisma.scan.update({ where: { id: scanId }, data: { monitoringGrantKey: null } });
@@ -139,14 +165,19 @@ describe('recording the limit never costs a finished scan', () => {
 });
 
 describe('a module retry of a grant scan', () => {
-  /** The scan put back into a run as the retry route leaves it, then run by the worker. */
+  /**
+   * The scan put back into a run as the retry route leaves it, then run by the worker. Returns how
+   * many requests the retry sent.
+   */
   async function retryModule(scanId: string, module: string, operatorLimit: number) {
     await db.prisma.scan.update({ where: { id: scanId }, data: { status: 'Running' } });
     await db.prisma.job.update({
       where: { scanId },
       data: { status: 'Pending', type: `module-retry:${module}`, claimedAt: null },
     });
-    await processScan(depsWithOperatorLimit(operatorLimit), scanId);
+    const provider = new RecordingProvider();
+    await processScan(depsWithOperatorLimit(operatorLimit, provider), scanId);
+    return provider.requests.length;
   }
 
   async function limitsByModule(scanId: string) {
@@ -170,21 +201,27 @@ describe('a module retry of a grant scan', () => {
     expect(await loadGrantRequestLimit(db.prisma, scan)).toBe(20);
   });
 
-  it.each(['AI SEO / GEO', 'UX/Conversion'])(
-    'writes the limit of a %s retry after the operator raises it',
-    async (module) => {
+  it.each([
+    // UX/Conversion alone never lowers the ceiling the kept GEO answers were asked under.
+    ['UX/Conversion', 10, 20],
+    ['UX/Conversion', 90, 90],
+    ['AI SEO / GEO', 10, 10],
+    ['AI SEO / GEO', 90, 90],
+  ])(
+    'after a run at 20, a %s retry at %i leaves %i recorded',
+    async (module, operatorLimit, wanted) => {
       const { scanId } = await queueGrantScan(db.prisma);
       await processScan(depsWithOperatorLimit(20), scanId);
 
-      await retryModule(scanId, module, 90);
+      expect(await retryModule(scanId, module, operatorLimit)).toBeGreaterThan(0);
 
       const recorded = [...(await limitsByModule(scanId)).values()].filter(
         (limit) => limit !== null,
       );
       expect(recorded.length).toBeGreaterThan(5);
-      expect(recorded.every((limit) => limit === 90)).toBe(true);
+      expect(recorded.every((limit) => limit === wanted)).toBe(true);
       const scan = await scanWithModules(scanId);
-      expect(await loadGrantRequestLimit(db.prisma, scan)).toBe(90);
+      expect(await loadGrantRequestLimit(db.prisma, scan)).toBe(wanted);
     },
   );
 });

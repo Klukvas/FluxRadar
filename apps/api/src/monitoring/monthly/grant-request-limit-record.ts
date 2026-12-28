@@ -55,26 +55,28 @@ export function recordedGrantRequestLimit(metadataJsons: Iterable<string>): numb
 export interface GrantAttemptLimit {
   /** `MONITORING_SCAN_AI_REQUEST_LIMIT` as this attempt had it; null when the operator set none. */
   readonly operatorAiRequestLimit: number | null;
-  /** `ScanAttemptFacts.usedRequestQuota`: whether a stage of this attempt's run is handed it. */
-  readonly usedRequestQuota: boolean;
+  /** `ScanAttemptFacts.targetsGeo`: the assistant questions, AI SEO / GEO, are part of this run. */
+  readonly targetsGeo: boolean;
+  /** `ScanAttemptFacts.targetsUx`: UX/Conversion, which draws on the same quota, is part of it. */
+  readonly targetsUx: boolean;
 }
 
 /**
  * Writes the limit this attempt ran with on every module row of a grant scan. A scan that is not
  * a grant scan, or whose grant is gone, records nothing.
  *
- * An attempt that did not use the request quota records nothing either, and what an earlier one
- * wrote stays: a retry of a module that asks no assistant says nothing about how much they could be
- * asked, whatever the operator's setting is by then. An attempt that did use it replaces the earlier
- * value, raised or lowered, because that is the ceiling its requests were asked under. The rows are
- * written in one transaction, so a failure leaves all of them as they were.
+ * An attempt that targets AI SEO / GEO replaces the earlier value, raised or lowered, because that
+ * is the ceiling its questions were asked under. One that targets UX/Conversion without it only
+ * raises the value: the GEO answers it keeps were asked under the earlier ceiling, so a lower one
+ * would not be true of them. One that targets neither records nothing. The rows are written in one
+ * transaction, so a failure leaves all of them as they were.
  */
 export async function recordGrantRequestLimit(
   prisma: PrismaClient,
   scan: Pick<Scan, 'id' | 'plan' | 'monitoringGrantKey'>,
   attempt: GrantAttemptLimit,
 ): Promise<void> {
-  if (scan.monitoringGrantKey === null || !attempt.usedRequestQuota) return;
+  if (scan.monitoringGrantKey === null || !(attempt.targetsGeo || attempt.targetsUx)) return;
   const grant = await prisma.monthlyScanGrant.findUnique({
     where: { id: scan.monitoringGrantKey },
     select: { aiRequestLimit: true },
@@ -92,11 +94,13 @@ export async function recordGrantRequestLimit(
     where: { scanId: scan.id },
     select: { id: true, metadataJson: true },
   });
+  const earlier = recordedGrantRequestLimit(rows.map((row) => row.metadataJson)) ?? appliedNow;
+  const limit = attempt.targetsGeo ? appliedNow : Math.max(earlier, appliedNow);
   await prisma.$transaction(
     rows.map((row) =>
       prisma.scanModule.update({
         where: { id: row.id },
-        data: { metadataJson: withGrantRequestLimit(row.metadataJson, appliedNow) },
+        data: { metadataJson: withGrantRequestLimit(row.metadataJson, limit) },
       }),
     ),
   );

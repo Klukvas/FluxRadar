@@ -275,7 +275,8 @@ async function processClaimedJob(
         try {
           await recordGrantRequestLimit(prisma, scan, {
             operatorAiRequestLimit: deps.grantSpend?.requestLimit ?? null,
-            usedRequestQuota: facts.usedRequestQuota === true,
+            targetsGeo: facts.targetsGeo === true,
+            targetsUx: facts.targetsUx === true,
           });
         } catch (error) {
           logger.warn('grant request limit not recorded', {

@@ -359,10 +359,11 @@ export interface ScanAttemptFacts {
    */
   readonly stopped: boolean;
   /**
-   * True when the finished attempt's run includes a stage that is handed the scan's AI request
-   * quota: AI SEO / GEO or UX/Conversion. The worker records a grant scan's limit only then.
+   * Which of the two stages handed the scan's AI request quota the finished attempt's run includes:
+   * AI SEO / GEO and UX/Conversion. The worker records a grant scan's limit from them.
    */
-  readonly usedRequestQuota?: boolean;
+  readonly targetsGeo?: boolean;
+  readonly targetsUx?: boolean;
 }
 
 /** The checkpoint stage name for the crawl phase; modules use their own names. */
@@ -1000,6 +1001,7 @@ export async function runScanAttempt(
   return {
     analyticsPages: includesAnalytics(plan) ? analyticsPageFacts(ctx) : [],
     stopped: false,
-    usedRequestQuota: targetsGeo || targetsUx,
+    targetsGeo,
+    targetsUx,
   };
 }

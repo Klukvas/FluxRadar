@@ -430,7 +430,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       digest:
         'You will stop getting the weekly digest, by email and in Telegram. Alerts are not affected.',
       alerts: 'You will stop getting alert emails. The weekly digest is not affected.',
-      all: 'You will stop getting the weekly digest (by email and in Telegram) and the alert emails. Telegram alerts are separate: you can change them in your notification settings.',
+      all: 'You will stop getting the weekly digest (by email and in Telegram) and the alert emails. Telegram alerts are separate: you can change them with the Telegram messages switch in your notification settings.',
     },
     button: 'Unsubscribe',
     working: 'Unsubscribing…',
@@ -438,7 +438,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     done: {
       digest: 'The weekly digest is turned off, by email and in Telegram.',
       alerts: 'Alert emails are turned off.',
-      all: 'The weekly digest (email and Telegram) and alert emails are turned off. Telegram alerts are not changed.',
+      all: 'The weekly digest (email and Telegram) and alert emails are turned off. Telegram messages for alerts are not changed.',
     },
     settingsLink: 'Open notification settings',
     invalidTitle: 'This unsubscribe link is not valid.',
@@ -466,7 +466,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       digest:
         'Ви перестанете отримувати щотижневий дайджест листом і в Telegram. Попередження не зміняться.',
       alerts: 'Ви перестанете отримувати листи-попередження. Щотижневий дайджест не зміниться.',
-      all: 'Ви перестанете отримувати щотижневий дайджест (листом і в Telegram) і листи-попередження. Попередження в Telegram окремі: їх можна змінити в налаштуваннях сповіщень.',
+      all: 'Ви перестанете отримувати щотижневий дайджест (листом і в Telegram) і листи-попередження. Попередження в Telegram окремі: їх можна змінити перемикачем «Повідомлення в Telegram» у налаштуваннях сповіщень.',
     },
     button: 'Відписатися',
     working: 'Відписуємо…',
@@ -474,7 +474,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     done: {
       digest: 'Щотижневий дайджест вимкнено: і листом, і в Telegram.',
       alerts: 'Листи-попередження вимкнено.',
-      all: 'Щотижневий дайджест (листом і в Telegram) і листи-попередження вимкнено. Попередження в Telegram не змінено.',
+      all: 'Щотижневий дайджест (листом і в Telegram) і листи-попередження вимкнено. Повідомлення в Telegram про попередження не змінено.',
     },
     settingsLink: 'Відкрити налаштування сповіщень',
     invalidTitle: 'Це посилання для відписки недійсне.',
@@ -502,7 +502,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       digest:
         'Вы перестанете получать еженедельный дайджест письмом и в Telegram. Предупреждения не изменятся.',
       alerts: 'Вы перестанете получать письма-предупреждения. Еженедельный дайджест не изменится.',
-      all: 'Вы перестанете получать еженедельный дайджест (письмом и в Telegram) и письма-предупреждения. Предупреждения в Telegram отдельные: их можно изменить в настройках уведомлений.',
+      all: 'Вы перестанете получать еженедельный дайджест (письмом и в Telegram) и письма-предупреждения. Предупреждения в Telegram отдельные: их можно изменить переключателем «Сообщения в Telegram» в настройках уведомлений.',
     },
     button: 'Отписаться',
     working: 'Отписываем…',
@@ -510,7 +510,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     done: {
       digest: 'Еженедельный дайджест выключен: и письмом, и в Telegram.',
       alerts: 'Письма-предупреждения выключены.',
-      all: 'Еженедельный дайджест (письмом и в Telegram) и письма-предупреждения выключены. Предупреждения в Telegram не изменены.',
+      all: 'Еженедельный дайджест (письмом и в Telegram) и письма-предупреждения выключены. Сообщения в Telegram о предупреждениях не изменены.',
     },
     settingsLink: 'Открыть настройки уведомлений',
     invalidTitle: 'Эта ссылка для отписки недействительна.',

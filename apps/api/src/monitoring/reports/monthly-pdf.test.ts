@@ -139,6 +139,8 @@ describe('the monthly PDF', () => {
       'Місячне сканування сайту',
       'Частково: досягнуто місячного ліміту витрат.',
       'Місячний звіт FluxRadar.',
+      'Місячні спостереження',
+      'Місячне спостереження — це одна відповідь на запитання за місяць.',
     ],
     [
       'ru',
@@ -146,6 +148,8 @@ describe('the monthly PDF', () => {
       'Месячное сканирование сайта',
       'Частично: достигнут месячный лимит расходов.',
       'Месячный отчёт FluxRadar.',
+      'Месячные наблюдения',
+      'Месячное наблюдение — это один ответ на вопрос за месяц.',
     ],
   ] as const)(
     'prints the %s headings with the one word for monthly',
@@ -165,6 +169,14 @@ describe('the monthly PDF', () => {
       for (const line of printed) expect(text).toContain(line);
     },
   );
+
+  it.each([
+    ['uk', 'У цьому місяці місячного спостереження немає.'],
+    ['ru', 'В этом месяце месячного наблюдения нет.'],
+  ] as const)('says in %s that the month has no monthly observation', async (language, line) => {
+    const text = textOf(await renderMonthlyPdf(reportData({ monthly: [] }), null, language));
+    expect(text).toContain(line);
+  });
 
   it('says a partial scan stopped by the monthly cost limit, and promises no retry without a reason', async () => {
     const scan = {
