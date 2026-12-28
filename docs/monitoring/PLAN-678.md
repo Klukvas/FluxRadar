@@ -1972,3 +1972,17 @@ Final review approve (all rounds); final verify FAIL on one test gap and one edg
 - Parameter properties remain only in vitest-loaded files (alerts/test-support.ts:126-129, alerts/delivery.db.test.ts:35).
 - apps/web/src/api.ts is 1267 lines (over 800 before this package).
 
+### D-C86: generic competitor names do not hide directories (2026-12-28)
+
+A competitor name made only of business-kind words and cities ("Dental Kyiv", "Клініка", "Odesa") never matches a host by name: hiding a real directory costs the customer a lead, while listing a competitor site as a place to appear is visible and harmless (email and Telegram never name hosts, D-C84). Single-word names need at least 5 letters; kind words compare by sound across scripts.
+
+### INT-5b carry-overs (merged after 2 fix rounds: verify PASS, review approve, design PASS)
+
+- Matcher: tracked competitors the customer entered should match by exact full label even when generic (answer-extracted names keep the rule); "Стоматологія DentaLux Київ" / "Clinic DentaLux Kyiv" never yield `dentalux` (kind word + brand + city); add `w`, `м`, `г` markers and Polish locatives (Warszawie, Krakowie, Wrocławiu); tests for szczecin and brovary in the city list.
+- monitoring-alert-email.ts:79 `plainText` still strips U+200C/U+200D, so joined emoji split in the email digest; use `\u200b\u200e\u200f` like page-path.ts.
+- ActionsPanel.tsx:166-167 assumes actionName uses the default NAME_PATH_LENGTH; derive both from one helper.
+- Long paths differing only in the middle (>120) give identical button names; card line and description differ (accepted).
+- Malformed JSON on routes other than unsubscribe still answers 500 (global error handler); move the body-error mapping into errorHandler.
+- ActionsPanel.test.tsx is 790 lines and actions-copy.ts 777; split before the next addition.
+- QA "also noticed": saved FAQ drafts cannot be reopened once the 10 monthly slots are used; a mail outage longer than 5 attempts (~4 h) drops those emails.
+
