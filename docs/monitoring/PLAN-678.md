@@ -1891,3 +1891,21 @@ Never cut: 678-0, 6a, 6b, 6c (email alerts, digest, unsubscribe), 7a and 7c (act
 - `top-actions.ts` ~48 comment: baselines are "kept while a reportable month can read it", not "never deleted". PR note: `baselineForReopenEntry` rarely skips (each baseline carries its own doneAt), so it is not a size control.
 - Tests: service.ts call sites of `baselineForReopenEntry` and `onBoundHit` (db); `isUnreadPage`'s redundant `refusedByUs` term (keep or remove, with a comment); split `health/checks.test.ts` (903 lines) under 800.
 - Not measured: real vendor challenge pages; marker lists come from vendor documentation and common page shapes.
+
+### D-C82: INT-2 merged after its third and last fix round (2026-12-28)
+
+Final checks on 253b1d47: review approve-with-changes, nothing blocking; verify FAIL on one test gap only (the PDF copy plan list can omit Basic and no test notices; the product behaviour is correct, all commands green: web 6265, api export/actions/reports 480, rules 1278, db 182). The three allowed fix rounds are used, so the orchestrator merges INT-2 and carries the gap to INT-3 as a must-do test. Reason: the defect is a missing test, not wrong behaviour, and INT-3 owns the merged area next.
+
+### INT-2 carry-overs (for INT-3)
+
+- **Go-live gate (before grant scans run in production):** web print brands by plan (PrintReport.tsx ~117-123, `planIncludesWhiteLabel`), the API PDF by `grant.whiteLabel` (D-C75c). A Pro grant scan on an account with enabled branding prints branded in the browser and plain as a PDF. Expose the effective decision on the dashboard scan (`grant ? grant.whiteLabel : planSupports(plan)`), use it in PrintReport, update GrantScanLimitNote.test.tsx (~212) and add a Pro-grant case.
+- Must-do test: grant-label.parity.test.ts `it.each(MONITORING_GRANT_SCAN_PLANS)` adds the tail to a reduced scan (limit = one-time limit - 1) for every grant plan.
+- `dismissedAt`: contracts carry it, the API never sends it. Set it in actions/** from the latest dismissed history entry (a reopen-then-dismiss shows the newer date); then make it `.nullable()` and required.
+- DraftDialog: the spend-blocked muted line shows together with the alert (render it only when no problem is shown, or fix the comment ~565); `aria-describedby` from the disabled Generate to that line; say "FAQ drafts", not "Drafts"; uk "входить до 10", and one of "усе одно"/"все одно".
+- One word for "the app" in the monthly PDF: the hint says "в застосунку / в приложении", report-copy says "у вашому кабінеті / в вашем кабинете".
+- Monthly PDF adjectives: "Щомісячний/Ежемесячный" headings vs "Місячні/Месячные" on the web; ru "лимит затрат" vs "лимит расходов".
+- uk SEO-TECH-016 "Не завантажується таблиця стилів, скрипт або шрифт" in all three catalogues.
+- A rendered uk/ru monthly PDF heading assertion instead of copy constants (monthly-pdf.test.ts ~136).
+- `min(existing, new)` in grant-request-limit-record.ts understates when the operator raises the limit between attempts; consider recording the latest attempt's limit.
+- Paused-site months, ru action titles inside digests and PDFs (uk by the report-language decision), focus on dismiss in other dialogs: none blocking.
+
