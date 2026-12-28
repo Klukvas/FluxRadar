@@ -1949,7 +1949,7 @@ INT-3a (Telegram: one sender for alerts and the weekly digest, 6d carry-overs, Q
 
 ### D-C84: email and Telegram keep D-C63 for directory actions (2026-12-28)
 
-QA found identical "Appear on a site…" lines in the email digest. INT-5b first named the directory host there, which breaks D-C63 (no entity names or cited URLs in email/Telegram) and would leak a competitor host whenever name matching misses one. Ruling: email and Telegram never carry a directory host; repeated directory actions collapse into one line with a count. Web and PDF may name the directory host. Health actions may show the page path, since that is the customer's own site.
+QA found identical "Appear on a site…" lines in the email digest. INT-5b first named the directory host there, which breaks D-C63 (no entity names or cited URLs in email/Telegram) and would leak a competitor host whenever name matching misses one. Ruling: email and Telegram never carry a directory host; repeated directory actions collapse into one line with a count. Web and PDF may name the directory host. Health actions may show the page path, since that is the customer's own site. Catalog directory names from our own list (Doc.ua, Prom.ua, PKT.pl) stay in the digest as before: they are our copy, not taken from answers.
 
 ### D-C85: INT-4b merged after its third and last fix round (2026-12-28)
 
@@ -1962,4 +1962,13 @@ Final review approve (all rounds); final verify FAIL on one test gap and one edg
 - By design: a 200 maintenance page on the bare host with no redirect retires the www pages in one run (same as a real move off www). A site stuck on a bare 404 or parked redirect stays partial every week (safe direction; watch for it).
 - key-pages.ts:280 guard `new URL(home.finalUrl)` with `URL.canParse`; checks.ts:509 also drop pages whose normalised finalUrl equals the home (only if seen).
 - crawler.ts is 917 lines and run-attempt.ts 1007, both over the 800-line cap; split in a later refactor.
+
+### INT-5a carry-overs (merged after verify PASS and review approve, no fix round)
+
+- Design step not run: the only UI changes are a hidden Action Plan block on monthly-scan reports and localized retry-refusal text in an existing message slot; no new layout.
+- Tests: no test checks the right edge of the "By assistant" table (old widths with gutters overrun by 7.5% and pass); scan-monthly-flag.db.test.ts does not pin the exact predicate (marker only, grant row only); line :74 `not.toBe('ACTION_PLAN_NOT_INCLUDED')` passes on undefined — assert the expected code.
+- ActionPlan.tsx:141-165: a monthly scan still sends GET /scans/:id/action-plan on mount and on language change; return early from `load` when `scan.monthlyScan`.
+- retry-errors.ts: uk/ru "неактивна" reads better than "не активна"; other refusal codes (ENTITLEMENT_INACTIVE etc.) and the fallback stay English.
+- Parameter properties remain only in vitest-loaded files (alerts/test-support.ts:126-129, alerts/delivery.db.test.ts:35).
+- apps/web/src/api.ts is 1267 lines (over 800 before this package).
 
