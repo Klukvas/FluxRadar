@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
@@ -22,6 +22,7 @@ const pendingAccount = {
 const RESPONSES: Readonly<Record<string, unknown>> = {
   '/auth/me': pendingAccount,
   '/profiles': [],
+  '/scans': [],
   '/billing/prices': {
     plans: [],
     monitoringEnabled: true,
@@ -33,14 +34,17 @@ const RESPONSES: Readonly<Record<string, unknown>> = {
 
 const tourHeading = copy.en.tour.steps['workspace-tabs'].title;
 
+const pathOf = (input: RequestInfo | URL) => new URL(String(input)).pathname;
+
+function respond(input: RequestInfo | URL): Response {
+  return Response.json({ success: true, data: RESPONSES[pathOf(input)] ?? null, error: null });
+}
+
 beforeEach(() => {
   resetMonitoringEnabledCache();
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
-      const data = RESPONSES[new URL(String(input)).pathname] ?? null;
-      return Response.json({ success: true, data, error: null });
-    }),
+    vi.fn(async (input: RequestInfo | URL) => respond(input)),
   );
 });
 afterEach(() => {
@@ -86,6 +90,37 @@ describe('a monitoring address opened while the tour is pending', () => {
     expect(await screen.findByRole('heading', { name: tourHeading })).toBeInTheDocument();
   });
 });
+
+it.each(['/', '/pricing', '/reports'])(
+  'leaves a visitor who went on to %s while the boot was waiting there',
+  async (address) => {
+    let finishBoot = () => {};
+    const held = new Promise<void>((resolve) => {
+      finishBoot = resolve;
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (pathOf(input) === '/profiles') await held;
+      return respond(input);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    open('/monitoring/snapshot');
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.map(([input]) => pathOf(input))).toContain('/profiles'),
+    );
+
+    // What the Back button does: the address changes, then the app is told.
+    act(() => {
+      window.history.pushState(null, '', address);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await act(async () => {
+      finishBoot();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(currentAddress()).toBe(address);
+  },
+);
 
 it.each(['/', '/reports'])('still opens the tour on My sites from %s', async (address) => {
   open(address);

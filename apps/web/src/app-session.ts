@@ -408,9 +408,10 @@ async function restoreSignedInSession(
       // A monitoring address asks for that very page (the free snapshot link, the
       // return from the subscription checkout, a link in an email), so it is kept,
       // as after the sign-in dialog. The tour is drawn on My sites and waits there.
-      // Read from the bar, not the entry route: a boot run twice (StrictMode) finds
+      // The address the app was opened on covers a visitor who moved on while the boot
+      // waited; the one in the bar now covers a boot run twice (StrictMode), which finds
       // the Google return already carried out and the address restored.
-      if (readInitialRoute().screen === 'monitoring') return;
+      if (entryRoute.screen === 'monitoring' || readInitialRoute().screen === 'monitoring') return;
       setScreen('desktop');
       window.history.replaceState(null, '', pathForScreen('desktop', null));
       return;
