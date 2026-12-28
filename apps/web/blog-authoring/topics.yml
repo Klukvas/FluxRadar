@@ -171,7 +171,10 @@ topics:
     related: [/blog/uk/seo-dlia-lokalnoho-biznesu, /blog/uk/dostupnist-form-zaiavky]
 
   - id: choosing-audit-tool
-    status: todo
+    status: done
+    published: 2026-12-28
+    uk_slug: yak-obraty-instrument-audytu
+    en_slug: choosing-website-audit-tool
     title_uk: Як обрати інструмент для аудиту сайту — на що дивитися
     title_en: How to choose a website audit tool — what to compare
     angle: >-
@@ -181,7 +184,10 @@ topics:
     related: [/blog/uk/yak-zamovyty-audyt, /uk/pricing]
 
   - id: beauty-salon-site
-    status: todo
+    status: done
+    published: 2026-12-28
+    uk_slug: sait-salonu-krasy
+    en_slug: beauty-salon-website
     title_uk: Сайт салону краси — чому Instagram не замінює сторінки послуг
     title_en: A beauty salon website — why Instagram does not replace service pages
     angle: >-
