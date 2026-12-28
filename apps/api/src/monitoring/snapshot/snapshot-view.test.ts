@@ -36,26 +36,33 @@ const names = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'smile clin
 /** The other engine names the business itself too, which would rank it second. */
 const otherNames = ['ALPHA', 'SMILE CLINIC'];
 
-function viewOf(status: string, jobStatus: string | null = null, schedulerOn = true) {
+const answered = {
+  ...EMPTY_RESULTS,
+  questions: [
+    {
+      index: 0,
+      answerCostMicroUsd: 1,
+      answers: [
+        answer({ outcome: 'mentioned', position: 2, businesses: names, domains }),
+        answer({ engine: 'perplexity', businesses: otherNames, domains: ['source-3.org'] }),
+      ],
+    },
+  ],
+};
+
+function viewOf(
+  status: string,
+  jobStatus: string | null = null,
+  schedulerOn = true,
+  stored: object | null = null,
+) {
   return buildSnapshotView({
     row: {
       id: 'snapshot-1',
       domain: 'smile.example',
       status,
       questionsJson: JSON.stringify(envelope),
-      resultsJson: JSON.stringify({
-        ...EMPTY_RESULTS,
-        questions: [
-          {
-            index: 0,
-            answerCostMicroUsd: 1,
-            answers: [
-              answer({ outcome: 'mentioned', position: 2, businesses: names, domains }),
-              answer({ engine: 'perplexity', businesses: otherNames, domains: ['source-3.org'] }),
-            ],
-          },
-        ],
-      }),
+      resultsJson: JSON.stringify(stored ?? answered),
       createdAt: new Date('2027-01-20T10:00:00Z'),
       expiresAt: new Date('2027-02-19T10:00:00Z'),
     },
@@ -87,9 +94,10 @@ describe('the snapshot view', () => {
     expect(viewOf('partial').questions[1]?.results[0]?.outcome).toBe('no-answer');
   });
 
-  it('reads a snapshot whose job died as failed, and a held one as paused', () => {
-    expect(viewOf('running', 'failed').status).toBe('failed');
-    expect(viewOf('queued', 'skipped').status).toBe('failed');
+  it('reads a snapshot whose job died by what it got, and a held one as paused', () => {
+    expect(viewOf('running', 'failed').status).toBe('partial');
+    expect(viewOf('running', 'failed', true, EMPTY_RESULTS).status).toBe('failed');
+    expect(viewOf('queued', 'skipped', true, EMPTY_RESULTS).status).toBe('failed');
     expect(viewOf('queued', 'pending', false).statusReason).toBe('paused');
     expect(viewOf('partial', 'done', false).statusReason).toBeNull();
   });

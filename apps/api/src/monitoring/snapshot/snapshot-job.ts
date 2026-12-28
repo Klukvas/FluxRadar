@@ -3,7 +3,7 @@
 // A spend limit ends the snapshot with what it has: it is never deferred. The
 // handler writes the snapshot and its claims, and no monitoring table.
 
-import type { Prisma } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 
 import { describeError } from '../../http/logger.ts';
 import type { HandlerOutcome, JobContext } from '../queue/handler-types.ts';
@@ -14,6 +14,7 @@ import {
   type SnapshotCall,
   type SpendWatch,
 } from './snapshot-ask.ts';
+import { holdsJobClaim, type JobClaim } from './job-fence.ts';
 import { finishSnapshot, settledResults } from './snapshot-finish.ts';
 import {
   OPEN_SNAPSHOT_STATUSES,
@@ -32,22 +33,35 @@ interface SnapshotWrite {
   readonly addedCostMicroUsd?: number;
 }
 
-/** False when the snapshot is gone or already finished: nothing more is to be done. */
+/**
+ * False when the claim is no longer this worker's, or the snapshot is gone or already
+ * finished: either way this worker has nothing more to do.
+ */
 export async function saveProgress(
-  db: Prisma.TransactionClient,
+  prisma: PrismaClient,
+  claim: JobClaim,
   id: string,
   write: SnapshotWrite,
 ): Promise<boolean> {
-  const { count } = await db.visibilitySnapshot.updateMany({
-    where: { id, status: { in: [...OPEN_SNAPSHOT_STATUSES] } },
-    data: {
-      status: 'running',
-      resultsJson: JSON.stringify(write.results),
-      ...(write.envelope === undefined ? {} : { questionsJson: JSON.stringify(write.envelope) }),
-      costMicroUsd: { increment: write.addedCostMicroUsd ?? 0 },
-    },
+  return prisma.$transaction(async (tx) => {
+    if (!(await holdsJobClaim(tx, claim))) return false;
+    const { count } = await tx.visibilitySnapshot.updateMany({
+      where: { id, status: { in: [...OPEN_SNAPSHOT_STATUSES] } },
+      data: {
+        status: 'running',
+        resultsJson: JSON.stringify(write.results),
+        ...(write.envelope === undefined ? {} : { questionsJson: JSON.stringify(write.envelope) }),
+        costMicroUsd: { increment: write.addedCostMicroUsd ?? 0 },
+      },
+    });
+    return count === 1;
   });
-  return count === 1;
+}
+
+/** The handler's context and the claim all its writes are made under. */
+interface Worker {
+  readonly context: JobContext;
+  readonly claim: JobClaim;
 }
 
 interface Progress {
@@ -56,7 +70,8 @@ interface Progress {
 }
 
 /** The generation step; null when there is nothing left to ask. */
-async function withQuestions(context: JobContext, progress: Progress): Promise<Progress | null> {
+async function withQuestions(worker: Worker, progress: Progress): Promise<Progress | null> {
+  const { context, claim } = worker;
   const { call, results } = progress;
   if (call.envelope.questions.length > 0) return progress;
   if (context.snapshotGeneration === undefined) return null;
@@ -67,7 +82,7 @@ async function withQuestions(context: JobContext, progress: Progress): Promise<P
   );
   const envelope = { ...call.envelope, questions: [...generation.questions] };
   const next = { ...results, budgetStopped: generation.budgetStopped };
-  const isSaved = await saveProgress(context.prisma, call.snapshotId, {
+  const isSaved = await saveProgress(context.prisma, claim, call.snapshotId, {
     results: next,
     envelope,
     addedCostMicroUsd: generation.costMicroUsd,
@@ -78,20 +93,23 @@ async function withQuestions(context: JobContext, progress: Progress): Promise<P
 
 /** One question: marked before it is asked, stored with its cost afterwards. */
 async function askNext(
-  context: JobContext,
+  worker: Worker,
   progress: Progress,
   index: number,
 ): Promise<Progress | null> {
+  const { context, claim } = worker;
   const { call, results } = progress;
-  const marked = { ...results, inFlight: index };
-  if (!(await saveProgress(context.prisma, call.snapshotId, { results: marked }))) return null;
+  const save = (write: SnapshotWrite) =>
+    saveProgress(context.prisma, claim, call.snapshotId, write);
+  if (!(await save({ results: { ...results, inFlight: index } }))) return null;
   const watch: SpendWatch = { possiblyBilled: false };
   let asked;
   try {
     asked = await askSnapshotQuestion(context.engines, call, index, watch);
   } catch (error) {
-    // Nothing was billed, so the mark goes: it would keep the claims for no money.
-    if (!watch.possiblyBilled) await saveProgress(context.prisma, call.snapshotId, { results });
+    // Nothing was billed, so the mark goes: it would keep the claims for no money. Not
+    // when aborted: the job is being stopped or taken over, and the mark is left as is.
+    if (!context.signal.aborted && !watch.possiblyBilled) await save({ results });
     throw error;
   }
   const next: SnapshotResults = {
@@ -103,30 +121,29 @@ async function askNext(
       { index, answerCostMicroUsd: asked.costMicroUsd, answers: asked.answers },
     ],
   };
-  const isSaved = await saveProgress(context.prisma, call.snapshotId, {
-    results: next,
-    addedCostMicroUsd: asked.costMicroUsd,
-  });
+  const isSaved = await save({ results: next, addedCostMicroUsd: asked.costMicroUsd });
   return isSaved ? { call, results: next } : null;
 }
 
-async function runSnapshot(context: JobContext, start: Progress): Promise<void> {
-  let progress = await withQuestions(context, start);
+async function runSnapshot(worker: Worker, start: Progress): Promise<void> {
+  const { context, claim } = worker;
+  let progress = await withQuestions(worker, start);
   const count = progress?.call.envelope.questions.length ?? 0;
   for (let index = 0; progress !== null && index < count; index += 1) {
     // No money left for one question means none for the next.
     if (progress.results.budgetStopped) break;
     if (progress.results.questions.some((question) => question.index === index)) continue;
     context.signal.throwIfAborted();
-    progress = await askNext(context, progress, index);
+    progress = await askNext(worker, progress, index);
   }
-  await finishSnapshot(context, start.call.snapshotId);
+  await finishSnapshot(context, start.call.snapshotId, { claim });
 }
 
 /** Keeps the fault that ended the job: a failure to finish is only reported. */
-async function finishAfterFault(context: JobContext, snapshotId: string): Promise<void> {
+async function finishAfterFault(worker: Worker, snapshotId: string): Promise<void> {
+  const { context, claim } = worker;
   try {
-    await finishSnapshot(context, snapshotId);
+    await finishSnapshot(context, snapshotId, { claim });
   } catch (error) {
     context.logger.error(
       'monitoring.snapshot-finish-failed',
@@ -145,7 +162,7 @@ export async function handle(job: ClaimedJob, context: JobContext): Promise<Hand
   if (!isOpenSnapshot(row.status)) return { outcome: 'skipped', reason: 'snapshot-finished' };
   // Switched off after it was queued: it ends before anything is paid for.
   if (context.snapshotEnabled === false) {
-    await finishSnapshot(context, row.id, 'paused');
+    await finishSnapshot(context, row.id, { ending: 'paused', claim: job });
     return { outcome: 'done' };
   }
   const results = settledResults(readResults(row.resultsJson));
@@ -155,13 +172,18 @@ export async function handle(job: ClaimedJob, context: JobContext): Promise<Hand
     envelope: readEnvelope(row.questionsJson),
     signal: context.signal,
   };
+  const worker: Worker = { context, claim: job };
   try {
-    if (!(await saveProgress(context.prisma, row.id, { results }))) return { outcome: 'done' };
-    await runSnapshot(context, { call, results });
+    // Directly before the paid generation call, this is also its fence. No in-flight mark
+    // for it: generation does not count towards keeping the claims (D-C102).
+    if (!(await saveProgress(context.prisma, job, row.id, { results }))) {
+      return { outcome: 'done' };
+    }
+    await runSnapshot(worker, { call, results });
   } catch (error) {
     // The last attempt leaves no open snapshot behind; an aborted one is someone else's.
     if (!context.signal.aborted && job.attempts >= MONITORING_JOB_MAX_ATTEMPTS) {
-      await finishAfterFault(context, row.id);
+      await finishAfterFault(worker, row.id);
     }
     throw error;
   }

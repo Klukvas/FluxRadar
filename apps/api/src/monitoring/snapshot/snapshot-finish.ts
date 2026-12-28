@@ -7,6 +7,7 @@ import { SNAPSHOT_ENGINES } from '@fluxradar/contracts';
 
 import { describeError, type ApiLogger } from '../../http/logger.ts';
 import { releaseSnapshotClaims, snapshotJobKey } from './claim.ts';
+import { holdsJobClaim, type JobClaim } from './job-fence.ts';
 import {
   DEAD_JOB_STATUSES,
   OPEN_SNAPSHOT_STATUSES,
@@ -50,16 +51,24 @@ function finalState(envelope: SnapshotEnvelope, results: SnapshotResults, ending
   } as const;
 }
 
+export interface FinishOptions {
+  readonly ending?: SnapshotEnding;
+  /** Set by a worker: without the current claim it ends nothing. The sweep and reads have none. */
+  readonly claim?: JobClaim;
+}
+
 /** Ends the snapshot with what is stored; the claims go back only if nothing was paid. */
 export async function finishSnapshot(
   deps: FinishDeps,
   id: string,
-  ending: SnapshotEnding = 'run',
+  { ending = 'run', claim }: FinishOptions = {},
 ): Promise<void> {
   await deps.prisma.$transaction(async (tx) => {
-    // A worker whose lease was failed may still be saving. Its write either lands before
-    // this lock and is read below, or waits and no longer finds the snapshot open.
-    await tx.$queryRaw`SELECT 1 FROM "VisibilitySnapshot" WHERE "id" = ${id} FOR UPDATE`;
+    if (claim !== undefined && !(await holdsJobClaim(tx, claim))) return;
+    // A save already under way either lands before this lock and is read below, or
+    // waits and no longer finds the snapshot open.
+    await tx.$queryRaw`
+      SELECT 1 FROM "VisibilitySnapshot" WHERE "id" = ${id} FOR NO KEY UPDATE`;
     const row = await tx.visibilitySnapshot.findUnique({ where: { id } });
     if (row === null || !isOpenSnapshot(row.status)) return;
     const results = settledResults(readResults(row.resultsJson));

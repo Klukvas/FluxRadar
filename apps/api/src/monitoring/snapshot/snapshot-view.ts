@@ -10,6 +10,7 @@ import {
 
 import {
   DEAD_JOB_STATUSES,
+  answeredCount,
   isOpenSnapshot,
   readEnvelope,
   readResults,
@@ -68,11 +69,11 @@ function countByAnswer(lists: readonly (readonly string[])[], limit: number): Co
     .slice(0, limit);
 }
 
-function statusOf(source: SnapshotViewSource): SnapshotStatus {
+function statusOf(source: SnapshotViewSource, results: SnapshotResults): SnapshotStatus {
   const { row, jobStatus } = source;
   // A job that died without finishing its snapshot must not read as running for ever.
   if (isOpenSnapshot(row.status) && jobStatus !== null && DEAD_JOB_STATUSES.has(jobStatus)) {
-    return 'failed';
+    return answeredCount(results) === 0 ? 'failed' : 'partial';
   }
   return row.status as SnapshotStatus;
 }
@@ -121,7 +122,7 @@ export function buildSnapshotView(source: SnapshotViewSource): SnapshotView {
   const { row, schedulerOn } = source;
   const envelope = readEnvelope(row.questionsJson);
   const results = readResults(row.resultsJson);
-  const status = statusOf(source);
+  const status = statusOf(source, results);
   const isOpen = isOpenSnapshot(status);
   return {
     id: row.id,

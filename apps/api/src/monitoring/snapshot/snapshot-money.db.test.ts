@@ -74,15 +74,14 @@ describeDb('the free snapshot job: what was paid is never given back', () => {
     expect(await claimCounts()).toEqual(BOTH_CLAIMS);
   });
 
-  it('keeps the claims when the lease was lost after a reservation', async () => {
+  it('keeps the claims when a call was cancelled after its reservation', async () => {
     const { id } = await queued();
-    const lease = new AbortController();
-    const engines = scripted((call) => {
-      lease.abort();
-      return call.engine === 'chatgpt' ? cancelledAfterReservation() : failedFree(call.engine);
-    });
+    // Cancelled by the provider's side: the job's own signal is not aborted.
+    const engines = scripted((call) =>
+      call.engine === 'chatgpt' ? cancelledAfterReservation() : failedFree(call.engine),
+    );
     const job = await claimed();
-    const first = recorded({ engines, signal: lease.signal });
+    const first = recorded({ engines });
     await expect(handle(job, first.context)).rejects.toThrow('the claim was lost');
 
     const second = recorded({ script: nothingBilled() });
@@ -90,6 +89,21 @@ describeDb('the free snapshot job: what was paid is never given back', () => {
 
     expect((await storedSnapshot(id)).status).toBe('failed');
     expect(await claimCounts()).toEqual(BOTH_CLAIMS);
+  });
+
+  it('leaves the mark of an ask that was aborted', async () => {
+    const { id } = await queued();
+    const lease = new AbortController();
+    const engines = scripted(() => {
+      lease.abort();
+      return new Error('the process is stopping');
+    });
+    const job = await claimed();
+
+    const run = recorded({ engines, signal: lease.signal });
+    await expect(handle(job, run.context)).rejects.toThrow('the process is stopping');
+
+    expect(readResults((await storedSnapshot(id)).resultsJson).inFlight).toBe(0);
   });
 
   it('never repeats a request the provider rejected', async () => {
@@ -156,11 +170,18 @@ describeDb('the free snapshot job: interrupted and overtaken', () => {
 
   it('reports a failure to finish and still raises the fault that ended the job', async () => {
     const { id } = await queued();
-    const run = recorded({ engines: scripted(() => new Error('a fault')) });
+    let isGone = false;
+    // One engine billed, so no write clears the mark: the next one is the finishing.
+    const engines = scripted((call) => {
+      if (call.engine === 'chatgpt') return answer(call.engine);
+      isGone = true;
+      return new Error('a fault');
+    });
+    const run = recorded({ engines });
     const report = vi.fn();
     const broken = new Proxy(db.prisma, {
       get: (target, key) =>
-        key === '$transaction'
+        key === '$transaction' && isGone
           ? () => Promise.reject(new Error('the database is gone'))
           : Reflect.get(target, key),
     });

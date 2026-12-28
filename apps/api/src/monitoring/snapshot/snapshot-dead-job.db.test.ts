@@ -1,6 +1,7 @@
 // A job the queue gave up on has no handler left to end its snapshot: the read and the
 // scheduler's sweep do it, through the runtime the server builds.
 
+import type { Prisma } from '@prisma/client';
 import { expect, it, vi } from 'vitest';
 
 import { silentLogger, type ApiLogger } from '../../http/logger.ts';
@@ -89,14 +90,34 @@ const answeredQuestion = (answerCostMicroUsd: number) => ({
   ],
 });
 
-/** Holds until another connection waits for a row lock of this database. */
-async function untilSomeoneWaits(): Promise<void> {
+/** Holds until another connection waits for a lock inside a statement like `statement`. */
+async function untilWaiting(statement: string): Promise<void> {
   await vi.waitFor(async () => {
     const [row] = await db.prisma.$queryRaw<Array<{ waiting: number }>>`
       SELECT count(*)::int AS "waiting" FROM pg_stat_activity
-      WHERE "datname" = current_database() AND "wait_event_type" = 'Lock'`;
+      WHERE "datname" = current_database() AND "wait_event_type" = 'Lock'
+        AND "query" LIKE ${statement}`;
     expect(row?.waiting).toBeGreaterThan(0);
   });
+}
+
+/** A client whose transaction does all its work and then waits to be let go to commit. */
+function heldBeforeCommit() {
+  let finishWork = (): void => undefined;
+  let release = (): void => undefined;
+  const worked = new Promise<void>((resolve) => (finishWork = resolve));
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const hold = (work: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+    db.prisma.$transaction(async (tx) => {
+      const result = await work(tx);
+      finishWork();
+      await released;
+      return result;
+    });
+  const prisma = new Proxy(db.prisma, {
+    get: (target, key) => (key === '$transaction' ? hold : Reflect.get(target, key)),
+  });
+  return { prisma, worked, release: () => release() };
 }
 
 describeDb('the free snapshot whose job died', () => {
@@ -136,17 +157,16 @@ describeDb('the free snapshot whose job died', () => {
   it('is completed when every answer had been stored', async () => {
     const { who, id } = await queued();
     const run = recorded({ engines: new ScriptedEngines((call) => answer(call.engine)) });
-    // Every question is asked and saved; only the finishing write fails.
-    const unfinishable = new Proxy(db.prisma, {
-      get: (target, key) =>
-        key === '$transaction'
-          ? () => Promise.reject(new Error('the database is gone'))
-          : Reflect.get(target, key),
+    await handle(await claimed(), run.context);
+    // As the row is if the worker dies between the last answer and the finishing write.
+    const { resultsJson } = await storedSnapshot(id);
+    await db.prisma.visibilitySnapshot.update({
+      where: { id },
+      data: {
+        status: 'running',
+        resultsJson: JSON.stringify({ ...readResults(resultsJson), finishedAt: null }),
+      },
     });
-    const job = await claimed();
-    await expect(handle(job, { ...run.context, prisma: unfinishable })).rejects.toThrow(
-      'the database is gone',
-    );
     await loseForGood(id);
 
     const view = await service().view(who.accountId, id);
@@ -171,23 +191,44 @@ describeDb('the free snapshot whose job died', () => {
 
   it('waits for a save already under way and keeps the claims of its question', async () => {
     const { id } = await queued();
-    await claimed();
+    const job = await claimed();
     await db.prisma.visibilitySnapshot.update({ where: { id }, data: { status: 'running' } });
-    await loseForGood(id);
-    let finishing: Promise<void> = Promise.resolve();
+    const held = heldBeforeCommit();
 
-    // The stale worker marks its question and has not committed when the finisher starts.
-    await db.prisma.$transaction(async (worker) => {
-      await saveProgress(worker, id, { results: { ...EMPTY_RESULTS, inFlight: 0 } });
-      finishing = finishSnapshot({ prisma: db.prisma, now: clock.now }, id);
-      await untilSomeoneWaits();
+    // The worker has marked its question and not committed when the finisher starts.
+    const saving = saveProgress(held.prisma, job, id, {
+      results: { ...EMPTY_RESULTS, inFlight: 0 },
     });
-    await finishing;
+    await held.worked;
+    const finishing = finishSnapshot({ prisma: db.prisma, now: clock.now }, id);
+    await untilWaiting('%FOR NO KEY UPDATE%');
+    held.release();
 
+    await expect(saving).resolves.toBe(true);
+    await finishing;
     const row = await storedSnapshot(id);
     expect(row.status).toBe('failed');
     expect(readResults(row.resultsJson).unsettled).toBe(true);
     expect(await claimCounts()).toEqual(BOTH_CLAIMS);
+  });
+
+  it('refuses a save that waited for it to commit, before anything is asked', async () => {
+    const { id } = await queued();
+    const job = await claimed();
+    const held = heldBeforeCommit();
+    const run = recorded();
+
+    const finishing = finishSnapshot({ prisma: held.prisma, now: clock.now }, id);
+    await held.worked;
+    const running = handle(job, run.context);
+    await untilWaiting('UPDATE%"VisibilitySnapshot"%');
+    held.release();
+
+    await finishing;
+    await expect(running).resolves.toEqual({ outcome: 'done' });
+    expect((await storedSnapshot(id)).status).toBe('failed');
+    expect(run.generations).toHaveLength(0);
+    expect(run.asked).toHaveLength(0);
   });
 
   it('is left as it ended when it is finished a second time', async () => {
