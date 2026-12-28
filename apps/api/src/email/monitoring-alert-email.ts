@@ -123,7 +123,7 @@ const KIND_COPY: Record<EmailLanguage, KindCopy> = {
     blocked: (status) =>
       `Our weekly check was blocked${status === null ? '' : ` (HTTP ${status})`}. Visitors may be fine, but assistant crawlers may be blocked too.`,
     robots: (agents) =>
-      `Your robots.txt blocks AI assistant crawlers${agents === '' ? '' : `: ${agents}`}.`,
+      `Your robots.txt blocks assistant crawlers${agents === '' ? '' : `: ${agents}`}.`,
     expiring: (days) =>
       days === null
         ? 'The TLS certificate of your site expires soon.'
@@ -143,7 +143,7 @@ const KIND_COPY: Record<EmailLanguage, KindCopy> = {
     blocked: (status) =>
       `Нашу щотижневу перевірку заблоковано${status === null ? '' : ` (HTTP ${status})`}. Відвідувачі можуть заходити без проблем, але краулери асистентів теж можуть бути заблоковані.`,
     robots: (agents) =>
-      `Ваш robots.txt блокує краулери ШІ-асистентів${agents === '' ? '' : `: ${agents}`}.`,
+      `Ваш robots.txt блокує краулери асистентів${agents === '' ? '' : `: ${agents}`}.`,
     expiring: (days) =>
       days === null
         ? 'TLS-сертифікат вашого сайту невдовзі спливе.'
@@ -163,7 +163,7 @@ const KIND_COPY: Record<EmailLanguage, KindCopy> = {
     blocked: (status) =>
       `Нашу еженедельную проверку заблокировали${status === null ? '' : ` (HTTP ${status})`}. Посетители могут заходить без проблем, но краулеры ассистентов тоже могут быть заблокированы.`,
     robots: (agents) =>
-      `Ваш robots.txt блокирует краулеры ИИ-ассистентов${agents === '' ? '' : `: ${agents}`}.`,
+      `Ваш robots.txt блокирует краулеры ассистентов${agents === '' ? '' : `: ${agents}`}.`,
     expiring: (days) =>
       days === null
         ? 'TLS-сертификат вашего сайта скоро истечёт.'

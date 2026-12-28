@@ -11,6 +11,7 @@ import type { IssueSummary, Scan, ScanModule } from './api';
 import { egressLocationLabel } from './egress-location';
 import { formatDate } from './format-date';
 import { freeScoreHelp } from './free-score-copy';
+import { GrantScanLimitNote } from './GrantScanLimitNote';
 import { copy, fillCopy, type Language } from './i18n';
 import { planName } from './plan-modules';
 import { openProblemGroups } from './ReportNextSteps';
@@ -45,6 +46,8 @@ export function ReportHeaderMeta(props: { scan: Scan; language: Language }) {
           </dd>
         </div>
       </dl>
+      {/* Beside the plan line it qualifies: a monthly scan has its own ceiling on assistant requests. */}
+      <GrantScanLimitNote scan={scan} language={props.language} />
     </div>
   );
 }

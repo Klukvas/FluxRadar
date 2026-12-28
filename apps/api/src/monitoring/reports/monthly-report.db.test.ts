@@ -254,7 +254,7 @@ describeDb('the monthly report of a finished month', () => {
         issues: null,
       });
       const text = textOf(await januaryPdf());
-      expect(text).toContain('The scan could not read the site this month; see the scan report.');
+      expect(text).toContain('The scan did not finish this month.');
       expect(text).not.toContain('Findings:');
       expect(text).not.toContain('Most important problems');
     });

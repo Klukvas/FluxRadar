@@ -7,13 +7,18 @@
 // customer's money reads "monthly cost limit reached", and a Partial with no reason never promises
 // a retry.
 
-import type { MonitoringEngine, MonthlyReportLanguage, SearchMode } from '@fluxradar/contracts';
+import type {
+  GrantScanReportStatus,
+  MonitoringEngine,
+  MonthlyReportLanguage,
+  SearchMode,
+} from '@fluxradar/contracts';
 
 import { GRANT_SCAN_REQUEST_LABEL } from '../../export/pdf/copy.ts';
 
 export type ReportEngine = MonitoringEngine | 'headline';
 type Availability = 'measured' | 'no-data-yet' | 'not-in-plan' | 'not-consented';
-type GrantStatus = 'none' | 'running' | 'finished' | 'partial' | 'failed';
+type GrantStatus = GrantScanReportStatus;
 
 export interface MonthlyReportCopy {
   readonly documentTitle: (domain: string) => string;
@@ -139,7 +144,8 @@ const EN: MonthlyReportCopy = {
     running: 'Still running.',
     finished: 'Finished.',
     partial: 'Partial: some checks did not run.',
-    failed: 'The scan could not read the site this month; see the scan report.',
+    failed: 'The scan did not finish this month.',
+    removed: 'This month’s scan report is no longer kept.',
   },
   grantPartialBudget: 'Partial: monthly cost limit reached.',
   grantPartialNoReason: 'Partial: some checks did not run.',
@@ -226,13 +232,14 @@ const UK: MonthlyReportCopy = {
   domainsNone: 'У цьому вікні джерел не наведено.',
   urlsHeading: 'Сторінки, на які посилалися',
   urlsLead: 'Сторінки каталогів, на які посилалися відповіді, звичайним текстом.',
-  grantHeading: 'Щомісячне сканування сайту',
+  grantHeading: 'Місячне сканування сайту',
   grantStatus: {
     none: 'Цього місяця не запускалося.',
     running: 'Ще триває.',
     finished: 'Завершено.',
     partial: 'Частково: деякі перевірки не виконано.',
-    failed: 'Цього місяця сканування не змогло прочитати сайт; дивіться звіт сканування.',
+    failed: 'Сканування цього місяця не завершилося.',
+    removed: 'Звіт сканування за цей місяць більше не зберігається.',
   },
   grantPartialBudget: 'Частково: досягнуто місячного ліміту витрат.',
   grantPartialNoReason: 'Частково: деякі перевірки не виконано.',
@@ -318,13 +325,14 @@ const RU: MonthlyReportCopy = {
   domainsNone: 'В этом окне источников не приведено.',
   urlsHeading: 'Страницы, на которые ссылались',
   urlsLead: 'Страницы каталогов, на которые ссылались ответы, обычным текстом.',
-  grantHeading: 'Ежемесячное сканирование сайта',
+  grantHeading: 'Месячное сканирование сайта',
   grantStatus: {
     none: 'В этом месяце не запускалось.',
     running: 'Ещё идёт.',
     finished: 'Завершено.',
     partial: 'Частично: некоторые проверки не выполнены.',
-    failed: 'В этом месяце сканирование не смогло прочитать сайт; см. отчёт сканирования.',
+    failed: 'Сканирование этого месяца не завершилось.',
+    removed: 'Отчёт сканирования за этот месяц больше не хранится.',
   },
   grantPartialBudget: 'Частично: достигнут месячный лимит затрат.',
   grantPartialNoReason: 'Частично: некоторые проверки не выполнены.',

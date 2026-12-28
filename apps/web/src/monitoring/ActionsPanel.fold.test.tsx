@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ActionItemView, ActionsListResponse } from './actions-api';
 import { envelope, refusal, sample, stubApi, withItem, withList } from './actions-test-support';
-import { actionsCopy } from './actions-copy';
+import { actionDescription, actionsCopy } from './actions-copy';
 import { ActionsPanel } from './ActionsPanel';
+import { reportsCopy } from './reports-copy';
 
 const en = actionsCopy.en;
 const uk = actionsCopy.uk;
@@ -122,7 +123,7 @@ describe('a capped open list (M3)', () => {
     };
     stubApi(withList({ items: manyOpen(5) }), () => envelope(done));
     render(<ActionsPanel language="en" siteId="site_1" />);
-    const title = 'Your robots.txt blocks AI crawlers';
+    const title = 'Your robots.txt blocks assistant crawlers';
     const buttons = await screen.findAllByRole('button', { name: en.commandFor('done', title) });
     fireEvent.click(buttons[4]!);
     await waitFor(() => expect(document.activeElement?.id).toBe('action-status-act_many_4'));
@@ -138,7 +139,7 @@ describe('a capped open list (M3)', () => {
 });
 
 describe('the reload after a stale answer (R1, R2, R3)', () => {
-  const robotsTitle = 'Your robots.txt blocks AI crawlers';
+  const robotsTitle = 'Your robots.txt blocks assistant crawlers';
   const liveText = () => document.querySelector('p.sr-only[aria-live="polite"]')?.textContent;
 
   /** The first list is `first`, every later one `later` (a list, or null for a failing reload). */
@@ -228,6 +229,72 @@ describe('a used-up FAQ month (R5)', () => {
   });
 });
 
+describe('a failed FAQ draft that was counted', () => {
+  it('lowers the list counter: the last slot used by a failure removes the FAQ button', async () => {
+    stubApi(withList({ draftsLeftThisMonth: 1 }), () => refusal(502, 'DRAFT_FAILED'));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    const title = 'Add a page that answers: How much do dental implants cost in Kyiv?';
+    fireEvent.click(await screen.findByRole('button', { name: en.draftButtonFor('faq', title) }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Generate draft' }));
+    await within(dialog).findByRole('alert');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: en.draftButtonFor('faq', title) })).toBeNull();
+    expect(screen.getByRole('button', { name: en.draftButtonFor('schema', title) })).toBeTruthy();
+  });
+});
+
+describe('the dates on an item', () => {
+  const statusOf = (id: string) => document.getElementById(`action-status-${id}`)?.textContent;
+
+  it('says "Dismissed on <date>" for a dismissed item, as it says it for a done one', async () => {
+    const dismissed = withItem('act_robots', {
+      status: 'dismissed',
+      openSince: null,
+      dismissedAt: '2027-01-20T09:00:00.000Z',
+    });
+    const doneItem = withItem('act_llms', {
+      status: 'done',
+      doneAt: '2027-01-20T09:00:00.000Z',
+    });
+    stubApi(withList({ items: [dismissed, doneItem] }));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    await screen.findByText(/Dismissed on/);
+    expect(statusOf('act_robots')).toBe('Dismissed on 20 Jan 2027');
+    expect(statusOf('act_llms')).toBe('Marked done on 20 Jan 2027');
+  });
+
+  it('says just "Dismissed" while the server names no date, and in uk and ru reads the date too', async () => {
+    const bare = withItem('act_robots', { status: 'dismissed', openSince: null });
+    stubApi(withList({ items: [bare] }));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+    await screen.findByText('Dismissed');
+    expect(statusOf('act_robots')).toBe('Dismissed');
+    expect(actionsCopy.uk.status('dismissed', '20 січ. 2027')).toBe('Відхилено 20 січ. 2027');
+    expect(actionsCopy.ru.status('dismissed', '20 янв. 2027')).toBe('Отклонено 20 янв. 2027');
+  });
+
+  it('keeps the year mark with its year in the source date, in uk and ru', async () => {
+    for (const language of ['uk', 'ru'] as const) {
+      const mark = language === 'uk' ? 'р.' : 'г.';
+      stubApi(sample);
+      const { unmount } = render(<ActionsPanel language={language} siteId="site_1" />);
+      await waitFor(() => expect(document.querySelector('.actions__source')).not.toBeNull());
+      const sources = [...document.querySelectorAll('.actions__source')].map(
+        (node) => node.textContent ?? '',
+      );
+      expect(sources.length).toBeGreaterThan(0);
+      for (const source of sources) {
+        expect(source).toContain(`\u00A0${mark}`);
+        expect(source).not.toContain(` ${mark}`);
+      }
+      unmount();
+      cleanup();
+    }
+  });
+});
+
 describe('the copy of the review round (L5)', () => {
   it('counts the days left with a verb that agrees, in uk and ru', () => {
     const item = (daysLeft: number) =>
@@ -260,12 +327,44 @@ describe('the copy of the review round (L5)', () => {
     expect(actionsCopy.ru.loadFailed).toBe('Не удалось загрузить список исправлений.');
   });
 
-  it('uses one word for the monthly scan in Russian', () => {
-    const ru = actionsCopy.ru;
-    expect(ru.source('grant-scan', null)).toBe('Источник: Ежемесячный скан');
-    expect(ru.intro).toContain('ежемесячному скану');
-    expect(ru.intro + ru.scanPointer('X')).not.toMatch(/(?<!еже)месячн/);
-  });
+  it.each([
+    [
+      'uk',
+      'Джерело: Місячне сканування',
+      'місячним скануванням',
+      'Знайдено місячним скануванням.',
+      'Місячне сканування',
+      /щомісячн|скан(ом|у)?(?![а-яіїєґ’])/i,
+    ],
+    [
+      'ru',
+      'Источник: Месячное сканирование',
+      'месячному сканированию',
+      'Найдено месячным сканированием.',
+      'Месячное сканирование',
+      /ежемесячн|скан(ом|у|а)?(?![а-яё])/i,
+    ],
+  ] as const)(
+    'uses one term for the monthly scan in %s: source, intro, description and limit label',
+    (language, source, inIntro, inDescription, inLabel, otherTerm) => {
+      const words = actionsCopy[language];
+      const description = actionDescription(
+        {
+          kind: 'fix-scan-issue',
+          params: { scanId: 's1', ruleId: 'SEO-TECH-015' },
+          status: 'open',
+        },
+        language,
+      );
+      const label = reportsCopy[language].requestLimit(50);
+      expect(words.source('grant-scan', null)).toBe(source);
+      expect(words.intro).toContain(inIntro);
+      expect(description).toContain(inDescription);
+      expect(label.startsWith(inLabel)).toBe(true);
+      const all = [words.source('grant-scan', null), words.intro, description, label].join(' ');
+      expect(all).not.toMatch(otherTerm);
+    },
+  );
 });
 
 describe('what jsdom cannot lay out (M1, M2, L4, L7)', () => {

@@ -187,9 +187,22 @@ export function UnsubscribeScreen(props: {
   const copy = unsubscribeCopy[props.language];
   // Read once: the address of an opened link does not change while the page is up.
   const [request] = useState(() => readUnsubscribeRequest(window.location.search));
+  // No token at all is a reload after unsubscribing, or a typed address: nothing is wrong with it.
+  const [isBare] = useState(() => !new URLSearchParams(window.location.search).has('token'));
+  // A `kind` with no token is a link that lost its token on the way, not a finished unsubscribe:
+  // "you are done" would be false for it.
+  const [isMissingToken] = useState(
+    () => new URLSearchParams(window.location.search).has('kind') && isBare,
+  );
   useDocumentLanguage(props.language, copy.documentTitle);
   useMeta('referrer', 'no-referrer');
   useMeta('robots', 'noindex, nofollow');
+
+  function refusalWords(): { readonly title: string; readonly body: string } {
+    if (!isBare) return { title: copy.invalidTitle, body: copy.invalidBody };
+    if (isMissingToken) return { title: copy.incompleteTitle, body: copy.incompleteBody };
+    return { title: copy.bareTitle, body: copy.bareBody };
+  }
 
   return (
     <main className="unsubscribe-page">
@@ -197,9 +210,9 @@ export function UnsubscribeScreen(props: {
         {request === null ? (
           <div>
             <h2 id={UNSUBSCRIBE_TITLE_ID} tabIndex={-1} className="monitoring-title">
-              {copy.invalidTitle}
+              {refusalWords().title}
             </h2>
-            <p>{copy.invalidBody}</p>
+            <p>{refusalWords().body}</p>
             <SettingsLink copy={copy} />
           </div>
         ) : (

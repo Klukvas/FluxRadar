@@ -24,6 +24,7 @@ const payloadSchema = z.object({
   notify: z.boolean().optional(),
   returned: z.boolean().optional(),
   appPath: z.string().optional(),
+  retired: z.boolean().optional(),
   metric: z.array(z.unknown()).optional(),
 });
 
@@ -34,6 +35,8 @@ export interface ReadAlertPayload {
   /** Whether the episode won a daily-cap marker, so it may be sent. Absent reads as held back. */
   readonly notify: boolean;
   readonly returned: boolean;
+  /** The episode was closed without a passing re-check (see `AlertView.retired`). */
+  readonly retired: boolean;
   readonly appPath: string | null;
   readonly metric: readonly { readonly name: string; readonly value: number | string }[];
 }
@@ -43,6 +46,7 @@ const EMPTY: ReadAlertPayload = {
   healthRunId: null,
   notify: false,
   returned: false,
+  retired: false,
   appPath: null,
   metric: [],
 };
@@ -72,6 +76,7 @@ export function readAlertPayload(json: string): ReadAlertPayload {
     healthRunId: data.healthRunId ?? null,
     notify: data.notify === true,
     returned: data.returned === true,
+    retired: data.retired === true,
     appPath: data.appPath ?? null,
     metric,
   };

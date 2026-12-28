@@ -55,6 +55,15 @@ export async function isBrandingEnabled(db: Db, accountId: string): Promise<bool
   return row?.enabled === true;
 }
 
+/** The zone the account reads its dates in (its notification zone); UTC while it has set none. */
+export async function displayTimeZoneOf(db: Db, accountId: string): Promise<string> {
+  const settings = await db.monitoringSettings.findUnique({
+    where: { accountId },
+    select: { timezone: true },
+  });
+  return settings?.timezone ?? 'UTC';
+}
+
 /** What the account's current tier includes, for the upsell; 'none' without a live subscription. */
 export async function currentReportKind(db: Db, accountId: string): Promise<MonitoringReportKind> {
   const live = await db.subscription.findFirst({

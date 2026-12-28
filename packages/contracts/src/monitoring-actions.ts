@@ -91,6 +91,8 @@ export const actionItemViewSchema = z.strictObject({
   /** "open since <date>". */
   openSince: isoTimestamp.nullable(),
   doneAt: isoTimestamp.nullable(),
+  /** "Dismissed on <date>"; a server that does not send it shows the status with no date. */
+  dismissedAt: isoTimestamp.nullable().optional(),
   /** The finishedAt of the check that proved the fix. */
   resolvedAt: isoTimestamp.nullable(),
   /** Answer-dependent kinds once done: "not yet seen in answers since <date>". */

@@ -6,8 +6,10 @@
 // void month's cancelled scan is the refund's doing, not a failed read, so it lists as `none`.
 // Only a stop on the customer's money is named ("monthly cost limit reached");
 // a pause or the cost safeguard's hold reads as a Partial with no reason, and that copy never
-// promises a retry (D-C71). The request limit is the one the scan ran with: the plan's, lowered
-// by the grant's own and by the operator's (D-C67), through 8a's helper.
+// promises a retry (D-C71). The request limit is the one the scan ran with: the worker records it
+// on the scan's module rows when an attempt ends (grant-request-limit-record.ts); a scan from before
+// that falls back to the plan's limit, lowered by the grant's own and by the operator's (D-C67),
+// through 8a's helper.
 //
 // Only counts and rule ids are read (the PDF titles them from the rule catalogue); no excerpt,
 // recommendation or other engine-written text.
@@ -25,6 +27,7 @@ import {
   isGrantScanPlan,
   readGrantStop,
 } from '../monthly/grant-capabilities.ts';
+import { recordedGrantRequestLimit } from '../monthly/grant-request-limit-record.ts';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -84,6 +87,15 @@ function noScan(plan: GrantScanFacts['plan'], requestLimit: number | null): Gran
   };
 }
 
+/**
+ * A grant that made its scan (`scan-created`, `completed`) and now points at none lost it: the
+ * scan row was deleted and the grant's link was cleared with it. Such a month's scan "is no longer
+ * kept"; a grant that never made one ("granted") or was refunded ("void") has "no scan".
+ */
+function isScanDeleted(grant: MonthlyScanGrant): boolean {
+  return grant.status === 'scan-created' || grant.status === 'completed';
+}
+
 /** What the list and the PDF say about a month's grant scan. */
 export async function grantScanFacts(
   db: Db,
@@ -104,12 +116,13 @@ export async function grantScanFacts(
           },
         });
   const plan = isGrantScanPlan(grant.plan) ? grant.plan : null;
-  const requestLimit = grantScanRequestLimit(
-    grant.plan,
-    grant.aiRequestLimit,
-    operatorAiRequestLimit,
-  );
+  // The limit the scan ran with when it recorded one; older scans get today's computed limit.
+  const requestLimit =
+    recordedGrantRequestLimit(scan?.modules.map((module) => module.metadataJson) ?? []) ??
+    grantScanRequestLimit(grant.plan, grant.aiRequestLimit, operatorAiRequestLimit);
   const isVoid = grant.status === 'void';
+  if (scan === null && isScanDeleted(grant))
+    return { ...noScan(plan, requestLimit), status: 'removed' };
   if (scan === null || (isVoid && scan.status === 'Cancelled')) return noScan(plan, requestLimit);
   const ready = isReportSnapshotReady(scan, scan.job);
   const status = reportStatusOf(scan.status, ready);

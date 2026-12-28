@@ -11,7 +11,7 @@
 // in the item's description.
 
 import { INTL_LOCALES, type Language } from '../i18n';
-import { ruleTitle } from '../rule-titles';
+import { interfaceRuleTitle } from '../rule-titles';
 import type {
   ActionDraftKind,
   ActionItemView,
@@ -21,6 +21,7 @@ import type {
 } from './actions-api';
 import { formatShare, formatWindowRange, type WeekRange } from './dashboard-api';
 import { counted, type PluralForms } from './subscription-plural';
+import { keepYearMark } from './year-mark';
 
 type Localized = Readonly<Record<Language, string>>;
 type Params = ActionItemView['params'];
@@ -28,15 +29,20 @@ type Params = ActionItemView['params'];
 const DATE_LOCALES: Readonly<Record<Language, string>> = { ...INTL_LOCALES, en: 'en-GB' };
 const MAX_PARAM_TEXT = 120;
 
-/** A calendar day in the account's display time zone; an unknown zone falls back to UTC. */
+/**
+ * A calendar day in the account's display time zone; an unknown zone falls back to UTC. The year
+ * mark ("р." / "г.") stays with its year when the line wraps.
+ */
 export function formatActionDay(iso: string, timeZone: string, language: Language): string {
   const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
   const date = new Date(iso);
   try {
-    return new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone }).format(date);
+    return keepYearMark(
+      new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone }).format(date),
+    );
   } catch {
-    return new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone: 'UTC' }).format(
-      date,
+    return keepYearMark(
+      new Intl.DateTimeFormat(DATE_LOCALES[language], { ...options, timeZone: 'UTC' }).format(date),
     );
   }
 }
@@ -62,9 +68,9 @@ const HEALTH_TITLES: Readonly<Record<string, Localized>> = {
     ru: 'Ваш сайт заблокировал нашу проверку',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt blocks AI crawlers',
-    uk: 'Ваш robots.txt блокує ШІ-краулери',
-    ru: 'Ваш robots.txt блокирует ИИ-краулеры',
+    en: 'Your robots.txt blocks assistant crawlers',
+    uk: 'Ваш robots.txt блокує краулери асистентів',
+    ru: 'Ваш robots.txt блокирует краулеры ассистентов',
   },
   'certificate-expiring': {
     en: 'Your TLS certificate expires soon',
@@ -100,9 +106,9 @@ const HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
     ru: 'Нашу проверку заблокировали, поэтому мы не смогли прочитать страницы. Посетители могут видеть сайт без проблем.',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt asks some AI crawlers to stay away. Check that this is what you want.',
-    uk: 'Ваш robots.txt просить частину ШІ-краулерів не заходити. Перевірте, що це ваш намір.',
-    ru: 'Ваш robots.txt просит часть ИИ-краулеров не заходить. Проверьте, что это ваше намерение.',
+    en: 'Your robots.txt asks some assistant crawlers to stay away. Check that this is what you want.',
+    uk: 'Ваш robots.txt просить частину краулерів асистентів не заходити. Перевірте, що це ваш намір.',
+    ru: 'Ваш robots.txt просит часть краулеров ассистентов не заходить. Проверьте, что это ваше намерение.',
   },
   'certificate-expiring': {
     en: 'Renew the certificate before it expires, or browsers will warn your visitors.',
@@ -126,7 +132,7 @@ const HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
   },
 };
 
-/** A closed (done or resolved) health item says nothing that may no longer hold. */
+/** A closed (done, dismissed or resolved) health item says nothing that may no longer hold. */
 const CLOSED_HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
   'site-unavailable': {
     en: 'Our weekly check could not open your home page at the time.',
@@ -139,9 +145,9 @@ const CLOSED_HEALTH_DESCRIPTIONS: Readonly<Record<string, Localized>> = {
     ru: 'Нашу проверку тогда заблокировали, поэтому мы не смогли прочитать страницы.',
   },
   'robots-blocks-ai': {
-    en: 'Your robots.txt asked some AI crawlers to stay away.',
-    uk: 'Ваш robots.txt просив частину ШІ-краулерів не заходити.',
-    ru: 'Ваш robots.txt просил часть ИИ-краулеров не заходить.',
+    en: 'Your robots.txt asked some assistant crawlers to stay away.',
+    uk: 'Ваш robots.txt просив частину краулерів асистентів не заходити.',
+    ru: 'Ваш robots.txt просил часть краулеров ассистентов не заходить.',
   },
   'certificate-expiring': {
     en: 'The certificate was close to its expiry date when it was checked.',
@@ -193,9 +199,9 @@ const LLMS_DESCRIPTION: Localized = {
 };
 
 const SCAN_ISSUE_DESCRIPTION: Localized = {
-  en: 'Found by your monthly scan. Open the scan report for where it is and how to fix it.',
-  uk: 'Знайдено місячним сканом. У звіті сканування — де це і як виправити.',
-  ru: 'Найдено ежемесячным сканом. В отчёте сканирования — где это и как исправить.',
+  en: 'Found by your monthly scan. Open the scan’s issues in the app for where it is and how to fix it.',
+  uk: 'Знайдено місячним скануванням. Відкрийте проблеми сканування в застосунку, щоб побачити, де це і як виправити.',
+  ru: 'Найдено месячным сканированием. Откройте проблемы сканирования в приложении, чтобы увидеть, где это и как исправить.',
 };
 
 const ANSWER_FOUND_DIRECTORY_TITLE: Localized = {
@@ -273,14 +279,14 @@ export function actionTitle(item: TitledItem, language: Language): string {
     case 'fix-health': {
       const findingKind = String(params.findingKind ?? '');
       if (findingKind === 'page-rule' && typeof params.ruleId === 'string') {
-        return ruleTitle(params.ruleId, language);
+        return interfaceRuleTitle(params.ruleId, language);
       }
       return (HEALTH_TITLES[findingKind] ?? GENERIC_HEALTH_TITLE)[language];
     }
     case 'add-llms-txt':
       return LLMS_TITLE[language];
     case 'fix-scan-issue':
-      return ruleTitle(String(params.ruleId ?? ''), language);
+      return interfaceRuleTitle(String(params.ruleId ?? ''), language);
     case 'appear-in-directory':
       return params.origin === 'found-in-answers'
         ? ANSWER_FOUND_DIRECTORY_TITLE[language]
@@ -290,10 +296,19 @@ export function actionTitle(item: TitledItem, language: Language): string {
   }
 }
 
-/** Why it matters: one sentence. Done and resolved items speak in the past tense. */
+/**
+ * Done, dismissed and resolved items speak in the past tense: once an item is closed nothing
+ * re-checks it, so it must not state a finding that may no longer hold. The API's action-copy.ts
+ * draws the same line for the PDF.
+ */
+function isClosedStatus(status: ActionStatus): boolean {
+  return status === 'done' || status === 'dismissed' || status === 'resolved';
+}
+
+/** Why it matters: one sentence. Closed items speak in the past tense. */
 export function actionDescription(item: DescribedItem, language: Language): string {
   const { params } = item;
-  const isClosed = item.status === 'done' || item.status === 'resolved';
+  const isClosed = isClosedStatus(item.status);
   switch (item.kind) {
     case 'fix-health': {
       const findingKind = String(params.findingKind ?? '');
@@ -383,6 +398,8 @@ export interface ActionsCopy {
   readonly commandFor: (command: 'done' | 'dismiss' | 'reopen', title: string) => string;
   readonly announce: (command: 'done' | 'dismiss' | 'reopen', title: string) => string;
   readonly scanPointer: (reportsLabel: string) => string;
+  readonly openScan: string;
+  readonly openScanFor: (title: string) => string;
   readonly draftButton: Readonly<Record<ActionDraftKind, string>>;
   readonly draftButtonFor: (kind: ActionDraftKind, title: string) => string;
   readonly errors: Readonly<Record<string, string>>;
@@ -453,13 +470,13 @@ const EN_SOURCES: Readonly<Record<ActionSourceType, string>> = {
 };
 const UK_SOURCES: Readonly<Record<ActionSourceType, string>> = {
   health: 'Щотижнева перевірка стану',
-  'grant-scan': 'Місячний скан',
+  'grant-scan': 'Місячне сканування',
   answers: 'Відповіді ШІ',
   questions: 'Ваші запитання',
 };
 const RU_SOURCES: Readonly<Record<ActionSourceType, string>> = {
   health: 'Еженедельная проверка состояния',
-  'grant-scan': 'Ежемесячный скан',
+  'grant-scan': 'Месячное сканирование',
   answers: 'Ответы ИИ',
   questions: 'Ваши вопросы',
 };
@@ -515,7 +532,7 @@ const EN: ActionsCopy = {
       case 'done':
         return date === null ? 'Marked done' : `Marked done on ${date}`;
       case 'dismissed':
-        return 'Dismissed';
+        return date === null ? 'Dismissed' : `Dismissed on ${date}`;
       case 'resolved':
         return date === null ? 'Fixed' : `Fixed: the check on ${date} no longer found this`;
     }
@@ -543,6 +560,8 @@ const EN: ActionsCopy = {
     `${{ done: 'Marked done', dismiss: 'Dismissed', reopen: 'Reopened' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
     `This issue is described in the scan report. Open “${reportsLabel}” at the top of this page.`,
+  openScan: 'Open the scan’s issues',
+  openScanFor: (title) => `Open the scan’s issues for: ${title}`,
   draftButton: { faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' },
   draftButtonFor: (kind, title) =>
     `${{ faq: 'Draft FAQ', schema: 'Draft schema markup', 'llms-txt': 'Draft llms.txt' }[kind]}: ${title}`,
@@ -561,7 +580,7 @@ const UK: ActionsCopy = {
   windowTitle: 'Моніторинг',
   title: 'Що виправити',
   intro:
-    'Пропозиції за щотижневими перевірками, місячним сканом і відповідями ШІ. Кожна — це пропозиція для перегляду, а не обіцянка результату.',
+    'Пропозиції за щотижневими перевірками, місячним скануванням і відповідями ШІ. Кожна — це пропозиція для перегляду, а не обіцянка результату.',
   loading: 'Завантажуємо, що виправити…',
   loadFailed: 'Не вдалося завантажити список виправлень.',
   retry: 'Спробувати ще раз',
@@ -585,7 +604,7 @@ const UK: ActionsCopy = {
       case 'done':
         return date === null ? 'Позначено виконаним' : `Позначено виконаним ${date}`;
       case 'dismissed':
-        return 'Відхилено';
+        return date === null ? 'Відхилено' : `Відхилено ${date}`;
       case 'resolved':
         return date === null ? 'Виправлено' : `Виправлено: перевірка ${date} цього вже не знайшла`;
     }
@@ -613,6 +632,8 @@ const UK: ActionsCopy = {
     `${{ done: 'Позначено виконаним', dismiss: 'Відхилено', reopen: 'Відкрито знову' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
     `Цю проблему описано у звіті сканування. Відкрийте «${reportsLabel}» угорі сторінки.`,
+  openScan: 'Відкрити проблеми сканування',
+  openScanFor: (title) => `Відкрити проблеми сканування: ${title}`,
   draftButton: {
     faq: 'Чернетка FAQ',
     schema: 'Чернетка розмітки schema',
@@ -641,7 +662,7 @@ const RU: ActionsCopy = {
   windowTitle: 'Мониторинг',
   title: 'Что исправить',
   intro:
-    'Предложения по еженедельным проверкам, ежемесячному скану и ответам ИИ. Каждое — предложение для просмотра, а не обещание результата.',
+    'Предложения по еженедельным проверкам, месячному сканированию и ответам ИИ. Каждое — предложение для просмотра, а не обещание результата.',
   loading: 'Загружаем, что исправить…',
   loadFailed: 'Не удалось загрузить список исправлений.',
   retry: 'Попробовать ещё раз',
@@ -666,7 +687,7 @@ const RU: ActionsCopy = {
       case 'done':
         return date === null ? 'Отмечено выполненным' : `Отмечено выполненным ${date}`;
       case 'dismissed':
-        return 'Отклонено';
+        return date === null ? 'Отклонено' : `Отклонено ${date}`;
       case 'resolved':
         return date === null ? 'Исправлено' : `Исправлено: проверка ${date} этого уже не нашла`;
     }
@@ -693,7 +714,9 @@ const RU: ActionsCopy = {
   announce: (command, title) =>
     `${{ done: 'Отмечено выполненным', dismiss: 'Отклонено', reopen: 'Открыто снова' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
-    `Эта проблема описана в отчёте о скане. Откройте «${reportsLabel}» вверху страницы.`,
+    `Эта проблема описана в отчёте сканирования. Откройте «${reportsLabel}» вверху страницы.`,
+  openScan: 'Открыть проблемы сканирования',
+  openScanFor: (title) => `Открыть проблемы сканирования: ${title}`,
   draftButton: {
     faq: 'Черновик FAQ',
     schema: 'Черновик разметки schema',

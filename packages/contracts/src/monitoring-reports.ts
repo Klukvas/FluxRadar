@@ -8,6 +8,18 @@
 //
 // The PDF is rendered on demand and never stored: there is no report id, only the site, the
 // month's key and a language.
+//
+// Time zones: a service month is a span of UTC instants, and the PDF and the screen both write its
+// days in UTC, so a month's range reads the same as its period key everywhere. `displayTimeZone`
+// (the account's notification zone, UTC without one) is for the moments that belong to the reader,
+// such as "ready on <date>" (`finalAt`, `firstReportDate`).
+//
+// The list holds at most 12 months, and only months whose whole evidence window retention still
+// keeps (a month older than that is neither listed nor downloadable). It promises no number of
+// months to keep.
+//
+// Branding: a month's PDF carries the account's brand when its grant is white-label (without a grant:
+// the month was opened on Agency) AND the account's branding is switched on (`branded`).
 
 import { z } from 'zod';
 
@@ -40,8 +52,10 @@ export type MonthlyReportUnavailableReason = (typeof MONTHLY_REPORT_UNAVAILABLE_
 /**
  * The month's grant scan: `running` until its report is ready, then `finished` for a Completed
  * scan, `partial` for a Partial one and `failed` for a scan that Failed or was Cancelled (it could
- * not read the site, so it has no issue counts). `none` when the month has no scan to show,
- * including a void month whose scan was cancelled.
+ * not read the site, so it has no issue counts). `removed` when the month's scan was created and
+ * its report has since been deleted (by the customer or by retention): the month's grant is kept,
+ * its scan is not. `none` when the month has no scan to show, including a void month whose scan
+ * was cancelled.
  */
 export const GRANT_SCAN_REPORT_STATUSES = [
   'none',
@@ -49,6 +63,7 @@ export const GRANT_SCAN_REPORT_STATUSES = [
   'finished',
   'partial',
   'failed',
+  'removed',
 ] as const;
 export type GrantScanReportStatus = (typeof GRANT_SCAN_REPORT_STATUSES)[number];
 
@@ -107,11 +122,18 @@ export const monthlyReportListItemSchema = z
 export type MonthlyReportListItem = z.infer<typeof monthlyReportListItemSchema>;
 
 export const monthlyReportsResponseSchema = z.strictObject({
-  site: z.strictObject({ id: z.string().min(1), domain: z.string().min(1) }),
+  site: z.strictObject({
+    id: z.string().min(1),
+    domain: z.string().min(1),
+    /** Monitoring of the site is paused; left out for an active site. */
+    paused: z.boolean().optional(),
+  }),
   /** What the current tier includes; the upsell covers the PDF only. */
   report: z.enum(MONITORING_REPORT_KINDS),
   /** While no month has finished: when the first report will be final (the current month's `finalAt`). */
   firstReportDate: isoTimestamp.nullable(),
+  /** The IANA zone the account reads its dates in; UTC when it has set none. */
+  displayTimeZone: z.string().min(1),
   items: z.array(monthlyReportListItemSchema).max(MONTHLY_REPORTS_MAX_ITEMS),
 });
 export type MonthlyReportsResponse = z.infer<typeof monthlyReportsResponseSchema>;

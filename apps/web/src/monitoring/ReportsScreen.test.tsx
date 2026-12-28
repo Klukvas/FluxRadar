@@ -199,6 +199,16 @@ describe('every scan status', () => {
     expect(view.getByText(en.scanRunning)).toBeTruthy();
   });
 
+  it.each(['running', 'failed'] as const)(
+    '%s: links "Open the scan", since there is no finished report to name',
+    async (status) => {
+      const view = within(await show(month({ grantScan: scan({ status }) })));
+      const link = view.getByRole('link');
+      expect(link.textContent).toBe('Open the scan');
+      expect(link.getAttribute('aria-label')).toMatch(/^Open the scan: /);
+    },
+  );
+
   it('none, or no grant at all: says no scan was run, with no limit label and no link', async () => {
     for (const grantScan of [
       scan({ status: 'none', plan: null, scanId: null, reportPath: null, requestLimit: null }),
@@ -367,7 +377,8 @@ describe('downloading a PDF', () => {
       (buttons[0] as HTMLElement).click();
       (buttons[1] as HTMLElement).click();
     });
-    await waitFor(() => expect(screen.getByText(en.preparing)).toBeTruthy());
+    // The live region says it, so a screen reader hears that the PDF is being made.
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(en.preparing));
     expect(
       screen.getAllByRole('button').every((button) => (button as HTMLButtonElement).disabled),
     ).toBe(true);
@@ -376,12 +387,17 @@ describe('downloading a PDF', () => {
     expect(calls.filter((call) => call.path.endsWith('.pdf'))).toHaveLength(1);
   });
 
-  it('says the PDF is being prepared in the accessible name of the button that was pressed', async () => {
+  it('keeps the month in the accessible name of the button that was pressed, and says "preparing" once, in the status line', async () => {
     stubApi([sample], () => new Promise<Response>(() => undefined));
     render(<ReportsScreen language="en" siteId={SITE} />);
     await screen.findByText(en.listTitle);
-    fireEvent.click(within(itemOf(PARTIAL)).getAllByRole('button')[0] as HTMLElement);
-    expect(await screen.findByRole('button', { name: en.preparing })).toBeTruthy();
+    const pressed = within(itemOf(PARTIAL)).getAllByRole('button')[0] as HTMLElement;
+    const name = pressed.getAttribute('aria-label');
+    fireEvent.click(pressed);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(en.preparing));
+    expect(pressed.getAttribute('aria-label')).toBe(name);
+    expect(name).toContain('February 2027');
+    expect(screen.queryByRole('button', { name: en.preparing })).toBeNull();
   });
 
   it('names a branded month file like the server does when the server stated no name', async () => {
@@ -612,6 +628,11 @@ describe('loading the list', () => {
 });
 
 describe('the other languages', () => {
+  it('names the link to an unfinished scan in Ukrainian and Russian', () => {
+    expect(reportsCopy.uk.scanLinkOpen).toBe('Відкрити сканування');
+    expect(reportsCopy.ru.scanLinkOpen).toBe('Открыть сканирование');
+  });
+
   it('has the same keys in every interface language', () => {
     const shape = (value: unknown): unknown =>
       typeof value === 'function'

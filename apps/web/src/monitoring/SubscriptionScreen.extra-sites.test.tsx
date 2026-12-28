@@ -234,3 +234,32 @@ describe('an add-on that is already ending', () => {
     expect(alert.textContent).not.toContain('Nothing was charged');
   });
 });
+
+describe('opening the screen on the extra-sites panel', () => {
+  it('scrolls to the panel and focuses its heading when the address points at it', async () => {
+    window.history.replaceState(null, '', '/monitoring/subscription#subscription-extra-sites');
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      stubApi(() => view(agency()));
+      render(<SubscriptionScreen language="en" />);
+      const heading = await screen.findByRole('heading', { name: copy.extraSitesTitle });
+      await waitFor(() => expect(document.activeElement).toBe(heading));
+      expect(scrolled.map((element) => element.id)).toEqual(['subscription-extra-sites']);
+      expect(heading.closest('section')?.id).toBe('subscription-extra-sites');
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('keeps the usual start (the heading of the screen) without the anchor', async () => {
+    window.history.replaceState(null, '', '/monitoring/subscription');
+    stubApi(() => view(agency()));
+    render(<SubscriptionScreen language="en" />);
+    await screen.findByRole('heading', { name: copy.extraSitesTitle });
+    expect(document.activeElement?.id).toBe('subscription-title');
+  });
+});

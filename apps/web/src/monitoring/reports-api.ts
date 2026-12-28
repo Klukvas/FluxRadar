@@ -11,7 +11,14 @@ export const REPORT_LANGUAGES = ['en', 'uk', 'ru'] as const;
 export type ReportLanguage = (typeof REPORT_LANGUAGES)[number];
 
 export type ReportUnavailableReason = 'void' | 'not-in-plan' | 'not-final';
-export type GrantScanStatus = 'none' | 'running' | 'finished' | 'partial' | 'failed';
+export type GrantScanStatus =
+  | 'none'
+  | 'running'
+  | 'finished'
+  | 'partial'
+  | 'failed'
+  /** The month made a scan and its report is no longer kept. */
+  | 'removed';
 export type ReportKind = 'none' | 'pdf' | 'branded-pdf';
 
 export interface GrantScanView {
@@ -37,18 +44,38 @@ export interface ReportMonthView {
 }
 
 export interface ReportsResponse {
-  readonly site: { readonly id: string; readonly domain: string };
+  readonly site: {
+    readonly id: string;
+    readonly domain: string;
+    /** Monitoring of the site is paused; absent for an active site and from an older API. */
+    readonly paused?: boolean;
+  };
   readonly report: ReportKind;
   readonly firstReportDate: string | null;
+  /** The account's notification time zone: moments (final on, first report) read in it. */
+  readonly displayTimeZone: string;
   readonly items: readonly ReportMonthView[];
+}
+
+/** A list that passed the shape check; an older server leaves the time zone out. */
+export type ReportsListAnswer = Omit<ReportsResponse, 'displayTimeZone'> & {
+  readonly displayTimeZone?: string;
+};
+
+/** The zone the dates read in when the server named none. */
+const DEFAULT_DISPLAY_TIME_ZONE = 'UTC';
+
+export function withDisplayTimeZone(list: ReportsListAnswer): ReportsResponse {
+  return { ...list, displayTimeZone: list.displayTimeZone ?? DEFAULT_DISPLAY_TIME_ZONE };
 }
 
 function reportsPath(siteId: string): string {
   return `/monitoring/sites/${encodeURIComponent(siteId)}/reports`;
 }
 
-export function loadReports(siteId: string): Promise<ReportsResponse> {
-  return apiRequest<ReportsResponse>(reportsPath(siteId));
+/** The list as the server sent it: the screen checks it (`isReportsResponse`) before it trusts it. */
+export function loadReports(siteId: string): Promise<unknown> {
+  return apiRequest<unknown>(reportsPath(siteId));
 }
 
 const PERIOD_KEY = /^sm-\d{4}-\d{2}-\d{2}$/;
@@ -102,22 +129,7 @@ export function fallbackFilename(
   return `${isBranded ? 'report' : 'fluxradar'}-${reportFileHost(domain)}-${periodKey}-${language}.pdf`;
 }
 
-/**
- * How long a saved file's object URL stays valid. Safari on iOS reads the blob after `click()`
- * returns, so revoking at once would break the download; a minute is far past that and far
- * short of holding a PDF in memory for the life of the page.
- */
-export const OBJECT_URL_LIFETIME_MS = 60_000;
-
-/** Hands the bytes to the browser as a download under `filename`. */
-export function saveBlob(filename: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
-}
+export { OBJECT_URL_LIFETIME_MS, saveBlob } from '../save-blob';
 
 const SCAN_STATUSES: ReadonlySet<string> = new Set<GrantScanStatus>([
   'none',
@@ -125,6 +137,7 @@ const SCAN_STATUSES: ReadonlySet<string> = new Set<GrantScanStatus>([
   'finished',
   'partial',
   'failed',
+  'removed',
 ]);
 
 /** A status this build does not know reads as "no scan", never as a gap in the screen's tables. */
@@ -147,13 +160,15 @@ function isMonthView(value: unknown): value is ReportMonthView {
 }
 
 /** The answer of another endpoint (or a half-written one) is not a list the screen can draw. */
-export function isReportsResponse(value: unknown): value is ReportsResponse {
+export function isReportsResponse(value: unknown): value is ReportsListAnswer {
   if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<ReportsResponse>;
+  const candidate = value as Partial<ReportsListAnswer>;
   return (
     Array.isArray(candidate.items) &&
     candidate.items.every(isMonthView) &&
     typeof candidate.report === 'string' &&
+    // A list without a zone is still a list: its dates read in UTC (`withDisplayTimeZone`).
+    (candidate.displayTimeZone === undefined || typeof candidate.displayTimeZone === 'string') &&
     typeof candidate.site?.domain === 'string'
   );
 }

@@ -25,6 +25,9 @@ const CHIP_STATUS = {
   failed: 'Failed',
 } as const;
 
+/** The service month's own days are UTC calendar days, like its period key and the PDF's range. */
+const MONTH_TIME_ZONE = 'UTC';
+
 export interface ActiveDownload {
   readonly periodKey: string;
   readonly language: ReportLanguage;
@@ -40,6 +43,7 @@ function ScanBlock(props: {
   if (scan == null || status === 'none') {
     return <p className="reports__scan-text">{copy.scanNone}</p>;
   }
+  if (status === 'removed') return <p className="reports__scan-text">{copy.scanRemoved}</p>;
   const path = scanScreenPath(scan.reportPath);
   const text =
     status === 'running'
@@ -82,6 +86,7 @@ function ScanBlock(props: {
 function PdfBlock(props: {
   readonly copy: ReportsCopy;
   readonly language: Language;
+  readonly timeZone: string;
   readonly item: ReportMonthView;
   readonly range: string;
   readonly active: ActiveDownload | null;
@@ -93,7 +98,11 @@ function PdfBlock(props: {
     return <p className="reports__pdf-note">{copy.notInPlan}</p>;
   }
   if (item.unavailableReason === 'not-final') {
-    return <p className="reports__pdf-note">{copy.notFinal(formatDate(item.finalAt, language))}</p>;
+    return (
+      <p className="reports__pdf-note">
+        {copy.notFinal(formatDate(item.finalAt, language, 'long', props.timeZone))}
+      </p>
+    );
   }
   if (!item.available) return null;
   return (
@@ -109,10 +118,23 @@ function PdfBlock(props: {
             <Button
               key={reportLanguage}
               disabled={active !== null || props.isRefused}
-              aria-label={isRunning ? copy.preparing : copy.downloadPdfFor(name, range)}
+              aria-busy={isRunning}
+              // The name keeps the month while it prepares; "preparing" is said once, by the status line.
+              aria-label={copy.downloadPdfFor(name, range)}
               onClick={() => props.onDownload(reportLanguage)}
             >
-              {isRunning ? copy.preparing : copy.downloadPdf(name)}
+              {/* Both texts sit in one grid cell, so the button keeps the width of the longer one
+                  and does not jump when it starts preparing. */}
+              <span className="reports__label">
+                <span className="reports__label-text" data-hidden={isRunning}>
+                  {copy.downloadPdf(name)}
+                </span>
+                {isRunning ? (
+                  <span className="reports__label-text" aria-hidden="true">
+                    {copy.preparing}
+                  </span>
+                ) : null}
+              </span>
             </Button>
           );
         })}
@@ -125,6 +147,8 @@ function PdfBlock(props: {
 export function ReportMonthItem(props: {
   readonly copy: ReportsCopy;
   readonly language: Language;
+  /** The account's display zone: the moments a month states ("final on") read in it. */
+  readonly timeZone: string;
   readonly item: ReportMonthView;
   readonly active: ActiveDownload | null;
   /** The server just said this month is out of date and the list has not been read again. */
@@ -132,7 +156,10 @@ export function ReportMonthItem(props: {
   readonly onDownload: (language: ReportLanguage) => void;
 }) {
   const { copy, language, item } = props;
-  const range = copy.monthRange(formatDate(item.from, language), formatDate(item.to, language));
+  const range = copy.monthRange(
+    formatDate(item.from, language, 'long', MONTH_TIME_ZONE),
+    formatDate(item.to, language, 'long', MONTH_TIME_ZONE),
+  );
   const isVoid = item.unavailableReason === 'void';
   return (
     <li className="reports__month" data-period={item.periodKey}>
@@ -146,6 +173,7 @@ export function ReportMonthItem(props: {
           <PdfBlock
             copy={copy}
             language={language}
+            timeZone={props.timeZone}
             item={item}
             range={range}
             active={props.active}

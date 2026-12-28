@@ -24,7 +24,6 @@ import type {
 import { actionsForReport, type ActionSummary } from '../actions/top-actions.ts';
 import { createDashboardService } from '../dashboard/service.ts';
 import { FINISHED_RUN_STATUSES } from '../dashboard/run-window.ts';
-import { isoWeekStart } from '../scheduler/periods.ts';
 import { asOfMonthReader } from './as-of-db.ts';
 import {
   CITED_DOMAINS_MAX,
@@ -41,7 +40,7 @@ import {
   type GrantScanFacts,
   type GrantScanIssueRules,
 } from './grant-summary.ts';
-import type { ReportMonth } from './report-months.ts';
+import { weekStartOf, type ReportMonth } from './report-months.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -118,11 +117,6 @@ export interface MonthlyReportDeps {
   readonly graceDays: number;
   /** The operator's ceiling on a grant scan's requests (MONITORING_SCAN_AI_REQUEST_LIMIT). */
   readonly operatorAiRequestLimit: number | null;
-}
-
-function weekStartOf(weekKey: string): Date | null {
-  const match = /^(\d{4})-W(\d{2})$/.exec(weekKey);
-  return match === null ? null : isoWeekStart({ year: Number(match[1]), week: Number(match[2]) });
 }
 
 /** The ISO weeks that overlap the month, from the dashboard's headline trend. */

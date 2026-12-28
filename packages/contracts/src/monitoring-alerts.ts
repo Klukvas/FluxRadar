@@ -117,6 +117,12 @@ export interface AlertView {
   readonly returned: boolean;
   readonly openedAt: string;
   readonly resolvedAt: string | null;
+  /**
+   * The episode closed without a passing re-check: its page left the pages we check, or retention
+   * removed what it could be judged against. `resolvedAt` is set, but the problem was not fixed, so
+   * no screen may call a retired alert fixed or resolved.
+   */
+  readonly retired: boolean;
 }
 
 /** At most 50, open ones first; dates are shown in `displayTimeZone`. */
@@ -141,6 +147,7 @@ export const alertViewSchema = z.strictObject({
   returned: z.boolean(),
   openedAt: z.string().datetime(),
   resolvedAt: z.string().datetime().nullable(),
+  retired: z.boolean(),
 });
 
 export const alertsListResponseSchema = z.strictObject({

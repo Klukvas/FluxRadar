@@ -6,7 +6,7 @@ import type { FindingLanguage } from '@fluxradar/rules';
 
 import type { ReportBrand } from '../../branding/load.ts';
 import { brandedCover } from './branding.ts';
-import { GRANT_SCAN_REQUEST_LABEL, type ReportCopy } from './copy.ts';
+import { grantScanReportLabel, type ReportCopy } from './copy.ts';
 import type { ReportDocument } from './document.ts';
 import { displayDomain, planText, timestamp } from './report-format.ts';
 import type { ActionPlanProjection } from './render.ts';
@@ -138,16 +138,18 @@ function factRow({ doc, copy, header, language, now, brand }: CoverContext): voi
 }
 
 /**
- * A monthly grant scan says it asked fewer requests than the one-time scan of its plan, on a line
- * of its own: not in the Plan cell, which the agency cover leaves out.
+ * A monthly grant scan says what its assistant requests were limited to, on a line of its own:
+ * not in the Plan cell, which the agency cover leaves out.
  */
-function grantRequestLabel({ doc, header, language }: CoverContext): void {
+function grantRequestLabel({ doc, header, language, brand }: CoverContext): void {
   if (header.grantRequestLimit === null) return;
-  doc.text(GRANT_SCAN_REQUEST_LABEL[language](header.grantRequestLimit), {
-    size: 9,
-    colour: 'muted',
-    lineGap: 2,
-  });
+  const label = grantScanReportLabel(
+    language,
+    header.grantRequestLimit,
+    header.scan.plan,
+    brand !== null,
+  );
+  doc.text(label, { size: 9, colour: 'muted', lineGap: 2 });
   doc.moveTo(doc.y + 6);
 }
 

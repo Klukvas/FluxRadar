@@ -33,6 +33,7 @@ import {
 } from './monitoring-api';
 import { MonitoringLink } from './MonitoringLink';
 import { sitesCopy, type SitesCopy } from './sites-copy';
+import { EXTRA_SITES_ANCHOR_ID } from './subscription-ids';
 import '../styles/monitoring-base.css';
 
 type ActFn = (
@@ -469,7 +470,9 @@ function SitesBody(props: {
         <div className="monitoring-subscription-link">
           <p>{copy.siteLimitReached}</p>
           <div className="button-row">
-            <MonitoringLink to={SUBSCRIPTION_PATH}>{copy.extraSitesLink}</MonitoringLink>
+            <MonitoringLink to={`${SUBSCRIPTION_PATH}#${EXTRA_SITES_ANCHOR_ID}`}>
+              {copy.extraSitesLink}
+            </MonitoringLink>
           </div>
         </div>
       ) : null}

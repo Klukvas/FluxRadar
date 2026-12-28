@@ -296,7 +296,7 @@ test.describe('monitoring for an Agency account', () => {
     // At the limit the screen offers more places, on the subscription screen.
     await expect(page.getByText("You're using every site your plan includes.")).toBeVisible();
     await page.getByRole('link', { name: 'Add extra sites' }).click();
-    await expect(page).toHaveURL(/\/monitoring\/subscription$/);
+    await expect(page).toHaveURL(/\/monitoring\/subscription#subscription-extra-sites$/);
     await expect(page.getByRole('heading', { name: 'Extra sites', exact: true })).toBeVisible();
 
     // One site's results.

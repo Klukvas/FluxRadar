@@ -150,7 +150,7 @@ describe('focus after a download', () => {
     button.focus();
     fireEvent.click(button);
     await waitFor(() => expect(button.disabled).toBe(true));
-    // A browser drops focus from a button that becomes disabled; jsdom does not, so it is said here.
+    // A browser drops focus from a button that becomes disabled; happy-dom does not, so it is said here.
     const stand = document.body.appendChild(document.createElement('button'));
     stand.focus();
     stand.remove();
@@ -187,6 +187,7 @@ describe('a list that leaves the scan out', () => {
         <ReportMonthItem
           copy={en}
           language="en"
+          timeZone="UTC"
           item={view}
           active={null}
           isRefused={false}

@@ -5,6 +5,7 @@
   },
   "report": "pdf",
   "firstReportDate": null,
+  "displayTimeZone": "Europe/Kyiv",
   "items": [
     {
       "periodKey": "sm-2027-03-10",

@@ -18,7 +18,12 @@ import type {
 } from './subscription-api';
 import type { SubscriptionCopy } from './subscription-copy';
 import { useFocusAfterRender } from './subscription-focus';
-import { controlId, regionId } from './subscription-ids';
+import {
+  EXTRA_SITES_ANCHOR_ID,
+  EXTRA_SITES_HEADING_ID,
+  controlId,
+  regionId,
+} from './subscription-ids';
 import { formatUsd } from './subscription-money';
 import { SubscriptionAlert } from './SubscriptionAlert';
 import { SubscriptionButton } from './SubscriptionButton';
@@ -250,7 +255,11 @@ export function ExtraSites(props: {
   // Without an add-on and without a price there is nothing to buy: the panel stays out of the way.
   if (details.addonStatus === 'held') {
     return (
-      <SubscriptionPanel title={copy.extraSitesTitle}>
+      <SubscriptionPanel
+        id={EXTRA_SITES_ANCHOR_ID}
+        headingId={EXTRA_SITES_HEADING_ID}
+        title={copy.extraSitesTitle}
+      >
         <p role="status">{copy.extraSitesHeld}</p>
       </SubscriptionPanel>
     );
@@ -260,7 +269,11 @@ export function ExtraSites(props: {
   const result = outcomeFor(feedback, 'extra-sites');
   const isEnding = hasAddon && isAddonEnding(details);
   return (
-    <SubscriptionPanel title={copy.extraSitesTitle}>
+    <SubscriptionPanel
+      id={EXTRA_SITES_ANCHOR_ID}
+      headingId={EXTRA_SITES_HEADING_ID}
+      title={copy.extraSitesTitle}
+    >
       {unitCents === null || isEnding ? null : (
         <p>{copy.extraSitesHint(formatUsd(unitCents, language), details.billingPeriod)}</p>
       )}

@@ -45,6 +45,7 @@ function toAlertView(row: AlertRow, domainOfSite: ReadonlyMap<string, string>): 
     returned: payload.returned,
     openedAt: row.createdAt.toISOString(),
     resolvedAt: row.resolvedAt === null ? null : row.resolvedAt.toISOString(),
+    retired: payload.retired,
   };
 }
 

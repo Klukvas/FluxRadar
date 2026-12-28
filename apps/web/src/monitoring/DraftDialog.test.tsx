@@ -56,6 +56,7 @@ function Dialog(props: {
   readonly language?: 'en' | 'uk' | 'ru';
   readonly onCreated?: (kind: ActionDraftKind) => void;
   readonly onLimitReached?: () => void;
+  readonly onSlotUsed?: () => void;
   readonly onClose?: () => void;
 }) {
   return (
@@ -71,6 +72,7 @@ function Dialog(props: {
       onClose={props.onClose ?? (() => undefined)}
       onCreated={props.onCreated ?? (() => undefined)}
       onLimitReached={props.onLimitReached ?? (() => undefined)}
+      onSlotUsed={props.onSlotUsed ?? (() => undefined)}
     />
   );
 }
@@ -169,6 +171,15 @@ describe('the FAQ counter', () => {
   });
 });
 
+describe('the next FAQ slot date', () => {
+  it.each(['en', 'uk', 'ru'] as const)('ends the sentence with one full stop (%s)', (language) => {
+    render(<Dialog kind="faq" left={0} nextSlot="2027-02-01T00:00:00.000Z" language={language} />);
+    const counter = document.querySelector('[data-draft-counter="faq"]');
+    expect(counter?.textContent).toMatch(/2027[^.]*(\s[рг])?\.$/);
+    expect(counter?.textContent).not.toContain('..');
+  });
+});
+
 describe('a refusal', () => {
   it('stays inside the dialog as an alert and puts focus back on Generate to try again', async () => {
     let answer = refusal(502, 'BUDGET_STOPPED');
@@ -227,6 +238,75 @@ describe('a refusal that has its own sentence', () => {
     for (const language of ['en', 'uk', 'ru'] as const) {
       expect(draftCopy[language].errors.NOT_FOUND?.length ?? 0).toBeGreaterThan(10);
       expect(draftCopy[language].errors.RATE_LIMITED).toMatch(/20/);
+    }
+  });
+});
+
+describe('refusals that need their own honest sentence', () => {
+  it.each([
+    [409, 'BUDGET_BLOCKED'],
+    [500, 'DRAFT_STORE_FAILED'],
+  ] as const)('says what happened on %i %s, not "try again"', async (status, code) => {
+    stubDraftApi(() => refusal(status, code));
+    render(<Dialog kind="faq" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(en.errors[code]);
+    expect(alert.textContent).not.toContain(en.genericError);
+  });
+
+  it('keeps Generate off after the stopped-budget refusal is dismissed, with focus on Close first', async () => {
+    stubDraftApi(() => refusal(409, 'BUDGET_BLOCKED'));
+    render(<Dialog kind="faq" />);
+    const generate = screen.getByRole('button', { name: en.generate }) as HTMLButtonElement;
+    fireEvent.click(generate);
+    await screen.findByRole('alert');
+    expect(generate.disabled).toBe(true);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: en.close })),
+    );
+    fireEvent.click(screen.getByRole('button', { name: en.dismissError }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(generate.disabled).toBe(true);
+  });
+
+  it('keeps one line about the stopped spending once its message is dismissed', async () => {
+    stubDraftApi(() => refusal(409, 'BUDGET_BLOCKED'));
+    render(<Dialog kind="faq" />);
+    expect(screen.queryByText(en.spendBlockedNote)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    await screen.findByRole('alert');
+    const dismiss = screen.getByRole('button', { name: en.dismissError });
+    dismiss.focus();
+    fireEvent.click(dismiss);
+    expect(screen.getByText(en.spendBlockedNote).className).toBe('muted');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: en.close }));
+  });
+
+  it('words that line about stopped spending, not about a monthly limit, in every language', () => {
+    expect(en.spendBlockedNote).toMatch(/spending on your account is stopped/);
+    expect(draftCopy.uk.spendBlockedNote).toMatch(/витрати на вашому обліковому записі зупинено/);
+    expect(draftCopy.ru.spendBlockedNote).toMatch(/расходы по вашей учётной записи остановлены/);
+  });
+
+  it('puts focus back on Generate when a message that can be retried is dismissed', async () => {
+    stubDraftApi(() => refusal(429, 'RATE_LIMITED'));
+    render(<Dialog kind="schema" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    await screen.findByRole('alert');
+    const dismiss = screen.getByRole('button', { name: en.dismissError });
+    dismiss.focus();
+    fireEvent.click(dismiss);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: en.generate }));
+    expect(screen.queryByText(en.spendBlockedNote)).toBeNull();
+  });
+
+  it('tells a stopped budget from a plan limit that waiting would lift, in every language', () => {
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      const errors = draftCopy[language].errors;
+      expect(errors.BUDGET_BLOCKED).toBeTruthy();
+      expect(errors.BUDGET_BLOCKED).not.toBe(errors.BUDGET_STOPPED);
+      expect(errors.DRAFT_STORE_FAILED).toMatch(/10/);
     }
   });
 });
@@ -434,4 +514,75 @@ describe('the review round', () => {
     expect(within(footer).getByRole('button', { name: en.close })).toBeTruthy();
     expect(body.contains(footer)).toBe(false);
   });
+});
+
+describe('a failure that still counts as one of the month’s FAQ drafts', () => {
+  const counterText = () => document.querySelector('[data-draft-counter="faq"]')?.textContent;
+
+  it.each([
+    [502, 'DRAFT_FAILED'],
+    [500, 'DRAFT_STORE_FAILED'],
+  ] as const)('lowers the FAQ counter and tells the list on %i %s', async (status, code) => {
+    stubDraftApi(() => refusal(status, code));
+    const onSlotUsed = vi.fn();
+    const onCreated = vi.fn();
+    render(<Dialog kind="faq" left={8} onSlotUsed={onSlotUsed} onCreated={onCreated} />);
+    expect(counterText()).toBe(en.faqLeft(8));
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(
+      code === 'DRAFT_FAILED' ? en.draftFailedCounted : en.errors.DRAFT_STORE_FAILED,
+    );
+    expect(counterText()).toBe(en.faqLeft(7));
+    expect(onSlotUsed).toHaveBeenCalledTimes(1);
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it('says the FAQ draft still counts, in every language', () => {
+    expect(en.draftFailedCounted).toBe(
+      'The FAQ draft could not be made. It still counts as one of this month’s 10.',
+    );
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      expect(draftCopy[language].draftFailedCounted).toMatch(/10/);
+      expect(draftCopy[language].draftFailedNotCounted.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('counts it "in" the ten drafts of the month in Russian and Ukrainian', () => {
+    for (const [language, wanted] of [
+      ['ru', 'всё равно входит в 10 черновиков этого месяца'],
+      ['uk', 'все одно входить у 10 чернеток цього місяця'],
+    ] as const) {
+      expect(draftCopy[language].draftFailedCounted).toContain(wanted);
+      expect(draftCopy[language].errors.DRAFT_STORE_FAILED).toMatch(
+        language === 'ru'
+          ? /всё равно входит в 10 черновиков этого месяца/
+          : /усе одно входить у 10 чернеток цього місяця/,
+      );
+    }
+  });
+
+  it('closes the slot when the last one is used by a failure', async () => {
+    stubDraftApi(() => refusal(502, 'DRAFT_FAILED'));
+    render(<Dialog kind="faq" left={1} />);
+    const generate = screen.getByRole('button', { name: en.generate }) as HTMLButtonElement;
+    fireEvent.click(generate);
+    await screen.findByRole('alert');
+    expect(counterText()).toBe(en.faqLeft(0));
+    expect(generate.disabled).toBe(true);
+  });
+
+  it.each(['schema', 'llms-txt'] as const)(
+    'says nothing was counted for a failed %s draft and leaves the list alone',
+    async (kind) => {
+      stubDraftApi(() => refusal(502, 'DRAFT_FAILED'));
+      const onSlotUsed = vi.fn();
+      render(<Dialog kind={kind} onSlotUsed={onSlotUsed} />);
+      fireEvent.click(screen.getByRole('button', { name: en.generate }));
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain(en.draftFailedNotCounted);
+      expect(alert.textContent).not.toContain('counts as one');
+      expect(onSlotUsed).not.toHaveBeenCalled();
+    },
+  );
 });

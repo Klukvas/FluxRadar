@@ -402,6 +402,13 @@ export interface UnsubscribeCopy {
   readonly settingsLink: string;
   readonly invalidTitle: string;
   readonly invalidBody: string;
+  /** The page opened with no token at all: a reload after unsubscribing, or a typed address. */
+  readonly bareTitle: string;
+  /** A link that lost its token on the way: it goes with `incompleteBody`. */
+  readonly incompleteTitle: string;
+  readonly bareBody: string;
+  /** A bare address that still carries `kind`: its token was lost, so nothing is "done". */
+  readonly incompleteBody: string;
   readonly failed: string;
   readonly rateLimited: string;
   readonly languageLabel: string;
@@ -433,6 +440,12 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     invalidTitle: 'This unsubscribe link is not valid.',
     invalidBody:
       'Open the link from the email again. Or sign in to change your notification settings.',
+    bareTitle: 'There is nothing to unsubscribe here.',
+    incompleteTitle: 'This link is incomplete.',
+    bareBody:
+      'This page opens from the link in one of our emails. If you have just unsubscribed, you are done. To change what we send you, sign in and open the notification settings.',
+    incompleteBody:
+      'This page opens from the link in one of our emails, and the address you opened is missing part of it. Open the link from the email again. Or sign in and open the notification settings.',
     failed: 'We could not unsubscribe you just now. Press the button again in a moment.',
     rateLimited: 'Too many attempts just now. Wait a minute and press the button again.',
     languageLabel: 'Language',
@@ -462,6 +475,12 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     invalidTitle: 'Це посилання для відписки недійсне.',
     invalidBody:
       'Відкрийте посилання з листа ще раз. Або увійдіть, щоб змінити налаштування сповіщень.',
+    bareTitle: 'Тут нема від чого відписуватися.',
+    incompleteTitle: 'Це посилання неповне.',
+    bareBody:
+      'Ця сторінка відкривається за посиланням з нашого листа. Якщо ви щойно відписалися, усе готово. Щоб змінити, що ми вам надсилаємо, увійдіть і відкрийте налаштування сповіщень.',
+    incompleteBody:
+      'Ця сторінка відкривається за посиланням з нашого листа, а в адресі, яку ви відкрили, бракує його частини. Відкрийте посилання з листа ще раз. Або увійдіть і відкрийте налаштування сповіщень.',
     failed: 'Зараз не вдалося вас відписати. Натисніть кнопку ще раз за мить.',
     rateLimited: 'Забагато спроб. Зачекайте хвилину й натисніть кнопку ще раз.',
     languageLabel: 'Мова',
@@ -491,6 +510,12 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     invalidTitle: 'Эта ссылка для отписки недействительна.',
     invalidBody:
       'Откройте ссылку из письма ещё раз. Или войдите, чтобы изменить настройки уведомлений.',
+    bareTitle: 'Здесь не от чего отписываться.',
+    incompleteTitle: 'Эта ссылка неполная.',
+    bareBody:
+      'Эта страница открывается по ссылке из нашего письма. Если вы только что отписались, всё готово. Чтобы изменить, что мы вам отправляем, войдите и откройте настройки уведомлений.',
+    incompleteBody:
+      'Эта страница открывается по ссылке из нашего письма, а в адресе, который вы открыли, не хватает её части. Откройте ссылку из письма ещё раз. Или войдите и откройте настройки уведомлений.',
     failed: 'Сейчас не удалось вас отписать. Нажмите кнопку ещё раз через минуту.',
     rateLimited: 'Слишком много попыток. Подождите минуту и нажмите кнопку снова.',
     languageLabel: 'Язык',

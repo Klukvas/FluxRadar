@@ -36,6 +36,19 @@ describe('notification samples', () => {
     expect(list.items.slice(firstResolved).every((item) => item.resolvedAt !== null)).toBe(true);
     expect(list.items.some((item) => item.kind === 'checker-blocked')).toBe(true);
   });
+
+  it('says a retired alert is closed without being fixed, and only a closed alert is retired', () => {
+    const list = alertsListResponseSchema.parse(sample('alerts-list.sample.json'));
+    const retired = list.items.filter((item) => item.retired);
+    expect(retired.length).toBeGreaterThan(0);
+    expect(retired.every((item) => item.resolvedAt !== null)).toBe(true);
+    expect(
+      alertsListResponseSchema.safeParse({
+        ...list,
+        items: [{ ...list.items[0], retired: undefined }],
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe('notification contract', () => {

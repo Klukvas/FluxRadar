@@ -101,6 +101,21 @@ describeDb('monthly report routes', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.items).toEqual([]);
     expect(response.body.data.firstReportDate).toBe('2027-02-17T11:59:59.999Z');
+    expect(response.body.data.site).not.toHaveProperty('paused');
+  });
+
+  it('a paused site with no finished month: no first-report date, paused flag set', async () => {
+    now = new Date('2027-01-20T10:00:00Z');
+    const { user, world } = await owner('owner@example.com');
+    await db.prisma.monitoredSite.update({
+      where: { id: world.siteId },
+      data: { status: 'paused', pausedAt: now, pausedReason: 'user' },
+    });
+    const response = await request(app).get(listPath(world.siteId)).set('Cookie', user.cookie);
+    expect(response.status).toBe(200);
+    expect(response.body.data.items).toEqual([]);
+    expect(response.body.data.firstReportDate).toBeNull();
+    expect(response.body.data.site.paused).toBe(true);
   });
 
   it('downloads a final month as a PDF that is never stored', async () => {

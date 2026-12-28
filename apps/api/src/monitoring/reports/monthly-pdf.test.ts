@@ -7,6 +7,7 @@ import { extractPdfPages, pdfPageCount } from '../../test-utils/pdf-text.ts';
 import type { ActionSummary } from '../actions/top-actions.ts';
 import { cleanText, printableUrl, printableUrls } from './content-limits.ts';
 import { MONTHLY_PDF_LIMITS, MonthlyPdfTooLargeError, renderMonthlyPdf } from './monthly-pdf.ts';
+import { MONTHLY_REPORT_COPY } from './report-copy.ts';
 import type { MonthlyReportData } from './monthly-report.ts';
 
 const at = (iso: string): Date => new Date(iso);
@@ -132,6 +133,11 @@ describe('the monthly PDF', () => {
     expect(ru).toContain('2027-02-17');
   });
 
+  it('names the monthly scan section with the one term of each language', () => {
+    expect(MONTHLY_REPORT_COPY.uk.grantHeading).toBe('Місячне сканування сайту');
+    expect(MONTHLY_REPORT_COPY.ru.grantHeading).toBe('Месячное сканирование сайта');
+  });
+
   it('says a partial scan stopped by the monthly cost limit, and promises no retry without a reason', async () => {
     const scan = {
       status: 'partial' as const,
@@ -161,7 +167,7 @@ describe('the monthly PDF', () => {
     expect(silent).not.toContain('monthly cost limit');
   });
 
-  it('says a failed scan could not read the site, with no counts, in every language', async () => {
+  it('says a failed scan did not finish, as the web list does, with no counts, in every language', async () => {
     const failed = {
       status: 'failed' as const,
       plan: 'Complete' as const,
@@ -174,9 +180,9 @@ describe('the monthly PDF', () => {
       issues: null,
     };
     const lines = {
-      en: 'The scan could not read the site this month; see the scan report.',
-      uk: 'Цього місяця сканування не змогло прочитати сайт; дивіться звіт сканування.',
-      ru: 'В этом месяце сканирование не смогло прочитать сайт; см. отчёт сканирования.',
+      en: 'The scan did not finish this month.',
+      uk: 'Сканування цього місяця не завершилося.',
+      ru: 'Сканирование этого месяца не завершилось.',
     } as const;
     for (const language of ['en', 'uk', 'ru'] as const) {
       const text = textOf(

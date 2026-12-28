@@ -36,6 +36,11 @@ export interface AlertView {
   readonly returned: boolean;
   readonly openedAt: string;
   readonly resolvedAt: string | null;
+  /**
+   * Closed without a passing re-check (its page left the checked pages): never "fixed". An answer
+   * from before the field existed leaves it out, and the validator accepts that.
+   */
+  readonly retired?: boolean;
 }
 
 export interface AlertsListResponse {
@@ -105,6 +110,7 @@ function isAlertView(value: unknown): value is AlertView {
     typeof value['openedAt'] === 'string' &&
     (value['resolvedAt'] === null || typeof value['resolvedAt'] === 'string') &&
     typeof value['returned'] === 'boolean' &&
+    (value['retired'] === undefined || typeof value['retired'] === 'boolean') &&
     Array.isArray(value['metric']) &&
     value['metric'].every(isAlertMetric)
   );
@@ -141,8 +147,9 @@ export function isNotificationSettingsView(value: unknown): value is Notificatio
 }
 
 /**
- * The alerts a site has open, the newest first. A closed alert is not listed at all: the
- * list says when an alert closed but not why, so it is never called fixed.
+ * The alerts a site has open, the newest first. A closed alert is not listed at all, whatever
+ * closed it: a retired one (`retired`) was not fixed, and the others are not told apart on screen,
+ * so nothing here is ever called fixed.
  */
 export function openAlertsOf(items: readonly AlertView[]): readonly AlertView[] {
   const time = (alert: AlertView) => {
@@ -186,6 +193,32 @@ export const DEFAULT_TIME_ZONE = 'UTC';
 
 export function currentZoneName(zone: string): string {
   return CURRENT_ZONE_NAME[zone] ?? zone;
+}
+
+/** Every name a browser or a system gives to plain UTC; none of them is "somewhere else". */
+const UTC_ZONE_NAMES: ReadonlySet<string> = new Set([
+  'UTC',
+  'Etc/UTC',
+  'Etc/UCT',
+  'UCT',
+  'Etc/Universal',
+  'Universal',
+  'Etc/Zulu',
+  'Zulu',
+  'GMT',
+  'Etc/GMT',
+  'Etc/GMT0',
+  'GMT0',
+  'Etc/GMT+0',
+  'Etc/GMT-0',
+  'GMT+0',
+  'GMT-0',
+  'Etc/Greenwich',
+  'Greenwich',
+]);
+
+export function isUtcZone(zone: string): boolean {
+  return UTC_ZONE_NAMES.has(zone);
 }
 
 /** The time zone this browser is in, as the picker names it; null when it cannot say. */
@@ -256,8 +289,8 @@ export function offeredBrowserZone(
   selected: string,
   browser: string | null,
 ): string | null {
-  if (browser === null || currentZoneName(stored) !== DEFAULT_TIME_ZONE) return null;
-  return browser === DEFAULT_TIME_ZONE || browser === selected ? null : browser;
+  if (browser === null || !isUtcZone(currentZoneName(stored))) return null;
+  return isUtcZone(browser) || browser === selected ? null : browser;
 }
 
 /** How many open alerts the panel shows before the rest sit behind "Show N more". */

@@ -5,7 +5,7 @@
 
 import type { ScanRuntimeStatus } from '@fluxradar/contracts';
 import { isPlan, parsePlan } from '@fluxradar/contracts';
-import type { PrismaClient, Scan } from '@prisma/client';
+import { Prisma, type PrismaClient, type Scan } from '@prisma/client';
 
 import { InvalidTransitionError } from '../billing/errors.ts';
 import { requestRefund } from '../billing/refund.ts';
@@ -38,6 +38,7 @@ import {
   refreshJobLease,
   requeueAndClaimJob,
 } from './claim.ts';
+import { recordGrantRequestLimit } from '../monitoring/monthly/grant-request-limit-record.ts';
 import { runScanAttempt } from './run-attempt.ts';
 import { LATE_FREE_PREVIEW_JOB_TYPE } from './late-free-preview-job.ts';
 import { runLateFreePreview } from './late-free-preview.ts';
@@ -267,6 +268,18 @@ async function processClaimedJob(
           // resolveScanOutcome only terminalizes Running scans; calling it here
           // is what used to throw and leave the job unfinished.
           return await finishCancelledScan(prisma, scanId, activeJobId);
+        }
+        // The limit this attempt ran with, written down before any report can work it out again.
+        // A failed write must not turn a finished scan into a platform failure that crawls again;
+        // the readers fall back to the limit computed today.
+        try {
+          await recordGrantRequestLimit(prisma, scan, deps.grantSpend?.requestLimit ?? null);
+        } catch (error) {
+          logger.warn('grant request limit not recorded', {
+            scanId,
+            error: error instanceof Error ? error.name : 'UnknownError',
+            ...(error instanceof Prisma.PrismaClientKnownRequestError ? { code: error.code } : {}),
+          });
         }
         const outcome = await resolveScanOutcome(prisma, scanId);
         if (outcome.kind === 'ExternalRetryGranted') {
@@ -610,9 +623,11 @@ async function billingDenialOf(
   const denial = paidAccessDenial(scan, { now });
   // A grant scan that is merely out of month, budget or subscription is NOT
   // blocked here: leaving it queued would strand it non-terminal forever. It runs
-  // its attempt, the spend guard refuses every paid call, and the normal outcome
-  // path ends it Partial. The same goes for one the cost safeguard holds. Refunds,
-  // suspension and a voided grant still stop it.
+  // its attempt and the normal outcome path ends it Partial. The ledger does not
+  // check the period or the subscription, so what the scan may spend is bounded by
+  // the grant's own budget (and the account's row): once that is used up the spend
+  // guard refuses every paid call. The same goes for one the cost safeguard holds.
+  // Refunds, suspension and a voided grant still stop it.
   return denial === 'grant-inactive' || denial === 'grant-paused' ? null : denial;
 }
 
