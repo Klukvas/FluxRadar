@@ -50,7 +50,7 @@ Run `apps/api/scripts/monitoring-capture-fixtures.ts` once with real keys. It as
 
 ## 12. Emergency stop (recommended: keep this line in the runbook)
 
-`MONITORING_SCHEDULER_ENABLED=false` and a restart stops all paid monitoring work while subscriptions, webhooks and the cabinet keep working. Turning `MONITORING_ENABLED` off with live subscriptions is not a stop: it hides paid features and raises a warning and an owner alert.
+`MONITORING_SCHEDULER_ENABLED=false` and a restart stops all paid monitoring work while subscriptions, webhooks and the cabinet keep working. Queued monthly scans wait and run after the stop is lifted (item 27). Turning `MONITORING_ENABLED` off with live subscriptions is not a stop: it hides paid features and raises a warning and an owner alert.
 
 ## 13. Telegram alert bot (recommended: register when email alerts are live)
 
@@ -111,9 +111,18 @@ A grant-scan request is clamped to one web search, but a real provider can excee
 
 One-click unsubscribe (RFC 8058) needs `List-Unsubscribe` and `List-Unsubscribe-Post` covered by the DKIM signature. Whether Resend signs these headers is not measurable locally. After the first real alert or digest, open the raw message in Gmail ("Show original") and check that both headers appear in the `h=` list of the DKIM signature.
 
-## 27. Scheduler emergency stop and grant scans in flight (recommended: accept; retry by hand after lifting the stop)
+## 27. Scheduler emergency stop and monthly scans (recommended: accept; nothing to retry by hand)
 
-`MONITORING_SCHEDULER_ENABLED=false` also removes grant-scan spending, so monthly scans already queued or running end Partial with "paused, retry later". After lifting the stop, the customer (or support) retries them from the scan page within the same service month.
+`MONITORING_SCHEDULER_ENABLED=false` holds monthly grant scans without spending. Monitoring being off, or scan models that do not fit the grant budgets, have the same effect. While held:
+
+- no new monthly scan is made;
+- a queued one stays queued, with no crawl, no AI call and no spend, and the month's scan is not used up;
+- one that was running when the server restarted waits at its checkpoint and keeps showing as running (it also blocks deleting that site profile until it runs or is cancelled);
+- one-time scans run as usual;
+- a customer's retry of a Partial monthly scan is refused ("Monthly scans are paused for now…"); the retry stays unused and the report is kept;
+- a monthly scan whose grant is voided by a refund or dispute is closed at once (Cancelled, reason `grant-void`) with no crawl or spend.
+
+Each boot logs the reason scans wait. After you lift the stop and restart, waiting scans run on their own, together with that day's normal work: keep headroom on the daily cap (item 11), since a scan that meets it ends Partial "paused, retry later" and can be retried in the same service month. One whose service month or subscription ended in the meantime still runs, spending at most its own grant's budget.
 
 ## 28. Clearing a cost-safeguard hold (recommended: keep the runbook below; clear only after reading the alert)
 

@@ -1531,7 +1531,7 @@ Every work package goes through verify → review → design (UI only), with at 
 | 8b | `monitoring/reports` | **Opus**: access, branding gate, PDF content, the D-C65 pin, §3 I copy | — |
 | 8c | web reports files, e2e spec | Sonnet | yes (reports screen, Monitor upsell, first-report state, Agency 10 sites) |
 
-- **Integration items found in wave-2 reviews (2026-12-24):** `scheduler/timers.ts` passes `graceDays: env.graceDays` to the notification deps; `retention.ts` purges monitoring email rows in `failed`/`skipped` older than 90 days; `monitoring-disabled.integration.test.ts` tightened to exactly 200/303; the scheduler emergency stop leaves queued/running grant scans Partial "paused, retry later" (record in OWNER-QUEUE and the runbook line).
+- **Integration items found in wave-2 reviews (2026-12-24):** `scheduler/timers.ts` passes `graceDays: env.graceDays` to the notification deps; `retention.ts` purges monitoring email rows in `failed`/`skipped` older than 90 days; `monitoring-disabled.integration.test.ts` tightened to exactly 200/303; the scheduler emergency stop (also monitoring off, or scan models over the grant budgets) holds queued and interrupted grant scans unclaimed — no crawl, no AI call, no grant used — until an API process that may spend for them starts (INT-7, `holdGrantScans`; recorded in OWNER-QUEUE 27 and the runbook line).
 
 ### 6.3 Live QA (local harness, fake providers, synthetic data)
 
@@ -2012,6 +2012,17 @@ Evidence: evidence/qa-recheck-2026-12-28/. Follow-ups found on the way (for INT-
 
 - Digest: the folded multi-site directory line links to the site list (`/monitoring`) but reads "Open this site in FluxRadar" (email/monitoring-digest-email.ts:254, alerts/digest-content.ts:284). Use a site-list wording.
 - Russian digests show scan-issue action titles in Ukrainian (actions/action-copy.ts:30-33 documents the fallback). Product call; PR note unless ru rule titles exist.
-- Investigate: with the monitoring scheduler off, the API still processed already queued monthly grant scans without the monitoring scan wiring (monthly/grant-scan-wiring.ts:237). Decide whether a queued grant scan must wait, run with its wiring, or be refused; no spend outside the grant guard.
+- Resolved in INT-7 (held, not run, until a process with the grant ledger starts). Investigate: with the monitoring scheduler off, the API still processed already queued monthly grant scans without the monitoring scan wiring (monthly/grant-scan-wiring.ts:237). Decide whether a queued grant scan must wait, run with its wiring, or be refused; no spend outside the grant guard.
 - Also on main (not this branch): a URL that 301s to the home is kept as a second "/" page in one-time scans, so home findings count twice (packages/crawler/src/crawler.ts:547, :676). OWNER-QUEUE note, not fixed here.
 
+### INT-7 carry-overs (merged after 3 fix rounds: verify PASS, review approve)
+
+Scope: checkout provider notice (SubscriptionPlanPicker), digest site-list link wording, grant scans held while the process may not spend for them (claim.ts, worker.ts, grant-scan-wiring.ts, server-wiring.ts), voided grants closed at once, grant /retry and /process refused with `MONITORING_GRANT_HELD` while held.
+
+- Orchestrator ruling after the third round: the privacy link label and its new-tab words in the notice are built from the copy in subscription-copy-providers.test.tsx:87, not pinned literally. Every notice sentence and the provider list are pinned. Accepted; pin the label literally in the final integration package.
+- `GET /scans/active` returns a held grant scan, so the app opens its progress screen while the hold lasts (scans/routes.ts:219, app-session.ts:412). Hide held grant scans there or show a waiting line.
+- The extra-sites purchase (SubscriptionScreen.tsx:463) creates a checkout row with stored providers but shows no notice at that click. The base subscription consent covers the same providers; show the notice there too before go-live.
+- With unfit scan models, `grantScanWorkerDeps` still logs its own error twice (the server wires the worker twice). Log noise only.
+- `apps/api/src/index.ts` is 885 lines on this branch (798 on main). Split startServer's timers and sweeps out before go-live.
+- The notice version stays `monitoring-processing-notice-v1`: the wording changed several times but was never shown to a customer. Any edit after release bumps the version (comment at packages/ai/src/monitoring-consent.ts:20-24).
+- uk/ru notice: "Також він отримує" after a sentence with "також" reads slightly repetitive; repeat "OpenAI" instead (wording only).
