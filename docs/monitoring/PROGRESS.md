@@ -41,3 +41,4 @@ Status notes (2026-12-23):
 Next step: INT-1 (API core) merged after 2 fix rounds (D-C79 ledger race fixed, history trimmed by age, vendor scripts never decide a challenge). INT-2 (web, reports, copy) in fix round 1. Then INT-3 (Telegram wiring, 6d and INT-1 carry-overs, cross-package QA of §6.3), package 9, QA-REPORT, PR description.
 
 - 2026-12-28: CI on a459bfe9 red in Test backend: queue/job-store.db.test.ts "never releases a crashed worker's reservation" got job status done instead of pending. The rerun could not start (workspace-dist artifact expired), so the next commit triggers a fresh run; the test is being reproduced locally.
+- 2026-12-28: cause found: since INT-1, opening the generation budget also opens the service month, which writes a finished month-open marker job; the lease test read the first job row. Test-only fix merged (7ed58e6f, lookup by dedupKey). CI GREEN 13/13 on 7ed58e6f.
