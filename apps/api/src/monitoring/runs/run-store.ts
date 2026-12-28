@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import type { MonitoringEngine } from '@fluxradar/contracts';
 
+import { utcTimestamp } from '../db-time.ts';
 import { OPEN_RUN_STATUSES } from '../queue/job-store.ts';
 import type { AnswerOutcome, Confirmation } from './settle.ts';
 
@@ -166,7 +167,7 @@ export async function claimFirstSlot(
 ): Promise<boolean> {
   const count = await prisma.$executeRaw`
     UPDATE "VisibilityRun"
-    SET "completedAnswers" = "completedAnswers" + 1, "updatedAt" = ${now}
+    SET "completedAnswers" = "completedAnswers" + 1, "updatedAt" = ${utcTimestamp(now)}
     WHERE "id" = ${runId} AND "completedAnswers" < "plannedAnswers"`;
   return count === 1;
 }
@@ -179,7 +180,7 @@ export async function claimExtraSlot(
 ): Promise<boolean> {
   const count = await prisma.$executeRaw`
     UPDATE "VisibilityRun"
-    SET "extraRequestsUsed" = "extraRequestsUsed" + 1, "updatedAt" = ${now}
+    SET "extraRequestsUsed" = "extraRequestsUsed" + 1, "updatedAt" = ${utcTimestamp(now)}
     WHERE "id" = ${runId} AND "extraRequestsUsed" < "extraRequestsCap"`;
   return count === 1;
 }
@@ -200,13 +201,13 @@ export async function releaseSlot(
   if (kind === 'first') {
     await prisma.$executeRaw`
       UPDATE "VisibilityRun"
-      SET "completedAnswers" = "completedAnswers" - 1, "updatedAt" = ${now}
+      SET "completedAnswers" = "completedAnswers" - 1, "updatedAt" = ${utcTimestamp(now)}
       WHERE "id" = ${runId} AND "completedAnswers" > 0`;
     return;
   }
   await prisma.$executeRaw`
     UPDATE "VisibilityRun"
-    SET "extraRequestsUsed" = "extraRequestsUsed" - 1, "updatedAt" = ${now}
+    SET "extraRequestsUsed" = "extraRequestsUsed" - 1, "updatedAt" = ${utcTimestamp(now)}
     WHERE "id" = ${runId} AND "extraRequestsUsed" > 0`;
 }
 

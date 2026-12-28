@@ -193,9 +193,7 @@ describe('the monthly PDF', () => {
     };
     const budget = textOf(await renderMonthlyPdf(reportData({ grantScan: scan }), null, 'en'));
     expect(budget).toContain('Partial: monthly cost limit reached.');
-    expect(budget).toContain(
-      'Subscription monthly scan: up to 100 assistant requests, 1 search each',
-    );
+    expect(budget).toContain('Subscription monthly scan: up to 100 assistant requests');
     const silent = textOf(
       await renderMonthlyPdf(
         reportData({ grantScan: { ...scan, partialReason: null } }),

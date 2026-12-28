@@ -310,7 +310,8 @@ const en: DashboardCopy = {
   ownSiteChip: 'Your site',
   competitorChip: 'Competitor',
   directoriesTitle: 'Where to appear',
-  directoriesIntro: '"Found in answers" means an assistant cited a page there that names you.',
+  directoriesIntro:
+    '"Found in answers" means an assistant cited a page there with your business name or domain in its address or title (for Google Business Profile and Bing Places, only a business profile or place page counts).',
   noDirectories: 'No directories to show yet.',
   directoryFound: 'Found in answers',
   directoryMissing: 'Not found in answers',

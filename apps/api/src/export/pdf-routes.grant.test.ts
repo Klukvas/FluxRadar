@@ -202,7 +202,7 @@ describe('the reduced-limit label of a monthly grant scan', () => {
 
     expect(response.status).toBe(200);
     expect(coverText(response.body)).toContain(
-      'Subscription monthly scan: up to 60 assistant requests, 1 search each',
+      'Subscription monthly scan: up to 60 assistant requests',
     );
   });
 
@@ -210,7 +210,7 @@ describe('the reduced-limit label of a monthly grant scan', () => {
     vi.stubEnv('MONITORING_SCAN_AI_REQUEST_LIMIT', '30');
     const lowered = makePrisma(grantScan(), { whiteLabel: false, aiRequestLimit: 100 });
     const loweredText = coverText((await download(lowered.prisma).buffer(true)).body);
-    expect(loweredText).toContain('up to 30 assistant requests, 1 search each');
+    expect(loweredText).toContain('up to 30 assistant requests');
 
     vi.stubEnv('MONITORING_SCAN_AI_REQUEST_LIMIT', '500');
     const basic = makePrisma(grantScan({ plan: 'Basic' }), {
@@ -218,7 +218,7 @@ describe('the reduced-limit label of a monthly grant scan', () => {
       aiRequestLimit: 100,
     });
     const basicText = coverText((await download(basic.prisma).buffer(true)).body);
-    expect(basicText).toContain('up to 50 assistant requests, 1 search each');
+    expect(basicText).toContain('up to 50 assistant requests');
   });
 
   it('calls the limit a lower ceiling only where it is below the one-time scan of the plan', async () => {
@@ -228,12 +228,12 @@ describe('the reduced-limit label of a monthly grant scan', () => {
       aiRequestLimit: 100,
     });
     const basicText = coverText((await download(basic.prisma).buffer(true)).body);
-    expect(basicText).toContain('up to 50 assistant requests, 1 search each');
+    expect(basicText).toContain('up to 50 assistant requests');
     expect(basicText).not.toContain(comparison);
 
     const complete = makePrisma(grantScan(), { whiteLabel: false, aiRequestLimit: 100 });
     const completeText = coverText((await download(complete.prisma).buffer(true)).body);
-    expect(completeText).toContain(`1 search each, ${comparison}`);
+    expect(completeText).toContain(`assistant requests, ${comparison}`);
   });
 
   it('never compares with a one-time scan on a branded cover', async () => {
@@ -245,7 +245,7 @@ describe('the reduced-limit label of a monthly grant scan', () => {
 
     const text = coverText(response.body);
     expect(response.headers['content-disposition']).toContain(BRANDED);
-    expect(text).toContain('up to 100 assistant requests, 1 search each');
+    expect(text).toContain('up to 100 assistant requests');
     expect(text).not.toContain('lower ceiling');
     expect(text).not.toContain('one-time scan');
   });
@@ -269,7 +269,7 @@ describe('the reduced-limit label of a monthly grant scan', () => {
 
     const response = await download(prisma, { loadBrand: vi.fn() }).buffer(true);
 
-    expect(coverText(response.body)).toContain('up to 20 assistant requests, 1 search each');
+    expect(coverText(response.body)).toContain('up to 20 assistant requests');
   });
 
   it('keeps the label on the agency cover, which leaves out the Plan cell', async () => {
@@ -281,9 +281,7 @@ describe('the reduced-limit label of a monthly grant scan', () => {
 
     const text = coverText(response.body);
     expect(response.headers['content-disposition']).toContain(BRANDED);
-    expect(text).toContain(
-      'Subscription monthly scan: up to 100 assistant requests, 1 search each',
-    );
+    expect(text).toContain('Subscription monthly scan: up to 100 assistant requests');
   });
 
   it('is written in Ukrainian in a Ukrainian report', async () => {
@@ -292,7 +290,7 @@ describe('the reduced-limit label of a monthly grant scan', () => {
     const response = await download(prisma, {}, 'uk').buffer(true);
 
     expect(coverText(response.body)).toContain(
-      'Місячне сканування за підпискою: до 100 запитів до асистентів, по 1 пошуку на кожен',
+      'Місячне сканування за підпискою: до 100 запитів до асистентів',
     );
   });
 

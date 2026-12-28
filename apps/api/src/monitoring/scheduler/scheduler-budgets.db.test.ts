@@ -3,7 +3,7 @@
 // a deleted profile cannot reopen, and grant slots that a swap cannot multiply.
 
 import { SpendLimitReachedError } from '@fluxradar/ai';
-import type { MonitoredSite, Subscription } from '@prisma/client';
+import type { MonitoredSite, Prisma, Subscription } from '@prisma/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { silentLogger } from '../../http/logger.ts';
@@ -13,7 +13,10 @@ import { createPrismaClient } from '../../db.ts';
 import { fixedClock } from '../clock.ts';
 import { monitoringTiers } from '../config.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
+import { openGenerationMoney } from '../costs/generation-money.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
+import { ensureBudget } from '../costs/period-budget-rows.ts';
+import { inTimeZone } from '../db-time-test-support.ts';
 import { MONITORING_JOB_KINDS } from '../queue/job-store.ts';
 import { weeklySlotFor, isoWeekOf, monthlySlotFor } from './periods.ts';
 import { createScheduler } from './scheduler.ts';
@@ -615,5 +618,79 @@ describe('generation money on demand (D-C22)', () => {
 
     await expect(deletion).resolves.toBeUndefined();
     expect(await draw).not.toMatch(/deadlock|40P01/i);
+  });
+});
+
+/** The subscription's budget rows of one kind that no transaction holds. */
+const unlockedBudgetRows = (w: World, kind: string) =>
+  db.prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "MonitoringBudget"
+    WHERE "subscriptionId" = ${w.subscription.id} AND "kind" = ${kind}
+    FOR UPDATE SKIP LOCKED`;
+
+/** A transaction that runs `look` right before it calls `monitoringJob[method]`. */
+function lookingBefore(method: 'createMany' | 'count', look: () => Promise<void>) {
+  return (tx: Prisma.TransactionClient): Prisma.TransactionClient =>
+    new Proxy(tx, {
+      get: (target, key) => {
+        if (key !== 'monitoringJob') return Reflect.get(target, key);
+        return new Proxy(target.monitoringJob, {
+          get: (model, name) => {
+            const member: unknown = Reflect.get(model, name);
+            if (name !== method) return member;
+            return async (args: unknown) => {
+              await look();
+              return (member as (query: unknown) => Promise<unknown>).call(model, args);
+            };
+          },
+        });
+      },
+    });
+}
+
+describe('the budget row locks in a session of another time zone', () => {
+  it('holds the weekly-runs row while the cap is marked', async () => {
+    const w = await world('Monitor');
+    const period = billingPeriodOf(w.subscription);
+    const key = budgetKeyOf(w.subscription);
+    // Committed beforehand, so another connection can see the row at all.
+    await ensureBudget(db.prisma, key, 'weekly-runs', 1n);
+    let unlocked: { id: string }[] | undefined;
+    const zoned = inTimeZone(
+      db.prisma,
+      'Europe/Kyiv',
+      lookingBefore('createMany', async () => {
+        unlocked = await unlockedBudgetRows(w, 'weekly-runs');
+      }),
+    );
+
+    await provisionWeeklyCap(zoned, w.subscription, period, key, monitoringTiers(), START);
+
+    expect(unlocked).toEqual([]);
+    expect(await unlockedBudgetRows(w, 'weekly-runs')).toHaveLength(1);
+  });
+
+  it('holds the generation row while a site is topped up', async () => {
+    const w = await world('Monitor');
+    await addSite(w);
+    await scheduler().tick();
+    const upgraded = await db.prisma.subscription.update({
+      where: { id: w.subscription.id },
+      data: { tier: 'Pro', siteLimit: 3 },
+    });
+    const second = await addSite(w);
+    let unlocked: { id: string }[] | undefined;
+    const zoned = inTimeZone(
+      db.prisma,
+      'Europe/Kyiv',
+      lookingBefore('count', async () => {
+        unlocked = await unlockedBudgetRows(w, 'generation');
+      }),
+    );
+
+    await openGenerationMoney(zoned, upgraded, second.id, monitoringTiers(), START);
+
+    expect(unlocked).toEqual([]);
+    expect(await unlockedBudgetRows(w, 'generation')).toHaveLength(1);
   });
 });

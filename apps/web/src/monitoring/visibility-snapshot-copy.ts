@@ -42,8 +42,14 @@ export interface VisibilitySnapshotCopy {
   readonly ready: string;
   readonly partialBudget: (asked: number, total: number) => string;
   readonly partialProviders: string;
+  /** Names no cause: some questions have no answer and may never have been asked. */
+  readonly partialAnswered: (asked: number, total: number) => string;
+  readonly partialPaused: (asked: number, total: number) => string;
+  readonly pausedReleased: string;
+  readonly pausedKept: string;
   readonly generationFailed: string;
   readonly failedReleased: string;
+  readonly failedBudgetReleased: string;
   readonly failedKept: string;
   readonly resultTitle: (brand: string, domain: string) => string;
   readonly perEngine: (engine: string, mentioned: number, answered: number) => string;
@@ -98,9 +104,9 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
         'Add the industry, services or a description to this site first, so the questions fit your business.',
       SNAPSHOT_PAUSED: 'Free snapshots are paused for maintenance. Try again later.',
       SNAPSHOT_IP_LIMIT:
-        'This network has used up its free snapshots for now. Try again in a few weeks.',
+        'This network has used up its free snapshots for now. Try again in a few weeks. Attempts that got no answers count too.',
       SNAPSHOT_DOMAIN_LIMIT:
-        'This domain and its subdomains have used up their free snapshots for now. Try again in a few weeks.',
+        'This domain and its subdomains have used up their free snapshots for now. Try again in a few weeks. Attempts that got no answers count too.',
       RATE_LIMITED: 'Too many attempts. Try again later.',
       NOT_FOUND: 'This site was not found. Choose another one.',
       VALIDATION: 'The request was not accepted. Reload the page and try again.',
@@ -116,10 +122,20 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     partialBudget: (asked, total) =>
       `Our daily limit for free snapshots was reached; answers came back for ${asked} of ${total} questions.`,
     partialProviders: 'Some assistants did not answer.',
+    partialAnswered: (asked, total) => `Answers came back for ${asked} of ${total} questions.`,
+    partialPaused: (asked, total) =>
+      `Free snapshots were paused while yours was running; answers came back for ${asked} of ${total} questions.`,
+    pausedReleased:
+      'Free snapshots were paused before any answer came back, so this snapshot was not used. You can ask for a new one.',
+    pausedKept:
+      'Free snapshots were paused while yours was running, and no answer came back. This snapshot is used.',
     generationFailed: 'We could not prepare the questions for this site.',
     failedReleased:
-      'No answers came back, so this snapshot was not used. You can try again tomorrow (from 00:00 UTC).',
-    failedKept: 'The assistants did not answer. This snapshot is used.',
+      'No answers came back, so this snapshot was not used. You can ask for a new one.',
+    failedKept:
+      'No answers came back. This snapshot is used: the assistants had already been asked.',
+    failedBudgetReleased:
+      'Our daily limit for free snapshots was reached before any answer came back, so this snapshot was not used. You can ask for a new one after 00:00 UTC.',
     resultTitle: (brand, domain) => `${brand} (${domain})`,
     perEngine: (engine, mentioned, answered) =>
       `Mentioned in ${mentioned} of ${answered} ${engine} answers.`,
@@ -174,9 +190,9 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
         'Спершу додайте для цього сайту галузь, послуги або опис, щоб запитання відповідали вашому бізнесу.',
       SNAPSHOT_PAUSED: 'Безкоштовні зрізи призупинено на обслуговування. Спробуйте пізніше.',
       SNAPSHOT_IP_LIMIT:
-        'З цієї мережі безкоштовні зрізи поки що вичерпано. Спробуйте через кілька тижнів.',
+        'З цієї мережі безкоштовні зрізи поки що вичерпано. Спробуйте через кілька тижнів. Спроби без відповідей теж враховуються.',
       SNAPSHOT_DOMAIN_LIMIT:
-        'Для цього домену та його піддоменів безкоштовні зрізи поки що вичерпано. Спробуйте через кілька тижнів.',
+        'Для цього домену та його піддоменів безкоштовні зрізи поки що вичерпано. Спробуйте через кілька тижнів. Спроби без відповідей теж враховуються.',
       RATE_LIMITED: 'Забагато спроб. Спробуйте пізніше.',
       NOT_FOUND: 'Цей сайт не знайдено. Виберіть інший.',
       VALIDATION: 'Запит не прийнято. Оновіть сторінку та спробуйте ще раз.',
@@ -192,10 +208,18 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     partialBudget: (asked, total) =>
       `Досягнуто нашого денного ліміту безкоштовних зрізів; відповіді отримано на ${asked} із ${total} запитань.`,
     partialProviders: 'Деякі асистенти не відповіли.',
+    partialAnswered: (asked, total) => `Відповіді отримано на ${asked} із ${total} запитань.`,
+    partialPaused: (asked, total) =>
+      `Безкоштовні зрізи призупинили, поки ваш зріз виконувався; відповіді отримано на ${asked} із ${total} запитань.`,
+    pausedReleased:
+      'Безкоштовні зрізи призупинили до того, як надійшла хоч одна відповідь, тож цей зріз не використано. Можна замовити новий.',
+    pausedKept:
+      'Безкоштовні зрізи призупинили, поки ваш зріз виконувався, і відповідей не надійшло. Цей зріз використано.',
     generationFailed: 'Не вдалося підготувати запитання для цього сайту.',
-    failedReleased:
-      'Відповідей не отримано, тож зріз не використано. Спробувати знову можна завтра (з 00:00 UTC).',
-    failedKept: 'Асистенти не відповіли. Цей зріз використано.',
+    failedReleased: 'Відповідей не отримано, тож зріз не використано. Можна замовити новий.',
+    failedKept: 'Відповідей не отримано. Цей зріз використано: асистентам уже надіслали запитання.',
+    failedBudgetReleased:
+      'Наш денний ліміт безкоштовних зрізів вичерпався до того, як надійшла хоч одна відповідь, тож цей зріз не використано. Новий можна замовити після 00:00 UTC.',
     resultTitle: (brand, domain) => `${brand} (${domain})`,
     perEngine: (engine, mentioned, answered) =>
       `Згадано у ${mentioned} із ${answered} відповідей ${engine}.`,
@@ -250,9 +274,9 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
         'Сначала добавьте для этого сайта отрасль, услуги или описание, чтобы вопросы подходили вашему бизнесу.',
       SNAPSHOT_PAUSED: 'Бесплатные срезы приостановлены на обслуживание. Попробуйте позже.',
       SNAPSHOT_IP_LIMIT:
-        'Из этой сети бесплатные срезы пока исчерпаны. Попробуйте через несколько недель.',
+        'Из этой сети бесплатные срезы пока исчерпаны. Попробуйте через несколько недель. Попытки без ответов тоже учитываются.',
       SNAPSHOT_DOMAIN_LIMIT:
-        'Для этого домена и его поддоменов бесплатные срезы пока исчерпаны. Попробуйте через несколько недель.',
+        'Для этого домена и его поддоменов бесплатные срезы пока исчерпаны. Попробуйте через несколько недель. Попытки без ответов тоже учитываются.',
       RATE_LIMITED: 'Слишком много попыток. Попробуйте позже.',
       NOT_FOUND: 'Этот сайт не найден. Выберите другой.',
       VALIDATION: 'Запрос не принят. Обновите страницу и попробуйте ещё раз.',
@@ -268,10 +292,18 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     partialBudget: (asked, total) =>
       `Достигнут наш дневной лимит бесплатных срезов; ответы получены на ${asked} из ${total} вопросов.`,
     partialProviders: 'Некоторые ассистенты не ответили.',
+    partialAnswered: (asked, total) => `Ответы получены на ${asked} из ${total} вопросов.`,
+    partialPaused: (asked, total) =>
+      `Бесплатные срезы приостановили, пока ваш срез выполнялся; ответы получены на ${asked} из ${total} вопросов.`,
+    pausedReleased:
+      'Бесплатные срезы приостановили до того, как пришёл хоть один ответ, поэтому этот срез не использован. Можно заказать новый.',
+    pausedKept:
+      'Бесплатные срезы приостановили, пока ваш срез выполнялся, и ответов не пришло. Этот срез использован.',
     generationFailed: 'Не удалось подготовить вопросы для этого сайта.',
-    failedReleased:
-      'Ответов не получено, поэтому срез не использован. Попробовать снова можно завтра (с 00:00 UTC).',
-    failedKept: 'Ассистенты не ответили. Этот срез использован.',
+    failedReleased: 'Ответов не получено, поэтому срез не использован. Можно заказать новый.',
+    failedKept: 'Ответов не получено. Этот срез использован: ассистентам уже отправили вопросы.',
+    failedBudgetReleased:
+      'Наш дневной лимит бесплатных срезов был исчерпан до того, как пришёл хоть один ответ, поэтому этот срез не использован. Новый можно заказать после 00:00 UTC.',
     resultTitle: (brand, domain) => `${brand} (${domain})`,
     perEngine: (engine, mentioned, answered) =>
       `Вас упомянули в ${mentioned} из ${answered} ответов ${engine}.`,

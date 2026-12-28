@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 import { silentLogger } from '../../http/logger.ts';
 import { describeDb } from '../../test-utils/test-db.ts';
+import { inTimeZone } from '../db-time-test-support.ts';
 import { SnapshotDomainUsedError } from './claim.ts';
 import { snapshotBoundMicroUsd } from './snapshot-bound.ts';
 import { readEnvelope } from './snapshot-record.ts';
@@ -56,6 +57,17 @@ describeDb('the free snapshot: how long and what the limits count', () => {
     await expect(post(fourth)).rejects.toMatchObject({ code: 'SNAPSHOT_DOMAIN_LIMIT' });
     clock.advanceMs(2 * DAY_MS);
     await expect(post(fourth)).resolves.toMatchObject({ status: 'queued' });
+  });
+
+  it('counts a registrable domain to its last hour in a session of another time zone', async () => {
+    const at = (host: string) => candidate({ domain: `https://${host}.shared-clinic.org` });
+    for (const host of ['a', 'b', 'c']) await post(await at(host));
+    clock.advanceMs(30 * DAY_MS - DAY_MS / 24);
+    const zoned = service({ prisma: inTimeZone(db.prisma, 'Europe/Kyiv') });
+
+    await expect(post(await at('d'), undefined, zoned)).rejects.toMatchObject({
+      code: 'SNAPSHOT_DOMAIN_LIMIT',
+    });
   });
 
   it('reads an underscore in a domain as itself, not as any letter', async () => {

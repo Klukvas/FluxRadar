@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Language } from './i18n';
 import { settingsCopy } from './monitoring/alerts-copy';
+import { dashboardCopy } from './monitoring/dashboard-copy';
 import { MonitoringMethodology, MonitoringMethodologyBlock } from './MonitoringMethodology';
 import { monitoringMethodologyCopy } from './monitoring-methodology-copy';
 import { resetPublicPrices } from './public-prices';
@@ -21,7 +22,7 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
   en: [
     [
       'official APIs of the assistants, never to their consumer apps',
-      'at most one web search per answer',
+      'We ask ChatGPT and Claude for a single web search per answer',
       'Perplexity uses its fast search mode',
       'one more if a weekly answer flips',
     ],
@@ -39,15 +40,22 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'Neither includes answer text, names of other businesses',
     ],
     ['check every fact before publishing', 'no rich-result promise', 'never claim a cause'],
-    ['a directory was not seen in answers naming you'],
-    ['its own limit of assistant requests, with 1 search each'],
+    [
+      'A directory is marked “Not found in answers” when the answers cited no page on it with your business name or domain in the page’s address or title',
+      '(for Google Business Profile and Bing Places, only a business profile or place page counts)',
+      'If our weekly check found a link to it on your site, it is marked “Linked from your site” instead.',
+      'Neither mark means you are not listed.',
+    ],
+    [
+      'The subscription’s monthly scan has its own limit of assistant requests. The reports screen shows that limit.',
+    ],
     ['Google AI Overviews and AI Mode: there is no official API'],
     ['Answer text is kept 12 months', 'Deleting your account deletes your monitoring data'],
   ],
   uk: [
     [
       'офіційні API асистентів, а не в їхні застосунки',
-      'не більше одного пошуку на відповідь',
+      'ChatGPT і Claude ми просимо робити один пошук на відповідь',
       'Perplexity працює у своєму швидкому режимі пошуку',
       'ще один, якщо щотижнева відповідь змінилася',
     ],
@@ -65,15 +73,23 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'немає тексту відповідей, назв інших компаній',
     ],
     ['перевірте кожен факт', 'не обіцяє розширеного результату', 'не стверджують причину'],
-    ['каталог не траплявся у відповідях, які називають вас'],
-    ['власний ліміт запитів до асистентів, по 1 пошуку на кожен'],
+    [
+      'не посилалися на жодну сторінку каталогу, в адресі або заголовку якої є назва вашого бізнесу чи домен',
+      '(для Google Business Profile та Bing Places враховується лише сторінка профілю бізнесу або місця)',
+      'позначається «Не знайдено у відповідях»',
+      'а якщо наша щотижнева перевірка знайшла на вашому сайті посилання на нього — «Є посилання з вашого сайту».',
+      'Жодна з цих позначок не означає, що вас там немає.',
+    ],
+    [
+      'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів. Цей ліміт показано на екрані звітів.',
+    ],
     ['Google AI Overviews і AI Mode: офіційного API немає'],
     ['Текст відповідей зберігаємо 12 місяців', 'Видалення облікового запису видаляє ваші дані'],
   ],
   ru: [
     [
       'официальные API ассистентов, а не в их приложения',
-      'не больше одного поиска на ответ',
+      'У ChatGPT и Claude мы запрашиваем один поиск на ответ',
       'Perplexity работает в своём быстром режиме поиска',
       'ещё один, если еженедельный ответ изменился',
     ],
@@ -91,8 +107,16 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'нет текста ответов, названий других компаний',
     ],
     ['проверьте каждый факт', 'не обещает расширенного результата', 'не утверждают причину'],
-    ['каталог не встречался в ответах, которые называют вас'],
-    ['свой лимит запросов к ассистентам, по 1 поиску на каждый'],
+    [
+      'не ссылались ни на одну страницу каталога, в адресе или заголовке которой есть название вашего бизнеса или домен',
+      '(для Google Business Profile и Bing Places учитывается только страница профиля бизнеса или места)',
+      'помечается «Не найдено в ответах»',
+      'а если наша еженедельная проверка нашла на вашем сайте ссылку на него — «Есть ссылка с вашего сайта».',
+      'Ни одна из этих пометок не означает, что вас там нет.',
+    ],
+    [
+      'У ежемесячной проверки по подписке свой лимит запросов к ассистентам. Этот лимит показан на экране отчётов.',
+    ],
     ['Google AI Overviews и AI Mode: официального API нет'],
     ['Текст ответов храним 12 месяцев', 'Удаление аккаунта удаляет ваши данные'],
   ],
@@ -113,6 +137,11 @@ const FORBIDDEN = [
   /Perplexity[^.]*\b(one|1|a single)( web)? search/i,
   /Perplexity[^.]*(один|одного|1) пошук/i,
   /Perplexity[^.]*(один|одного|1) поиск/i,
+  // The monthly scan's limit also pays for work that runs no search, so no sentence claims one.
+  /monthly (scan|check)[^.]*search/i,
+  /місячн[^.]*(перевірк|скануванн)[^.]*пошук/i,
+  /месячн[^.]*(проверк|сканировани)[^.]*поиск/i,
+  /a single search in each|в кожному ми просимо|в каждом мы запрашиваем/i,
 ];
 
 afterEach(() => {
@@ -133,6 +162,14 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
     const text = show();
     expect(REQUIRED[language]).toHaveLength(14);
     for (const phrase of REQUIRED[language].flat()) expect(text).toContain(phrase);
+  });
+
+  it('names the two directory marks as the dashboard does', () => {
+    const { directoryMissing, directoryLinked } = dashboardCopy[language];
+    const text = show();
+    for (const label of [directoryMissing, directoryLinked]) {
+      expect(text).toContain(language === 'en' ? `“${label}”` : `«${label}»`);
+    }
   });
 
   it('names the Telegram switch as the notification settings do, both times', () => {
@@ -191,13 +228,31 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
     expect(text).toContain(digestLabel);
   });
 
-  it('calls the monthly check of the subscription what the plans call it', () => {
+  // A provider may search more often than it is asked to, so no sentence limits what it does.
+  it('says what we ask of the search, not what the assistant does', () => {
+    expect(show()).not.toMatch(/at most one|не більше одного|не больше одного/);
+  });
+
+  // Telegram messages name no directory; only the email digest does.
+  it('says a directory of ours may be named in the email digest only', () => {
     const said = {
-      en: 'The subscription’s monthly scan has its own limit of assistant requests',
-      uk: 'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів',
-      ru: 'У ежемесячной проверки по подписке свой лимит запросов к ассистентам',
+      en: 'a directory from our own list, such as Doc.ua or Prom.ua, may be named in the email digest.',
+      uk: 'каталог із нашого власного списку, як-от Doc.ua чи Prom.ua, може бути названий у листі з дайджестом.',
+      ru: 'каталог из нашего собственного списка, например Doc.ua или Prom.ua, может быть назван в письме с дайджестом.',
     };
     expect(show()).toContain(said[language]);
+  });
+
+  it('calls the monthly check of the subscription what the plans call it', () => {
+    const said = {
+      en: 'The subscription’s monthly scan has its own limit of assistant requests. The reports screen shows that limit.',
+      uk: 'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів. Цей ліміт показано на екрані звітів.',
+      ru: 'У ежемесячной проверки по подписке свой лимит запросов к ассистентам. Этот лимит показан на экране отчётов.',
+    };
+    expect(show()).toContain(said[language]);
+    // The whole body of the point, so that no claim can be added to it.
+    const bodies = monitoringMethodologyCopy[language].acting.points.map((point) => point.body);
+    expect(bodies).toContain(said[language]);
   });
 
   it('groups the points under headings of their own', () => {

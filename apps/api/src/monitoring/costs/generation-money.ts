@@ -20,6 +20,7 @@ import type { SubscriptionTier } from '@fluxradar/contracts';
 
 import { lockAccountRow } from '../../subscriptions/sync-types.ts';
 import type { MonitoringTiersConfig } from '../config.ts';
+import { utcTimestamp } from '../db-time.ts';
 import {
   currentServiceMonthSlice,
   generationBudgetFor,
@@ -103,7 +104,7 @@ async function topUpSite(
     await tx.$queryRaw`
       SELECT "id" FROM "MonitoringBudget"
       WHERE "subscriptionId" = ${key.subscriptionId}
-        AND "billingPeriodStart" = ${key.billingPeriodStart} AND "kind" = 'generation'
+        AND "billingPeriodStart" = ${utcTimestamp(key.billingPeriodStart)} AND "kind" = 'generation'
       FOR UPDATE`;
     const toppedUp = await tx.monitoringJob.count({
       where: { kind: GENERATION_SITE_JOB_KIND, dedupKey: { startsWith: prefix } },

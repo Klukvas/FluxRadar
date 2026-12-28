@@ -78,13 +78,13 @@ describe('the AI processing notice at checkout', () => {
   });
 
   it.each([
-    ['en', '/privacy'],
-    ['uk', '/uk/privacy'],
-    ['ru', '/ru/privacy'],
-  ] as const)('says the whole notice next to the button (%s)', (language, privacy) => {
+    ['en', '/privacy', 'Privacy policy', 'opens in a new tab'],
+    ['uk', '/uk/privacy', 'Політика приватності', 'відкриється в новій вкладці'],
+    ['ru', '/ru/privacy', 'Политика приватности', 'откроется в новой вкладке'],
+  ] as const)('says the whole notice next to the button (%s)', (language, privacy, label, tab) => {
     chooseAPlan(language);
     const copy = subscriptionCopy[language];
-    const linkText = `${copy.aiPrivacyLink} (${copy.aiPrivacyNewTab})`;
+    const linkText = `${label} (${tab})`;
 
     const link = screen.getByRole('link', { name: linkText });
     const notice = link.closest('p')!;
@@ -96,6 +96,6 @@ describe('the AI processing notice at checkout', () => {
     // A new tab keeps the chosen plan and the tick; only screen readers are told in words.
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(link.querySelector('.sr-only')?.textContent).toContain(copy.aiPrivacyNewTab);
+    expect(link.querySelector('.sr-only')?.textContent).toContain(tab);
   });
 });

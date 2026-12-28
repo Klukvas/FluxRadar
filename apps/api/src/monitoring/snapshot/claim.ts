@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, VisibilitySnapshot } from '@prisma/client';
 
 import { ApiError, conflict } from '../../http/errors.ts';
+import { utcTimestamp } from '../db-time.ts';
 import { enqueueJob } from '../queue/job-store.ts';
 import { nextUtcDayStart, utcDayKey } from '../scheduler/periods.ts';
 import { snapshotRegistrableDomain } from './domain-key.ts';
@@ -70,7 +71,7 @@ async function registrableDomainCount(tx: Db, claimKey: string, since: Date): Pr
   const subdomains = `%.${domain.replace(/[\\%_]/gu, '\\$&')}`;
   const [row] = await tx.$queryRaw<Array<{ count: number }>>`
     SELECT count(*)::int AS "count" FROM "VisibilitySnapshot"
-    WHERE "createdAt" > ${since}
+    WHERE "createdAt" > ${utcTimestamp(since)}
       AND ("domain" = ${domain} OR "domain" LIKE ${subdomains} ESCAPE '\\')`;
   return row?.count ?? 0;
 }

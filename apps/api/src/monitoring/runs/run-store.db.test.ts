@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TestDb } from '../../test-utils/test-db.ts';
+import { inTimeZone } from '../db-time-test-support.ts';
 import { clock, useRunDb } from './visibility-job-harness.ts';
 import { claimExtraSlot, claimFirstSlot, releaseSlot } from './run-store.ts';
 import { seedRun, seedRunWorld } from './test-support.ts';
@@ -68,5 +69,27 @@ describe('the pool slots', () => {
     await releaseSlot(db.prisma, run.id, 'extra', clock.now());
     expect(await claimExtraSlot(db.prisma, run.id, clock.now())).toBe(true);
     expect((await stored(run.id)).extraRequestsUsed).toBe(2);
+  });
+});
+
+describe('the slot writes on a database set to another time zone', () => {
+  it('stamps every one of them in UTC', async () => {
+    const run = await plannedRun(1, 1);
+    const zoned = inTimeZone(db.prisma, 'Europe/Kyiv');
+    const writes = [
+      () => claimFirstSlot(zoned, run.id, clock.now()),
+      () => claimExtraSlot(zoned, run.id, clock.now()),
+      () => releaseSlot(zoned, run.id, 'first', clock.now()),
+      () => releaseSlot(zoned, run.id, 'extra', clock.now()),
+    ];
+    for (const write of writes) {
+      await db.prisma.visibilityRun.update({
+        where: { id: run.id },
+        data: { updatedAt: new Date(0) },
+      });
+      await write();
+      const row = await db.prisma.visibilityRun.findUniqueOrThrow({ where: { id: run.id } });
+      expect(row.updatedAt).toEqual(clock.now());
+    }
   });
 });

@@ -55,6 +55,7 @@ import {
   monitoringTiers,
   type MonitoringTiersConfig,
 } from '../config.ts';
+import { utcTimestamp } from '../db-time.ts';
 import { nextUtcDayStart, utcDayKey } from '../scheduler/periods.ts';
 import { lockAccountRow } from '../../subscriptions/sync-types.ts';
 import { computeEngineBounds } from '../runs/engine-requests.ts';
@@ -545,7 +546,7 @@ export class DbSpendLedger implements SpendLedger {
       kind === 'all' ? this.options.dailyCapMicroUsd : this.options.snapshotDailyCapMicroUsd;
     await tx.$executeRaw`
       INSERT INTO "ServiceBudgetDay" ("day", "kind", "capMicroUsd", "committedMicroUsd", "updatedAt")
-      VALUES (${day}, ${kind}, ${BigInt(cap)}, 0, ${now})
+      VALUES (${day}, ${kind}, ${BigInt(cap)}, 0, ${utcTimestamp(now)})
       ON CONFLICT ("day", "kind") DO NOTHING`;
   }
 
@@ -561,7 +562,7 @@ export class DbSpendLedger implements SpendLedger {
       await this.ensureDayRow(tx, day, 'snapshot', now);
       const taken = await tx.$executeRaw`
         UPDATE "ServiceBudgetDay"
-        SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${now}
+        SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${utcTimestamp(now)}
         WHERE "day" = ${day} AND "kind" = 'snapshot'
           AND "committedMicroUsd" + ${wanted} <= "capMicroUsd"`;
       if (taken === 0) refuse('budget', 'the snapshot daily cap is reached');
@@ -569,7 +570,7 @@ export class DbSpendLedger implements SpendLedger {
     await this.ensureDayRow(tx, day, 'all', now);
     const taken = await tx.$executeRaw`
       UPDATE "ServiceBudgetDay"
-      SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${now}
+      SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${utcTimestamp(now)}
       WHERE "day" = ${day} AND "kind" = 'all'
         AND "committedMicroUsd" + ${wanted} <= "capMicroUsd"`;
     if (taken === 0) refuse('service-cap', 'the service daily cap is reached');
@@ -586,8 +587,8 @@ export class DbSpendLedger implements SpendLedger {
     const start = new Date(scope.billingPeriodStart!);
     const taken = await tx.$executeRaw`
       UPDATE "MonitoringBudget"
-      SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${now}
-      WHERE "subscriptionId" = ${scope.subscriptionId!} AND "billingPeriodStart" = ${start}
+      SET "committedMicroUsd" = "committedMicroUsd" + ${wanted}, "updatedAt" = ${utcTimestamp(now)}
+      WHERE "subscriptionId" = ${scope.subscriptionId!} AND "billingPeriodStart" = ${utcTimestamp(start)}
         AND "kind" = ${scope.kind} AND "boundViolationAt" IS NULL
         AND "committedMicroUsd" + ${wanted} <= "capMicroUsd"`;
     if (taken === 1) return;
@@ -683,19 +684,19 @@ export class DbSpendLedger implements SpendLedger {
     if (scope.kind === 'snapshot') {
       await tx.$executeRaw`
         UPDATE "ServiceBudgetDay"
-        SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${now}
+        SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${utcTimestamp(now)}
         WHERE "day" = ${day} AND "kind" = 'snapshot'`;
     }
     await tx.$executeRaw`
       UPDATE "ServiceBudgetDay"
-      SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${now}
+      SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${utcTimestamp(now)}
       WHERE "day" = ${day} AND "kind" = 'all'`;
     if (scope.kind === 'snapshot') return;
     await tx.$executeRaw`
       UPDATE "MonitoringBudget"
-      SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${now}
+      SET "committedMicroUsd" = "committedMicroUsd" + ${amount}, "updatedAt" = ${utcTimestamp(now)}
       WHERE "subscriptionId" = ${scope.subscriptionId!}
-        AND "billingPeriodStart" = ${new Date(scope.billingPeriodStart!)}
+        AND "billingPeriodStart" = ${utcTimestamp(new Date(scope.billingPeriodStart!))}
         AND "kind" = ${scope.kind}`;
     if (scope.grantId !== undefined) {
       await tx.$executeRaw`
@@ -726,14 +727,14 @@ export class DbSpendLedger implements SpendLedger {
       // was still open is the one that tells the owner. `ownerAlertedAt` stays free
       // for an alert-once of its own.
       const closed = await tx.$executeRaw`
-        UPDATE "ServiceBudgetDay" SET "capMicroUsd" = 0, "updatedAt" = ${now}
+        UPDATE "ServiceBudgetDay" SET "capMicroUsd" = 0, "updatedAt" = ${utcTimestamp(now)}
         WHERE "day" = ${day} AND "kind" = 'snapshot' AND "capMicroUsd" > 0`;
       return closed === 1;
     }
     const blocked = await tx.$executeRaw`
-      UPDATE "MonitoringBudget" SET "boundViolationAt" = ${now}, "updatedAt" = ${now}
+      UPDATE "MonitoringBudget" SET "boundViolationAt" = ${utcTimestamp(now)}, "updatedAt" = ${utcTimestamp(now)}
       WHERE "subscriptionId" = ${scope.subscriptionId!}
-        AND "billingPeriodStart" = ${new Date(scope.billingPeriodStart!)}
+        AND "billingPeriodStart" = ${utcTimestamp(new Date(scope.billingPeriodStart!))}
         AND "kind" = ${scope.kind} AND "boundViolationAt" IS NULL`;
     return blocked === 1;
   }

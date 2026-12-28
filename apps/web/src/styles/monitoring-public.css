@@ -227,6 +227,10 @@
   gap: var(--sp-3);
   grid-template-columns: minmax(0, 1fr);
 }
+/* A form under an earlier result starts apart from it. */
+.snapshot-screen h3 ~ .snapshot-form {
+  margin-top: var(--sp-4);
+}
 .snapshot-form .checkbox {
   min-height: 44px;
   align-items: center;

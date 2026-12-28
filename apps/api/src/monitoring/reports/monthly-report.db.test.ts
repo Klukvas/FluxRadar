@@ -234,9 +234,7 @@ describeDb('the monthly report of a finished month', () => {
       },
     });
     const text = textOf(await januaryPdf());
-    expect(text).toContain(
-      'Subscription monthly scan: up to 100 assistant requests, 1 search each',
-    );
+    expect(text).toContain('Subscription monthly scan: up to 100 assistant requests');
     expect(text).toContain('Plan: Complete. Finished 2027-01-21.');
   });
 
