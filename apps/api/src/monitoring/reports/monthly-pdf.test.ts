@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { extractPdfPages, pdfPageCount } from '../../test-utils/pdf-text.ts';
+import { extractPdfPages, extractPdfRuns, pdfPageCount } from '../../test-utils/pdf-text.ts';
 import type { ActionSummary } from '../actions/top-actions.ts';
 import { cleanText, printableUrl, printableUrls } from './content-limits.ts';
 import { MONTHLY_PDF_LIMITS, MonthlyPdfTooLargeError, renderMonthlyPdf } from './monthly-pdf.ts';
@@ -317,6 +317,119 @@ describe('the monthly PDF', () => {
     expect(text).toContain('and 20 more');
     expect(text).toContain('and 15 more');
   });
+});
+
+/** Less than a space of the 9 pt body face: two runs this close read as one word. */
+const SPACE_POINTS = 2.5;
+
+/** Pairs of runs on one baseline that are printed against or over each other. */
+function collidingRuns(bytes: Uint8Array): readonly string[] {
+  const runs = [...extractPdfRuns(Buffer.from(bytes))].sort(
+    (a, b) => a.page - b.page || b.y - a.y || a.x - b.x,
+  );
+  return runs.flatMap((run, index) => {
+    const next = runs[index + 1];
+    if (next === undefined || next.page !== run.page || Math.abs(next.y - run.y) > 0.5) return [];
+    return next.x - (run.x + run.width) < SPACE_POINTS ? [`${run.text} | ${next.text}`] : [];
+  });
+}
+
+describe('the monthly PDF table cells', () => {
+  const window = { fromWeek: '2026-W46', toWeek: '2026-W49' };
+  const measured = (engine: 'chatgpt' | 'perplexity') => ({
+    engine,
+    searchMode: 'web-search' as const,
+    availability: 'measured' as const,
+    share: 0.6,
+    mentioned: 24,
+    answered: 40,
+    window,
+  });
+  const engines: MonthlyReportData['engines'] = [
+    measured('chatgpt'),
+    measured('perplexity'),
+    {
+      ...measured('chatgpt'),
+      engine: 'claude',
+      availability: 'not-consented',
+      share: null,
+      mentioned: 0,
+      answered: 0,
+      window: null,
+    },
+  ];
+
+  it.each([
+    ['en', 'Named', 'Weeks'],
+    ['uk', 'Назвали', 'Тижні'],
+    ['ru', 'Назвали', 'Недели'],
+  ] as const)(
+    'keeps every %s cell apart from the next one in the same row',
+    async (language, shareHeading, windowHeading) => {
+      const bytes = await renderMonthlyPdf(reportData({ engines }), null, language);
+      const drawn = extractPdfRuns(Buffer.from(bytes)).map((run) => run.text);
+      for (const cell of [shareHeading, windowHeading, '60% (24/40)', '2026-W46 – 2026-W49']) {
+        expect(drawn).toContain(cell);
+      }
+      expect(collidingRuns(bytes)).toEqual([]);
+    },
+  );
+});
+
+describe('the monthly PDF sentences', () => {
+  const scan = {
+    status: 'partial' as const,
+    plan: 'Complete' as const,
+    scanId: 'scan_1',
+    reportPath: '/scans/scan_1',
+    partialReason: null,
+    requestLimit: 100,
+    finishedAt: at('2027-01-21T10:00:00Z'),
+    isVoid: false,
+    issues: null,
+  };
+
+  it.each([
+    ['en', 'Plan: Complete.', 'Partial: some checks did not run.', 'Finished 2027-01-21.'],
+    ['uk', 'Тариф: Complete.', 'Частково: деякі перевірки не виконано.', 'Завершено 2027-01-21.'],
+    [
+      'ru',
+      'Тариф: Complete.',
+      'Частично: некоторые проверки не выполнены.',
+      'Завершено 2027-01-21.',
+    ],
+  ] as const)(
+    'separates the plan from the scan status in %s',
+    async (language, plan, partial, date) => {
+      const partly = textOf(
+        await renderMonthlyPdf(reportData({ grantScan: scan }), null, language),
+      );
+      expect(partly).toContain(`${plan} ${partial} ${date}`);
+      const finished = textOf(
+        await renderMonthlyPdf(
+          reportData({ grantScan: { ...scan, status: 'finished' } }),
+          null,
+          language,
+        ),
+      );
+      // Said once, with its date: not "Finished. Finished 2027-01-21."
+      expect(finished).toContain(`${plan} ${date}`);
+    },
+  );
+
+  it.each(['en', 'uk', 'ru'] as const)(
+    'puts no full stop after a question mark in %s',
+    async (language) => {
+      const actions = {
+        open: [action({ params: { question: 'Best dentist in Kyiv?' } })],
+        done: [],
+        resolved: [],
+      };
+      const text = textOf(await renderMonthlyPdf(reportData({ actions }), null, language));
+      expect(text).toContain('Best dentist in Kyiv?');
+      expect(text).not.toContain('?.');
+    },
+  );
 });
 
 describe('the content limits', () => {

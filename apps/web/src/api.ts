@@ -437,6 +437,11 @@ export interface Scan {
    * its PDF applies. Sent with the dashboard only; without it the print stays unbranded.
    */
   readonly whiteLabel?: boolean;
+  /**
+   * True for a subscription's monthly scan, which never gets an Action Plan. Sent with the
+   * dashboard only; absent from an older API.
+   */
+  readonly monthlyScan?: boolean;
   readonly startedAt: string | null;
   readonly completedAt: string | null;
   readonly createdAt: string;

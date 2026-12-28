@@ -21,7 +21,11 @@ interface ModelResolver {
 }
 
 export class SearchCapEnforcingProvider implements AiProvider {
-  constructor(private readonly inner: AiProvider) {}
+  private readonly inner: AiProvider;
+
+  constructor(inner: AiProvider) {
+    this.inner = inner;
+  }
 
   get config(): AiProviderConfig {
     return this.inner.config;

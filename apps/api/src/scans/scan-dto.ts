@@ -19,6 +19,12 @@ export interface ScanDtoExtras {
    * the dashboard, which the print page reads, works it out; other responses leave it out.
    */
   readonly whiteLabel?: boolean;
+  /**
+   * Whether the monitoring subscription paid for this scan (`isGrantScan`). No Action Plan is
+   * written for such a scan, so the report must not offer one. Sent by the dashboard only, which
+   * the report screen reads.
+   */
+  readonly monthlyScan?: boolean;
 }
 
 export function toScanDto(
@@ -39,6 +45,7 @@ export function toScanDto(
     // Null for a one-time scan: the web report prints the reduced-limit label only for a grant scan.
     grantRequestLimit: extras.grantRequestLimit ?? null,
     ...(extras.whiteLabel === undefined ? {} : { whiteLabel: extras.whiteLabel }),
+    ...(extras.monthlyScan === undefined ? {} : { monthlyScan: extras.monthlyScan }),
     statusReason: scan.statusReason,
     scope: parseScope(scan.scopeJson),
     crawlSummary: parseCrawlSummary(scan.crawlSummaryJson),

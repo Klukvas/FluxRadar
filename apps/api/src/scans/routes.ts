@@ -24,6 +24,7 @@ import {
   PAID_ACCESS_INCLUDE,
   assertPaidReportAccess,
   assertPaidWorkAllowed,
+  isGrantScan,
   isPaidAccessActive,
   type PaidAccessScan,
 } from '../billing/report-access.ts';
@@ -307,7 +308,11 @@ export function scansRouter(deps: ScansRouterDeps): Router {
       carriesBrand(deps.prisma, scan),
     ]);
     sendOk(res, {
-      scan: toScanDto(scan, scan.modules, { grantRequestLimit, whiteLabel }),
+      scan: toScanDto(scan, scan.modules, {
+        grantRequestLimit,
+        whiteLabel,
+        monthlyScan: isGrantScan(scan),
+      }),
       overall,
       modules: sortModules(scan.modules).map((module) => toModuleDto(module, scan.plan)),
       geoObservations: geoObservationsFrom(geoModule?.metadataJson, geoResponses, geoEvidence),

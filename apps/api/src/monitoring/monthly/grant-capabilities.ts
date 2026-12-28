@@ -82,7 +82,11 @@ interface ModelResolver {
  * unclamped bound (eight searches) and send a different request than the one it priced.
  */
 export class GrantScanCapsProvider implements AiProvider {
-  constructor(private readonly inner: AiProvider) {}
+  private readonly inner: AiProvider;
+
+  constructor(inner: AiProvider) {
+    this.inner = inner;
+  }
 
   get config(): AiProviderConfig {
     return this.inner.config;
