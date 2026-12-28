@@ -276,15 +276,24 @@ describe('refusals that need their own honest sentence', () => {
     expect(screen.queryByText(en.spendBlockedNote)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: en.generate }));
     await screen.findByRole('alert');
+    // The alert says why while it is there: the line does not repeat it.
+    expect(screen.queryByText(en.spendBlockedNote)).toBeNull();
+    const generate = screen.getByRole('button', { name: en.generate });
+    expect(generate.getAttribute('aria-describedby')).toBeNull();
     const dismiss = screen.getByRole('button', { name: en.dismissError });
     dismiss.focus();
     fireEvent.click(dismiss);
-    expect(screen.getByText(en.spendBlockedNote).className).toBe('muted');
+    const line = screen.getByText(en.spendBlockedNote);
+    expect(line.className).toBe('muted');
+    expect(generate.getAttribute('aria-describedby')).toBe(line.id);
+    expect(line.id).not.toBe('');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: en.close }));
   });
 
   it('words that line about stopped spending, not about a monthly limit, in every language', () => {
-    expect(en.spendBlockedNote).toMatch(/spending on your account is stopped/);
+    expect(en.spendBlockedNote).toMatch(/^FAQ drafts .*spending on your account is stopped/);
+    expect(draftCopy.uk.spendBlockedNote).toMatch(/^Чернетки FAQ /);
+    expect(draftCopy.ru.spendBlockedNote).toMatch(/^Черновики FAQ /);
     expect(draftCopy.uk.spendBlockedNote).toMatch(/витрати на вашому обліковому записі зупинено/);
     expect(draftCopy.ru.spendBlockedNote).toMatch(/расходы по вашей учётной записи остановлены/);
   });
@@ -551,13 +560,13 @@ describe('a failure that still counts as one of the month’s FAQ drafts', () =>
   it('counts it "in" the ten drafts of the month in Russian and Ukrainian', () => {
     for (const [language, wanted] of [
       ['ru', 'всё равно входит в 10 черновиков этого месяца'],
-      ['uk', 'все одно входить у 10 чернеток цього місяця'],
+      ['uk', 'все одно входить до 10 чернеток цього місяця'],
     ] as const) {
       expect(draftCopy[language].draftFailedCounted).toContain(wanted);
       expect(draftCopy[language].errors.DRAFT_STORE_FAILED).toMatch(
         language === 'ru'
           ? /всё равно входит в 10 черновиков этого месяца/
-          : /усе одно входить у 10 чернеток цього місяця/,
+          : /все одно входить до 10 чернеток цього місяця/,
       );
     }
   });

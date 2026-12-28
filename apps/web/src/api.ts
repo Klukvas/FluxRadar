@@ -432,6 +432,11 @@ export interface Scan {
    * one-time scan, absent from an older API. The report says so wherever it names the plan.
    */
   readonly grantRequestLimit?: number | null;
+  /**
+   * Whether the printed report may carry the account's brand: the server's decision, the same one
+   * its PDF applies. Sent with the dashboard only; without it the print stays unbranded.
+   */
+  readonly whiteLabel?: boolean;
   readonly startedAt: string | null;
   readonly completedAt: string | null;
   readonly createdAt: string;

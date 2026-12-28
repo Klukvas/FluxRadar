@@ -14,6 +14,11 @@ const TERMINAL_MODULE_STATUSES = new Set(['Completed', 'Partial', 'Unavailable',
 export interface ScanDtoExtras {
   /** Set only for a monthly grant scan: the assistant requests it was limited to (D-C66). */
   readonly grantRequestLimit?: number | null;
+  /**
+   * Whether the printed report may carry the account's brand (`export/carries-brand.ts`). Only
+   * the dashboard, which the print page reads, works it out; other responses leave it out.
+   */
+  readonly whiteLabel?: boolean;
 }
 
 export function toScanDto(
@@ -33,6 +38,7 @@ export function toScanDto(
     reportReady: isReportSnapshotReady(scan, scan.job),
     // Null for a one-time scan: the web report prints the reduced-limit label only for a grant scan.
     grantRequestLimit: extras.grantRequestLimit ?? null,
+    ...(extras.whiteLabel === undefined ? {} : { whiteLabel: extras.whiteLabel }),
     statusReason: scan.statusReason,
     scope: parseScope(scan.scopeJson),
     crawlSummary: parseCrawlSummary(scan.crawlSummaryJson),

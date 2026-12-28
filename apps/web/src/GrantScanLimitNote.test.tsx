@@ -14,11 +14,13 @@ import { ResultsScreen } from './Report';
 function dashboardOf(
   grantRequestLimit?: number | null,
   plan: 'Basic' | 'Complete' = 'Complete',
+  whiteLabel = false,
 ): Dashboard {
   const scan = {
     id: 'scan-grant',
     profileId: 'profile-1',
     plan,
+    whiteLabel,
     domain: 'https://example.com',
     status: 'Completed',
     statusReason: null,
@@ -210,7 +212,8 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
   );
 
   it('never compares with a one-time scan on a branded printed cover', async () => {
-    stubApi(dashboardOf(100), BRANDING);
+    // An Agency month: the grant is white label.
+    stubApi(dashboardOf(100, 'Complete', true), BRANDING);
     render(
       <PrintReport
         scanId="scan-grant"
@@ -224,5 +227,26 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
     await waitFor(() => expect(document.querySelector('.print-cover--branded')).not.toBeNull());
     const note = document.querySelector('.print-cover [data-grant-scan-limit]');
     expect(note?.textContent).toBe(reportsCopy.en.requestLimit(100));
+  });
+
+  it('prints a Pro month plain, with the comparison, although branding is enabled', async () => {
+    // A Pro grant runs a Complete scan, but its grant is not white label (D-C75c).
+    stubApi(dashboardOf(100, 'Complete', false), BRANDING);
+    render(
+      <PrintReport
+        scanId="scan-grant"
+        language="en"
+        onBack={() => {}}
+        onError={(value) => {
+          throw new Error(value);
+        }}
+      />,
+    );
+    await waitFor(() => expect(document.querySelector('.print-document')).not.toBeNull());
+    expect(document.querySelector('.print-cover--branded')).toBeNull();
+    expect(document.querySelector('.print-cover')?.textContent).toContain('FluxRadar');
+    expect(document.querySelector('.print-cover')?.textContent).not.toContain('Studio Blue');
+    const note = document.querySelector('.print-cover [data-grant-scan-limit]');
+    expect(note?.textContent).toBe(reportsCopy.en.reportLimitNote(100, true));
   });
 });

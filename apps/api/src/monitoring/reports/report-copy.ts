@@ -181,9 +181,9 @@ const EN: MonthlyReportCopy = {
 };
 
 const UK: MonthlyReportCopy = {
-  documentTitle: (domain) => `Щомісячний звіт FluxRadar — ${domain}`,
-  brandedDocumentTitle: (domain) => `Щомісячний звіт — ${domain}`,
-  title: (domain) => `Щомісячний звіт про видимість в асистентах для ${domain}`,
+  documentTitle: (domain) => `Місячний звіт FluxRadar — ${domain}`,
+  brandedDocumentTitle: (domain) => `Місячний звіт — ${domain}`,
+  title: (domain) => `Місячний звіт про видимість в асистентах для ${domain}`,
   preparedBy: (name) => `Підготовлено: ${name}`,
   periodLabel: 'Сервісний місяць',
   finalLabel: 'Остаточний з',
@@ -268,16 +268,16 @@ const UK: MonthlyReportCopy = {
   finalNote: (date) =>
     `Остаточний з ${date}: пізніші тижні, зміни запитань, тарифу, паузи, згоди, перевірки сайту й оновлення дій не змінюють його чисел.`,
   footer:
-    'Щомісячний звіт FluxRadar. Числа — спостереження за відповідями асистентів, а не гарантії.',
-  brandedFooter: 'Щомісячний звіт. Числа — спостереження за відповідями асистентів, а не гарантії.',
+    'Місячний звіт FluxRadar. Числа — спостереження за відповідями асистентів, а не гарантії.',
+  brandedFooter: 'Місячний звіт. Числа — спостереження за відповідями асистентів, а не гарантії.',
   unsupportedGlyphs: (count) =>
     `${count} символ(ів) не мають накреслення у вбудованих шрифтах і записані як Unicode-послідовності на кшталт \\u{9801}.`,
 };
 
 const RU: MonthlyReportCopy = {
-  documentTitle: (domain) => `Ежемесячный отчёт FluxRadar — ${domain}`,
-  brandedDocumentTitle: (domain) => `Ежемесячный отчёт — ${domain}`,
-  title: (domain) => `Ежемесячный отчёт о видимости в ассистентах для ${domain}`,
+  documentTitle: (domain) => `Месячный отчёт FluxRadar — ${domain}`,
+  brandedDocumentTitle: (domain) => `Месячный отчёт — ${domain}`,
+  title: (domain) => `Месячный отчёт о видимости в ассистентах для ${domain}`,
   preparedBy: (name) => `Подготовлено: ${name}`,
   periodLabel: 'Сервисный месяц',
   finalLabel: 'Окончательный с',
@@ -334,7 +334,7 @@ const RU: MonthlyReportCopy = {
     failed: 'Сканирование этого месяца не завершилось.',
     removed: 'Отчёт сканирования за этот месяц больше не хранится.',
   },
-  grantPartialBudget: 'Частично: достигнут месячный лимит затрат.',
+  grantPartialBudget: 'Частично: достигнут месячный лимит расходов.',
   grantPartialNoReason: 'Частично: некоторые проверки не выполнены.',
   grantVoid: 'За этот месяц сделан возврат; отчёт сканирования недоступен.',
   grantRequestLabel: GRANT_SCAN_REQUEST_LABEL.ru,
@@ -360,8 +360,8 @@ const RU: MonthlyReportCopy = {
   ],
   finalNote: (date) =>
     `Окончательный с ${date}: более поздние недели, изменения вопросов, тарифа, паузы, согласия, проверки сайта и обновления действий не меняют его чисел.`,
-  footer: 'Ежемесячный отчёт FluxRadar. Числа — наблюдения за ответами ассистентов, а не гарантии.',
-  brandedFooter: 'Ежемесячный отчёт. Числа — наблюдения за ответами ассистентов, а не гарантии.',
+  footer: 'Месячный отчёт FluxRadar. Числа — наблюдения за ответами ассистентов, а не гарантии.',
+  brandedFooter: 'Месячный отчёт. Числа — наблюдения за ответами ассистентов, а не гарантии.',
   unsupportedGlyphs: (count) =>
     `${count} символ(ов) не имеют начертания во встроенных шрифтах и записаны как Unicode-последовательности вида \\u{9801}.`,
 };

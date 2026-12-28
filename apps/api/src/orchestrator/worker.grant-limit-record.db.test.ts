@@ -138,7 +138,7 @@ describe('recording the limit never costs a finished scan', () => {
     expect(recordedGrantRequestLimit(scan.modules.map((row) => row.metadataJson))).toBeNull();
   });
 
-  it('never raises a limit a module retry finds recorded already', async () => {
+  it('records the latest attempt limit over an earlier one, raised or lowered', async () => {
     const { scanId } = await queueGrantScan(db.prisma);
     await processScan(depsWithOperatorLimit(20), scanId);
     const scan = await db.prisma.scan.findUniqueOrThrow({ where: { id: scanId } });
@@ -147,8 +147,9 @@ describe('recording the limit never costs a finished scan', () => {
         (await db.prisma.scanModule.findMany({ where: { scanId } })).map((row) => row.metadataJson),
       );
 
+    // A module retry after the operator raised the ceiling: 20 would now understate it.
     await recordGrantRequestLimit(db.prisma, scan, 90);
-    expect(await recordedLimit()).toBe(20);
+    expect(await recordedLimit()).toBe(90);
     await recordGrantRequestLimit(db.prisma, scan, 10);
     expect(await recordedLimit()).toBe(10);
   });

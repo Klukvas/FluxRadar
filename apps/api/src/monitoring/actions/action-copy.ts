@@ -174,9 +174,9 @@ const LLMS_DESCRIPTION: Localized = {
 };
 
 const SCAN_ISSUE_DESCRIPTION: Localized = {
-  en: 'Found by your monthly scan. Open the scan’s issues in the app for where it is and how to fix it.',
-  uk: 'Знайдено місячним скануванням. Відкрийте проблеми сканування в застосунку, щоб побачити, де це і як виправити.',
-  ru: 'Найдено месячным сканированием. Откройте проблемы сканирования в приложении, чтобы увидеть, где это и как исправить.',
+  en: 'Found by your monthly scan. Open the scan’s issues in your account for where it is and how to fix it.',
+  uk: 'Знайдено місячним скануванням. Відкрийте проблеми сканування у вашому кабінеті, щоб побачити, де це і як виправити.',
+  ru: 'Найдено месячным сканированием. Откройте проблемы сканирования в вашем кабинете, чтобы увидеть, где это и как исправить.',
 };
 
 function directoryTitle(language: ActionCopyLanguage, name: string): string {

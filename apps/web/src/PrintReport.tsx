@@ -34,7 +34,7 @@ import { formatDate } from './format-date';
 import { ownNameOnlyCount, percentOf } from './GeoVisibility';
 import { geoVisibilitySummaryOf } from './geo-visibility';
 import { copy, fillCopy, type Language } from './i18n';
-import { planIncludesIssueHistory, planIncludesWhiteLabel, planName } from './plan-modules';
+import { planIncludesIssueHistory, planName } from './plan-modules';
 import { nothingWasChecked, siteReadFailureOf } from './report-failure-copy';
 import { ComparisonPrintBlock } from './ScanComparisonPrint';
 import { moduleLabel } from './rule-titles';
@@ -118,7 +118,7 @@ async function loadPrintData(scanId: string, planLanguage: string | null): Promi
       branding !== 'invalid' &&
       branding !== 'failed' &&
       branding?.enabled &&
-      planIncludesWhiteLabel(dashboard.scan.plan)
+      dashboard.scan.whiteLabel === true
         ? branding
         : null,
     brandFailed: branding === 'failed',

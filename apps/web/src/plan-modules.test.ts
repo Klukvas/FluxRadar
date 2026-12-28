@@ -17,7 +17,6 @@ import {
   LEGACY_PLAN_NAME,
   PAID_PLAN_ORDER,
   PLAN_CAPABILITIES,
-  planIncludesWhiteLabel,
   PLAN_MODULES,
   PLAN_PREVIEW_MODULES,
   PLAN_ORDER,
@@ -285,10 +284,4 @@ describe('the plan/URL-limit mirror', () => {
       expect(PLAN_MODULES[plan].length).toBeGreaterThan(0);
     }
   });
-});
-
-it('applies white-label only to Complete reports', () => {
-  expect(planIncludesWhiteLabel('Complete')).toBe(true);
-  for (const plan of ['Free', 'Basic', 'WebsiteAudit'] as const)
-    expect(planIncludesWhiteLabel(plan)).toBe(false);
 });

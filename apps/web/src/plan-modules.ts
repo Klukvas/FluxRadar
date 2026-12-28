@@ -199,7 +199,3 @@ export function modulesBeyondPlan(plan: Plan | LegacyPlan): readonly LockedModul
   }
   return locked;
 }
-
-export function planIncludesWhiteLabel(plan: Plan | LegacyPlan): boolean {
-  return PLAN_CAPABILITIES[plan as Plan]?.whiteLabel ?? false;
-}

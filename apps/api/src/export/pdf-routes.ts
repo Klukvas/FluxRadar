@@ -21,9 +21,10 @@
 import { Router } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { FINDING_LANGUAGES, type FindingLanguage } from '@fluxradar/rules';
-import { planSupports, type ScanExportStatus } from '@fluxradar/contracts';
+import type { ScanExportStatus } from '@fluxradar/contracts';
 import { loadReportBrand, type ReportBrand } from '../branding/load.ts';
 import { brandedFilename } from './pdf/branding.ts';
+import { carriesBrand } from './carries-brand.ts';
 import { z } from 'zod';
 
 import { accountIdFrom, requireAuth } from '../auth/middleware.ts';
@@ -34,11 +35,7 @@ import {
   RequestRateLimiter,
   accountAndIpRules,
 } from '../auth/rate-limit.ts';
-import {
-  PAID_ACCESS_INCLUDE,
-  assertPaidReportAccess,
-  isGrantScan,
-} from '../billing/report-access.ts';
+import { PAID_ACCESS_INCLUDE, assertPaidReportAccess } from '../billing/report-access.ts';
 import { ApiError, conflict, forbidden, notFound } from '../http/errors.ts';
 import type { ApiLogger } from '../http/logger.ts';
 import { silentLogger } from '../http/logger.ts';
@@ -100,26 +97,6 @@ const EXPORTABLE_STATUSES = new Set<ScanExportStatus>([
   'Failed',
   'Cancelled',
 ]);
-
-/**
- * Whether the report carries the customer's brand. A one-time scan follows its plan; a
- * monthly grant scan follows its grant (Agency only), because a Complete plan is also what
- * a Pro subscription's grant runs on, and Pro stays on the FluxRadar cover (R2, D-C6).
- */
-async function carriesBrand(
-  prisma: PrismaClient,
-  scan: { readonly plan: string; readonly monitoringGrantKey: string | null } & Parameters<
-    typeof isGrantScan
-  >[0],
-): Promise<boolean> {
-  if (!isGrantScan(scan)) return planSupports(scan.plan, 'whiteLabel');
-  if (scan.monitoringGrantKey === null) return false;
-  const grant = await prisma.monthlyScanGrant.findUnique({
-    where: { id: scan.monitoringGrantKey },
-    select: { whiteLabel: true },
-  });
-  return grant?.whiteLabel === true;
-}
 
 /** A filename a browser will accept, with the domain in it for the customer. */
 function attachmentName(domain: string, scanId: string): string {

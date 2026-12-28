@@ -26,7 +26,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   },
   'SEO-TECH-016': {
     en: 'Broken stylesheet, script or font',
-    uk: 'Биті таблиця стилів, скрипт або шрифт',
+    uk: 'Не завантажується таблиця стилів, скрипт або шрифт',
     ru: 'Не загружается таблица стилей, скрипт или шрифт',
   },
   'SEO-ONPAGE-007': {
