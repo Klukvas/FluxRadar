@@ -4,7 +4,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../index.ts';
 import { silentLogger } from '../../http/logger.ts';
@@ -29,6 +29,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await db.cleanup();
 });
 
@@ -335,12 +336,23 @@ describe('the grant-scan wiring of createApp (S2)', () => {
     expect((await spendRows(scan.grantId)).committed).toBeGreaterThan(0n);
   });
 
-  const HELD: readonly (readonly [string, Record<string, string>])[] = [
-    ['monitoring is off', {}],
-    ['the scheduler is stopped', { ...MONITORING_ON, MONITORING_SCHEDULER_ENABLED: 'false' }],
+  // Why, the monitoring variables, and the scan models' variables (read from the process).
+  const HELD: readonly (readonly [string, Record<string, string>, Record<string, string>])[] = [
+    ['monitoring is off', {}, {}],
+    ['the scheduler is stopped', { ...MONITORING_ON, MONITORING_SCHEDULER_ENABLED: 'false' }, {}],
+    [
+      'the scan models do not fit the grant budgets',
+      MONITORING_ON,
+      { ANTHROPIC_MODEL: 'claude-unpriced-9' },
+    ],
   ];
 
-  it.each(HELD)('refuses the retry while %s, and keeps it unused', async (_why, env) => {
+  function stubScanModels(variables: Record<string, string>): void {
+    for (const [name, value] of Object.entries(variables)) vi.stubEnv(name, value);
+  }
+
+  it.each(HELD)('refuses the retry while %s, and keeps it unused', async (_why, env, models) => {
+    stubScanModels(models);
     const provider = new RecordingProvider();
     const app = appOver(db.prisma, { autoProcess: true, provider, env });
     const scan = await partialGrantScan(app, 'paused, retry later');
@@ -349,7 +361,7 @@ describe('the grant-scan wiring of createApp (S2)', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.error).toMatchObject({
-      code: 'MONITORING_GRANT_PAUSED',
+      code: 'MONITORING_GRANT_HELD',
       message: 'paused, retry later',
     });
     expect(await db.prisma.scan.findUniqueOrThrow({ where: { id: scan.scanId } })).toMatchObject({
@@ -375,14 +387,15 @@ describe('the grant-scan wiring of createApp (S2)', () => {
     return scan;
   }
 
-  it.each(HELD)('refuses to process a monthly scan while %s', async (_why, env) => {
+  it.each(HELD)('refuses to process a monthly scan while %s', async (_why, env, models) => {
+    stubScanModels(models);
     const app = appOver(db.prisma, { env });
     const scan = await pendingGrantScan(app);
 
     const response = await processNow(app, scan.scanId, scan.cookie);
 
     expect(response.status).toBe(409);
-    expect(response.body.error.code).toBe('MONITORING_GRANT_PAUSED');
+    expect(response.body.error.code).toBe('MONITORING_GRANT_HELD');
   });
 
   it('accepts to process it when monitoring runs', async () => {

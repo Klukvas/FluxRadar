@@ -46,6 +46,14 @@ describe('the AI processing notice at checkout', () => {
     expect([...NOTICE_PROVIDERS].sort()).toEqual(providersOfTheAiPackage().sort());
   });
 
+  // The monthly audit asks Claude and ChatGPT only, so only their answers are checked.
+  it.each(['en', 'uk', 'ru'] as const)('claims the audit check for those two (%s)', (language) => {
+    const siteData = subscriptionCopy[language].aiNoticeSiteData;
+
+    expect(siteData).toMatch(/Claude (and|і|и) ChatGPT/);
+    expect(siteData).not.toMatch(/Gemini|Perplexity/);
+  });
+
   it.each([
     ['en', 'without web search', '/privacy', 'questions about your business and market'],
     ['uk', 'без вебпошуку', '/uk/privacy', 'запитання про ваш бізнес і ринок'],

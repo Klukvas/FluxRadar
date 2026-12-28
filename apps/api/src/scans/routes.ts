@@ -88,14 +88,15 @@ export interface ScansRouterDeps {
 
 /**
  * Refuses a grant scan the worker would leave queued: a retry accepted now would sit as
- * Running until monitoring is back.
+ * Running until monitoring is back. Its own code: `MONITORING_GRANT_PAUSED` is the cost
+ * safeguard's hold on one account, and the page says so.
  */
 function assertGrantScanNotHeld(
   holdGrantScans: boolean | undefined,
   scan: Parameters<typeof isGrantScan>[0],
 ): void {
   if (holdGrantScans === true && isGrantScan(scan)) {
-    throw conflict('MONITORING_GRANT_PAUSED', GRANT_PAUSED_REASON);
+    throw conflict('MONITORING_GRANT_HELD', GRANT_PAUSED_REASON);
   }
 }
 

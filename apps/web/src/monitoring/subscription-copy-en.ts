@@ -85,7 +85,7 @@ export const EN: SubscriptionCopy = {
   aiNoticeQuestions: (services) =>
     `By continuing to payment, you instruct FluxRadar to send questions about your business and market to these AI services: ${services}.`,
   aiNoticeSiteData:
-    "OpenAI also receives details from your business profile and the titles and addresses of your pages, to suggest questions and write drafts, and every assistant's answer, to list the businesses and sites it names. For the monthly audit, Anthropic also receives your profile and text from your public pages, and checks each assistant's answer against them, including the tone in which it describes your business.",
+    "OpenAI also receives details from your business profile and the titles and addresses of your pages, to suggest questions and write drafts, and every assistant's answer, to list the businesses and sites it names. For the monthly audit, Anthropic also receives your profile and text from your public pages, and checks the Claude and ChatGPT answers against them, including the tone in which they describe your business.",
   aiServiceNames: {
     openai: 'OpenAI (ChatGPT)',
     perplexity: 'Perplexity',
