@@ -333,6 +333,32 @@ interface NewMessage {
   readonly payload: Readonly<Record<string, string>>;
 }
 
+/** Writes the message's row unless its event already has one; answers how many it wrote. */
+async function writeRow(
+  context: SenderContext,
+  message: NewMessage,
+  telegramLinkId: string,
+  state: { readonly status: 'pending' | 'skipped'; readonly lastError?: SkipReason },
+): Promise<number> {
+  const { accountId, eventKey, kind } = message;
+  const { count } = await context.deps.prisma.telegramNotification.createMany({
+    data: [
+      {
+        accountId,
+        telegramLinkId,
+        eventKey,
+        kind,
+        payloadJson: JSON.stringify(message.payload),
+        attemptCount: 0,
+        nextAttemptAt: context.deps.now(),
+        ...state,
+      },
+    ],
+    skipDuplicates: true,
+  });
+  return count;
+}
+
 /** Writes the message's row if it does not exist, and attempts the send of a row just written. */
 async function enqueueAndSend(
   context: SenderContext,
@@ -344,23 +370,16 @@ async function enqueueAndSend(
     prisma.telegramLink.findUnique({ where: { accountId }, select: { id: true, status: true } }),
     isKindEnabled(prisma, accountId, kind),
   ]);
-  if (!isEnabled) return 'disabled';
-  if (link === null || link.status !== 'linked') return 'not-linked';
-  const { count } = await prisma.telegramNotification.createMany({
-    data: [
-      {
-        accountId,
-        telegramLinkId: link.id,
-        eventKey,
-        kind,
-        payloadJson: JSON.stringify(message.payload),
-        status: 'pending',
-        attemptCount: 0,
-        nextAttemptAt: now(),
-      },
-    ],
-    skipDuplicates: true,
-  });
+  const isLinked = link !== null && link.status === 'linked';
+  if (!isEnabled) {
+    // The digest backstop offers every account with no row for the week: this one is answered.
+    if (isLinked && kind === TELEGRAM_DIGEST_KIND) {
+      await writeRow(context, message, link.id, { status: 'skipped', lastError: 'disabled' });
+    }
+    return 'disabled';
+  }
+  if (!isLinked) return 'not-linked';
+  const count = await writeRow(context, message, link.id, { status: 'pending' });
   // A row that already exists belongs to whoever wrote it: the sweep, or an earlier call.
   if (count === 0) return 'queued';
   const candidate = await prisma.telegramNotification.findUnique({

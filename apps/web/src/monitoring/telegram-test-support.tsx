@@ -93,6 +93,9 @@ export const statusRegion = () => {
   return region;
 };
 export const statusText = () => statusRegion().textContent ?? '';
+/** The line below the buttons while the panel waits for Start; empty when it is not there. */
+export const waitingText = () =>
+  document.querySelector('.telegram-link__waiting')?.textContent ?? '';
 /** What the live region says to a screen reader. */
 export const spokenText = () => screen.getByRole('status').textContent ?? '';
 export const pending = () => envelope(view({ ...NONE, status: 'pending' }));

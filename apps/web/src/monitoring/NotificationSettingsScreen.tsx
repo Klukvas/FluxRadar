@@ -29,6 +29,7 @@ import {
 import { settingsCopy, type SettingsCopy } from './alerts-copy';
 import { MonitoringLink } from './MonitoringLink';
 import { TelegramLinkPanel, type TelegramLinkStatusView } from './TelegramLinkPanel';
+import { telegramCopy } from './telegram-copy';
 import '../styles/monitoring-base.css';
 import '../styles/monitoring-alerts.css';
 
@@ -184,6 +185,7 @@ function SettingsForm(props: {
         />
         <p id={digestHintId} className="muted notify-hint">
           {copy.digestHint}
+          {telegram.configured ? ` ${telegramCopy[language].digestNote}` : ''}
         </p>
         <Checkbox
           label={copy.alertsLabel}

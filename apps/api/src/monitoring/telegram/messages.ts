@@ -47,13 +47,13 @@ const COPY: Record<NotificationLanguage, MessageCopy> = {
     intro: (date) => `${date}. Our weekly health check found:`,
     more: (count) => `…and ${count} more.`,
     open: 'Open your site in FluxRadar:',
-    footer: 'Send /stop to turn off Telegram alerts.',
+    footer: 'Send /stop to turn off Telegram messages.',
     linked:
-      'FluxRadar: this chat is connected. Alerts about your sites will come here. Send /stop to disconnect.',
+      'FluxRadar: this chat is connected. Alerts and a weekly digest about your sites will come here. Send /stop to disconnect.',
     invalidCode:
       'This code is not valid or has expired. Create a new one in FluxRadar notification settings.',
     stopped:
-      'Telegram alerts are off for this chat. You can connect again in FluxRadar notification settings.',
+      'Telegram messages are off for this chat. You can connect again in FluxRadar notification settings.',
     notLinked: 'This chat is not connected to FluxRadar.',
   },
   uk: {
@@ -61,13 +61,13 @@ const COPY: Record<NotificationLanguage, MessageCopy> = {
     intro: (date) => `${date}. Наша щотижнева перевірка знайшла:`,
     more: (count) => `…і ще ${count}.`,
     open: 'Відкрити сайт у FluxRadar:',
-    footer: 'Надішліть /stop, щоб вимкнути сповіщення в Telegram.',
+    footer: 'Надішліть /stop, щоб вимкнути повідомлення в Telegram.',
     linked:
-      'FluxRadar: цей чат підключено. Сповіщення про ваші сайти надходитимуть сюди. Надішліть /stop, щоб відключити.',
+      'FluxRadar: цей чат підключено. Сюди надходитимуть попередження та щотижневий дайджест про ваші сайти. Надішліть /stop, щоб відключити.',
     invalidCode:
       'Цей код недійсний або строк його дії минув. Створіть новий у налаштуваннях сповіщень FluxRadar.',
     stopped:
-      'Сповіщення в Telegram для цього чату вимкнено. Підключити знову можна в налаштуваннях сповіщень FluxRadar.',
+      'Повідомлення в Telegram для цього чату вимкнено. Підключити знову можна в налаштуваннях сповіщень FluxRadar.',
     notLinked: 'Цей чат не підключено до FluxRadar.',
   },
   ru: {
@@ -75,16 +75,19 @@ const COPY: Record<NotificationLanguage, MessageCopy> = {
     intro: (date) => `${date}. Наша еженедельная проверка нашла:`,
     more: (count) => `…и ещё ${count}.`,
     open: 'Открыть сайт в FluxRadar:',
-    footer: 'Отправьте /stop, чтобы выключить уведомления в Telegram.',
+    footer: 'Отправьте /stop, чтобы выключить сообщения в Telegram.',
     linked:
-      'FluxRadar: этот чат подключён. Уведомления о ваших сайтах будут приходить сюда. Отправьте /stop, чтобы отключить.',
+      'FluxRadar: этот чат подключён. Сюда будут приходить предупреждения и еженедельный дайджест о ваших сайтах. Отправьте /stop, чтобы отключить.',
     invalidCode:
       'Этот код недействителен или срок его действия истёк. Создайте новый в настройках уведомлений FluxRadar.',
     stopped:
-      'Уведомления в Telegram для этого чата выключены. Подключить снова можно в настройках уведомлений FluxRadar.',
+      'Сообщения в Telegram для этого чата выключены. Подключить снова можно в настройках уведомлений FluxRadar.',
     notLinked: 'Этот чат не подключён к FluxRadar.',
   },
 };
+
+/** The last line of every notification, alerts and digest alike. */
+export const stopFooter = (language: NotificationLanguage): string => COPY[language].footer;
 
 /** The one message of a health run: every alert of the run that may be sent. */
 export function renderAlertMessage(input: AlertMessageInput): string {

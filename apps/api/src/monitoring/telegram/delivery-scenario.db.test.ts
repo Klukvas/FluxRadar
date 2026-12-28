@@ -225,6 +225,28 @@ describeDb('Telegram delivery of an alert and the weekly digest', () => {
     expect(emailsTo(mailer, owner)).toHaveLength(1);
   });
 
+  it('sends nothing on a retry once the digest has been switched off', async () => {
+    const owner = await seedOwner('smile.example');
+    await linkChat(owner);
+    const { worker, sweeps } = runtimeOf(new ScriptedMailer());
+    await queueDigest(owner);
+    await worker.drain();
+    telegram.failures.failNext = 1;
+    await sweeps.run();
+    expect(await telegramRows()).toMatchObject([{ status: 'failed', attemptCount: 1 }]);
+
+    await db.prisma.monitoringSettings.update({
+      where: { accountId: owner.account.accountId },
+      data: { digestEnabled: false },
+    });
+    clock.now = new Date(MONDAY.getTime() + 60 * 60 * 1000);
+    await sweeps.run();
+
+    expect(await telegramRows()).toMatchObject([{ status: 'skipped', lastError: 'disabled' }]);
+    // The one call is the attempt that failed; the retry made none.
+    expect(messagesTo(CHAT_ID)).toHaveLength(1);
+  });
+
   it('sends the digest to Telegram even when its email failed', async () => {
     const owner = await seedOwner('smile.example');
     await linkChat(owner);
@@ -265,6 +287,19 @@ describeDb('Telegram delivery of an alert and the weekly digest', () => {
     // The alert is its own switch: only "Telegram off" stops it.
     expect(texts).toHaveLength('digestEnabled' in settings ? 1 : 0);
     expect(emailsTo(mailer, owner)).toHaveLength(emails);
+
+    // With Telegram off the digest email still goes out; its Telegram side is answered for good.
+    const digestRows = (await telegramRows()).filter((row) => row.kind === 'telegram-digest');
+    expect(digestRows).toMatchObject(
+      'telegramAlertsEnabled' in settings ? [{ status: 'skipped', lastError: 'disabled' }] : [],
+    );
+    await db.prisma.monitoringSettings.update({
+      where: { accountId: owner.account.accountId },
+      data: { telegramAlertsEnabled: true, digestEnabled: true },
+    });
+    await sweeps.run();
+    // Only the alert may come back within its day; the week's digest was answered once.
+    expect(messagesTo(CHAT_ID).some((one) => one.text.includes('your weekly digest'))).toBe(false);
   });
 
   it('sends the email and nothing to Telegram when the bot’s variables are absent', async () => {

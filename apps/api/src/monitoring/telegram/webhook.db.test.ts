@@ -14,7 +14,12 @@ import { ensureNotificationSettings } from '../alerts/settings.ts';
 import { readMonitoringEnv } from '../config.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
 import { consumeLinkCode, issueLinkCode } from './link.ts';
-import { START_PER_CHAT_LIMIT, WEBHOOK_401_LIMIT, WEBHOOK_PATH } from './routes.ts';
+import {
+  START_PER_CHAT_LIMIT,
+  TELEGRAM_WRITE_LIMITS,
+  WEBHOOK_401_LIMIT,
+  WEBHOOK_PATH,
+} from './routes.ts';
 import { createTelegramSender } from './sender.ts';
 import {
   BOT,
@@ -193,6 +198,43 @@ describeDb('Telegram routes and webhook', () => {
     expect(await rowOf(other.accountId)).toMatchObject({ status: 'linked', chatId: '7003' });
   });
 
+  it('revokes nothing of another account named in the query or the body', async () => {
+    const server = await app();
+    const owner = await signInWithProfile(asApp(server), 'owner@example.com');
+    const intruder = await signInWithProfile(asApp(server), 'intruder@example.com');
+    const code = await newCode(server, owner.cookie);
+    const revoke = () =>
+      request(server)
+        .delete('/monitoring/telegram/link-code')
+        .query({ accountId: owner.accountId })
+        .set('Cookie', intruder.cookie);
+
+    expect((await revoke()).status).toBe(200);
+    // A body with anything in it is refused before the route does anything.
+    expect((await revoke().send({ accountId: owner.accountId })).status).toBe(400);
+    const disconnect = await request(server)
+      .delete('/monitoring/telegram/link')
+      .set('Cookie', intruder.cookie)
+      .send({ accountId: owner.accountId });
+    expect(disconnect.status).toBe(400);
+
+    await hook(server, update(`/start ${code}`, { chatId: 5001 }));
+    expect(
+      await db.prisma.telegramLink.findUnique({ where: { accountId: owner.accountId } }),
+    ).toMatchObject({ status: 'linked', chatId: '5001' });
+  });
+
+  it('answers 429 to a revoke past the account limit', async () => {
+    const server = await app();
+    const user = await signInWithProfile(asApp(server), 'owner@example.com');
+    const revoke = () =>
+      request(server).delete('/monitoring/telegram/link-code').set('Cookie', user.cookie);
+    for (let n = 0; n < TELEGRAM_WRITE_LIMITS.account; n += 1) {
+      expect((await revoke()).status).toBe(200);
+    }
+    expect((await revoke()).status).toBe(429);
+  });
+
   it('never lets another account read or change a link', async () => {
     const server = await app();
     const owner = await signInWithProfile(asApp(server), 'owner@example.com');
@@ -346,7 +388,7 @@ describeDb('Telegram routes and webhook', () => {
       chatId: null,
       unlinkedReason: 'user-stop',
     });
-    expect(telegram.sent.at(-1)?.text).toContain('Telegram alerts are off for this chat');
+    expect(telegram.sent.at(-1)?.text).toContain('Telegram messages are off for this chat');
     await hook(server, update('/stop'));
     expect(telegram.sent.at(-1)?.text).toContain('not connected to FluxRadar');
   });

@@ -148,6 +148,9 @@ describe('Telegram', () => {
     await renderScreen();
     expect(screen.getByRole('checkbox', { name: en.telegramLabel })).toBeTruthy();
     expect(document.querySelector('[data-block="telegram"]')).not.toBeNull();
+    const digest = screen.getByRole('checkbox', { name: en.digestLabel });
+    const hint = document.getElementById(digest.getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe(`${en.digestHint} ${telegramCopy.en.digestNote}`);
   });
 
   it('is hidden entirely when it is not configured, and the stored choice is still sent unchanged', async () => {
@@ -373,7 +376,8 @@ describe('a save with no change to the link while it was out', () => {
     fireEvent.click(saveButton());
     expect(await screen.findByText(en.saved)).toBeTruthy();
     expect(screen.getByText(new RegExp(en.telegramUnlinked))).toBeTruthy();
-    expect(screen.getByRole('button', { name: telegramCopy.en.connect })).toBeTruthy();
+    // The panel takes the new status one render after the screen does.
+    expect(await screen.findByRole('button', { name: telegramCopy.en.connect })).toBeTruthy();
   });
 });
 

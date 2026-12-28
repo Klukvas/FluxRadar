@@ -243,6 +243,7 @@ export function monitoringTelegramRouter(deps: MonitoringAreaDeps): Router {
 
   router.delete('/monitoring/telegram/link-code', auth, async (req, res) => {
     const accountId = accountIdFrom(res);
+    parseInput(emptyBodySchema, req.body ?? {});
     res.setHeader('Cache-Control', 'no-store');
     if (config === null) return sendOk(res, NOT_CONFIGURED);
     limitAccount('monitoring-telegram-write', TELEGRAM_WRITE_LIMITS, accountId, req);
@@ -253,6 +254,7 @@ export function monitoringTelegramRouter(deps: MonitoringAreaDeps): Router {
 
   router.delete('/monitoring/telegram/link', auth, async (req, res) => {
     const accountId = accountIdFrom(res);
+    parseInput(emptyBodySchema, req.body ?? {});
     res.setHeader('Cache-Control', 'no-store');
     if (config === null) return sendOk(res, NOT_CONFIGURED);
     limitAccount('monitoring-telegram-write', TELEGRAM_WRITE_LIMITS, accountId, req);

@@ -17,12 +17,14 @@
 // Focus: every control that can take focus away with it (the Open Telegram link, Cancel, the
 // Disconnect question) hands it to something that still exists — the status line, or the button
 // that is there now — so a keyboard or screen-reader user is never dropped on the page. The status
-// line takes focus and a separate hidden live region speaks, so no element does both.
+// line takes focus and a separate hidden live region speaks, so no element does both; when focus
+// moves to the status line the region stays empty, or the same words would be read twice.
 
 import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -135,6 +137,8 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   const [notice, setNotice] = useState('');
   // Spoken only: what the status line already shows, such as the chat that just got connected.
   const [spoken, setSpoken] = useState('');
+  // Focus moved to the status line, so a screen reader is already reading it.
+  const [isReadByFocus, setIsReadByFocus] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const hintId = useId();
   const errorId = useId();
@@ -155,7 +159,8 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   }, [props.onStatusChange]);
 
   // Focus is moved after the render that removed the old target, when the new one is in the DOM.
-  useEffect(() => {
+  // A layout effect, so the live region is emptied before its words reach a screen reader.
+  useLayoutEffect(() => {
     const asked = focusAsked.current;
     if (asked === null) return;
     focusAsked.current = null;
@@ -173,14 +178,16 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
       confirm: confirmRef,
     };
     targets[asked.name].current?.focus({ preventScroll: true });
+    if (asked.name === 'status') setIsReadByFocus(true);
   });
   const askFocus = useCallback((name: FocusName, when: FocusWhen) => {
     const wasInside = rootRef.current?.contains(document.activeElement) === true;
     focusAsked.current = { name, when, wasInside };
   }, []);
-  const say = useCallback((text: string) => {
+  const say = useCallback((text: string, aloud = '') => {
     setNotice(text);
-    setSpoken('');
+    setSpoken(aloud);
+    setIsReadByFocus(false);
   }, []);
 
   const learn = useCallback(
@@ -197,11 +204,10 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
       setWaiting(null);
       setIssued(null);
       // The status line already names the chat that is connected now.
-      setNotice('');
-      setSpoken(view.username === null ? copy.linkedNoName : copy.linkedTo(view.username));
+      say('', view.username === null ? copy.linkedNoName : copy.linkedTo(view.username));
       askFocus('status', 'lost');
     },
-    [copy, learn, askFocus],
+    [copy, learn, say, askFocus],
   );
   const onEnd = useCallback(
     (reason: WaitEnd, last: LastAnswer) => {
@@ -338,14 +344,16 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
 
   const linked = current.status === 'linked';
   const described = error === null ? undefined : errorId;
+  // Shown below the buttons, so the tap that starts the wait does not move them.
+  const isWaitingShown = notice === copy.waiting;
   return (
     <div ref={rootRef} className="telegram-link" data-block="telegram-link">
       <div ref={statusRef} className="telegram-link__status muted" tabIndex={-1}>
         <p>{statusLine(current, copy, issued !== null)}</p>
-        {notice === '' ? null : <p>{notice}</p>}
+        {notice === '' || isWaitingShown ? null : <p>{notice}</p>}
       </div>
       <p className="sr-only" role="status">
-        {spoken === '' ? notice : spoken}
+        {isReadByFocus ? '' : spoken || notice}
       </p>
       {issued === null ? (
         <div className="button-row">
@@ -386,6 +394,7 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
           <p id={hintId} className="muted telegram-link__hint">
             {copy.openTelegramHint(formatExpiryTime(issued.expiresAt, props.language))}
           </p>
+          {isWaitingShown ? <p className="muted telegram-link__waiting">{notice}</p> : null}
         </>
       )}
       {!linked ? null : isConfirming ? (

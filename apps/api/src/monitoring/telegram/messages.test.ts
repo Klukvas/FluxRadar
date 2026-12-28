@@ -37,7 +37,7 @@ describe('the alert message', () => {
       'Open your site in FluxRadar:',
       SITE_URL,
       '',
-      'Send /stop to turn off Telegram alerts.',
+      'Send /stop to turn off Telegram messages.',
     ]);
   });
 

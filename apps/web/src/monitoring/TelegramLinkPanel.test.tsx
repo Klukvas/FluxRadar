@@ -16,6 +16,7 @@ import {
   renderWithLink,
   sample,
   spokenText,
+  statusRegion,
   statusText,
   stubApi,
   useTelegramPanelDom,
@@ -133,7 +134,9 @@ describe('refusals', () => {
     expect(screen.getByRole('button', { name: en.connect })).toBeTruthy();
     expect(screen.queryByRole('button', { name: en.disconnect })).toBeNull();
     expect(statusText()).toBe(`${en.notLinkedLead}${en.disconnected}`);
-    expect(spokenText()).toBe(en.disconnected);
+    // Focus is on that line, so the live region does not repeat it.
+    expect(document.activeElement).toBe(statusRegion());
+    expect(spokenText()).toBe('');
     expect(onStatusChange).toHaveBeenCalledWith({
       configured: true,
       status: 'unlinked',
@@ -279,7 +282,10 @@ describe('what is drawn', () => {
     expect(resting).toMatch(/padding:/);
     expect(focused).toMatch(/outline:/);
     expect(focused).not.toMatch(/padding|margin|border:|border-width/);
-    expect(css).not.toMatch(/:focus(?!-visible)/);
+    // The one other focus rule takes the screen's ring away from mouse users, and nothing else.
+    const unringed = '.telegram-link .telegram-link__status:focus:not(:focus-visible)';
+    expect(css).toContain(`${unringed} {\n  outline: none;\n}`);
+    expect(css.replace(unringed, '')).not.toMatch(/:focus(?!-visible)/);
   });
 });
 

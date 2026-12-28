@@ -17,6 +17,7 @@ import {
 import { loadDigestSource } from '../alerts/digest-data.ts';
 import { appUrl, sitePageUrl } from '../alerts/notification-links.ts';
 import type { NotificationSettings } from '../alerts/settings.ts';
+import { stopFooter } from './messages.ts';
 
 /** More sites than this are summed up as "and N more": the message has to stay readable. */
 export const MAX_SITES_IN_DIGEST = 10;
@@ -35,7 +36,6 @@ interface DigestMessageCopy {
   readonly openAlerts: (count: number) => string;
   readonly moreSites: (count: number) => string;
   readonly open: string;
-  readonly footer: string;
 }
 
 const signed = (value: number): string => `${value > 0 ? '+' : ''}${value}`;
@@ -53,7 +53,6 @@ const COPY: Record<NotificationLanguage, DigestMessageCopy> = {
     openAlerts: (count) => `Open alerts: ${count}`,
     moreSites: (count) => `…and ${count} more sites in FluxRadar.`,
     open: 'Open the details in FluxRadar:',
-    footer: 'Send /stop to turn off Telegram messages.',
   },
   uk: {
     heading: 'FluxRadar: ваш щотижневий дайджест',
@@ -64,10 +63,9 @@ const COPY: Record<NotificationLanguage, DigestMessageCopy> = {
     gained: (count) => `Запитань, де з’явилася згадка: ${count}`,
     lost: (count) => `Запитань, де згадка зникла: ${count}`,
     noMention: (count) => `Запитань без згадок: ${count}`,
-    openAlerts: (count) => `Відкриті сповіщення: ${count}`,
+    openAlerts: (count) => `Відкриті попередження: ${count}`,
     moreSites: (count) => `…і ще сайтів у FluxRadar: ${count}.`,
     open: 'Подробиці у FluxRadar:',
-    footer: 'Надішліть /stop, щоб вимкнути повідомлення в Telegram.',
   },
   ru: {
     heading: 'FluxRadar: ваш еженедельный дайджест',
@@ -78,10 +76,9 @@ const COPY: Record<NotificationLanguage, DigestMessageCopy> = {
     gained: (count) => `Вопросов, где появилось упоминание: ${count}`,
     lost: (count) => `Вопросов, где упоминание пропало: ${count}`,
     noMention: (count) => `Вопросов без упоминаний: ${count}`,
-    openAlerts: (count) => `Открытые уведомления: ${count}`,
+    openAlerts: (count) => `Открытые предупреждения: ${count}`,
     moreSites: (count) => `…и ещё сайтов в FluxRadar: ${count}.`,
     open: 'Подробности в FluxRadar:',
-    footer: 'Отправьте /stop, чтобы выключить сообщения в Telegram.',
   },
 };
 
@@ -129,7 +126,7 @@ export function renderDigestMessage(
     copy.open,
     link,
     '',
-    copy.footer,
+    stopFooter(language),
   ];
   return lines.join('\n');
 }

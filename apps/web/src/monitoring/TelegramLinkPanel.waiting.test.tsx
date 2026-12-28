@@ -21,6 +21,7 @@ import {
   spokenText,
   statusRegion,
   statusText,
+  waitingText,
   stubApi,
   useTelegramPanelDom,
   view,
@@ -59,8 +60,15 @@ describe('connecting', () => {
     });
     await advance(TELEGRAM_POLL_MS * 3);
     expect(reads(calls)).toBe(0);
+    const before = statusText();
     fireEvent.click(link);
-    expect(statusText()).toContain(en.waiting);
+    expect(waitingText()).toBe(en.waiting);
+    expect(spokenText()).toBe(en.waiting);
+    // Nothing above the buttons changes, so the tap does not move them.
+    expect(statusText()).toBe(before);
+    const cancel = screen.getByRole('button', { name: en.cancel });
+    const waitingLine = screen.getByText(en.waiting, { ignore: '.sr-only' });
+    expect(cancel.compareDocumentPosition(waitingLine)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await advance(TELEGRAM_POLL_MS - 1);
     expect(reads(calls)).toBe(0);
     await advance(1);
@@ -103,7 +111,7 @@ describe('connecting', () => {
     });
     fireEvent.click(link);
     await advance(TELEGRAM_POLL_LIMIT_MS - TELEGRAM_POLL_MS);
-    expect(statusText()).toContain(en.waiting);
+    expect(waitingText()).toBe(en.waiting);
     await advance(TELEGRAM_POLL_MS);
     expect(statusText()).toContain(en.expired);
     expect(reads(calls)).toBe(TELEGRAM_POLL_LIMIT_MS / TELEGRAM_POLL_MS);
@@ -127,7 +135,9 @@ describe('connecting', () => {
     });
     await runOut();
     expect(statusText()).toBe(en.linkedTo('phone'));
-    expect(spokenText()).toBe(en.linkedTo('phone'));
+    // Focus landed on the line, so the live region does not say it a second time.
+    expect(document.activeElement).toBe(statusRegion());
+    expect(spokenText()).toBe('');
     expect(onStatusChange).toHaveBeenLastCalledWith({
       configured: true,
       status: 'linked',
@@ -179,7 +189,7 @@ describe('connecting', () => {
     expect(screen.getByRole('button', { name: en.disconnect })).toBeTruthy();
     fireEvent.click(link);
     await advance(TELEGRAM_POLL_MS);
-    expect(statusText()).toContain(en.waiting);
+    expect(waitingText()).toBe(en.waiting);
     await advance(TELEGRAM_POLL_MS);
     expect(reads(calls)).toBe(2);
     expect(statusText()).toBe(en.linkedTo('work_chat'));
@@ -230,7 +240,7 @@ describe('connecting', () => {
     fireEvent.click(link);
     await advance(TELEGRAM_POLL_MS * (LAST_READ - 1));
     expect(reads(calls)).toBe(LAST_READ - 1);
-    expect(statusText()).toContain(en.waiting);
+    expect(waitingText()).toBe(en.waiting);
     await advance(TELEGRAM_POLL_MS);
     expect(reads(calls)).toBe(LAST_READ);
     expect(statusText()).toBe(en.linkedTo('last_second'));
@@ -394,6 +404,8 @@ describe('focus never falls to the page', () => {
     await advance(TELEGRAM_POLL_LIMIT_MS);
     expect(statusText()).toContain(en.expired);
     expect(document.activeElement).toBe(elsewhere);
+    // No focus move reads the line, so the live region does.
+    expect(spokenText()).toBe(en.expired);
     elsewhere.remove();
   });
 

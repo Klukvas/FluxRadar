@@ -76,7 +76,11 @@ describe('the digest message', () => {
     expect(renderDigestMessage('uk', quiet, LINK)).toContain('Поки замало даних');
     const ru = renderDigestMessage('ru', quiet, LINK);
     expect(ru).toContain('Пока мало данных');
-    expect(ru).not.toContain('Открытые уведомления');
+    expect(ru).not.toContain('Открытые предупреждения');
+    // The word the web app uses for an alert.
+    const loud = content([site()]);
+    expect(renderDigestMessage('uk', loud, LINK)).toContain('Відкриті попередження: 4');
+    expect(renderDigestMessage('ru', loud, LINK)).toContain('Открытые предупреждения: 4');
   });
 
   it('sums up the sites past the limit and stays within one Telegram message', () => {

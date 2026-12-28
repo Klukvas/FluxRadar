@@ -15,6 +15,7 @@ import { IDEMPOTENT_DUPLICATE_ID, type Mailer } from '../../email/mailer.ts';
 import { describeError, type ApiLogger } from '../../http/logger.ts';
 import { topActionsForDigest, type ActionSummary } from '../actions/top-actions.ts';
 import {
+  TELEGRAM_DIGEST_KIND,
   telegramAlertEventKey,
   telegramDigestEventKey,
   type TelegramSendResult,
@@ -289,6 +290,9 @@ function alertOffer({ healthRunId, accountId }: NotifiedRun): TelegramOffer {
  * the two channels do not wait for each other. `nextAttemptAt` is when the job queued the row, or
  * a few hours later for one that is being retried (the column default of `createdAt` is the
  * database clock, not the process clock the window is measured with).
+ *
+ * At most one batch is read, and so sent, per tick. An account that already has its digest row is
+ * left out by the query itself, so the next tick reaches the accounts behind this batch.
  */
 async function recentDigestOffers(deps: NotificationDeps): Promise<TelegramOffer[]> {
   const since = new Date(deps.now().getTime() - MISSED_ALERT_WINDOW_MS);
@@ -297,9 +301,15 @@ async function recentDigestOffers(deps: NotificationDeps): Promise<TelegramOffer
       kind: 'monitoring-digest',
       status: { not: 'skipped' },
       nextAttemptAt: { gte: since },
-      account: { telegramLink: { is: { status: 'linked' } } },
+      account: {
+        telegramLink: { is: { status: 'linked' } },
+        telegramNotifications: {
+          none: { kind: TELEGRAM_DIGEST_KIND, nextAttemptAt: { gte: since } },
+        },
+      },
     },
     orderBy: { nextAttemptAt: 'asc' },
+    take: EMAIL_SWEEP_BATCH,
     select: { accountId: true, detail: true },
   });
   return rows.map(({ accountId, detail }) => ({

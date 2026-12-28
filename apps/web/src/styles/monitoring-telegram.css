@@ -31,6 +31,12 @@
   background: var(--plat-50);
 }
 
+/* Focus that a mouse user did not steer here gets no ring. The extra class outweighs the screen's
+   rule for every focusable heading and line (monitoring-alerts.css). */
+.telegram-link .telegram-link__status:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .telegram-link__hint,
 .telegram-link__note {
   font-size: 12px;

@@ -8,12 +8,14 @@ import {
 } from '../../email/mailer.ts';
 import type { ApiLogger } from '../../http/logger.ts';
 import { createTestDb, type TestDb } from '../../test-utils/test-db.ts';
+import { TELEGRAM_DIGEST_KIND, telegramDigestEventKey } from '../telegram/sender.ts';
 import { alertsOfRun } from './alert-email-build.ts';
 import { createAlertNotifier, runNotificationSweeps } from './delivery.ts';
 import {
   EMAIL_LEASE_MS,
   EMAIL_MAX_ATTEMPTS,
   EMAIL_RETRY_BASE_MS,
+  EMAIL_SWEEP_BATCH,
   alertEventKey,
   claimNextDueRow,
   enqueueOutboxRows,
@@ -624,6 +626,65 @@ describe('alert delivery', () => {
         deliveryDeps(db.prisma, { telegram, mailer: new ScriptedMailer() }),
       );
       expect(telegram.sent).toHaveLength(1);
+    });
+
+    /** An account with a linked chat whose digest email of the week has gone out. */
+    async function seedSentDigest(n: number): Promise<void> {
+      const account = await db.prisma.account.create({
+        data: { email: `digest-${n}@example.com`, passwordHash: 'test-hash' },
+      });
+      await db.prisma.telegramLink.create({
+        data: { accountId: account.id, status: 'linked', chatId: String(n + 1) },
+      });
+      await db.prisma.emailNotification.create({
+        data: {
+          accountId: account.id,
+          eventKey: `monitoring-digest:${account.id}:2027-W02`,
+          kind: 'monitoring-digest',
+          detail: '2027-W02',
+          status: 'sent',
+          nextAttemptAt: TEST_NOW,
+        },
+      });
+    }
+
+    /** Writes each offered digest's row, as the real sender does. */
+    function recordingTelegram() {
+      const fake = fakeTelegram();
+      return {
+        ...fake,
+        sendDigest: async (accountId: string, isoWeek: string) => {
+          const link = await db.prisma.telegramLink.findUniqueOrThrow({ where: { accountId } });
+          await db.prisma.telegramNotification.create({
+            data: {
+              accountId,
+              telegramLinkId: link.id,
+              eventKey: telegramDigestEventKey(accountId, isoWeek),
+              kind: TELEGRAM_DIGEST_KIND,
+              status: 'sent',
+              nextAttemptAt: TEST_NOW,
+            },
+          });
+          return fake.sendDigest(accountId, isoWeek);
+        },
+      };
+    }
+
+    it('offers at most one batch of digests per tick, and reaches the rest on the next', async () => {
+      const extra = 2;
+      for (let n = 0; n < EMAIL_SWEEP_BATCH + extra; n += 1) await seedSentDigest(n);
+      const telegram = recordingTelegram();
+      const sweep = () =>
+        runNotificationSweeps(deliveryDeps(db.prisma, { telegram, mailer: new ScriptedMailer() }));
+
+      await sweep();
+      expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH);
+      await sweep();
+      await sweep();
+      expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH + extra);
+      expect(new Set(telegram.digests.map((one) => one.accountId)).size).toBe(
+        EMAIL_SWEEP_BATCH + extra,
+      );
     });
 
     it('never lets a failing sender stop the email or throw out of the notifier', async () => {

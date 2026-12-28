@@ -26,6 +26,8 @@ export interface TelegramCopy {
   readonly disconnected: string;
   readonly stillLinked: (username: string | null) => string;
   readonly appliesRightAway: string;
+  /** Under the weekly digest checkbox, when the server has a bot. */
+  readonly digestNote: string;
   readonly loadFailed: string;
   readonly retry: string;
   readonly codeRateLimited: string;
@@ -60,6 +62,8 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
         ? 'If you pressed Start in another chat, the bot’s reply there says whether alerts moved.'
         : 'No other chat used the link, and it has now expired. Create a new one to move alerts.',
     appliesRightAway: 'Connecting and disconnecting apply right away.',
+    digestNote:
+      'With Telegram connected and Telegram messages on, a short version comes there too.',
     loadFailed: 'The Telegram connection could not be loaded.',
     retry: 'Try again',
     codeRateLimited: 'Too many links were created in the last hour. Try again later.',
@@ -93,6 +97,8 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
         ? 'Якщо ви натиснули Start / Почати в іншому чаті, відповідь бота там покаже, чи перейшли попередження.'
         : 'Жоден інший чат не скористався посиланням, і строк його дії минув. Створіть нове, щоб перенести попередження.',
     appliesRightAway: 'Підключення й відключення діють одразу.',
+    digestNote:
+      'Якщо Telegram підключено й повідомлення в Telegram увімкнено, коротка версія приходить і туди.',
     loadFailed: 'Не вдалося завантажити підключення Telegram.',
     retry: 'Спробувати ще раз',
     codeRateLimited: 'За останню годину створено забагато посилань. Спробуйте пізніше.',
@@ -126,6 +132,8 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
         ? 'Если вы нажали Start / Запустить в другом чате, ответ бота там покажет, перешли ли предупреждения.'
         : 'Ни один другой чат не воспользовался ссылкой, и срок её действия истёк. Создайте новую, чтобы перенести предупреждения.',
     appliesRightAway: 'Подключение и отключение действуют сразу.',
+    digestNote:
+      'Если Telegram подключён и сообщения в Telegram включены, короткая версия приходит и туда.',
     loadFailed: 'Не удалось загрузить подключение Telegram.',
     retry: 'Попробовать ещё раз',
     codeRateLimited: 'За последний час создано слишком много ссылок. Попробуйте позже.',
