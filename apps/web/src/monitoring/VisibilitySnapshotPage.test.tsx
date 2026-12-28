@@ -1,87 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { SiteProfile } from '../api';
 import { resetPublicPrices } from '../public-prices';
-import type { SnapshotState, SnapshotView } from './snapshot-api';
 import {
-  SNAPSHOT_POLL_LIMIT_MS,
-  SNAPSHOT_POLL_MS,
-  VisibilitySnapshotPage,
-  type VisibilitySnapshotPageProps,
-} from './VisibilitySnapshotPage';
+  FRESH,
+  completed,
+  copy,
+  ok,
+  refused,
+  show,
+  stubApi,
+  viewWith,
+} from './snapshot-page-test-support';
+import type { SnapshotState, SnapshotView } from './snapshot-api';
+import { SNAPSHOT_POLL_LIMIT_MS, SNAPSHOT_POLL_MS } from './VisibilitySnapshotPage';
 import { visibilitySnapshotCopy } from './visibility-snapshot-copy';
 import { formatDate } from '../format-date';
-
-const SAMPLE_PATH = '../api/src/monitoring/snapshot/fixtures/snapshot.sample.json';
-const { snapshot: completed } = JSON.parse(
-  readFileSync(resolve(process.cwd(), SAMPLE_PATH), 'utf8'),
-) as { readonly snapshot: SnapshotView };
-
-const copy = visibilitySnapshotCopy.en;
-const PROFILES: readonly SiteProfile[] = [
-  { id: 'clinic', name: 'Clinic', domain: 'https://clinic.example', language: 'uk' },
-  { id: 'shop', name: 'Shop', domain: 'https://shop.pl' },
-];
-const FRESH: SnapshotState = { emailVerified: true, accountClaimed: false, snapshot: null };
-
-/** A snapshot in another state than the sample's. */
-function viewWith(change: Partial<SnapshotView>): SnapshotView {
-  return { ...completed, ...change };
-}
-
-const ok = (data: unknown, status = 200) =>
-  Response.json({ success: true, data, error: null }, { status });
-const refused = (status: number, code: string, data: unknown = null) =>
-  Response.json({ success: false, data, error: { code, message: 'raw server text' } }, { status });
-
-interface Api {
-  readonly state?: () => Response;
-  readonly view?: () => Response;
-  readonly create?: () => Response | Promise<Response>;
-  readonly isOffered?: boolean;
-}
-
-function stubApi(api: Api = {}) {
-  const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
-    const { pathname } = new URL(input);
-    if (pathname === '/billing/prices') {
-      const subscriptions = { tiers: [], snapshotAvailable: api.isOffered ?? true };
-      return ok({ plans: [], subscriptions });
-    }
-    if (pathname === '/monitoring/subscription') {
-      return ok({ terms: { renewalTermsVersion: 'r1', noticeVersion: 'notice-9' } });
-    }
-    if (pathname === '/monitoring/snapshot' && init?.method === 'POST') {
-      return (api.create ?? (() => ok({ snapshot: viewWith({ status: 'queued' }) }, 202)))();
-    }
-    if (pathname === '/monitoring/snapshot') return (api.state ?? (() => ok(FRESH)))();
-    return (api.view ?? (() => ok({ snapshot: completed })))();
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  const requests = (path: string, method = 'GET') =>
-    fetchMock.mock.calls.filter(
-      ([input, init]) => new URL(input).pathname === path && (init?.method ?? 'GET') === method,
-    );
-  return { fetchMock, requests };
-}
-
-function show(change: Partial<VisibilitySnapshotPageProps> = {}) {
-  const props: VisibilitySnapshotPageProps = {
-    language: 'en',
-    profiles: PROFILES,
-    profilesFailed: false,
-    onReloadProfiles: vi.fn(),
-    onManageSites: vi.fn(),
-    onResendVerification: vi.fn(),
-    ...change,
-  };
-  render(<VisibilitySnapshotPage {...props} />);
-  return props;
-}
 
 const text = () => document.body.textContent ?? '';
 const submitButton = () => screen.getByRole('button', { name: copy.submit });
@@ -420,122 +357,11 @@ describe('a finished snapshot', () => {
     expect(text()).toContain(copy.failedReleased);
     expect(screen.queryByRole('link', { name: copy.pricingLink })).toBeNull();
     expect(screen.getByRole('checkbox', { name: copy.consent })).toBeInTheDocument();
-  });
-});
-
-/** The sample with its answers kept for the first `answered` questions only. */
-function answeredOnly(answered: number): SnapshotView['questions'] {
-  return completed.questions.map((question, index) =>
-    index < answered
-      ? question
-      : {
-          ...question,
-          results: question.results.map((cell) => ({
-            ...cell,
-            outcome: 'no-answer' as const,
-            position: null,
-          })),
-        },
-  );
-}
-
-const CUT_SHORT_SENTENCES = {
-  en: {
-    failed: 'No answers came back, so this snapshot was not used. You can ask for a new one.',
-    open: 'Paused for maintenance. It will continue.',
-    released:
-      'Free snapshots were paused before any answer came back, so this snapshot was not used. You can ask for a new one once snapshots are back.',
-    kept: 'Free snapshots were paused while yours was being asked, and no answer came back. This snapshot is used.',
-    partial:
-      'Free snapshots were paused while yours was running; answers came back for 6 of 10 questions.',
-    died: 'Answers came back for 6 of 10 questions.',
-    providers: 'Some assistants did not answer.',
-  },
-  uk: {
-    failed: 'Відповідей не отримано, тож зріз не використано. Можна замовити новий.',
-    open: 'Призупинено на обслуговування. Роботу буде продовжено.',
-    released:
-      'Безкоштовні зрізи призупинили до того, як надійшла хоч одна відповідь, тож цей зріз не використано. Новий можна замовити, коли зрізи знову запрацюють.',
-    kept: 'Безкоштовні зрізи призупинили, поки ваш зріз виконувався, і відповідей не надійшло. Цей зріз використано.',
-    partial:
-      'Безкоштовні зрізи призупинили, поки ваш зріз виконувався; відповіді отримано на 6 із 10 запитань.',
-    died: 'Відповіді отримано на 6 із 10 запитань.',
-    providers: 'Деякі асистенти не відповіли.',
-  },
-  ru: {
-    failed: 'Ответов не получено, поэтому срез не использован. Можно заказать новый.',
-    open: 'Приостановлено на обслуживание. Работа будет продолжена.',
-    released:
-      'Бесплатные срезы приостановили до того, как пришёл хоть один ответ, поэтому этот срез не использован. Новый можно заказать, когда срезы снова заработают.',
-    kept: 'Бесплатные срезы приостановили, пока ваш срез выполнялся, и ответов не пришло. Этот срез использован.',
-    partial:
-      'Бесплатные срезы приостановили, пока ваш срез выполнялся; ответы получены на 6 из 10 вопросов.',
-    died: 'Ответы получены на 6 из 10 вопросов.',
-    providers: 'Некоторые ассистенты не ответили.',
-  },
-} as const;
-
-describe.each(['en', 'uk', 'ru'] as const)('a snapshot cut short, in %s', (language) => {
-  const said = CUT_SHORT_SENTENCES[language];
-
-  /** Everything the page says about where the snapshot stands. */
-  async function linesFor(snapshot: SnapshotView, accountClaimed = true) {
-    stubApi({ state: () => ok({ emailVerified: true, accountClaimed, snapshot }) });
-    show({ language });
-    const heading = await screen.findByRole('heading', { name: new RegExp(snapshot.domain) });
-    const lines: string[] = [];
-    let next = heading.nextElementSibling;
-    while (next instanceof HTMLParagraphElement) {
-      lines.push(next.textContent ?? '');
-      next = next.nextElementSibling;
-    }
-    return lines;
-  }
-
-  it('says a failure with no answer was not used and offers the form', async () => {
-    const snapshot = viewWith({
-      status: 'failed',
-      statusReason: 'providers',
-      questions: answeredOnly(0),
-    });
-    await expect(linesFor(snapshot, false)).resolves.toEqual([said.failed]);
-    const consent = visibilitySnapshotCopy[language].consent;
-    expect(screen.getByRole('checkbox', { name: consent })).toBeInTheDocument();
-  });
-
-  it('says an unfinished one is paused and will continue', async () => {
-    const snapshot = viewWith({ status: 'running', statusReason: 'paused' });
-    await expect(linesFor(snapshot)).resolves.toEqual([said.open]);
-  });
-
-  it.each([
-    ['released', false],
-    ['kept', true],
-  ] as const)('says a paused one with no answer was %s', async (claim, accountClaimed) => {
-    const snapshot = viewWith({
-      status: 'failed',
-      statusReason: 'paused',
-      questions: answeredOnly(0),
-    });
-    await expect(linesFor(snapshot, accountClaimed)).resolves.toEqual([said[claim]]);
-    expect(screen.queryByRole('table')).toBeNull();
-    // A new one may be asked for at once, or not at all.
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(accountClaimed ? 0 : 1);
-  });
-
-  it.each([
-    ['partial', 'it was paused midway', 'paused', 6],
-    ['died', 'its job ended before every question was answered', 'providers', 6],
-    ['providers', 'every question got some answer', 'providers', 10],
-  ] as const)('says the %s line and shows the results when %s', async (line, _, reason, count) => {
-    const snapshot = viewWith({
-      status: 'partial',
-      statusReason: reason,
-      questions: answeredOnly(count),
-    });
-    await expect(linesFor(snapshot)).resolves.toEqual([said[line]]);
-    expect(screen.getAllByRole('row')).toHaveLength(completed.questions.length + 1);
-    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3);
+    // The stylesheet sets the form apart from the result above it by this selector.
+    const spaced = '.snapshot-screen h3 ~ .snapshot-form';
+    expect(document.querySelector(spaced)).not.toBeNull();
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-public.css'), 'utf8');
+    expect(css).toContain(`${spaced} {\n  margin-top: var(--sp-4);\n}`);
   });
 });
 

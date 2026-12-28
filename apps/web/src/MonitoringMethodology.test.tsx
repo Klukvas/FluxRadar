@@ -47,7 +47,7 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
   uk: [
     [
       'офіційні API асистентів, а не в їхні застосунки',
-      'Від ChatGPT і Claude ми просимо один пошук на відповідь',
+      'ChatGPT і Claude ми просимо робити один пошук на відповідь',
       'Perplexity працює у своєму швидкому режимі пошуку',
       'ще один, якщо щотижнева відповідь змінилася',
     ],

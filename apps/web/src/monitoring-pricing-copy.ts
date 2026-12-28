@@ -69,7 +69,8 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     renews: 'The subscription renews automatically until you cancel.',
     refundMonthly:
       'Monthly plans: a full refund within 14 days of the first payment, on your first subscription only.',
-    refundAnnual: 'Yearly plans: a pro-rata refund for the unused part of the year on request.',
+    refundAnnual:
+      'Yearly plans: on request, a pro-rata refund for the unused part of the year; the subscription ends when the refund is made.',
     upgrade: 'A bigger plan starts at once and you pay the prorated difference.',
     downgrade:
       'A smaller plan starts from the next billing period. Sites and questions over its limits are paused, not deleted.',
@@ -112,7 +113,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     refundMonthly:
       'Місячні тарифи: повне повернення протягом 14 днів після першої оплати, лише для першої підписки.',
     refundAnnual:
-      'Річні тарифи: пропорційне повернення за невикористану частину року на ваш запит.',
+      'Річні тарифи: на ваш запит — пропорційне повернення за невикористану частину року; підписка завершується, щойно кошти повернуто.',
     upgrade: 'Більший тариф починається одразу, а різницю за решту періоду ви доплачуєте.',
     downgrade:
       'Менший тариф починається з наступного періоду. Сайти й запитання понад його ліміти ставляться на паузу, а не видаляються.',
@@ -156,7 +157,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     refundMonthly:
       'Месячные тарифы: полный возврат в течение 14 дней после первой оплаты, только для первой подписки.',
     refundAnnual:
-      'Годовые тарифы: пропорциональный возврат за неиспользованную часть года по запросу.',
+      'Годовые тарифы: по запросу — пропорциональный возврат за неиспользованную часть года; подписка заканчивается, как только деньги возвращены.',
     upgrade: 'Больший тариф начинается сразу, а разницу за остаток периода вы доплачиваете.',
     downgrade:
       'Меньший тариф начинается со следующего периода. Сайты и вопросы сверх его лимитов ставятся на паузу, а не удаляются.',

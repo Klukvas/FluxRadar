@@ -24,6 +24,25 @@ import {
 // The vitest config finds database-backed files by their import of the test-db harness.
 const db: TestDb = useBudgetDb();
 
+/** The test database, with each of the ledger's transactions in a session set to Kyiv. */
+function inKyivSessions(): TestDb['prisma'] {
+  const { prisma } = db;
+  const run = (work: Parameters<typeof prisma.$transaction>[0], options?: object) =>
+    prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL TIME ZONE 'Europe/Kyiv'`;
+      return (work as unknown as (client: typeof tx) => Promise<unknown>)(tx);
+    }, options);
+  return new Proxy(prisma, {
+    get: (target, key) => (key === '$transaction' ? run : Reflect.get(target, key)),
+  });
+}
+
+/** When each counter of the service day was last written, as the database holds it. */
+async function dayWrites(): Promise<Record<string, string>> {
+  const rows = await db.prisma.serviceBudgetDay.findMany();
+  return Object.fromEntries(rows.map((row) => [row.kind, row.updatedAt.toISOString()]));
+}
+
 describe('DbSpendLedger', () => {
   describe('a snapshot scope that names a row', () => {
     it.each([
@@ -45,6 +64,55 @@ describe('DbSpendLedger', () => {
       });
       expect(await dayCommitted('2027-01-12', 'snapshot')).toBe(0);
       expect(await dayCommitted('2027-01-12', 'all')).toBe(0);
+    });
+  });
+
+  // The columns hold UTC without a zone: a bound Date read in the session's zone matches no
+  // budget row, and one written from it lands hours away.
+  describe('on a database set to another time zone', () => {
+    const at = new Date(NOW).toISOString();
+
+    it('finds the period budget, settles and blocks it, at the same instants', async () => {
+      const f = await fixture({ generation: 1_000_000n });
+      const ledger = ledgerOf({ prisma: inKyivSessions() });
+      const reserve = () =>
+        ledger.reserve({ amountMicroUsd: 4_000, scope: f.scope(), label: 'answer' });
+      const budget = () =>
+        db.prisma.monitoringBudget.findFirstOrThrow({
+          where: { subscriptionId: f.subscriptionId, kind: 'generation' },
+        });
+
+      const within = await reserve();
+      expect((await budget()).updatedAt.toISOString()).toBe(at);
+      expect(await dayWrites()).toEqual({ all: at });
+
+      // Within the bound first: nothing rewrites these rows after the settlement.
+      await ledger.settle(within, 3_000);
+      expect((await budget()).updatedAt.toISOString()).toBe(at);
+      expect(await dayWrites()).toEqual({ all: at });
+
+      expect(await ledger.settle(await reserve(), 6_000)).toEqual({ boundViolation: true });
+      expect(await committed(f)).toBe(9_000);
+      expect(await budget()).toMatchObject({
+        boundViolationAt: new Date(NOW),
+        updatedAt: new Date(NOW),
+      });
+    });
+
+    it('writes the snapshot day at the same instants', async () => {
+      const ledger = ledgerOf({ prisma: inKyivSessions() });
+      const reserve = () =>
+        ledger.reserve({ amountMicroUsd: 1_000, scope: { kind: 'snapshot' }, label: 'snapshot' });
+
+      const within = await reserve();
+      expect(await dayWrites()).toEqual({ all: at, snapshot: at });
+
+      await ledger.settle(within, 900);
+      expect(await dayWrites()).toEqual({ all: at, snapshot: at });
+
+      await ledger.settle(await reserve(), 1_500);
+      expect(await dayWrites()).toEqual({ all: at, snapshot: at });
+      expect(await dayCommitted('2027-01-12', 'snapshot')).toBe(2_400);
     });
   });
 

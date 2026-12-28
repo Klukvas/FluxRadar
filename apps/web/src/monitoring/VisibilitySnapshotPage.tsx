@@ -284,7 +284,9 @@ function statusLines(
     if (snapshot.statusReason === 'paused') {
       return [isClaimKept ? copy.pausedKept : copy.pausedReleased];
     }
-    return [...generation, isClaimKept ? copy.failedKept : copy.failedReleased];
+    if (isClaimKept) return [...generation, copy.failedKept];
+    if (snapshot.statusReason === 'budget') return [copy.failedBudgetReleased];
+    return [...generation, copy.failedReleased];
   }
   if (snapshot.status !== 'partial') return [];
   return generation.length > 0 ? generation : [partialLine(copy, snapshot)];

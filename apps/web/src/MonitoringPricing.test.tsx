@@ -394,9 +394,18 @@ it.each([
 
 // The API refunds a yearly plan by the days left, not by whole months.
 it.each([
-  ['en', 'Yearly plans: a pro-rata refund for the unused part of the year on request.'],
-  ['uk', 'Річні тарифи: пропорційне повернення за невикористану частину року на ваш запит.'],
-  ['ru', 'Годовые тарифы: пропорциональный возврат за неиспользованную часть года по запросу.'],
+  [
+    'en',
+    'Yearly plans: on request, a pro-rata refund for the unused part of the year; the subscription ends when the refund is made.',
+  ],
+  [
+    'uk',
+    'Річні тарифи: на ваш запит — пропорційне повернення за невикористану частину року; підписка завершується, щойно кошти повернуто.',
+  ],
+  [
+    'ru',
+    'Годовые тарифы: по запросу — пропорциональный возврат за неиспользованную часть года; подписка заканчивается, как только деньги возвращены.',
+  ],
 ] as const)(
   'states the yearly refund by the unused part of the year in %s',
   async (language, said) => {
