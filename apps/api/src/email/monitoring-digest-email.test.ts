@@ -139,6 +139,29 @@ describe('digest email', () => {
     expect(email.text).toContain('not emailed because the daily alert limit was reached');
   });
 
+  it.each([
+    {
+      language: 'uk',
+      section: 'Відкриті попередження:',
+      heldBack: '(не надіслано листом через денний ліміт попереджень)',
+      settings: 'Налаштування сповіщень',
+    },
+    {
+      language: 'ru',
+      section: 'Открытые предупреждения:',
+      heldBack: '(не отправлено письмом из-за дневного лимита предупреждений)',
+      settings: 'Настройки уведомлений',
+    },
+  ] as const)('calls an alert by one word ($language)', (expected) => {
+    const email = render({ language: expected.language });
+    expect(email.text.split('\n')).toContain(expected.section);
+    for (const body of [email.text, email.html]) {
+      expect(body).toContain(expected.heldBack);
+      expect(body).toContain(expected.settings);
+      expect(body.replaceAll(expected.settings, '')).not.toMatch(/сповіщен|уведомлен/i);
+    }
+  });
+
   it('leaves the actions section out when there are none and prints new and repeated ones', () => {
     expect(render().text).not.toContain('What to do first');
     const email = render({

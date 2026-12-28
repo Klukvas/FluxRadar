@@ -47,8 +47,8 @@ export interface ActionItemView {
   readonly createdAt: string;
   readonly openSince: string | null;
   readonly doneAt: string | null;
-  /** When the customer dismissed it. Left out by a server that does not say; no date is shown then. */
-  readonly dismissedAt?: string | null;
+  /** When the customer dismissed it; null unless the status is dismissed. */
+  readonly dismissedAt: string | null;
   readonly resolvedAt: string | null;
   readonly notSeenInAnswersSince: string | null;
   readonly impact: ActionImpactView | null;

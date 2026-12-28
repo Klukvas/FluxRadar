@@ -265,8 +265,16 @@ describe('the dates on an item', () => {
     expect(statusOf('act_llms')).toBe('Marked done on 20 Jan 2027');
   });
 
-  it('says just "Dismissed" while the server names no date, and in uk and ru reads the date too', async () => {
-    const bare = withItem('act_robots', { status: 'dismissed', openSince: null });
+  it.each([
+    { sent: 'a null date', dismissedAt: null },
+    // The API of the previous release, still serving during a deploy.
+    { sent: 'no date field', dismissedAt: undefined as unknown as null },
+  ])('says just "Dismissed" for $sent, and in uk and ru reads the date too', async (old) => {
+    const bare = withItem('act_robots', {
+      status: 'dismissed',
+      openSince: null,
+      dismissedAt: old.dismissedAt,
+    });
     stubApi(withList({ items: [bare] }));
     render(<ActionsPanel language="en" siteId="site_1" />);
     await screen.findByText('Dismissed');

@@ -7,15 +7,15 @@
 //    and the JSON derived from it are emptied while the numbers (position,
 //    mention, cost) stay, so trends outlive the text they were read from;
 //  * health runs and their findings: 12 months;
-//  * delivered Telegram and monitoring e-mail records: 90 days, and the e-mail rows that ended
-//    `failed` or `skipped` (they hold a reason, never a body): 90 days from their creation;
+//  * delivered Telegram and monitoring e-mail records: 90 days, and those that ended `failed` or
+//    `skipped` (they hold a reason, never a body): 90 days from their creation;
 //  * action drafts: 12 months;
 //  * the free snapshot: until its own `expiresAt`;
 //  * the sites of a subscription that ended, and removed sites: 12 months.
 // Nothing here is allowed to touch an active subscriber's data: every rule below
 // is about age, and a site that is still `active` is never deleted.
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { TERMINAL_SUBSCRIPTION_STATUSES } from '@fluxradar/contracts';
 
@@ -70,21 +70,30 @@ async function clearOldAnswerText(prisma: PrismaClient, now: Date) {
   return { answers: answers.count, extractions: extractions.count };
 }
 
+type SpentRowColumn = 'status' | 'sentAt' | 'createdAt';
+/** Only the columns both outboxes have: a filter on any other one does not compile. */
+type SpentRowFilter = Pick<Prisma.TelegramNotificationWhereInput, SpentRowColumn> &
+  Pick<Prisma.EmailNotificationWhereInput, SpentRowColumn>;
+
+/**
+ * The outbox rows of either channel that are old enough to go. A failed or skipped row has no
+ * `sentAt`; its age is its creation, far past any retry by then. A pending row is never matched.
+ */
+function spentNotificationRows(cutoff: Date): SpentRowFilter[] {
+  return [
+    { status: 'sent', sentAt: { lt: cutoff } },
+    { status: { in: ['failed', 'skipped'] }, createdAt: { lt: cutoff } },
+  ];
+}
+
 async function deleteOldNotifications(prisma: PrismaClient, now: Date): Promise<number> {
   const cutoff = before(now, MONITORING_RETENTION_DAYS.deliveredNotification);
   const telegram = await prisma.telegramNotification.deleteMany({
-    where: { status: 'sent', sentAt: { lt: cutoff } },
+    where: { OR: spentNotificationRows(cutoff) },
   });
-  // Only monitoring's own e-mail kinds: the other notifications are kept by their own rules. A
-  // failed or skipped row has no `sentAt`; its age is its creation, far past any retry by then.
+  // Only monitoring's own e-mail kinds: the other notifications are kept by their own rules.
   const email = await prisma.emailNotification.deleteMany({
-    where: {
-      kind: { startsWith: 'monitoring-' },
-      OR: [
-        { status: 'sent', sentAt: { lt: cutoff } },
-        { status: { in: ['failed', 'skipped'] }, createdAt: { lt: cutoff } },
-      ],
-    },
+    where: { kind: { startsWith: 'monitoring-' }, OR: spentNotificationRows(cutoff) },
   });
   return telegram.count + email.count;
 }

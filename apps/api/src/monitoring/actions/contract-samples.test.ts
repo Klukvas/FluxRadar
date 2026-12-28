@@ -10,6 +10,7 @@ import {
   ACTION_ITEM_STATUSES,
   ACTION_KINDS,
   actionDraftViewSchema,
+  actionItemViewSchema,
   actionsListResponseSchema,
   draftRequestSchema,
   type ActionsListResponse,
@@ -32,6 +33,15 @@ describe('actions list sample', () => {
     expect(data.writable).toBe(true);
     expect(data.draftsAvailable).toBe(true);
     expect(data.items.length).toBeGreaterThan(0);
+  });
+
+  // The list route always sends the field, so the contract must not let it go missing again.
+  it('refuses an item without dismissedAt', () => {
+    const [item] = list().items;
+    expect(actionItemViewSchema.safeParse(item).success).toBe(true);
+    const { dismissedAt, ...without } = item!;
+    expect(dismissedAt).toBeNull();
+    expect(actionItemViewSchema.safeParse(without).success).toBe(false);
   });
 
   it('shows every kind and the statuses the panel renders', () => {

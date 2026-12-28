@@ -10,6 +10,8 @@ import { monitoringRuntimePlan } from './runtime-plan.ts';
 // With no MONITORING_* variable the application is what it was before the
 // feature existed: its paths do not exist, and the pricing read says so.
 
+const TELEGRAM_DELETE_PATHS = ['/monitoring/telegram/link-code', '/monitoring/telegram/link'];
+
 describe('monitoring disabled', () => {
   let db: TestDb;
 
@@ -40,6 +42,13 @@ describe('monitoring disabled', () => {
     expect(
       (await request(app).post('/monitoring/sites').set('Cookie', user.cookie).send({})).status,
     ).toBe(404);
+  });
+
+  it.each(TELEGRAM_DELETE_PATHS)('answers 404 for DELETE %s, signed in or not', async (path) => {
+    const app = disabledApp();
+    expect((await request(app).delete(path)).status).toBe(404);
+    const user = await signInWithProfile(app, 'off-telegram@example.com');
+    expect((await request(app).delete(path).set('Cookie', user.cookie)).status).toBe(404);
   });
 
   // D-C61 (a): an opt-out keeps working after the owner turns the flag off. Only the POST may
@@ -87,6 +96,9 @@ describe('monitoring disabled', () => {
   it('turns the same paths on, behind authentication, when monitoring is enabled', async () => {
     const app = buildMonitoringApp(db.prisma);
     expect((await request(app).get('/monitoring/sites')).status).toBe(401);
+    for (const path of TELEGRAM_DELETE_PATHS) {
+      expect((await request(app).delete(path)).status).toBe(401);
+    }
     const user = await signInWithProfile(app, 'on@example.com');
     const sites = await request(app).get('/monitoring/sites').set('Cookie', user.cookie);
     expect(sites.status).toBe(200);
