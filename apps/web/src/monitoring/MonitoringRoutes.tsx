@@ -18,6 +18,7 @@ import { QuestionsScreen } from './QuestionsScreen';
 import { ReportsScreen } from './ReportsScreen';
 import { SiteDashboard } from './SiteDashboard';
 import { SubscriptionScreen } from './SubscriptionScreen';
+import { VisibilitySnapshotPage } from './VisibilitySnapshotPage';
 
 export const MONITORING_BASE_PATH = '/monitoring';
 
@@ -25,6 +26,7 @@ export type MonitoringView =
   | { readonly kind: 'sites' }
   | { readonly kind: 'subscription' }
   | { readonly kind: 'notifications' }
+  | { readonly kind: 'snapshot' }
   | { readonly kind: 'site'; readonly siteId: string }
   | { readonly kind: 'reports'; readonly siteId: string }
   | { readonly kind: 'questions'; readonly siteId: string }
@@ -51,6 +53,7 @@ export function monitoringViewFor(pathname: string): MonitoringView {
     .slice(1);
   if (parts[0] === 'subscription') return { kind: 'subscription' };
   if (parts[0] === 'notifications') return { kind: 'notifications' };
+  if (parts[0] === 'snapshot') return { kind: 'snapshot' };
   if (parts[0] === 'sites' && parts[1] !== undefined) {
     const siteId = decodePart(parts[1]);
     if (parts[2] === 'reports') return { kind: 'reports', siteId };
@@ -130,6 +133,18 @@ function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
       return <SubscriptionScreen language={app.language} />;
     case 'notifications':
       return <NotificationSettingsScreen language={app.language} />;
+    case 'snapshot':
+      return (
+        <VisibilitySnapshotPage
+          language={app.language}
+          profiles={app.profiles}
+          profilesFailed={app.profilesFailed}
+          onReloadProfiles={() => void app.reloadProfiles()}
+          onManageSites={() => app.navigate('desktop')}
+          onResendVerification={() => void app.resendFromBanner()}
+          hasVerifyBanner={app.account?.emailVerified === false && !app.verifyBannerHidden}
+        />
+      );
     case 'site':
       return (
         <SiteDashboard language={app.language} siteId={view.siteId} onOpenScan={openScanIssues} />

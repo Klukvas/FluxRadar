@@ -41,6 +41,7 @@ export type Screen =
   | 'example-report'
   | 'account'
   | 'monitoring'
+  | 'monitoring-landing'
   | 'unsubscribe'
   | 'admin-stats'
   | 'print'
@@ -72,6 +73,12 @@ const WORKSPACE_SCREENS: readonly Screen[] = [
  * workspace screen: a signed-out visitor stays on it instead of being asked to sign in.
  */
 export const UNSUBSCRIBE_PATH = '/unsubscribe';
+
+/**
+ * The public monitoring landing. It lives under the monitoring prefix so the server's SPA
+ * rule answers it, and it needs no session, so it is read before the workspace area.
+ */
+export const MONITORING_LANDING_PATH = `${MONITORING_PATH}/ai-visibility`;
 
 /** The account screen's URL. Not a menu tab: it is reached from the header's address. */
 const ACCOUNT_PATH = '/account';
@@ -114,6 +121,7 @@ const PUBLIC_DOCUMENTS = [
   'about',
   'geo-audit',
   'example-report',
+  'monitoring-landing',
 ] as const;
 
 export type PublicDocumentScreen = (typeof PUBLIC_DOCUMENTS)[number];
@@ -169,6 +177,8 @@ export function pathForScreen(screen: Screen, scanId: string | null): string {
       return ACCOUNT_PATH;
     case 'monitoring':
       return MONITORING_PATH;
+    case 'monitoring-landing':
+      return MONITORING_LANDING_PATH;
     case 'unsubscribe':
       return UNSUBSCRIBE_PATH;
     case 'admin-stats':
@@ -332,6 +342,7 @@ export function readInitialRoute(): InitialRoute {
   if (path === '/geo-audit') return plainRoute('geo-audit');
   if (path === '/faq') return plainRoute('faq');
   if (path === ACCOUNT_PATH) return plainRoute('account');
+  if (path === MONITORING_LANDING_PATH) return plainRoute('monitoring-landing');
   // The monitoring area keeps its own sub-addresses; the screen reads the rest.
   if (path === MONITORING_PATH || path.startsWith(`${MONITORING_PATH}/`)) {
     return plainRoute('monitoring');

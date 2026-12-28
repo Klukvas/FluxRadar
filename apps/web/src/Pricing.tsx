@@ -1,10 +1,14 @@
+import { useContext } from 'react';
+
 import { PaymentTrust } from './PaymentTrust';
+import { estimateDateSuffix } from './monitoring-price-format';
 import { approximateUah } from './payment-trust';
 import { freeCheckLinkCopy } from './free-check-link';
 import { publicPagePath } from './public-page-routing';
 import { pricingPageCopy } from './pricing-page-copy';
 import { Button } from './components';
 import { copy, type Language } from './i18n';
+import { UahEstimateDateContext } from './use-monitoring-offers';
 
 /** A plan chosen on the pricing cards, carried through sign-up to the scan form. */
 export type ChosenPlan = 'Basic' | 'Complete';
@@ -25,6 +29,7 @@ function PlanCard(props: {
 }) {
   const modifier = props.plan === 'Basic' ? 'basic' : 'complete';
   const estimate = approximateUah(props.language, props.plan);
+  const estimateDate = useContext(UahEstimateDateContext);
   const checksId = `pricing-${modifier}-checks`;
   return (
     <article className={`home__plan home__plan--${modifier}`}>
@@ -34,7 +39,12 @@ function PlanCard(props: {
       )}
       <h3>{props.card.title}</h3>
       <div className="home__price">{props.card.price}</div>
-      {estimate && <span className="price-estimate">{estimate}</span>}
+      {estimate && (
+        <span className={estimateDate === null ? 'price-estimate' : 'price-estimate is-dated'}>
+          {estimate}
+          {estimateDateSuffix(estimateDate, props.language)}
+        </span>
+      )}
       <p>{props.card.description}</p>
       <p className="home__plan-checks-title" id={checksId}>
         {props.checksTitle}
