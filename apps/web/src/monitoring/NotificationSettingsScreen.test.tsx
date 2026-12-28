@@ -148,6 +148,9 @@ describe('Telegram', () => {
     await renderScreen();
     expect(screen.getByRole('checkbox', { name: en.telegramLabel })).toBeTruthy();
     expect(document.querySelector('[data-block="telegram"]')).not.toBeNull();
+    const digest = screen.getByRole('checkbox', { name: en.digestLabel });
+    const hint = document.getElementById(digest.getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe(`${en.digestHint} ${telegramCopy.en.digestNote}`);
   });
 
   it('is hidden entirely when it is not configured, and the stored choice is still sent unchanged', async () => {
@@ -257,7 +260,7 @@ describe('Telegram link panel inside the screen', () => {
       await vi.advanceTimersByTimeAsync(TELEGRAM_POLL_MS);
     });
     document.removeEventListener('click', stayOnPage, true);
-    expect(screen.getByText(tg.linkedTo('new_chat'))).toBeTruthy();
+    expect(screen.getByText(tg.linkedTo('new_chat'), { ignore: '.sr-only' })).toBeTruthy();
     expect(screen.queryByText(NOT_CONNECTED)).toBeNull();
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       'GET /monitoring/notifications',
@@ -347,7 +350,7 @@ describe('a save that is in flight while the Telegram link changes', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(TELEGRAM_POLL_MS);
     });
-    expect(screen.getByText(tg.linkedTo('new_chat'))).toBeTruthy();
+    expect(screen.getByText(tg.linkedTo('new_chat'), { ignore: '.sr-only' })).toBeTruthy();
     await act(async () => {
       finishSave();
       await vi.advanceTimersByTimeAsync(0);
@@ -355,8 +358,26 @@ describe('a save that is in flight while the Telegram link changes', () => {
     document.removeEventListener('click', stayOnPage, true);
     vi.useRealTimers();
     expect(screen.getByText(en.saved)).toBeTruthy();
-    expect(screen.getByText(tg.linkedTo('new_chat'))).toBeTruthy();
+    expect(screen.getByText(tg.linkedTo('new_chat'), { ignore: '.sr-only' })).toBeTruthy();
     expect(screen.queryByText(tg.notLinkedLead)).toBeNull();
+  });
+});
+
+describe('a save with no change to the link while it was out', () => {
+  it('takes the link from the save’s answer: a chat unlinked from Telegram’s side shows', async () => {
+    const linked = { configured: true, status: 'linked', username: 'old_chat' } as const;
+    await renderScreen(viewWith({ telegram: linked }), 'en', (call) =>
+      envelope({
+        ...viewWith({ telegram: { configured: true, status: 'unlinked', username: null } }),
+        ...(call.body as object),
+      }),
+    );
+    expect(screen.queryByText(new RegExp(en.telegramUnlinked))).toBeNull();
+    fireEvent.click(saveButton());
+    expect(await screen.findByText(en.saved)).toBeTruthy();
+    expect(screen.getByText(new RegExp(en.telegramUnlinked))).toBeTruthy();
+    // The panel takes the new status one render after the screen does.
+    expect(await screen.findByRole('button', { name: telegramCopy.en.connect })).toBeTruthy();
   });
 });
 

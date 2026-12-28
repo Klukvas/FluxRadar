@@ -1,17 +1,26 @@
-// Delivery of alerts: the email outbox, the Telegram enqueue and their retry sweeps.
+// Delivery of notifications: the email outbox, the Telegram enqueue and their retry sweeps.
 //
 // One email per site per health run (`monitoring-alert:<healthRunId>`), listing every new alert of
 // the run that won a daily-cap marker. The fast path writes the row and sends it at once; the sweep
 // is the backstop for a process that died in between, and the retry for a send that failed. Rows,
 // claim and backoff are in `email-outbox.ts`; what an email says is built from the stored `Alert`
 // rows each time it is sent, so no rendered text is kept.
+//
+// Telegram goes through the one sender (`telegram/sender.ts`): alerts here and from the notifier,
+// the weekly digest from the sweep, which reads the digest's email row as "a digest is due".
 
 import type { PrismaClient } from '@prisma/client';
 
 import { IDEMPOTENT_DUPLICATE_ID, type Mailer } from '../../email/mailer.ts';
 import { describeError, type ApiLogger } from '../../http/logger.ts';
 import { topActionsForDigest, type ActionSummary } from '../actions/top-actions.ts';
-import type { TelegramSender } from '../telegram/sender.ts';
+import {
+  TELEGRAM_DIGEST_KIND,
+  telegramAlertEventKey,
+  telegramDigestEventKey,
+  type TelegramSendResult,
+  type TelegramSender,
+} from '../telegram/sender.ts';
 import { alertsOfRun, prepareAlertEmail } from './alert-email-build.ts';
 import { readAlertPayload } from './alert-payload.ts';
 import { DIGEST_ACTIONS } from './digest-content.ts';
@@ -61,6 +70,8 @@ export const NO_OP_ALERT_NOTIFIER: AlertNotifier = {
 const DEFAULT_GRACE_DAYS = 7;
 /** Alerts older than this are never mailed by a sweep: a day-old problem is the digest's to tell. */
 const MISSED_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** A digest is weekly, so an account with a Telegram digest row this recent has had this week's. */
+const TELEGRAM_DIGEST_SPACING_MS = 6 * 24 * 60 * 60 * 1000;
 const MISSED_ALERTS_READ = 500;
 /** How `JSON.stringify` writes a payload that may be sent; the payload read still decides. */
 const NOTIFY_TRUE_MARKER = '"notify":true';
@@ -260,26 +271,78 @@ async function queueMissedAlertEmails(
   );
 }
 
-/** The Telegram side of the backstop: a recent run with no Telegram row is offered to the sender. */
-async function offerMissedRunsToTelegram(
+/** One message the sweep may still owe a chat: its outbox key and how to hand it to the sender. */
+interface TelegramOffer {
+  readonly eventKey: string;
+  readonly accountId: string;
+  readonly send: (telegram: TelegramSender) => Promise<TelegramSendResult>;
+}
+
+function alertOffer({ healthRunId, accountId }: NotifiedRun): TelegramOffer {
+  return {
+    eventKey: telegramAlertEventKey(healthRunId),
+    accountId,
+    send: (telegram) => telegram.sendRunAlerts(accountId, healthRunId),
+  };
+}
+
+/**
+ * The digests queued for email in the last 24 hours whose account has a linked chat. A digest the
+ * email side skipped (turned off, nothing to say) is not offered; one whose email failed is, as
+ * the two channels do not wait for each other. `nextAttemptAt` is when the job queued the row, or
+ * a few hours later for one that is being retried (the column default of `createdAt` is the
+ * database clock, not the process clock the window is measured with).
+ *
+ * At most one batch is read, and so sent, per tick. An account with a Telegram digest row from the
+ * last six days is left out by the query itself, so the next tick reaches the accounts behind this
+ * batch. The two rows' times are not compared: a retried email moves hours past its Telegram row.
+ */
+async function recentDigestOffers(deps: NotificationDeps): Promise<TelegramOffer[]> {
+  const since = new Date(deps.now().getTime() - MISSED_ALERT_WINDOW_MS);
+  const offeredSince = new Date(deps.now().getTime() - TELEGRAM_DIGEST_SPACING_MS);
+  const rows = await deps.prisma.emailNotification.findMany({
+    where: {
+      kind: 'monitoring-digest',
+      status: { not: 'skipped' },
+      nextAttemptAt: { gte: since },
+      account: {
+        telegramLink: { is: { status: 'linked' } },
+        telegramNotifications: {
+          none: { kind: TELEGRAM_DIGEST_KIND, nextAttemptAt: { gte: offeredSince } },
+        },
+      },
+    },
+    orderBy: { nextAttemptAt: 'asc' },
+    take: EMAIL_SWEEP_BATCH,
+    select: { accountId: true, detail: true },
+  });
+  return rows.map(({ accountId, detail }) => ({
+    eventKey: telegramDigestEventKey(accountId, detail),
+    accountId,
+    send: (telegram) => telegram.sendDigest(accountId, detail),
+  }));
+}
+
+/** The Telegram backstop: a message with no Telegram row yet is offered to the sender. */
+async function offerToTelegram(
   deps: NotificationDeps,
   telegram: TelegramSender,
-  runs: readonly NotifiedRun[],
+  offers: readonly TelegramOffer[],
 ): Promise<number> {
-  if (runs.length === 0) return 0;
+  if (offers.length === 0) return 0;
   const existing = await deps.prisma.telegramNotification.findMany({
-    where: { eventKey: { in: runs.map((run) => `telegram-alert:${run.healthRunId}`) } },
+    where: { eventKey: { in: offers.map((offer) => offer.eventKey) } },
     select: { eventKey: true },
   });
   const known = new Set(existing.map((row) => row.eventKey));
   let sent = 0;
-  for (const run of runs) {
-    if (known.has(`telegram-alert:${run.healthRunId}`)) continue;
+  for (const offer of offers) {
+    if (known.has(offer.eventKey)) continue;
     try {
-      if ((await telegram.sendRunAlerts(run.accountId, run.healthRunId)) === 'sent') sent += 1;
+      if ((await offer.send(telegram)) === 'sent') sent += 1;
     } catch (error) {
       deps.logger.warn('monitoring.telegram-offer-failed', {
-        healthRunId: run.healthRunId,
+        eventKey: offer.eventKey,
         error: describeError(error),
       });
     }
@@ -293,7 +356,12 @@ async function sweepTelegram(
 ): Promise<number> {
   const { telegram } = deps;
   if (telegram === null) return 0;
-  let delivered = await offerMissedRunsToTelegram(deps, telegram, runs);
+  let delivered = await offerToTelegram(deps, telegram, runs.map(alertOffer));
+  try {
+    delivered += await offerToTelegram(deps, telegram, await recentDigestOffers(deps));
+  } catch (error) {
+    deps.logger.warn('monitoring.telegram-digest-read-failed', { error: describeError(error) });
+  }
   try {
     delivered += await telegram.retryDue(EMAIL_SWEEP_BATCH);
   } catch (error) {

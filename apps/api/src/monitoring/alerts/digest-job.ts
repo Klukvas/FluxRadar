@@ -34,6 +34,8 @@ export const handle: MonitoringJobHandler = async (job, context) => {
     mailer: context.mailer ?? new NotConfiguredMailer(),
     logger: context.logger,
     frontendOrigin: context.frontendOrigin ?? DEFAULT_FRONTEND_ORIGIN,
+    // This job sends the email only. Telegram's copy is the notification sweep's: the email row
+    // written here is what tells it a digest is due (`delivery.ts`).
     telegram: null,
     graceDays: context.graceDays,
   };

@@ -143,6 +143,7 @@ export class ScriptedMailer implements Mailer {
 
 export interface FakeTelegram extends TelegramSender {
   readonly sent: { accountId: string; healthRunId: string }[];
+  readonly digests: { accountId: string; isoWeek: string }[];
   retryCalls: number;
 }
 
@@ -151,9 +152,14 @@ export function fakeTelegram(
 ): FakeTelegram {
   const sender: FakeTelegram = {
     sent: [],
+    digests: [],
     retryCalls: 0,
     sendRunAlerts: (accountId, healthRunId) => {
       sender.sent.push({ accountId, healthRunId });
+      return Promise.resolve(answer);
+    },
+    sendDigest: (accountId, isoWeek) => {
+      sender.digests.push({ accountId, isoWeek });
       return Promise.resolve(answer);
     },
     retryDue: () => {

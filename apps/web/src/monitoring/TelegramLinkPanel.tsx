@@ -2,9 +2,11 @@
 //
 // It shows whether a chat is connected, creates a one-time deep link (`https://t.me/<bot>?start=
 // <code>`, opened in a new tab with no opener), and disconnects after a second click. Once the
-// link is opened it asks the API every 5 seconds whether the chat got connected, for at most 15
-// minutes and never past the link's own expiry (see telegram-link-hooks.ts); it stops as soon as
-// the chat is connected, on Cancel, and when the panel goes away.
+// link is opened it asks the API every 5 seconds whether the chat got connected, for the code's
+// 15 minutes (see telegram-link-hooks.ts); it stops as soon as the chat is connected, on Cancel,
+// and when the panel goes away. A link used without a click here (middle-click, copied to a
+// phone) is read once when its time is up. Cancel also revokes the code on the server, so a later
+// Start cannot connect a chat the panel is not watching for.
 //
 // A linked chat stays linked while a new link is live: the panel then waits for a different
 // chat, and says which one is connected now. Only a private chat can link, and the name comes from
@@ -14,9 +16,20 @@
 //
 // Focus: every control that can take focus away with it (the Open Telegram link, Cancel, the
 // Disconnect question) hands it to something that still exists — the status line, or the button
-// that is there now — so a keyboard or screen-reader user is never dropped on the page.
+// that is there now — so a keyboard or screen-reader user is never dropped on the page. The status
+// line takes focus and a separate hidden live region speaks, so no element does both; when focus
+// moves to the status line the region stays empty, or the same words would be read twice.
 
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 
 import { ApiRequestError } from '../api';
 import { Button } from '../components';
@@ -25,14 +38,16 @@ import '../styles/monitoring-telegram.css';
 import {
   createTelegramCode,
   disconnectTelegram,
-  type TelegramLinkCode,
+  revokeTelegramCode,
   type TelegramLinkView,
 } from './telegram-api';
 import {
   TELEGRAM_POLL_LIMIT_MS,
+  isNewLink,
   statusOf,
   useInitialLink,
   useLinkPolling,
+  type IssuedLink,
   type LastAnswer,
   type TelegramLinkStatusView,
   type Waiting,
@@ -54,9 +69,12 @@ export interface TelegramLinkPanelProps {
   readonly onStatusChange?: (status: TelegramLinkStatusView) => void;
 }
 
-type Busy = 'connect' | 'disconnect' | null;
-type FocusName = 'status' | 'connect' | 'disconnect' | 'keep' | 'confirm';
-/** `own`: the person just pressed something here. `lost`: only when focus fell to the page. */
+type Busy = 'connect' | 'cancel' | 'disconnect' | null;
+type FocusName = 'status' | 'connect' | 'cancel' | 'disconnect' | 'keep' | 'confirm';
+/**
+ * `own`: the person just pressed something here. `lost`: the panel changed by itself, and focus
+ * that was inside it fell to the page.
+ */
 type FocusWhen = 'own' | 'lost';
 
 function errorText(caught: unknown, copy: TelegramCopy, rateLimited: string): string {
@@ -112,11 +130,17 @@ function PanelButton(props: {
 export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   const copy = telegramCopy[props.language];
   const { link, setLink, loadFailed, retry } = useInitialLink(props.status);
-  const [code, setCode] = useState<TelegramLinkCode | null>(null);
+  const [issued, setIssued] = useState<IssuedLink | null>(null);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
+  // The issued link that was clicked here; a later link is another object, so nothing resets this.
+  const [openedLink, setOpenedLink] = useState<IssuedLink | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  // Spoken only: what the status line already shows, such as the chat that just got connected.
+  const [spoken, setSpoken] = useState('');
+  // Focus moved to the status line, so a screen reader is already reading it.
+  const [isReadByFocus, setIsReadByFocus] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const hintId = useId();
   const errorId = useId();
@@ -125,10 +149,11 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   const statusRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLAnchorElement>(null);
   const connectRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const disconnectRef = useRef<HTMLButtonElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const focusAsked = useRef<{ name: FocusName; when: FocusWhen } | null>(null);
+  const focusAsked = useRef<{ name: FocusName; when: FocusWhen; wasInside: boolean } | null>(null);
   // Read through a ref so a parent that hands in a new function each render cannot restart the poll.
   const onStatusChangeRef = useRef(props.onStatusChange);
   useEffect(() => {
@@ -136,25 +161,35 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   }, [props.onStatusChange]);
 
   // Focus is moved after the render that removed the old target, when the new one is in the DOM.
-  useEffect(() => {
+  // A layout effect, so the live region is emptied before its words reach a screen reader.
+  useLayoutEffect(() => {
     const asked = focusAsked.current;
     if (asked === null) return;
     focusAsked.current = null;
     const active = document.activeElement;
     const isOnPage = active === null || active === document.body;
-    const isOwn = asked.when === 'own' && rootRef.current?.contains(active) === true;
-    if (!isOnPage && !isOwn) return;
+    const isInside = rootRef.current?.contains(active) === true;
+    const mayMove = asked.when === 'own' ? isOnPage || isInside : asked.wasInside && isOnPage;
+    if (!mayMove) return;
     const targets: Record<FocusName, RefObject<HTMLElement | null>> = {
       status: statusRef,
       connect: connectRef,
+      cancel: cancelRef,
       disconnect: disconnectRef,
       keep: keepRef,
       confirm: confirmRef,
     };
     targets[asked.name].current?.focus({ preventScroll: true });
+    if (asked.name === 'status') setIsReadByFocus(true);
   });
   const askFocus = useCallback((name: FocusName, when: FocusWhen) => {
-    focusAsked.current = { name, when };
+    const wasInside = rootRef.current?.contains(document.activeElement) === true;
+    focusAsked.current = { name, when, wasInside };
+  }, []);
+  const say = useCallback((text: string, aloud = '') => {
+    setNotice(text);
+    setSpoken(aloud);
+    setIsReadByFocus(false);
   }, []);
 
   const learn = useCallback(
@@ -169,37 +204,49 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
     (view: TelegramLinkView) => {
       learn(view);
       setWaiting(null);
-      setCode(null);
+      setIssued(null);
       // The status line already names the chat that is connected now.
-      setNotice('');
+      say('', view.username === null ? copy.linkedNoName : copy.linkedTo(view.username));
       askFocus('status', 'lost');
     },
-    [learn, askFocus],
+    [copy, learn, say, askFocus],
   );
   const onEnd = useCallback(
-    (reason: WaitEnd, last: LastAnswer = null) => {
+    (reason: WaitEnd, last: LastAnswer) => {
       setWaiting(null);
-      setCode(null);
-      if (reason === 'signed-out') setError(copy.signInAgain);
-      // The wait began linked and still is: nobody else used the code (see the header).
-      else if (last?.status === 'linked') setNotice(copy.stillLinked(last.username));
-      else setNotice(copy.expired);
+      setIssued(null);
+      // The last answer may show what happened elsewhere, such as /stop in the chat.
+      if (last !== null) learn(last);
+      if (reason === 'signed-out') {
+        say('');
+        setError(copy.signInAgain);
+      } else if (last?.status === 'linked') {
+        // The wait began linked and still is: nobody else used the code (see the header).
+        say(copy.stillLinked(last.username));
+      } else {
+        const stillHasChat = last === null && issued?.before.status === 'linked';
+        say(stillHasChat ? copy.expiredWhileLinked : copy.expired);
+      }
       askFocus('status', 'lost');
     },
-    [copy, askFocus],
+    [copy, issued, learn, say, askFocus],
   );
   useLinkPolling(waiting, onLinked, onEnd);
 
-  // A link nobody opened stops working at its expiry; the panel says so instead of offering it.
+  // A link nobody clicked here may still have been used: when its time is up it gets one last
+  // read before it is called expired.
   useEffect(() => {
-    if (code === null || waiting !== null) return undefined;
-    const timer = setTimeout(() => onEnd('expired'), Date.parse(code.expiresAt) - Date.now());
+    if (issued === null || waiting !== null) return undefined;
+    const timer = setTimeout(
+      () => setWaiting({ deadline: issued.deadline, before: issued.before }),
+      Math.max(0, issued.deadline - Date.now()),
+    );
     return () => clearTimeout(timer);
-  }, [code, waiting, onEnd]);
+  }, [issued, waiting]);
 
   useEffect(() => {
-    if (code !== null) openRef.current?.focus();
-  }, [code]);
+    if (issued !== null) openRef.current?.focus();
+  }, [issued]);
 
   if (loadFailed) return <LoadFailed copy={copy} onRetry={retry} />;
   if (link === null || !link.configured) return null;
@@ -208,12 +255,20 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   async function connect() {
     setBusy('connect');
     setError(null);
-    setNotice('');
+    say('');
     setIsConfirming(false);
     try {
       const view = await createTelegramCode();
       learn(view);
-      setCode(view.code);
+      setIssued(
+        view.code === null
+          ? null
+          : {
+              ...view.code,
+              before: statusOf(view),
+              deadline: Date.now() + TELEGRAM_POLL_LIMIT_MS,
+            },
+      );
     } catch (caught) {
       setError(errorText(caught, copy, copy.codeRateLimited));
       askFocus('connect', 'own');
@@ -225,12 +280,13 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   async function disconnect() {
     setBusy('disconnect');
     setError(null);
-    setNotice('');
+    say('');
     try {
       learn(await disconnectTelegram());
       setWaiting(null);
-      setCode(null);
+      setIssued(null);
       setIsConfirming(false);
+      say(copy.disconnected);
       askFocus('status', 'own');
     } catch (caught) {
       setError(errorText(caught, copy, copy.genericError));
@@ -241,18 +297,34 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   }
 
   function opened() {
-    if (code === null) return;
-    const deadline = Math.min(Date.now() + TELEGRAM_POLL_LIMIT_MS, Date.parse(code.expiresAt));
-    setWaiting({ deadline, before: current });
-    setNotice(copy.waiting);
+    if (issued === null) return;
+    setWaiting({ deadline: issued.deadline, before: issued.before });
+    setOpenedLink(issued);
+    say(copy.waiting);
   }
 
-  // No server call: the code stays valid until it expires, but nothing is watching for it.
-  function cancelLink() {
-    setWaiting(null);
-    setCode(null);
-    setNotice('');
-    askFocus('connect', 'own');
+  /** Revokes the code, so the link stops working; until that succeeds the panel keeps watching. */
+  async function cancelLink(before: TelegramLinkStatusView) {
+    setBusy('cancel');
+    setError(null);
+    try {
+      const view = await revokeTelegramCode();
+      // A Start that beat the Cancel is a connected chat, and is said as one.
+      if (isNewLink(view, before)) {
+        onLinked(view);
+      } else {
+        learn(view);
+        setWaiting(null);
+        setIssued(null);
+        say('');
+      }
+      askFocus('connect', 'own');
+    } catch (caught) {
+      setError(errorText(caught, copy, copy.genericError));
+      askFocus('cancel', 'own');
+    } finally {
+      setBusy(null);
+    }
   }
 
   function askToDisconnect() {
@@ -262,18 +334,31 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
 
   function keepConnected() {
     setIsConfirming(false);
+    setError(null);
     askFocus('disconnect', 'own');
+  }
+
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || busy !== null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    keepConnected();
   }
 
   const linked = current.status === 'linked';
   const described = error === null ? undefined : errorId;
+  // Shown below the buttons, so the tap that starts the wait does not move them.
+  const isWaitingShown = issued !== null && issued === openedLink;
   return (
     <div ref={rootRef} className="telegram-link" data-block="telegram-link">
-      <div ref={statusRef} className="telegram-link__status muted" role="status" tabIndex={-1}>
-        <p>{statusLine(current, copy, code !== null)}</p>
-        {notice === '' ? null : <p>{notice}</p>}
+      <div ref={statusRef} className="telegram-link__status muted" tabIndex={-1}>
+        <p>{statusLine(current, copy, issued !== null)}</p>
+        {notice === '' || isWaitingShown ? null : <p>{notice}</p>}
       </div>
-      {code === null ? (
+      <p className="sr-only" role="status">
+        {isReadByFocus ? '' : spoken || notice}
+      </p>
+      {issued === null ? (
         <div className="button-row">
           <PanelButton
             variant={linked ? 'default' : 'primary'}
@@ -291,7 +376,7 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
             <a
               ref={openRef}
               className="button button--primary monitoring-link"
-              href={code.deepLink}
+              href={issued.deepLink}
               target="_blank"
               rel="noopener noreferrer"
               aria-describedby={hintId}
@@ -299,17 +384,29 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
             >
               {copy.openTelegram}
             </a>
-            <PanelButton variant="default" onClick={cancelLink}>
+            <PanelButton
+              variant="default"
+              buttonRef={cancelRef}
+              onClick={() => void cancelLink(issued.before)}
+              disabled={busy !== null}
+              describedBy={described}
+            >
               {copy.cancel}
             </PanelButton>
           </div>
           <p id={hintId} className="muted telegram-link__hint">
-            {copy.openTelegramHint(formatExpiryTime(code.expiresAt, props.language))}
+            {copy.openTelegramHint(formatExpiryTime(issued.expiresAt, props.language))}
           </p>
+          {isWaitingShown ? <p className="muted telegram-link__waiting">{copy.waiting}</p> : null}
         </>
       )}
       {!linked ? null : isConfirming ? (
-        <div className="telegram-link__confirm" role="group" aria-labelledby={confirmTextId}>
+        <div
+          className="telegram-link__confirm"
+          role="group"
+          aria-labelledby={confirmTextId}
+          onKeyDown={closeOnEscape}
+        >
           <p id={confirmTextId}>{copy.disconnectQuestion(current.username)}</p>
           <div className="button-row">
             <PanelButton

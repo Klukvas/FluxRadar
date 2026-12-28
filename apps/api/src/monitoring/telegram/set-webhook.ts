@@ -27,6 +27,10 @@ export interface SetWebhookOutcome {
 
 const fail = (message: string): SetWebhookOutcome => ({ ok: false, message: `fail: ${message}` });
 
+/** For a failure with no answer: whether Telegram got the request is unknown. */
+export const CHECK_WEBHOOK_HINT =
+  'the request may have reached Telegram, so check getWebhookInfo before running this again';
+
 /** The URL after `--url`, or the first argument that is not a flag; null when there is none. */
 function urlArgument(args: readonly string[]): string | null {
   const flagAt = args.indexOf('--url');
@@ -46,22 +50,28 @@ function parsedHttpsUrl(value: string): URL | null {
   return url.protocol === 'https:' && isPlain ? url : null;
 }
 
+type WebhookAddress = { readonly url: string } | { readonly problem: string };
+
 function webhookAddress(
   args: readonly string[],
   env: SetWebhookInput['env'],
   frontendOrigin: string,
-): string | null {
+): WebhookAddress {
   const given = urlArgument(args);
-  if (given !== null) return given;
+  if (given !== null) return { url: given };
   // The default origin is a development address; only a configured one names the real site.
   const origin = env['FRONTEND_ORIGIN']?.trim();
-  if (origin === undefined || origin === '') return null;
+  if (origin === undefined || origin === '') {
+    return { problem: 'pass the public webhook URL as an argument, or set FRONTEND_ORIGIN' };
+  }
   // Only the origin counts: a path, query or fragment on FRONTEND_ORIGIN must not end up in the
   // address Telegram is told to call.
   try {
-    return `${new URL(frontendOrigin).origin}${PUBLIC_API_PREFIX}${WEBHOOK_PATH}`;
+    return { url: `${new URL(frontendOrigin).origin}${PUBLIC_API_PREFIX}${WEBHOOK_PATH}` };
   } catch {
-    return null;
+    return {
+      problem: 'FRONTEND_ORIGIN is not a valid URL: fix it, or pass the webhook URL as an argument',
+    };
   }
 }
 
@@ -78,10 +88,8 @@ export async function registerTelegramWebhook(input: SetWebhookInput): Promise<S
     );
   }
   const address = webhookAddress(input.args, input.env, telegram.frontendOrigin);
-  if (address === null) {
-    return fail('pass the public webhook URL as an argument, or set FRONTEND_ORIGIN');
-  }
-  const url = parsedHttpsUrl(address);
+  if ('problem' in address) return fail(address.problem);
+  const url = parsedHttpsUrl(address.url);
   if (url === null) return fail('the webhook URL must be https, with no login and no #fragment');
   const client = createTelegramClient({
     botToken: telegram.botToken,
@@ -91,11 +99,13 @@ export async function registerTelegramWebhook(input: SetWebhookInput): Promise<S
   try {
     await client.setWebhook(url.href, telegram.webhookSecret);
   } catch (error) {
-    if (!(error instanceof TelegramApiError)) return fail('setWebhook did not run');
+    if (!(error instanceof TelegramApiError)) {
+      return fail(`setWebhook did not finish; ${CHECK_WEBHOOK_HINT}`);
+    }
     const reason = error.description === null ? '' : `: ${error.description}`;
     return fail(
       error.status === 0
-        ? 'setWebhook got no answer from Telegram'
+        ? `setWebhook got no answer from Telegram; ${CHECK_WEBHOOK_HINT}`
         : `setWebhook answered HTTP ${error.status}${reason}`,
     );
   }

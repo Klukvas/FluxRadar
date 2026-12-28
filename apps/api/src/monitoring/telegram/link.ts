@@ -1,5 +1,5 @@
 // The link between an account and one Telegram chat: issuing a one-time code, consuming it from
-// the bot's `/start <code>`, and unlinking.
+// the bot's `/start <code>`, revoking a code nobody used, and unlinking.
 //
 // Rules that tests pin:
 //  - a code is 16 random bytes as base64url (22 characters, inside Telegram's 64-character
@@ -124,6 +124,14 @@ export async function consumeLinkCode(
   return count === 1
     ? { outcome: 'linked', accountId: row.accountId }
     : { outcome: 'invalid', accountId: row.accountId };
+}
+
+/** The account's own "Cancel": the live code stops working. A linked chat stays linked. */
+export async function revokeLinkCode(prisma: PrismaClient, accountId: string): Promise<void> {
+  await prisma.telegramLink.updateMany({
+    where: { accountId, linkCodeHash: { not: null } },
+    data: { linkCodeHash: null, codeExpiresAt: null },
+  });
 }
 
 const UNLINKED_FIELDS = {

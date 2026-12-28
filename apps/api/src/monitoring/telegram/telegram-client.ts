@@ -28,8 +28,10 @@ export type TelegramMethod = 'sendMessage' | 'setWebhook';
 /** Telegram's own words for a refused `setWebhook`, cut here: a longer text is not a reason. */
 export const TELEGRAM_DESCRIPTION_MAX_LENGTH = 200;
 
-/** C0 and C1 control characters, newlines and tabs included. */
-const CONTROL_CHARACTERS = /\p{Cc}+/gu;
+/** Invisible format characters (zero-width, direction marks): dropped, so none can split a secret. */
+const FORMAT_CHARACTERS = /\p{Cf}+/gu;
+/** C0 and C1 control characters, newlines and tabs included, and Unicode's line separators. */
+const CONTROL_CHARACTERS = /[\p{Cc}\u2028\u2029]+/gu;
 
 /** A Bot API call that did not succeed. Safe to log: it holds no token, no URL, no body. */
 export class TelegramApiError extends Error {
@@ -105,7 +107,10 @@ function descriptionOf(payload: unknown, secrets: readonly string[]): string | n
   if (typeof description !== 'string') return null;
   const redacted = secrets
     .flatMap(spellingsOf)
-    .reduce((text, spelling) => text.replaceAll(spelling, '[redacted]'), description);
+    .reduce(
+      (text, spelling) => text.replaceAll(spelling, '[redacted]'),
+      description.replace(FORMAT_CHARACTERS, ''),
+    );
   // The line is printed by the owner's script: a newline or an escape code in Telegram's words
   // must not shape the terminal. Cut after the redaction, so a cut cannot leave half a secret.
   return redacted.replace(CONTROL_CHARACTERS, ' ').slice(0, TELEGRAM_DESCRIPTION_MAX_LENGTH);

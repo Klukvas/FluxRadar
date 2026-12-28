@@ -21,6 +21,18 @@ export interface Waiting {
   readonly before: TelegramLinkStatusView;
 }
 
+/** A code this panel asked for, with what was true when it did. */
+export interface IssuedLink {
+  readonly deepLink: string;
+  readonly expiresAt: string;
+  readonly before: TelegramLinkStatusView;
+  /**
+   * When the code's life ends, on this browser's clock: the time the code arrived plus its
+   * lifetime. The server's `expiresAt` is not compared with this clock, which may be off.
+   */
+  readonly deadline: number;
+}
+
 export type WaitEnd = 'expired' | 'signed-out';
 
 /** What the last answer said when the wait ran out; null when no answer ever arrived. */
@@ -80,10 +92,14 @@ export function useLinkPolling(
     const tick = async () => {
       const isLastLook = Date.now() >= waiting.deadline;
       if (await look()) return;
+      // The wait may have been cancelled, or the panel gone, since that answer arrived.
+      if (cancelled) return;
       if (isLastLook) return onEnd('expired', last);
       timer = setTimeout(() => void tick(), TELEGRAM_POLL_MS);
     };
-    timer = setTimeout(() => void tick(), TELEGRAM_POLL_MS);
+    // A wait that begins at or past its deadline reads at once: that read is the last look.
+    const firstDelay = Math.min(TELEGRAM_POLL_MS, Math.max(0, waiting.deadline - Date.now()));
+    timer = setTimeout(() => void tick(), firstDelay);
     return () => {
       cancelled = true;
       clearTimeout(timer);

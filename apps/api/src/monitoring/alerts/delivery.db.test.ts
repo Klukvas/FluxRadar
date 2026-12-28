@@ -8,12 +8,14 @@ import {
 } from '../../email/mailer.ts';
 import type { ApiLogger } from '../../http/logger.ts';
 import { createTestDb, type TestDb } from '../../test-utils/test-db.ts';
+import { TELEGRAM_DIGEST_KIND, telegramDigestEventKey } from '../telegram/sender.ts';
 import { alertsOfRun } from './alert-email-build.ts';
 import { createAlertNotifier, runNotificationSweeps } from './delivery.ts';
 import {
   EMAIL_LEASE_MS,
   EMAIL_MAX_ATTEMPTS,
   EMAIL_RETRY_BASE_MS,
+  EMAIL_SWEEP_BATCH,
   alertEventKey,
   claimNextDueRow,
   enqueueOutboxRows,
@@ -624,6 +626,84 @@ describe('alert delivery', () => {
         deliveryDeps(db.prisma, { telegram, mailer: new ScriptedMailer() }),
       );
       expect(telegram.sent).toHaveLength(1);
+    });
+
+    /** An account with a linked chat whose digest email of the week has gone out. */
+    async function seedSentDigest(n: number, emailAt: Date = TEST_NOW): Promise<void> {
+      const account = await db.prisma.account.create({
+        data: { email: `digest-${n}@example.com`, passwordHash: 'test-hash' },
+      });
+      await db.prisma.telegramLink.create({
+        data: { accountId: account.id, status: 'linked', chatId: String(n + 1) },
+      });
+      await db.prisma.emailNotification.create({
+        data: {
+          accountId: account.id,
+          eventKey: `monitoring-digest:${account.id}:2027-W02`,
+          kind: 'monitoring-digest',
+          detail: '2027-W02',
+          status: 'sent',
+          nextAttemptAt: emailAt,
+        },
+      });
+    }
+
+    /** Writes each offered digest's row, as the real sender does. */
+    function recordingTelegram() {
+      const fake = fakeTelegram();
+      return {
+        ...fake,
+        sendDigest: async (accountId: string, isoWeek: string) => {
+          const link = await db.prisma.telegramLink.findUniqueOrThrow({ where: { accountId } });
+          await db.prisma.telegramNotification.create({
+            data: {
+              accountId,
+              telegramLinkId: link.id,
+              eventKey: telegramDigestEventKey(accountId, isoWeek),
+              kind: TELEGRAM_DIGEST_KIND,
+              status: 'sent',
+              nextAttemptAt: TEST_NOW,
+            },
+          });
+          return fake.sendDigest(accountId, isoWeek);
+        },
+      };
+    }
+
+    it('offers at most one batch of digests per tick, and reaches the rest on the next', async () => {
+      const extra = 2;
+      for (let n = 0; n < EMAIL_SWEEP_BATCH + extra; n += 1) await seedSentDigest(n);
+      const telegram = recordingTelegram();
+      const sweep = () =>
+        runNotificationSweeps(deliveryDeps(db.prisma, { telegram, mailer: new ScriptedMailer() }));
+
+      await sweep();
+      expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH);
+      await sweep();
+      await sweep();
+      expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH + extra);
+      expect(new Set(telegram.digests.map((one) => one.accountId)).size).toBe(
+        EMAIL_SWEEP_BATCH + extra,
+      );
+    });
+
+    it('keeps offered digests out of the batch when their email is retried hours later', async () => {
+      const hoursLater = (hours: number) => new Date(TEST_NOW.getTime() + hours * HOUR_MS);
+      for (let n = 0; n < EMAIL_SWEEP_BATCH; n += 1) await seedSentDigest(n);
+      const telegram = recordingTelegram();
+      const sweepAt = (at: Date) =>
+        runNotificationSweeps(
+          deliveryDeps(db.prisma, { telegram, mailer: new ScriptedMailer(), clock: { now: at } }),
+        );
+      await sweepAt(TEST_NOW);
+      expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH);
+
+      // Each email row moves past its Telegram row; one more account's digest is queued after them.
+      await db.prisma.emailNotification.updateMany({ data: { nextAttemptAt: hoursLater(5) } });
+      await seedSentDigest(EMAIL_SWEEP_BATCH, hoursLater(20));
+      await sweepAt(hoursLater(26));
+
+      expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH + 1);
     });
 
     it('never lets a failing sender stop the email or throw out of the notifier', async () => {
