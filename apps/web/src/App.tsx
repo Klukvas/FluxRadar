@@ -30,6 +30,7 @@ import {
 } from './ScanRoutes';
 import { CheckoutRecovery } from './Checkout';
 import { MonitoringRoutes } from './monitoring/MonitoringRoutes';
+import { MonitoringLanding } from './MonitoringLanding';
 import { UnsubscribeScreen } from './monitoring/UnsubscribeScreen';
 import { OfflineBanner } from './OfflineBanner';
 import { Styleguide } from './Styleguide';
@@ -123,6 +124,7 @@ function AppContent(props: AppModelProps) {
   if (screen === 'not-found') return <NotFoundScreen app={app} />;
   // Keep the invoking control, form values and navigation guard mounted under auth.
   const documentScreen = screen === 'auth' && app.authOrigin ? app.authOrigin.screen : screen;
+  if (documentScreen === 'monitoring-landing') return <MonitoringLanding app={app} />;
   if (isPublicDocument(documentScreen)) {
     const planActions = publicPlanActions(app);
     if (screen === 'auth') {

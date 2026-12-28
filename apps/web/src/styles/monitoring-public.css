@@ -1,0 +1,196 @@
+/* The public monitoring surfaces: the pricing block, the landing and the methodology block.
+   Built from the existing panels, plan cards and tokens. */
+
+.monitoring-offer {
+  margin-top: var(--sp-7);
+}
+.monitoring-offer__head {
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--plat-900);
+  background: var(--plat-100);
+  color: var(--plat-900);
+}
+.monitoring-offer__head h2 {
+  margin: 0 0 var(--sp-2);
+  font: bold 24px/1.15 var(--mono-font);
+  letter-spacing: -0.04em;
+}
+.monitoring-offer__head p {
+  margin: 0;
+}
+.monitoring-offer__periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+.monitoring-offer__period {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--plat-600);
+  background: var(--plat-50);
+  cursor: pointer;
+}
+.monitoring-offer__period:has(input:checked) {
+  background: var(--plat-200);
+  font-weight: 700;
+}
+.monitoring-offer__period:focus-within {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.monitoring-offer .monitoring-offer__cards {
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.monitoring-offer__card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.monitoring-offer__card h3 {
+  margin-top: 0;
+}
+.monitoring-offer__price .home__price {
+  font-size: 34px;
+}
+.monitoring-offer__approx {
+  display: block;
+  margin: var(--sp-1) 0 0;
+  font: 12px/1.5 var(--mono-font);
+}
+.monitoring-offer .home__plan .monitoring-offer__cta,
+.monitoring-offer .monitoring-offer__cta,
+.monitoring-landing .monitoring-offer__cta {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--sp-4);
+  color: var(--button-fg);
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+}
+.monitoring-offer .home__plan .monitoring-offer__cta {
+  color: var(--plat-900);
+}
+.monitoring-offer__terms h3 {
+  margin: var(--sp-4) 0 var(--sp-2);
+  font-size: 14px;
+}
+.monitoring-offer__terms ul {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-5);
+  color: #b3d1bc;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.monitoring-offer__terms .monitoring-offer__cta {
+  margin-top: var(--sp-3);
+}
+.monitoring-offer__terms .home__pricing-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* The landing reuses the public document panels (.legal-section) inside .buyer-page. */
+.monitoring-landing h2 {
+  overflow-wrap: anywhere;
+}
+.monitoring-landing__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.buyer-page .legal-section .monitoring-landing__grid {
+  max-width: none;
+  padding: 0;
+}
+.monitoring-landing__grid > li {
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: var(--plat-50);
+}
+.buyer-page .legal-section .monitoring-landing__grid > li + li {
+  margin-top: 0;
+}
+.monitoring-landing__grid h3 {
+  margin: 0 0 var(--sp-2);
+  font-size: 14px;
+}
+.monitoring-landing__grid p {
+  margin: 0;
+}
+.monitoring-method li {
+  overflow-wrap: anywhere;
+}
+
+/* The one-line method note under the cabinet's dashboard heading. */
+.method-note {
+  margin: 0 0 var(--sp-2);
+  color: var(--plat-600);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.method-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--selection);
+  font-weight: 700;
+}
+
+/* The free snapshot screen. */
+.snapshot-screen p {
+  overflow-wrap: anywhere;
+}
+.snapshot-form {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+.snapshot-form .checkbox {
+  min-height: 44px;
+  align-items: center;
+}
+.snapshot-form .button {
+  justify-self: start;
+}
+.snapshot-screen .snapshot-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.snapshot-summary,
+.snapshot-list {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-5);
+  overflow-wrap: anywhere;
+}
+.snapshot-table {
+  table-layout: auto;
+}
+.snapshot-table td,
+.snapshot-table th {
+  overflow-wrap: anywhere;
+}
+.snapshot-section {
+  margin-top: var(--sp-4);
+}
+.snapshot-section h3 {
+  margin: 0 0 var(--sp-2);
+  font-size: 13px;
+}

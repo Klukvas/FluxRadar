@@ -1,0 +1,40 @@
+// @vitest-environment node
+//
+// The prerendered /checks page describes what exists without monitoring. Its methodology
+// is drawn in the browser, and only once the server says monitoring is on.
+
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+import { methodNoteCopy } from './monitoring/method-note-copy';
+import { monitoringMethodologyCopy } from './monitoring-methodology-copy';
+import { publicPagePath } from './public-page-routing';
+import { staticPublicFiles } from './static-public-render';
+
+const template = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const files = staticPublicFiles(template);
+
+/** Every sentence of the block, as the copy states it. */
+function methodStrings(language: 'en' | 'uk' | 'ru'): readonly string[] {
+  const copy = monitoringMethodologyCopy[language];
+  const points = [...copy.beforeClaude, ...copy.afterClaude, copy.data];
+  return [
+    copy.heading,
+    copy.evidence,
+    copy.claudeTerm,
+    methodNoteCopy[language].statement,
+    ...points.map((point) => point.body),
+  ];
+}
+
+describe.each(['en', 'uk', 'ru'] as const)('the prerendered /checks page in %s', (language) => {
+  it('carries none of the monitoring methodology', () => {
+    const fileName = `${publicPagePath('checks', language).slice(1)}/index.html`;
+    const html = files.find((file) => file.fileName === fileName)?.html ?? '';
+    expect(html).toContain('id="methodology"');
+    expect(html).not.toContain('monitoring-method');
+    for (const text of methodStrings(language)) {
+      expect(html).not.toContain(text);
+    }
+  });
+});

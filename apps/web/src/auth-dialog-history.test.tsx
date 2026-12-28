@@ -7,6 +7,7 @@ import { expressBasicCopy } from './express-basic-copy';
 import { freeCheckLinkCopy } from './free-check-link';
 import { copy } from './i18n';
 import { AUTH_DIALOG_ENTRY_KEY } from './plan-actions';
+import { resetPublicPrices } from './public-prices';
 
 // The entry the visitor came from. Back from the page after closing the
 // dialog must land here: one Back, not two.
@@ -17,6 +18,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // The pricing page reads the prices on load; one test's read must not serve the next.
+  resetPublicPrices();
   window.history.replaceState(null, '', '/');
 });
 

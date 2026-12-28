@@ -38,6 +38,7 @@ import {
   type DashboardCopy,
 } from './dashboard-copy';
 import { DIRECTORIES_ID, LocalDirectoriesPanel } from './LocalDirectoriesPanel';
+import { MethodNote } from './MethodNote';
 import { MonitoringLink } from './MonitoringLink';
 import { loadFailureOf, type LoadFailure } from './question-actions';
 import { ACTIONS_ID, ActionsPanel } from './ActionsPanel';
@@ -553,6 +554,7 @@ export function SiteDashboard(props: {
       <h2 id={TITLE_ID} tabIndex={-1} className="dash-title">
         {copy.pageTitle}
       </h2>
+      <MethodNote language={language} />
       {state.kind === 'ready' ? (
         <>
           <p className="dash-lead">{copy.lead(hostOf(state.data.site.domain))}</p>
