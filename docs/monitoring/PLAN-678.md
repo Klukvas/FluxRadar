@@ -1996,3 +1996,13 @@ Done: the `!homeRead.retried` test; held www seeds ranked in an odd bare-home we
 - Two stale addresses redirecting home can swap one key slot every week (pre-existing with 404 links).
 - Docs: summary.ts EpisodeClosure/pageRetired docstrings and derive.ts:238 still say a page is dropped only for 404/410 or an unread seed; add "another 4xx, non-HTML, or a redirect ending at the home". Keep one 4xx variant test for a key page whose redirect ends at a non-page home.
 
+### INT-6b carry-overs (merged after 1 fix round: verify PASS, review approve)
+
+Done: tracked competitors match by exact full label (answer names keep D-C86); kind word + brand + city yields the brand; place markers and Polish locatives; email text keeps emoji joiners; one helper for button name length; ActionPlan skips the GET on monthly scans; retry refusals localized en/uk/ru (no API English); unreadable JSON bodies answer 400 on every route with a warn log and no body, a refused verify hook stays a 500; Sources and directories read the same live tracked list; PDF right-edge and monthly-flag predicate tests; ActionsPanel tests split.
+
+- error-handler.test.ts:1-2 header comment still says unreadable bodies are "not logged".
+- Optional copy polish: uk/ru NOT_STARTED says "Повтор" while INVALID_TRANSITION says "повторну спробу"; "сканування/сканирование" twice in INVALID_TRANSITION.
+- Anyone can produce one stderr warn line per malformed request (warn level, not Sentry).
+- Sources gets the full stored tracked list, not the tier-capped one used for usage counts (directories already did).
+- src/deploy/deploy-google-login-persistence.test.ts fails 2 tests locally on base and HEAD alike (unrelated).
+
