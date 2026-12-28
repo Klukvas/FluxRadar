@@ -627,7 +627,7 @@ export async function runHealthChecks(
   }
   const { verdict } = home;
   const pages = readPages(result, home.page);
-  const keyPages = keyPageState(input, result, home.page, pages, verdict.kind === 'ok');
+  const keyPages = keyPageState(input, result, home, pages);
   const site = await probeSite(input, probes, { meter, fetch, result }, home);
   // Only the home page and the key pages are judged, and only they are what the run "checked":
   // a page that left the set was read but not judged, so the summary does not list it.

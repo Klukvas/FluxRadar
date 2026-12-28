@@ -428,13 +428,28 @@ describe('runHealthChecks: key pages saved on the www host', () => {
     [`${WWW}/about`]: html(PAGE_HTML),
   };
 
-  it('reads them when the home page redirects to www', async () => {
-    const redirected = { ...html(HOME_HTML), finalUrl: `${WWW}/`, redirectHops: 1 };
+  const redirected = { ...html(HOME_HTML), finalUrl: `${WWW}/`, redirectHops: 1 };
+  const bareKeyPages = [`${SITE}/implants`, `${SITE}/about`];
+
+  it('reads and keeps them when the home page redirects to www', async () => {
     const probes = fakeProbes(healthySite({ ...wwwPages, [HOME]: redirected }));
     const outcome = await runHealthChecks(checkInput({ previousKeyPages: seeds }), probes);
 
     expect(outcome.status).toBe('completed');
     expect(outcome.summary.pages.map((page) => page.url)).toEqual([HOME, ...seeds]);
+    expect(outcome.summary.keyPages).toEqual(seeds);
+  });
+
+  it('keeps them when the crawl lost the home page and only the re-try saw the redirect', async () => {
+    const flaky = [new Error('connect ECONNRESET'), redirected];
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: seeds }),
+      fakeProbes(healthySite({ ...wwwPages, [HOME]: flaky })),
+    );
+
+    expect(outcome.status).toBe('partial');
+    expect(outcome.summary.keyPages).toEqual(seeds);
+    expect(outcome.summary.retiredPages).not.toContain(seeds[0]);
   });
 
   it('is partial when the home page stays on the bare host and they are never read', async () => {
@@ -443,5 +458,37 @@ describe('runHealthChecks: key pages saved on the www host', () => {
 
     expect(probes.calls.filter((call) => seeds.includes(call.url))).toEqual([]);
     expect(outcome.status).toBe('partial');
+    expect(outcome.summary.keyPages).toEqual(bareKeyPages);
+    expect(outcome.summary.retiredPages).toEqual(expect.arrayContaining(seeds));
+
+    const next = await runHealthChecks(
+      checkInput({
+        previousKeyPages: outcome.summary.keyPages,
+        previousSitemapPaths: outcome.summary.sitemapPaths,
+      }),
+      fakeProbes(healthySite(wwwPages)),
+    );
+    expect(next.status).toBe('completed');
+    expect(next.summary.pages.map((page) => page.url)).toEqual([HOME, ...bareKeyPages]);
+  });
+
+  it('never picks a www link of a home page that stays on the bare host', async () => {
+    const linksToWww = html(
+      `<html><head><title>Smile</title></head><body><h1>Smile</h1><a href="${seeds[0] ?? ''}">x</a></body></html>`,
+    );
+    const sitemap = text(
+      200,
+      `<urlset><url><loc>${seeds[1] ?? ''}</loc></url></urlset>`,
+      'application/xml',
+    );
+    const outcome = await runHealthChecks(
+      checkInput(),
+      fakeProbes(
+        healthySite({ ...wwwPages, [HOME]: linksToWww, [`${SITE}/sitemap.xml`]: sitemap }),
+      ),
+    );
+
+    expect(outcome.status).toBe('completed');
+    expect(outcome.summary.keyPages).toEqual([]);
   });
 });

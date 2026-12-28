@@ -416,6 +416,54 @@ describe('crawl: seeds on the www twin of the saved host', () => {
     expect(result.rejectedSeeds).toEqual([]);
   });
 
+  // The pause arrives while the request is out, so it is already set when the twin is adopted.
+  it('hands an adopted seed to the pending queue when paused during the start-page fetch', async () => {
+    let paused = false;
+    const fetcher = redirecting();
+    const pausing: CrawlFetcher = (url, init) => {
+      paused ||= new URL(url).pathname === '/';
+      return fetcher(url, init);
+    };
+
+    const result = await crawl(scope('https://a.test', { seedUrls: ['https://www.a.test/key'] }), {
+      ...options(pausing),
+      shouldStop: () => paused,
+    });
+
+    expect(result.pages).toHaveLength(1);
+    expect(result.pendingQueue).toContainEqual({ url: 'https://www.a.test/key', depth: 0 });
+    expect(result.rejectedSeeds).toEqual([]);
+  });
+
+  it('lists a rejected seed once after a resume', async () => {
+    const run = scope('https://a.test', { seedUrls: ['https://b.test/key'] });
+    let paused = false;
+    const first = await crawl(run, {
+      ...options(redirecting()),
+      shouldStop: () => paused,
+      onProgress: () => {
+        paused = true;
+      },
+    });
+
+    const resumed = await crawl(run, {
+      ...options(redirecting()),
+      resumeSeeds: first.pendingQueue,
+      restored: {
+        pages: first.pages,
+        coverage: {
+          skippedOverLimit: first.skippedOverLimit,
+          blockedByRobots: first.blockedByRobots,
+          errors: first.errors,
+          rejectedSeeds: first.rejectedSeeds,
+          urlVariants: first.urlVariants,
+        },
+      },
+    });
+
+    expect(resumed.rejectedSeeds).toEqual([notRead('b.test', '/key')]);
+  });
+
   it('does not reject a held seed when paused before the start page was read', async () => {
     let checks = 0;
     const result = await crawl(

@@ -340,7 +340,8 @@ class CrawlRun {
       urlVariants: buildUrlVariants(this.variantsByNormalized),
       ...(robotsTxtRaw !== undefined ? { robotsTxt: robotsTxtRaw } : {}),
       sitemapUrls: this.sitemapUrls,
-      rejectedSeeds: [...this.rejectedSeeds, ...this.unadoptedTwinSeeds()],
+      // A resume restores the earlier rejections and rejects the same seeds again.
+      rejectedSeeds: onePerUrl([...this.rejectedSeeds, ...this.unadoptedTwinSeeds()]),
       rendering: this.renderingSummary(),
       resources: this.resources,
       pendingQueue: this.queue.map((entry) => ({ url: entry.rawUrl, depth: entry.depth })),
@@ -836,6 +837,10 @@ class CrawlRun {
       release();
     }
   }
+}
+
+function onePerUrl(entries: readonly CrawlError[]): readonly CrawlError[] {
+  return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
 }
 
 function outsideSite(seed: string, hostname: string): CrawlError {

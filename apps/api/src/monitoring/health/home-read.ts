@@ -70,10 +70,12 @@ const CHALLENGE_TEXT_MARKERS: readonly string[] = [
 /** Only the orchestrator of a challenge: the per-page JSD script lives under `scripts/`. */
 const CLOUDFLARE_ORCHESTRATOR = /\/cdn-cgi\/challenge-platform\/(?:h\/[a-z0-9]+\/)?orchestrate\//;
 
-// A vendor's name also heads its error page for a down origin, so on a 5xx it is not a refusal.
-/** DDoS-Guard's page title, read like the page markers on any other status. */
+/**
+ * A vendor's name also heads its error page for a down origin, so on a 5xx it is not a refusal.
+ * DDoS-Guard's title is otherwise read like the page markers; Imperva's incident id and Sucuri's
+ * firewall name like the text markers.
+ */
 const DDOS_GUARD_TITLE = '<title>ddos-guard</title>';
-/** Read like the text markers: Imperva's incident id and Sucuri's firewall name. */
 const VENDOR_NAME_TEXTS: readonly string[] = ['incapsula incident id', 'sucuri website firewall'];
 
 /** An interstitial is a few KB of markup; a page this long is a real page. */
