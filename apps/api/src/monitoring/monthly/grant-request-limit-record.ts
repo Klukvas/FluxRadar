@@ -6,7 +6,7 @@
 // the scan's module rows beside the stop marker (`grantStop`), and both PDFs and the reports list
 // print that. A scan from before this was recorded has no key, and the readers fall back to the
 // limit computed today. The printed number is about assistant requests, so only an attempt that
-// ran the assistant module (AI SEO / GEO) writes it.
+// used the request quota (AI SEO / GEO or UX/Conversion, run-attempt.ts) writes it.
 
 import type { PrismaClient, Scan } from '@prisma/client';
 
@@ -55,17 +55,17 @@ export function recordedGrantRequestLimit(metadataJsons: Iterable<string>): numb
 export interface GrantAttemptLimit {
   /** `MONITORING_SCAN_AI_REQUEST_LIMIT` as this attempt had it; null when the operator set none. */
   readonly operatorAiRequestLimit: number | null;
-  /** Whether this attempt ran the assistant module, AI SEO / GEO. */
-  readonly ranAssistantModule: boolean;
+  /** `ScanAttemptFacts.usedRequestQuota`: whether a stage of this attempt's run is handed it. */
+  readonly usedRequestQuota: boolean;
 }
 
 /**
  * Writes the limit this attempt ran with on every module row of a grant scan. A scan that is not
  * a grant scan, or whose grant is gone, records nothing.
  *
- * An attempt that did not run the assistant module records nothing either, and what an earlier one
- * wrote stays: a retry of another module says nothing about how much the assistants could be asked,
- * whatever the operator's setting is by then. An attempt that did run it replaces the earlier
+ * An attempt that did not use the request quota records nothing either, and what an earlier one
+ * wrote stays: a retry of a module that asks no assistant says nothing about how much they could be
+ * asked, whatever the operator's setting is by then. An attempt that did use it replaces the earlier
  * value, raised or lowered, because that is the ceiling its requests were asked under. The rows are
  * written in one transaction, so a failure leaves all of them as they were.
  */
@@ -74,7 +74,7 @@ export async function recordGrantRequestLimit(
   scan: Pick<Scan, 'id' | 'plan' | 'monitoringGrantKey'>,
   attempt: GrantAttemptLimit,
 ): Promise<void> {
-  if (scan.monitoringGrantKey === null || !attempt.ranAssistantModule) return;
+  if (scan.monitoringGrantKey === null || !attempt.usedRequestQuota) return;
   const grant = await prisma.monthlyScanGrant.findUnique({
     where: { id: scan.monitoringGrantKey },
     select: { aiRequestLimit: true },

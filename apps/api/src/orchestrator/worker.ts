@@ -275,7 +275,7 @@ async function processClaimedJob(
         try {
           await recordGrantRequestLimit(prisma, scan, {
             operatorAiRequestLimit: deps.grantSpend?.requestLimit ?? null,
-            ranAssistantModule: runsAssistantModule(scan.plan, moduleFromRetryJob(jobType)),
+            usedRequestQuota: facts.usedRequestQuota === true,
           });
         } catch (error) {
           logger.warn('grant request limit not recorded', {
@@ -604,13 +604,6 @@ async function terminalizeIncompleteModules(
 function moduleFromRetryJob(jobType: string): string | undefined {
   const prefix = 'module-retry:';
   return jobType.startsWith(prefix) ? jobType.slice(prefix.length) : undefined;
-}
-
-/** Whether an attempt runs the assistant module: a module retry runs its one module only. */
-function runsAssistantModule(plan: string, retryModule: string | undefined): boolean {
-  return retryModule === undefined
-    ? modulePlanFor(parsePlan(plan)).geo
-    : retryModule === 'AI SEO / GEO';
 }
 
 /**

@@ -358,6 +358,11 @@ export interface ScanAttemptFacts {
    * than because it finished. The caller confirms it against the scan row.
    */
   readonly stopped: boolean;
+  /**
+   * True when the finished attempt's run includes a stage that is handed the scan's AI request
+   * quota: AI SEO / GEO or UX/Conversion. The worker records a grant scan's limit only then.
+   */
+  readonly usedRequestQuota?: boolean;
 }
 
 /** The checkpoint stage name for the crawl phase; modules use their own names. */
@@ -443,6 +448,11 @@ export async function runScanAttempt(
     ...(modulePlan.ux ? ['UX/Conversion'] : []),
   ];
   const targetModules = retryModule === undefined ? plannedModules : [retryModule];
+  // The two stages handed `aiQuota` below. Read from what the attempt targets rather than from what
+  // is left to run: a resumed attempt that skips a settled stage still belongs to the run that
+  // asked under this ceiling.
+  const targetsGeo = modulePlan.geo && targetModules.includes('AI SEO / GEO');
+  const targetsUx = modulePlan.ux && targetModules.includes('UX/Conversion');
   if (
     retryModule !== undefined &&
     !plannedModules.includes(retryModule as (typeof plannedModules)[number])
@@ -745,7 +755,7 @@ export async function runScanAttempt(
     await saveCheckpoint(module);
   }
 
-  if (modulePlan.geo && modulesToRun.includes('AI SEO / GEO')) {
+  if (targetsGeo && modulesToRun.includes('AI SEO / GEO')) {
     if (isStopRequested()) {
       await saveCheckpoint('AI SEO / GEO');
       return { analyticsPages: [], stopped: true };
@@ -882,7 +892,7 @@ export async function runScanAttempt(
     throwIfCancelled(scanId, signal);
   }
 
-  if (modulePlan.ux && modulesToRun.includes('UX/Conversion')) {
+  if (targetsUx && modulesToRun.includes('UX/Conversion')) {
     if (isStopRequested()) {
       await saveCheckpoint('UX/Conversion');
       return { analyticsPages: [], stopped: true };
@@ -990,5 +1000,6 @@ export async function runScanAttempt(
   return {
     analyticsPages: includesAnalytics(plan) ? analyticsPageFacts(ctx) : [],
     stopped: false,
+    usedRequestQuota: targetsGeo || targetsUx,
   };
 }

@@ -170,18 +170,23 @@ describe('a module retry of a grant scan', () => {
     expect(await loadGrantRequestLimit(db.prisma, scan)).toBe(20);
   });
 
-  it('writes the limit of an assistant retry after the operator raises it', async () => {
-    const { scanId } = await queueGrantScan(db.prisma);
-    await processScan(depsWithOperatorLimit(20), scanId);
+  it.each(['AI SEO / GEO', 'UX/Conversion'])(
+    'writes the limit of a %s retry after the operator raises it',
+    async (module) => {
+      const { scanId } = await queueGrantScan(db.prisma);
+      await processScan(depsWithOperatorLimit(20), scanId);
 
-    await retryModule(scanId, 'AI SEO / GEO', 90);
+      await retryModule(scanId, module, 90);
 
-    const recorded = [...(await limitsByModule(scanId)).values()].filter((limit) => limit !== null);
-    expect(recorded.length).toBeGreaterThan(5);
-    expect(recorded.every((limit) => limit === 90)).toBe(true);
-    const scan = await scanWithModules(scanId);
-    expect(await loadGrantRequestLimit(db.prisma, scan)).toBe(90);
-  });
+      const recorded = [...(await limitsByModule(scanId)).values()].filter(
+        (limit) => limit !== null,
+      );
+      expect(recorded.length).toBeGreaterThan(5);
+      expect(recorded.every((limit) => limit === 90)).toBe(true);
+      const scan = await scanWithModules(scanId);
+      expect(await loadGrantRequestLimit(db.prisma, scan)).toBe(90);
+    },
+  );
 });
 
 describe('a grant scan that fails twice', () => {
