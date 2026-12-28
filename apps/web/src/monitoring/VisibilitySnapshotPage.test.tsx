@@ -311,6 +311,9 @@ describe('a finished snapshot', () => {
     );
     await showState(viewWith({ status: 'partial', statusReason: 'budget', questions }));
     expect(text()).toContain(copy.partialBudget(6, 10));
+    expect(text()).toContain(
+      'Our daily limit for free snapshots was reached; answers came back for 6 of 10 questions.',
+    );
     expect(text()).toContain('Mentioned in 4 of 10 ChatGPT answers.');
     expect(screen.getByRole('table')).toBeInTheDocument();
   });

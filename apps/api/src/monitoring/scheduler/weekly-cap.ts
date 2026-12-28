@@ -18,6 +18,7 @@ import type { SubscriptionTier } from '@fluxradar/contracts';
 import { lockAccountRow } from '../../subscriptions/sync-types.ts';
 import { addToBudgetCap, ensureBudget, type PeriodBudgetKey } from '../costs/period-budget-rows.ts';
 import type { MonitoringTiersConfig } from '../config.ts';
+import { utcTimestamp } from '../db-time.ts';
 import { DAY_MS } from './periods.ts';
 import { weeklyRunsPerPeriod, type BillingPeriod } from './billing-periods.ts';
 
@@ -63,15 +64,15 @@ export async function provisionWeeklyCap(
     // then deletes the budget rows, so a transaction that held the budget row and then
     // needed the account (the marker below references it) would deadlock with it.
     await lockAccountRow(tx, subscription.accountId);
-    // The budget row is locked for the rest of the transaction: two
-    // schedulers that see two different tiers on the first tick take turns, so the
-    // second one reads the first one's marker below and raises the cap to the higher
-    // bound, instead of both believing they are first.
+    // That lock also makes two schedulers that see two different tiers on the first
+    // tick take turns, so the second one reads the first one's marker below and raises
+    // the cap to the higher bound, instead of both believing they are first. The budget
+    // row is locked too, for the rest of the transaction.
     await ensureBudget(tx, key, 'weekly-runs', BigInt(weeklyRunsPerPeriod(period)) * bound);
     await tx.$queryRaw`
       SELECT "id" FROM "MonitoringBudget"
       WHERE "subscriptionId" = ${key.subscriptionId}
-        AND "billingPeriodStart" = ${key.billingPeriodStart} AND "kind" = 'weekly-runs'
+        AND "billingPeriodStart" = ${utcTimestamp(key.billingPeriodStart)} AND "kind" = 'weekly-runs'
       FOR UPDATE`;
     const { count } = await tx.monitoringJob.createMany({
       data: [

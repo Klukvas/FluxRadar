@@ -56,7 +56,7 @@ const CUT_SHORT_SENTENCES = {
     failed: 'Ответов не получено, поэтому срез не использован. Можно заказать новый.',
     failedKept: 'Ответов не получено. Этот срез использован: ассистентам уже отправили вопросы.',
     budget:
-      'Наш дневной лимит бесплатных срезов исчерпан до того, как пришёл хоть один ответ, поэтому этот срез не использован. Новый можно заказать после 00:00 UTC.',
+      'Наш дневной лимит бесплатных срезов был исчерпан до того, как пришёл хоть один ответ, поэтому этот срез не использован. Новый можно заказать после 00:00 UTC.',
     open: 'Приостановлено на обслуживание. Работа будет продолжена.',
     released:
       'Бесплатные срезы приостановили до того, как пришёл хоть один ответ, поэтому этот срез не использован. Можно заказать новый.',
@@ -101,7 +101,7 @@ describe.each(['en', 'uk', 'ru'] as const)('a snapshot cut short, in %s', (langu
     async (statusReason) => {
       const snapshot = viewWith({ status: 'failed', statusReason, questions: answeredOnly(0) });
       const lines = await linesFor(snapshot, true);
-      expect(lines.at(-1)).toBe(said.failedKept);
+      expect(lines).toEqual([said.failedKept]);
       expect(screen.queryByRole('checkbox')).toBeNull();
     },
   );

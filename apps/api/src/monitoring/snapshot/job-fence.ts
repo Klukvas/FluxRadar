@@ -3,6 +3,7 @@
 
 import type { Prisma } from '@prisma/client';
 
+import { utcTimestamp } from '../db-time.ts';
 import type { ClaimedJob } from '../queue/job-store.ts';
 
 export type JobClaim = Pick<ClaimedJob, 'id' | 'claimedAt'>;
@@ -15,13 +16,10 @@ export async function holdsJobClaim(
   tx: Prisma.TransactionClient,
   claim: JobClaim,
 ): Promise<boolean> {
-  // The column holds UTC without a zone. A bound Date would be compared in the session's
-  // zone, and on a database set to another one no worker would ever hold its claim.
-  const claimedAt = claim.claimedAt.toISOString();
   const rows = await tx.$queryRaw<unknown[]>`
     SELECT 1 FROM "MonitoringJob"
     WHERE "id" = ${claim.id} AND "status" = 'claimed'
-      AND "claimedAt" = ${claimedAt}::timestamptz AT TIME ZONE 'UTC'
+      AND "claimedAt" = ${utcTimestamp(claim.claimedAt)}
     FOR SHARE`;
   return rows.length === 1;
 }

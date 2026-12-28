@@ -113,7 +113,7 @@ const EN: ReportsCopy = {
   scanLinkOpen: 'Open the scan',
   scanLinkFor: (label, range) => `${label}: ${range}`,
   requestLimit: (limit) =>
-    `Subscription monthly scan: up to ${limit} assistant requests (we ask for a single search in each)`,
+    `Subscription monthly scan: up to ${limit} assistant requests; we ask for a single search in each`,
   reportLimitNote: (limit, isBelowOneTime) =>
     `${EN.requestLimit(limit)}${isBelowOneTime ? ', a lower ceiling than a one-time scan' : ''}`,
   languageNames: { en: 'English', uk: 'Ukrainian', ru: 'Russian' },

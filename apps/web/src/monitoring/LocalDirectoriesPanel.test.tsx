@@ -174,3 +174,24 @@ describe('text from outside', () => {
     expect(screen.getByText('<img src=x onerror=alert(1)>Facebook')).toBeTruthy();
   });
 });
+
+// A directory counts as found by the address or title of a cited page, never by the answer's text.
+describe('what "found in answers" is said to mean', () => {
+  it.each([
+    [
+      'en',
+      '"Found in answers" means an assistant cited a page there with your business name or domain in its address or title (for Google Business Profile and Bing Places, only a business profile or place page counts).',
+    ],
+    [
+      'uk',
+      '«Знайдено у відповідях» означає, що асистент послався на сторінку каталогу, в адресі або заголовку якої є назва вашого бізнесу чи домен (для Google Business Profile та Bing Places враховується лише сторінка профілю бізнесу або місця).',
+    ],
+    [
+      'ru',
+      '«Найдено в ответах» значит, что ассистент сослался на страницу каталога, в адресе или заголовке которой есть название вашего бизнеса или домен (для Google Business Profile и Bing Places учитывается только страница профиля бизнеса или места).',
+    ],
+  ] as const)('names the cited page, in %s', (language, sentence) => {
+    renderPanel([directory({})], language);
+    expect(screen.getByText(sentence)).toBeTruthy();
+  });
+});

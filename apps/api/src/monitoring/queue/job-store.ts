@@ -12,6 +12,8 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 
+import { utcTimestamp } from '../db-time.ts';
+
 export const MONITORING_JOB_KINDS = [
   'visibility-run',
   'health-check',
@@ -169,6 +171,7 @@ export interface LeaseRecovery {
  */
 export async function recoverExpiredJobs(prisma: PrismaClient, now: Date): Promise<LeaseRecovery> {
   const expired = { status: 'claimed', leaseUntil: { lte: now } } as const;
+  const nowUtc = utcTimestamp(now);
   return prisma.$transaction(async (tx) => {
     // Take the expired rows one by one in id order before the two multi-row updates
     // below, which lock them in whatever order the planner scans. A second recovery
@@ -177,7 +180,7 @@ export async function recoverExpiredJobs(prisma: PrismaClient, now: Date): Promi
     // no longer match once the lock is granted and drop out.
     await tx.$queryRaw`
       SELECT "id" FROM "MonitoringJob"
-      WHERE "status" = 'claimed' AND "leaseUntil" <= ${now}
+      WHERE "status" = 'claimed' AND "leaseUntil" <= ${nowUtc}
       ORDER BY "id"
       FOR UPDATE`;
     // The runs to fail are the rows this statement itself changed: a worker that
@@ -187,8 +190,8 @@ export async function recoverExpiredJobs(prisma: PrismaClient, now: Date): Promi
       UPDATE "MonitoringJob"
       SET "status" = 'failed', "statusReason" = 'lease-expired',
           "lastError" = 'the worker stopped before finishing and no attempts are left',
-          "finishedAt" = ${now}, "claimedAt" = NULL, "leaseUntil" = NULL, "updatedAt" = ${now}
-      WHERE "status" = 'claimed' AND "leaseUntil" <= ${now}
+          "finishedAt" = ${nowUtc}, "claimedAt" = NULL, "leaseUntil" = NULL, "updatedAt" = ${nowUtc}
+      WHERE "status" = 'claimed' AND "leaseUntil" <= ${nowUtc}
         AND "attempts" >= ${MONITORING_JOB_MAX_ATTEMPTS}
       RETURNING "kind", "refId"`;
     await failRunsOf(tx, failed, now);

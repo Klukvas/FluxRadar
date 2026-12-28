@@ -284,7 +284,7 @@ function statusLines(
     if (snapshot.statusReason === 'paused') {
       return [isClaimKept ? copy.pausedKept : copy.pausedReleased];
     }
-    if (isClaimKept) return [...generation, copy.failedKept];
+    if (isClaimKept) return [copy.failedKept];
     if (snapshot.statusReason === 'budget') return [copy.failedBudgetReleased];
     return [...generation, copy.failedReleased];
   }

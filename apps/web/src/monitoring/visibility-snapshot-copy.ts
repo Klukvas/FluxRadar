@@ -303,7 +303,7 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     failedReleased: 'Ответов не получено, поэтому срез не использован. Можно заказать новый.',
     failedKept: 'Ответов не получено. Этот срез использован: ассистентам уже отправили вопросы.',
     failedBudgetReleased:
-      'Наш дневной лимит бесплатных срезов исчерпан до того, как пришёл хоть один ответ, поэтому этот срез не использован. Новый можно заказать после 00:00 UTC.',
+      'Наш дневной лимит бесплатных срезов был исчерпан до того, как пришёл хоть один ответ, поэтому этот срез не использован. Новый можно заказать после 00:00 UTC.',
     resultTitle: (brand, domain) => `${brand} (${domain})`,
     perEngine: (engine, mentioned, answered) =>
       `Вас упомянули в ${mentioned} из ${answered} ответов ${engine}.`,

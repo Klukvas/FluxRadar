@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Language } from './i18n';
 import { settingsCopy } from './monitoring/alerts-copy';
+import { dashboardCopy } from './monitoring/dashboard-copy';
 import { MonitoringMethodology, MonitoringMethodologyBlock } from './MonitoringMethodology';
 import { monitoringMethodologyCopy } from './monitoring-methodology-copy';
 import { resetPublicPrices } from './public-prices';
@@ -39,7 +40,12 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'Neither includes answer text, names of other businesses',
     ],
     ['check every fact before publishing', 'no rich-result promise', 'never claim a cause'],
-    ['a directory was not seen in answers naming you'],
+    [
+      'A directory is marked “Not found in answers” when the answers cited no page on it with your business name or domain in the page’s address or title',
+      '(for Google Business Profile and Bing Places, only a business profile or place page counts)',
+      'If our weekly check found a link to it on your site, it is marked “Linked from your site” instead.',
+      'Neither mark means you are not listed.',
+    ],
     ['its own limit of assistant requests, and we ask for a single search in each'],
     ['Google AI Overviews and AI Mode: there is no official API'],
     ['Answer text is kept 12 months', 'Deleting your account deletes your monitoring data'],
@@ -65,7 +71,13 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'немає тексту відповідей, назв інших компаній',
     ],
     ['перевірте кожен факт', 'не обіцяє розширеного результату', 'не стверджують причину'],
-    ['каталог не траплявся у відповідях, які називають вас'],
+    [
+      'не посилалися на жодну сторінку каталогу, в адресі або заголовку якої є назва вашого бізнесу чи домен',
+      '(для Google Business Profile та Bing Places враховується лише сторінка профілю бізнесу або місця)',
+      'позначається «Не знайдено у відповідях»',
+      'знайшла на вашому сайті посилання на нього — «Є посилання з вашого сайту»',
+      'жодна з цих позначок не означає, що вас там немає.',
+    ],
     ['власний ліміт запитів до асистентів, і в кожному ми просимо один пошук'],
     ['Google AI Overviews і AI Mode: офіційного API немає'],
     ['Текст відповідей зберігаємо 12 місяців', 'Видалення облікового запису видаляє ваші дані'],
@@ -91,7 +103,13 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'нет текста ответов, названий других компаний',
     ],
     ['проверьте каждый факт', 'не обещает расширенного результата', 'не утверждают причину'],
-    ['каталог не встречался в ответах, которые называют вас'],
+    [
+      'не ссылались ни на одну страницу каталога, в адресе или заголовке которой есть название вашего бизнеса или домен',
+      '(для Google Business Profile и Bing Places учитывается только страница профиля бизнеса или места)',
+      'помечается «Не найдено в ответах»',
+      'нашла на вашем сайте ссылку на него — «Есть ссылка с вашего сайта»',
+      'ни одна из этих пометок не означает, что вас там нет.',
+    ],
     ['свой лимит запросов к ассистентам, и в каждом мы запрашиваем один поиск'],
     ['Google AI Overviews и AI Mode: официального API нет'],
     ['Текст ответов храним 12 месяцев', 'Удаление аккаунта удаляет ваши данные'],
@@ -133,6 +151,14 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
     const text = show();
     expect(REQUIRED[language]).toHaveLength(14);
     for (const phrase of REQUIRED[language].flat()) expect(text).toContain(phrase);
+  });
+
+  it('names the two directory marks as the dashboard does', () => {
+    const { directoryMissing, directoryLinked } = dashboardCopy[language];
+    const text = show();
+    for (const label of [directoryMissing, directoryLinked]) {
+      expect(text).toContain(language === 'en' ? `“${label}”` : `«${label}»`);
+    }
   });
 
   it('names the Telegram switch as the notification settings do, both times', () => {

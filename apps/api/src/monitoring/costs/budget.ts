@@ -55,6 +55,7 @@ import {
   monitoringTiers,
   type MonitoringTiersConfig,
 } from '../config.ts';
+import { utcTimestamp } from '../db-time.ts';
 import { nextUtcDayStart, utcDayKey } from '../scheduler/periods.ts';
 import { lockAccountRow } from '../../subscriptions/sync-types.ts';
 import { computeEngineBounds } from '../runs/engine-requests.ts';
@@ -211,14 +212,6 @@ export function isBoundViolation(error: unknown): boolean {
 
 function refuseBlocked(cause: BlockedCause, detail: string): never {
   throw new LedgerBlockedError(cause, detail);
-}
-
-/**
- * A date as the columns hold it: UTC without a zone. A bound Date would be read in the
- * session's zone, and on a database set to another one no period budget would match.
- */
-function utcTimestamp(date: Date): Prisma.Sql {
-  return Prisma.sql`${date.toISOString()}::timestamptz AT TIME ZONE 'UTC'`;
 }
 
 function assertWholeAmount(value: number, what: string, minimum: number): void {

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { seedGrant } from '../../test-utils/monitoring-seed.ts';
 import { seedScan, type TestDb } from '../../test-utils/test-db.ts';
+import { inTimeZone } from '../db-time-test-support.ts';
 import { budgetRemaining } from './budget.ts';
 import {
   ENDED_ACCESS,
@@ -23,19 +24,6 @@ import {
 
 // The vitest config finds database-backed files by their import of the test-db harness.
 const db: TestDb = useBudgetDb();
-
-/** The test database, with each of the ledger's transactions in a session set to Kyiv. */
-function inKyivSessions(): TestDb['prisma'] {
-  const { prisma } = db;
-  const run = (work: Parameters<typeof prisma.$transaction>[0], options?: object) =>
-    prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SET LOCAL TIME ZONE 'Europe/Kyiv'`;
-      return (work as unknown as (client: typeof tx) => Promise<unknown>)(tx);
-    }, options);
-  return new Proxy(prisma, {
-    get: (target, key) => (key === '$transaction' ? run : Reflect.get(target, key)),
-  });
-}
 
 /** When each counter of the service day was last written, as the database holds it. */
 async function dayWrites(): Promise<Record<string, string>> {
@@ -74,7 +62,7 @@ describe('DbSpendLedger', () => {
 
     it('finds the period budget, settles and blocks it, at the same instants', async () => {
       const f = await fixture({ generation: 1_000_000n });
-      const ledger = ledgerOf({ prisma: inKyivSessions() });
+      const ledger = ledgerOf({ prisma: inTimeZone(db.prisma, 'Europe/Kyiv') });
       const reserve = () =>
         ledger.reserve({ amountMicroUsd: 4_000, scope: f.scope(), label: 'answer' });
       const budget = () =>
@@ -100,7 +88,7 @@ describe('DbSpendLedger', () => {
     });
 
     it('writes the snapshot day at the same instants', async () => {
-      const ledger = ledgerOf({ prisma: inKyivSessions() });
+      const ledger = ledgerOf({ prisma: inTimeZone(db.prisma, 'Europe/Kyiv') });
       const reserve = () =>
         ledger.reserve({ amountMicroUsd: 1_000, scope: { kind: 'snapshot' }, label: 'snapshot' });
 

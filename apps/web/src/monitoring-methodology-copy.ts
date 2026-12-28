@@ -68,7 +68,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         { term: 'Headline figure.', body: '“AI visibility” is ChatGPT and Perplexity together.' },
         {
           term: 'Directories.',
-          body: '“Not found in answers” means a directory was not seen in answers naming you. It says nothing about whether you have a profile there.',
+          body: 'A directory is marked “Not found in answers” when the answers cited no page on it with your business name or domain in the page’s address or title (for Google Business Profile and Bing Places, only a business profile or place page counts). If our weekly check found a link to it on your site, it is marked “Linked from your site” instead. Neither mark means you are not listed.',
         },
       ],
     },
@@ -146,7 +146,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         { term: 'Головний показник.', body: '«Видимість у ШІ» — це ChatGPT і Perplexity разом.' },
         {
           term: 'Каталоги.',
-          body: '«Не знайдено у відповідях» означає, що каталог не траплявся у відповідях, які називають вас. Це нічого не говорить про те, чи є там ваш профіль.',
+          body: 'Якщо відповіді не посилалися на жодну сторінку каталогу, в адресі або заголовку якої є назва вашого бізнесу чи домен (для Google Business Profile та Bing Places враховується лише сторінка профілю бізнесу або місця), каталог позначається «Не знайдено у відповідях», а якщо наша щотижнева перевірка знайшла на вашому сайті посилання на нього — «Є посилання з вашого сайту»; жодна з цих позначок не означає, що вас там немає.',
         },
       ],
     },
@@ -227,7 +227,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Каталоги.',
-          body: '«Не найдено в ответах» означает, что каталог не встречался в ответах, которые называют вас. Это ничего не говорит о том, есть ли там ваш профиль.',
+          body: 'Если ответы не ссылались ни на одну страницу каталога, в адресе или заголовке которой есть название вашего бизнеса или домен (для Google Business Profile и Bing Places учитывается только страница профиля бизнеса или места), каталог помечается «Не найдено в ответах», а если наша еженедельная проверка нашла на вашем сайте ссылку на него — «Есть ссылка с вашего сайта»; ни одна из этих пометок не означает, что вас там нет.',
         },
       ],
     },

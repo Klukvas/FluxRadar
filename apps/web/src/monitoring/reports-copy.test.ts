@@ -8,26 +8,26 @@ import { reportsCopy } from './reports-copy';
 describe.each([
   [
     'en',
-    'Subscription monthly scan: up to 50 assistant requests (we ask for a single search in each)',
-    ', a lower ceiling than a one-time scan',
+    'Subscription monthly scan: up to 50 assistant requests; we ask for a single search in each',
+    'Subscription monthly scan: up to 50 assistant requests; we ask for a single search in each, a lower ceiling than a one-time scan',
   ],
   [
     'uk',
     'Місячне сканування за підпискою: до 50 запитів до асистентів (у кожному ми просимо один пошук)',
-    ' — це нижча межа, ніж у разового сканування',
+    'Місячне сканування за підпискою: до 50 запитів до асистентів (у кожному ми просимо один пошук) — це нижча межа, ніж у разового сканування',
   ],
   [
     'ru',
     'Месячное сканирование по подписке: до 50 запросов к ассистентам (в каждом мы запрашиваем один поиск)',
-    ' — это меньший предел, чем у разового сканирования',
+    'Месячное сканирование по подписке: до 50 запросов к ассистентам (в каждом мы запрашиваем один поиск) — это меньший предел, чем у разового сканирования',
   ],
-] as const)('the monthly scan limit in %s', (language, limitLine, belowOneTime) => {
+] as const)('the monthly scan limit in %s', (language, limitLine, belowOneTimeNote) => {
   it('says what we ask of the search', () => {
     expect(reportsCopy[language].requestLimit(50)).toBe(limitLine);
   });
 
   it('carries the same words into the report note', () => {
     expect(reportsCopy[language].reportLimitNote(50, false)).toBe(limitLine);
-    expect(reportsCopy[language].reportLimitNote(50, true)).toBe(limitLine + belowOneTime);
+    expect(reportsCopy[language].reportLimitNote(50, true)).toBe(belowOneTimeNote);
   });
 });
