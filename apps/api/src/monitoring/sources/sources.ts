@@ -53,10 +53,15 @@ export function buildSources(input: {
   readonly results: readonly SettledResult[];
   readonly weeks: readonly string[];
   readonly ownHost: string;
+  /** The competitor names the customer tracks, whether or not an answer of the window named them. */
+  readonly trackedCompetitors?: readonly string[];
 }): SourceDomainView[] {
   const answered = weeklyResultsIn(input.results, WEEKLY_ENGINES, input.weeks).filter(isAnswered);
   const competitorHosts = [...competitorHostsOf(answered)];
-  const isNamedCompetitor = competitorMatcher(competitorNamesOf(answered));
+  const isNamedCompetitor = competitorMatcher(
+    competitorNamesOf(answered),
+    input.trackedCompetitors,
+  );
   const tallies = new Map<string, Tally>();
   for (const result of answered) {
     const domains = new Set<string>(result.sourceDomains.map(hostOf));

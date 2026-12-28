@@ -16,6 +16,7 @@ import {
   SitePreconditionError,
   WebhookValidationError,
 } from '../billing/index.ts';
+import { bodyError } from './body-error.ts';
 import { errorEnvelope } from './envelope.ts';
 import { ApiError } from './errors.ts';
 import type { ApiLogger } from './logger.ts';
@@ -50,14 +51,24 @@ export function errorHandler(
       next(error);
       return;
     }
-    if (error instanceof ApiError) {
+    const failure = bodyError(error);
+    if (failure instanceof ApiError) {
+      if (failure !== error) {
+        // The caller's mistake, so a warning. The body itself is never logged.
+        logger.warn('unreadable request body', {
+          method: req.method,
+          path: req.path,
+          status: failure.status,
+          type: (error as { type: string }).type,
+        });
+      }
       // Тело ответа не меняется — клиент, который его уже разбирает, ничего не
       // замечает; Retry-After лишь говорит корректному клиенту, когда повторять,
       // вместо того чтобы он подбирал паузу сам.
-      if (error.retryAfterSeconds !== null) {
-        res.setHeader('Retry-After', String(error.retryAfterSeconds));
+      if (failure.retryAfterSeconds !== null) {
+        res.setHeader('Retry-After', String(failure.retryAfterSeconds));
       }
-      res.status(error.status).json(errorEnvelope(error.code, error.message));
+      res.status(failure.status).json(errorEnvelope(failure.code, failure.message));
       return;
     }
     if (error instanceof BillingError) {

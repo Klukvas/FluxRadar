@@ -234,6 +234,15 @@ describe('one-click unsubscribe', () => {
     );
   });
 
+  it('answers another route’s malformed JSON with 400 too', async () => {
+    const response = await request(monitoringOff())
+      .post('/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email":');
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ error: { code: 'VALIDATION' } });
+  });
+
   it('keeps every other notification path behind the flag and the session', async () => {
     expect((await request(monitoringOff()).get('/monitoring/alerts')).status).toBe(404);
     expect((await request(monitoringOn()).get('/monitoring/alerts')).status).toBe(401);

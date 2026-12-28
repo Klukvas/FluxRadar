@@ -103,7 +103,7 @@ function useAnnouncer(): readonly [string, (message: string) => void] {
 function statusDate(item: ActionItemView): string | null {
   if (item.status === 'open') return item.openSince;
   if (item.status === 'done') return item.doneAt;
-  // An older API still serving during a deploy leaves the field out, and `day` takes null only.
+  // A response without the field must not crash the panel, and `day` takes null only.
   if (item.status === 'dismissed') return item.dismissedAt ?? null;
   if (item.status === 'resolved') return item.resolvedAt;
   return null;
@@ -156,23 +156,27 @@ interface ItemViewContext {
 }
 
 /**
- * A button's name may cut a long path short; then the card's line, which has more of it, describes
- * the button. Undefined when the name says all the line does, or the item is about no page.
+ * How the buttons of an item call it. A name may cut a long path short; then the card's line, which
+ * has more of it, describes the button. `describedBy` is undefined when the name says all the line
+ * does, or the item is about no page.
  */
-function describingLineOf(
+function buttonNamingOf(
   item: ActionItemView,
+  language: Language,
   queryPaths: ReadonlySet<string>,
-): string | undefined {
+): { readonly name: string; readonly describedBy: string | undefined } {
+  const inName = { maxLength: NAME_PATH_LENGTH, queryPaths };
   const line = pageOf(item, { maxLength: LINE_PATH_LENGTH, queryPaths });
-  const inName = pageOf(item, { maxLength: NAME_PATH_LENGTH, queryPaths });
-  return line === inName ? undefined : pageLineId(item.id);
+  return {
+    name: actionName(item, language, inName),
+    describedBy: line === pageOf(item, inName) ? undefined : pageLineId(item.id),
+  };
 }
 
 function ItemButtons(props: { readonly item: ActionItemView; readonly view: ItemViewContext }) {
   const { item, view } = props;
   const { copy } = view;
-  const name = actionName(item, view.language, { queryPaths: view.queryPaths });
-  const describedBy = describingLineOf(item, view.queryPaths);
+  const { name, describedBy } = buttonNamingOf(item, view.language, view.queryPaths);
   const isBusy = view.busyId === item.id;
   const commands: readonly ActionCommand[] = !view.list.writable
     ? []
@@ -223,7 +227,7 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
   const day = (iso: string | null) =>
     iso === null ? null : formatActionDay(iso, list.displayTimeZone, language);
   const detail = copy.detail(item, view.queryPaths);
-  const describedBy = describingLineOf(item, view.queryPaths);
+  const { name, describedBy } = buttonNamingOf(item, language, view.queryPaths);
   const problem = view.problems[item.id];
   // The count is of the last four weeks, so it says nothing true about a closed item.
   const hasCitations =
@@ -255,9 +259,7 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
             className="button"
             type="button"
             data-scan-id={scanId}
-            aria-label={copy.openScanFor(
-              actionName(item, language, { queryPaths: view.queryPaths }),
-            )}
+            aria-label={copy.openScanFor(name)}
             aria-describedby={describedBy}
             onClick={() => view.onOpenScan?.(scanId)}
           >

@@ -466,9 +466,10 @@ function profileViews(
   const ownHost = hostOf(site.domain);
   const own = { names: [site.siteProfile.name], host: ownHost };
   const answered = weeklyResultsIn(settled, WEEKLY_ENGINES, weeks).filter(isAnswered);
+  const trackedCompetitors = competitorsFromJson(site.siteProfile.competitorsJson) ?? [];
   return {
     shareOfVoice: buildShareOfVoice({ results: settled, weeks, own, engines: headlineEngines }),
-    sources: buildSources({ results: settled, weeks, ownHost }),
+    sources: buildSources({ results: settled, weeks, ownHost, trackedCompetitors }),
     localDirectories: buildLocalDirectories({
       catalog: catalogFor(
         { domain: site.domain, marketLanguage: site.marketLanguage },
@@ -477,7 +478,7 @@ function profileViews(
       results: answered,
       brand: own,
       competitorHosts: competitorHostsOf(answered),
-      trackedCompetitors: competitorsFromJson(site.siteProfile.competitorsJson) ?? [],
+      trackedCompetitors,
     }),
   };
 }

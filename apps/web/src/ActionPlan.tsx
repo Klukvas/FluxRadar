@@ -139,6 +139,8 @@ export function ActionPlan(props: ActionPlanProps) {
   const mounted = useRef(true);
 
   const load = useCallback(async (): Promise<ActionPlanState | null> => {
+    // The server refuses a plan for a monthly scan, and the block draws nothing for one.
+    if (props.scan.monthlyScan === true) return null;
     try {
       const value = await apiRequest<unknown>(planPath(props.scan.id, selected));
       if (!isActionPlanState(value)) {
@@ -154,7 +156,7 @@ export function ActionPlan(props: ActionPlanProps) {
       if (error instanceof ApiRequestError && error.status !== 0) setUnavailable(true);
       return null;
     }
-  }, [props.scan.id, selected]);
+  }, [props.scan.id, props.scan.monthlyScan, selected]);
 
   useEffect(() => {
     mounted.current = true;

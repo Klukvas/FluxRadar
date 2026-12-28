@@ -212,9 +212,19 @@ describe('alert email', () => {
     expect(email.subject).not.toMatch(/[\r\n]/);
     expect(email.html).not.toContain('<b>');
     expect(plainText('a\u202eb\u0000c   d', 20)).toBe('a b c d');
+    expect(plainText('a\u200bb\u200ec\u200fd\u2066e', 20)).toBe('a b c d e');
     // Counted and cut in code points: never half of a character.
     expect(plainText('ab\u{1F9B7}cd', 4)).toBe('ab\u{1F9B7}\u2026');
     expect(plainText('ab\u{1F9B7}c', 4)).toBe('ab\u{1F9B7}c');
+  });
+});
+
+describe('text with joined characters', () => {
+  it('keeps a family emoji in a digest title whole', () => {
+    const family = '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}';
+    const title = `Answer the question about ${family} visits`;
+    expect(plainText(title, 200)).toBe(title);
+    expect(plainText('\u0645\u06cc\u200c\u062e', 20)).toBe('\u0645\u06cc\u200c\u062e');
   });
 });
 

@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { PAGE_MARGIN } from '../../export/pdf/document.ts';
 import { extractPdfPages, extractPdfRuns, pdfPageCount } from '../../test-utils/pdf-text.ts';
 import type { ActionSummary } from '../actions/top-actions.ts';
 import { cleanText, printableUrl, printableUrls } from './content-limits.ts';
@@ -319,6 +320,9 @@ describe('the monthly PDF', () => {
   });
 });
 
+/** The page's width less its right margin, with room for rounding. */
+const PAGE_RIGHT_EDGE = 595.28 - PAGE_MARGIN + 0.5;
+
 /** Less than a space of the 9 pt body face: two runs this close read as one word. */
 const SPACE_POINTS = 2.5;
 
@@ -372,6 +376,23 @@ describe('the monthly PDF table cells', () => {
         expect(drawn).toContain(cell);
       }
       expect(collidingRuns(bytes)).toEqual([]);
+    },
+  );
+
+  // A cell wraps at its column's width, so words filling the last column reach the table's right
+  // edge: columns that add up to more than the content width print past the margin.
+  it.each(['en', 'uk', 'ru'] as const)(
+    'keeps the last column of the %s "By assistant" table inside the right margin',
+    async (language) => {
+      const words = Array.from({ length: 40 }, () => 'ii').join(' ');
+      const wide: MonthlyReportData['engines'] = [
+        { ...measured('chatgpt'), window: { fromWeek: words, toWeek: words } },
+      ];
+      const bytes = await renderMonthlyPdf(reportData({ engines: wide }), null, language);
+      const runs = extractPdfRuns(Buffer.from(bytes));
+      expect(runs.some((run) => run.text.startsWith('ii ii'))).toBe(true);
+      const overrun = runs.filter((run) => run.x + run.width > PAGE_RIGHT_EDGE);
+      expect(overrun.map((run) => run.text)).toEqual([]);
     },
   );
 });

@@ -1,9 +1,11 @@
 import { ApiRequestError } from './api';
 import type { Language } from './i18n';
 
-// The API writes its messages in English only. A monthly scan that may not be run again is
-// refused with a code (409), so the alert can say why in the page's language.
-const MONTHLY_SCAN_REFUSALS = new Map<string, Readonly<Record<Language, string>>>([
+// The API writes its messages in English only, so a refused retry is said by its code, in the
+// language of the page. A code without a sentence gets the general one.
+type Sentence = Readonly<Record<Language, string>>;
+
+const REFUSALS = new Map<string, Sentence>([
   [
     // Our cost safeguard holds the account's budget until a review is done.
     'MONITORING_GRANT_PAUSED',
@@ -18,18 +20,88 @@ const MONTHLY_SCAN_REFUSALS = new Map<string, Readonly<Record<Language, string>>
     'MONITORING_GRANT_UNAVAILABLE',
     {
       en: 'This monthly scan cannot be run again: its service month is over, its budget is spent or the subscription is not active.',
-      uk: 'Це місячне сканування не можна запустити знову: його сервісний місяць закінчився, бюджет витрачено або підписка не активна.',
-      ru: 'Это месячное сканирование нельзя запустить снова: его сервисный месяц закончился, бюджет израсходован или подписка не активна.',
+      uk: 'Це місячне сканування не можна запустити знову: його сервісний місяць закінчився, бюджет витрачено або підписка неактивна.',
+      ru: 'Это месячное сканирование нельзя запустить снова: его сервисный месяц закончился, бюджет израсходован или подписка неактивна.',
+    },
+  ],
+  [
+    'ENTITLEMENT_INACTIVE',
+    {
+      en: 'This scan cannot be retried: access to it has ended or been suspended.',
+      uk: 'Це сканування не можна повторити: доступ до нього завершився або його призупинено.',
+      ru: 'Это сканирование нельзя повторить: доступ к нему закончился или приостановлен.',
+    },
+  ],
+  [
+    'PLAN_RETIRED',
+    {
+      en: 'This scan belongs to a plan that is no longer available, so it cannot be retried.',
+      uk: 'Це сканування належить до тарифу, якого вже немає, тому повторити його не можна.',
+      ru: 'Это сканирование относится к тарифу, которого больше нет, поэтому повторить его нельзя.',
+    },
+  ],
+  [
+    // Nothing unfinished, or the report's AI answer is still being added.
+    'RETRY_NOT_ALLOWED',
+    {
+      en: 'There is nothing to retry in this scan right now.',
+      uk: 'Зараз у цьому скануванні нічого повторювати.',
+      ru: 'Сейчас в этом сканировании нечего повторять.',
+    },
+  ],
+  [
+    // The one retry is used, or the scan moved on since the page was loaded.
+    'INVALID_TRANSITION',
+    {
+      en: 'This scan cannot be retried: the retry has already been used or the scan has changed. Reload the page.',
+      uk: 'Це сканування не можна повторити: повторну спробу вже використано або сканування змінилося. Оновіть сторінку.',
+      ru: 'Это сканирование нельзя повторить: повторная попытка уже использована или сканирование изменилось. Обновите страницу.',
+    },
+  ],
+  [
+    'NOT_FOUND',
+    {
+      en: 'This scan was not found.',
+      uk: 'Це сканування не знайдено.',
+      ru: 'Это сканирование не найдено.',
+    },
+  ],
+  [
+    'UNAUTHORIZED',
+    {
+      en: 'Your session has expired. Sign in again to continue.',
+      uk: 'Ваш сеанс завершився. Увійдіть знову, щоб продовжити.',
+      ru: 'Ваш сеанс завершился. Войдите снова, чтобы продолжить.',
+    },
+  ],
+  [
+    'RATE_LIMITED',
+    {
+      en: 'Too many attempts. Try again in a few minutes.',
+      uk: 'Забагато спроб. Спробуйте за кілька хвилин.',
+      ru: 'Слишком много попыток. Попробуйте через несколько минут.',
     },
   ],
 ]);
 
-/** What to tell the owner when a retry did not start. Other refusals keep the API's words. */
+/** The API was not reached, or it failed. */
+const UNAVAILABLE: Sentence = {
+  en: 'FluxRadar is temporarily unavailable. Try again in a moment.',
+  uk: 'FluxRadar тимчасово недоступний. Спробуйте трохи пізніше.',
+  ru: 'FluxRadar временно недоступен. Попробуйте чуть позже.',
+};
+
+const NOT_STARTED: Sentence = {
+  en: 'The retry could not start. Try again.',
+  uk: 'Повтор не запустився. Спробуйте ще раз.',
+  ru: 'Повтор не запустился. Попробуйте ещё раз.',
+};
+
+/** What to tell the owner when a retry did not start. */
 export function retryErrorMessage(caught: unknown, language: Language): string {
-  const coded =
-    caught instanceof ApiRequestError && caught.code !== null
-      ? MONTHLY_SCAN_REFUSALS.get(caught.code)
-      : undefined;
+  if (!(caught instanceof ApiRequestError)) return NOT_STARTED[language];
+  const coded = caught.code === null ? undefined : REFUSALS.get(caught.code);
   if (coded !== undefined) return coded[language];
-  return caught instanceof Error ? caught.message : 'The retry could not start';
+  const isUnavailable = caught.status === 0 || caught.status >= 500;
+  return (isUnavailable ? UNAVAILABLE : NOT_STARTED)[language];
 }
