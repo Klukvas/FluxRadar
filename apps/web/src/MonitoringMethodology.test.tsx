@@ -21,7 +21,7 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
   en: [
     [
       'official APIs of the assistants, never to their consumer apps',
-      'at most one web search per answer',
+      'We ask ChatGPT and Claude for a single web search per answer',
       'Perplexity uses its fast search mode',
       'one more if a weekly answer flips',
     ],
@@ -40,14 +40,14 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
     ],
     ['check every fact before publishing', 'no rich-result promise', 'never claim a cause'],
     ['a directory was not seen in answers naming you'],
-    ['its own limit of assistant requests, with 1 search each'],
+    ['its own limit of assistant requests, and we ask for a single search in each'],
     ['Google AI Overviews and AI Mode: there is no official API'],
     ['Answer text is kept 12 months', 'Deleting your account deletes your monitoring data'],
   ],
   uk: [
     [
       'офіційні API асистентів, а не в їхні застосунки',
-      'не більше одного пошуку на відповідь',
+      'Від ChatGPT і Claude ми просимо один пошук на відповідь',
       'Perplexity працює у своєму швидкому режимі пошуку',
       'ще один, якщо щотижнева відповідь змінилася',
     ],
@@ -66,14 +66,14 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
     ],
     ['перевірте кожен факт', 'не обіцяє розширеного результату', 'не стверджують причину'],
     ['каталог не траплявся у відповідях, які називають вас'],
-    ['власний ліміт запитів до асистентів, по 1 пошуку на кожен'],
+    ['власний ліміт запитів до асистентів, і в кожному ми просимо один пошук'],
     ['Google AI Overviews і AI Mode: офіційного API немає'],
     ['Текст відповідей зберігаємо 12 місяців', 'Видалення облікового запису видаляє ваші дані'],
   ],
   ru: [
     [
       'официальные API ассистентов, а не в их приложения',
-      'не больше одного поиска на ответ',
+      'У ChatGPT и Claude мы запрашиваем один поиск на ответ',
       'Perplexity работает в своём быстром режиме поиска',
       'ещё один, если еженедельный ответ изменился',
     ],
@@ -92,7 +92,7 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
     ],
     ['проверьте каждый факт', 'не обещает расширенного результата', 'не утверждают причину'],
     ['каталог не встречался в ответах, которые называют вас'],
-    ['свой лимит запросов к ассистентам, по 1 поиску на каждый'],
+    ['свой лимит запросов к ассистентам, и в каждом мы запрашиваем один поиск'],
     ['Google AI Overviews и AI Mode: официального API нет'],
     ['Текст ответов храним 12 месяцев', 'Удаление аккаунта удаляет ваши данные'],
   ],
@@ -189,6 +189,21 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
     const { alertsLabel, digestLabel } = settingsCopy[language];
     expect(text).toContain(alertsLabel);
     expect(text).toContain(digestLabel);
+  });
+
+  // A provider may search more often than it is asked to, so no sentence limits what it does.
+  it('says what we ask of the search, not what the assistant does', () => {
+    expect(show()).not.toMatch(/at most one|не більше одного|не больше одного/);
+  });
+
+  // Telegram messages name no directory; only the email digest does.
+  it('says a directory of ours may be named in the email digest only', () => {
+    const said = {
+      en: 'a directory from our own list, such as Doc.ua or Prom.ua, may be named in the email digest.',
+      uk: 'каталог із нашого власного списку, як-от Doc.ua чи Prom.ua, може бути названий у листі з дайджестом.',
+      ru: 'каталог из нашего собственного списка, например Doc.ua или Prom.ua, может быть назван в письме с дайджестом.',
+    };
+    expect(show()).toContain(said[language]);
   });
 
   it('calls the monthly check of the subscription what the plans call it', () => {

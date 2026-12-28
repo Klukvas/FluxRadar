@@ -249,6 +249,24 @@ function ResultDetails(props: { readonly language: Language; readonly snapshot: 
   );
 }
 
+/** How many questions got an answer from at least one assistant. */
+function answeredQuestions(snapshot: SnapshotView): number {
+  return snapshot.questions.filter((question) =>
+    question.results.some((cell) => cell.outcome !== 'no-answer'),
+  ).length;
+}
+
+/** Why a snapshot that ended with some answers has no more. */
+function partialLine(copy: VisibilitySnapshotCopy, snapshot: SnapshotView): string {
+  const asked = answeredQuestions(snapshot);
+  const total = snapshot.questions.length;
+  if (snapshot.statusReason === 'budget') return copy.partialBudget(asked, total);
+  if (snapshot.statusReason === 'paused') return copy.partialPaused(asked, total);
+  // `providers` is also what a job that died midway leaves behind. A question with no answer
+  // at all may never have been asked, so the assistants are not blamed for it.
+  return asked < total ? copy.partialAnswered(asked, total) : copy.partialProviders;
+}
+
 /** What to say about where the snapshot stands; null when there is nothing to add. */
 function statusLines(
   copy: VisibilitySnapshotCopy,
@@ -263,16 +281,13 @@ function statusLines(
   }
   const generation = snapshot.statusReason === 'generation' ? [copy.generationFailed] : [];
   if (snapshot.status === 'failed') {
+    if (snapshot.statusReason === 'paused') {
+      return [isClaimKept ? copy.pausedKept : copy.pausedReleased];
+    }
     return [...generation, isClaimKept ? copy.failedKept : copy.failedReleased];
   }
   if (snapshot.status !== 'partial') return [];
-  if (snapshot.statusReason === 'budget') {
-    const asked = snapshot.questions.filter((question) =>
-      question.results.some((cell) => cell.outcome !== 'no-answer'),
-    ).length;
-    return [copy.partialBudget(asked, snapshot.questions.length)];
-  }
-  return generation.length > 0 ? generation : [copy.partialProviders];
+  return generation.length > 0 ? generation : [partialLine(copy, snapshot)];
 }
 
 /**
@@ -566,11 +581,9 @@ function SnapshotForm(props: FormProps) {
   );
 }
 
-/** A released snapshot may be asked for again from the next UTC day. */
+/** A snapshot with no answer paid for gives its claims back at once, so another may be asked. */
 function mayTryAgain(state: SnapshotState): boolean {
-  const { snapshot } = state;
-  if (snapshot?.status !== 'failed' || state.accountClaimed) return false;
-  return snapshot.createdAt.slice(0, 10) < new Date().toISOString().slice(0, 10);
+  return state.snapshot?.status === 'failed' && !state.accountClaimed;
 }
 
 function ReadySnapshot(

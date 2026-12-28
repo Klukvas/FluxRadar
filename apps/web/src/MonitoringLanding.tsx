@@ -181,11 +181,19 @@ export function MonitoringLanding({ app }: { readonly app: AppModel }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const failure = useRef<HTMLParagraphElement>(null);
   // The Retry button is gone while it reads again, so focus moves to what that brought up.
+  // It waits for the reading to change: the failed one is still on screen at the click, and
+  // its alert must not take focus again.
+  const isRetrying = useRef(false);
   useEffect(() => {
-    if (attempt === 0) return;
+    if (!isRetrying.current || reading.kind === 'loading') return;
+    isRetrying.current = false;
     if (reading.kind === 'ready') heading.current?.focus();
     if (reading.kind === 'unknown') failure.current?.focus();
-  }, [attempt, reading.kind]);
+  }, [reading]);
+  function retry() {
+    isRetrying.current = true;
+    setAttempt((count) => count + 1);
+  }
   if (reading.kind === 'off') return <NotFoundScreen app={app} />;
   return (
     <LandingShell app={app}>
@@ -201,7 +209,7 @@ export function MonitoringLanding({ app }: { readonly app: AppModel }) {
           <p ref={failure} role="alert" tabIndex={-1}>
             {text.loadFailed}
           </p>
-          <Button onClick={() => setAttempt((count) => count + 1)}>{text.retry}</Button>
+          <Button onClick={retry}>{text.retry}</Button>
         </Window>
       ) : null}
       {reading.kind === 'ready' ? (

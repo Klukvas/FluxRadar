@@ -43,19 +43,25 @@ export async function saveProgress(
   id: string,
   write: SnapshotWrite,
 ): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
-    if (!(await holdsJobClaim(tx, claim))) return false;
-    const { count } = await tx.visibilitySnapshot.updateMany({
-      where: { id, status: { in: [...OPEN_SNAPSHOT_STATUSES] } },
-      data: {
-        status: 'running',
-        resultsJson: JSON.stringify(write.results),
-        ...(write.envelope === undefined ? {} : { questionsJson: JSON.stringify(write.envelope) }),
-        costMicroUsd: { increment: write.addedCostMicroUsd ?? 0 },
-      },
-    });
-    return count === 1;
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      if (!(await holdsJobClaim(tx, claim))) return false;
+      const { count } = await tx.visibilitySnapshot.updateMany({
+        where: { id, status: { in: [...OPEN_SNAPSHOT_STATUSES] } },
+        data: {
+          status: 'running',
+          resultsJson: JSON.stringify(write.results),
+          ...(write.envelope === undefined
+            ? {}
+            : { questionsJson: JSON.stringify(write.envelope) }),
+          costMicroUsd: { increment: write.addedCostMicroUsd ?? 0 },
+        },
+      });
+      return count === 1;
+    },
+    // Often saves an answer already paid for: a busy pool must not lose it to the default 2 s wait.
+    { maxWait: 10_000, timeout: 20_000 },
+  );
 }
 
 /** The handler's context and the claim all its writes are made under. */
@@ -107,8 +113,9 @@ async function askNext(
   try {
     asked = await askSnapshotQuestion(context.engines, call, index, watch);
   } catch (error) {
-    // Nothing was billed, so the mark goes: it would keep the claims for no money. Not
-    // when aborted: the job is being stopped or taken over, and the mark is left as is.
+    // Nothing was billed, so the mark goes: it would keep the claims for no money. When
+    // aborted, billing is unknown, so the mark stays and keeps the claims. This guard is not
+    // what stops a stale worker writing: the fence in `saveProgress` is.
     if (!context.signal.aborted && !watch.possiblyBilled) await save({ results });
     throw error;
   }

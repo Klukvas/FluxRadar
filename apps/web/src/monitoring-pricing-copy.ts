@@ -69,7 +69,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     renews: 'The subscription renews automatically until you cancel.',
     refundMonthly:
       'Monthly plans: a full refund within 14 days of the first payment, on your first subscription only.',
-    refundAnnual: 'Yearly plans: a refund for the unused months on request.',
+    refundAnnual: 'Yearly plans: a pro-rata refund for the unused part of the year on request.',
     upgrade: 'A bigger plan starts at once and you pay the prorated difference.',
     downgrade:
       'A smaller plan starts from the next billing period. Sites and questions over its limits are paused, not deleted.',
@@ -111,7 +111,8 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     renews: 'Підписка поновлюється автоматично, доки ви її не скасуєте.',
     refundMonthly:
       'Місячні тарифи: повне повернення протягом 14 днів після першої оплати, лише для першої підписки.',
-    refundAnnual: 'Річні тарифи: повернення за невикористані місяці на ваш запит.',
+    refundAnnual:
+      'Річні тарифи: пропорційне повернення за невикористану частину року на ваш запит.',
     upgrade: 'Більший тариф починається одразу, а різницю за решту періоду ви доплачуєте.',
     downgrade:
       'Менший тариф починається з наступного періоду. Сайти й запитання понад його ліміти ставляться на паузу, а не видаляються.',
@@ -154,7 +155,8 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     renews: 'Подписка продлевается автоматически, пока вы её не отмените.',
     refundMonthly:
       'Месячные тарифы: полный возврат в течение 14 дней после первой оплаты, только для первой подписки.',
-    refundAnnual: 'Годовые тарифы: возврат за неиспользованные месяцы по запросу.',
+    refundAnnual:
+      'Годовые тарифы: пропорциональный возврат за неиспользованную часть года по запросу.',
     upgrade: 'Больший тариф начинается сразу, а разницу за остаток периода вы доплачиваете.',
     downgrade:
       'Меньший тариф начинается со следующего периода. Сайты и вопросы сверх его лимитов ставятся на паузу, а не удаляются.',

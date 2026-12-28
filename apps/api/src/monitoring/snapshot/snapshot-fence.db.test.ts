@@ -42,13 +42,30 @@ async function takenOver() {
 
 type Work = (tx: Prisma.TransactionClient) => Promise<unknown>;
 
-/** The test database, with every interactive transaction run through `around`. */
+type Run = (work: Work, options?: Parameters<typeof db.prisma.$transaction>[1]) => Promise<unknown>;
+
+/** The test database, with `run` in place of its interactive transactions. */
+function clientRunning(run: Run) {
+  return new Proxy(db.prisma, {
+    get: (target, key) => (key === '$transaction' ? run : Reflect.get(target, key)),
+  });
+}
+
+/** Every transaction keeps its own options and runs through `around`. */
 function clientWhoseTransactions(
   around: (tx: Prisma.TransactionClient, work: Work) => Promise<unknown>,
 ) {
-  const run = (work: Work) => db.prisma.$transaction((tx) => around(tx, work));
-  return new Proxy(db.prisma, {
-    get: (target, key) => (key === '$transaction' ? run : Reflect.get(target, key)),
+  return clientRunning((work, options) =>
+    db.prisma.$transaction((tx) => around(tx, work), options),
+  );
+}
+
+/** Calls `afterwards` once each transaction is committed, with nothing left locked. */
+function clientThatAfterEachCommit(afterwards: () => Promise<void>) {
+  return clientRunning(async (work, options) => {
+    const result = await db.prisma.$transaction(work, options);
+    await afterwards();
+    return result;
   });
 }
 
@@ -98,6 +115,18 @@ describeDb('the free snapshot: a stale worker', () => {
     await expect(saveProgress(zoned, job, id, { results: MARKED })).resolves.toBe(true);
   });
 
+  // Prisma closes an interactive transaction after 5 s unless it is told otherwise.
+  it('keeps a paid answer when its transaction is slower than the default limit', async () => {
+    const { id } = await queued();
+    const job = await claimed();
+    const slow = clientWhoseTransactions(async (tx, work) => {
+      await new Promise((resolve) => setTimeout(resolve, 5_500));
+      return work(tx);
+    });
+
+    await expect(saveProgress(slow, job, id, { results: MARKED })).resolves.toBe(true);
+  }, 20_000);
+
   it('saves nothing once its job is no longer claimed', async () => {
     const { id } = await queued();
     const job = await claimed();
@@ -127,6 +156,29 @@ describeDb('the free snapshot: a stale worker', () => {
     expect(run.asked).toHaveLength(0);
     expect(run.scopes).toHaveLength(0);
     expect(await storedSnapshot(id)).toEqual(before);
+  });
+
+  it('asks nothing when the job is taken over before its first question is marked', async () => {
+    const { id } = await queued();
+    const job = await claimed();
+    const run = recorded();
+    let afterTakeover: Awaited<ReturnType<typeof storedSnapshot>> | null = null;
+    // The commit that stored the questions is the generation save; the mark comes next.
+    const prisma = clientThatAfterEachCommit(async () => {
+      if (afterTakeover !== null) return;
+      const stored = await storedSnapshot(id);
+      if (!stored.questionsJson?.includes('"questions":["')) return;
+      await takeOver();
+      afterTakeover = await storedSnapshot(id);
+    });
+
+    await expect(handle(job, { ...run.context, prisma })).resolves.toEqual({ outcome: 'done' });
+
+    expect(afterTakeover).not.toBeNull();
+    expect(run.generations).toHaveLength(1);
+    expect(run.asked).toHaveLength(0);
+    expect(await storedSnapshot(id)).toEqual(afterTakeover);
+    expect(readResults((await storedSnapshot(id)).resultsJson).inFlight).toBeNull();
   });
 
   it('does not end a snapshot as paused', async () => {

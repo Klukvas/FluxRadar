@@ -38,7 +38,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
       points: [
         {
           term: 'How we ask.',
-          body: 'Your questions go to the official APIs of the assistants, never to their consumer apps. ChatGPT, Perplexity and Claude answer with web search. Each question is one request to each assistant (one more if a weekly answer flips, see Stability). ChatGPT and Claude run at most one web search per answer. Perplexity uses its fast search mode.',
+          body: 'Your questions go to the official APIs of the assistants, never to their consumer apps. ChatGPT, Perplexity and Claude answer with web search. Each question is one request to each assistant (one more if a weekly answer flips, see Stability). We ask ChatGPT and Claude for a single web search per answer. Perplexity uses its fast search mode.',
         },
         {
           term: 'Without personalisation.',
@@ -81,7 +81,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Notifications.',
-          body: 'Site health problems are sent as alerts by email while “Alert emails” is on, and also in Telegram when a chat is linked and the “Telegram messages” switch is on. A weekly digest is sent on Monday at 12:00 UTC by email while “Weekly digest” is on, and also in Telegram when the chat is linked and both the “Telegram messages” switch and the weekly digest are on. Unsubscribing from the digest stops both. Emails carry your site, numbers, dates, your own question texts and links into the app; Telegram messages carry less. Neither includes answer text, names of other businesses or pages found in answers; a directory from our own list, such as Doc.ua or Prom.ua, may be named. The details are in the app and, on plans with a report, in the PDF.',
+          body: 'Site health problems are sent as alerts by email while “Alert emails” is on, and also in Telegram when a chat is linked and the “Telegram messages” switch is on. A weekly digest is sent on Monday at 12:00 UTC by email while “Weekly digest” is on, and also in Telegram when the chat is linked and both the “Telegram messages” switch and the weekly digest are on. Unsubscribing from the digest stops both. Emails carry your site, numbers, dates, your own question texts and links into the app; Telegram messages carry less. Neither includes answer text, names of other businesses or pages found in answers; a directory from our own list, such as Doc.ua or Prom.ua, may be named in the email digest. The details are in the app and, on plans with a report, in the PDF.',
         },
         {
           term: 'What to fix and drafts.',
@@ -89,7 +89,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Monthly scan.',
-          body: 'The subscription’s monthly scan has its own limit of assistant requests, with 1 search each. The reports screen shows that limit.',
+          body: 'The subscription’s monthly scan has its own limit of assistant requests, and we ask for a single search in each. The reports screen shows that limit.',
         },
       ],
     },
@@ -116,7 +116,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
       points: [
         {
           term: 'Як ми запитуємо.',
-          body: 'Ваші запитання йдуть в офіційні API асистентів, а не в їхні застосунки для людей. ChatGPT, Perplexity і Claude відповідають із пошуком в інтернеті. Кожне запитання — це один запит до кожного асистента (ще один, якщо щотижнева відповідь змінилася, див. «Стабільність»). ChatGPT і Claude роблять не більше одного пошуку на відповідь. Perplexity працює у своєму швидкому режимі пошуку.',
+          body: 'Ваші запитання йдуть в офіційні API асистентів, а не в їхні застосунки для людей. ChatGPT, Perplexity і Claude відповідають із пошуком в інтернеті. Кожне запитання — це один запит до кожного асистента (ще один, якщо щотижнева відповідь змінилася, див. «Стабільність»). Від ChatGPT і Claude ми просимо один пошук на відповідь. Perplexity працює у своєму швидкому режимі пошуку.',
         },
         {
           term: 'Без персоналізації.',
@@ -159,7 +159,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Сповіщення.',
-          body: 'Про проблеми зі станом сайту попереджаємо листом, коли ввімкнено «Листи-попередження», а в Telegram — коли чат підключено і ввімкнено перемикач «Повідомлення в Telegram». Щотижневий дайджест надходить у понеділок о 12:00 UTC на пошту, коли ввімкнено «Щотижневий дайджест», а також у Telegram, коли чат підключено й увімкнено і перемикач «Повідомлення в Telegram», і щотижневий дайджест. Відписка від дайджесту зупиняє обидва. Листи містять ваш сайт, цифри, дати, тексти ваших власних запитань і посилання в застосунок; повідомлення в Telegram містять менше. Ні там, ні там немає тексту відповідей, назв інших компаній чи сторінок, знайдених у відповідях; каталог із нашого власного списку, як-от Doc.ua чи Prom.ua, може бути названий. Деталі — у застосунку, а на тарифах зі звітом і в PDF.',
+          body: 'Про проблеми зі станом сайту попереджаємо листом, коли ввімкнено «Листи-попередження», а в Telegram — коли чат підключено і ввімкнено перемикач «Повідомлення в Telegram». Щотижневий дайджест надходить у понеділок о 12:00 UTC на пошту, коли ввімкнено «Щотижневий дайджест», а також у Telegram, коли чат підключено й увімкнено і перемикач «Повідомлення в Telegram», і щотижневий дайджест. Відписка від дайджесту зупиняє обидва. Листи містять ваш сайт, цифри, дати, тексти ваших власних запитань і посилання в застосунок; повідомлення в Telegram містять менше. Ні там, ні там немає тексту відповідей, назв інших компаній чи сторінок, знайдених у відповідях; каталог із нашого власного списку, як-от Doc.ua чи Prom.ua, може бути названий у листі з дайджестом. Деталі — у застосунку, а на тарифах зі звітом і в PDF.',
         },
         {
           term: 'Що виправити і чернетки.',
@@ -167,7 +167,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Щомісячна перевірка.',
-          body: 'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів, по 1 пошуку на кожен. Цей ліміт показано на екрані звітів.',
+          body: 'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів, і в кожному ми просимо один пошук. Цей ліміт показано на екрані звітів.',
         },
       ],
     },
@@ -194,7 +194,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
       points: [
         {
           term: 'Как мы спрашиваем.',
-          body: 'Ваши вопросы идут в официальные API ассистентов, а не в их приложения для людей. ChatGPT, Perplexity и Claude отвечают с поиском в интернете. Каждый вопрос — это один запрос к каждому ассистенту (ещё один, если еженедельный ответ изменился, см. «Стабильность»). ChatGPT и Claude делают не больше одного поиска на ответ. Perplexity работает в своём быстром режиме поиска.',
+          body: 'Ваши вопросы идут в официальные API ассистентов, а не в их приложения для людей. ChatGPT, Perplexity и Claude отвечают с поиском в интернете. Каждый вопрос — это один запрос к каждому ассистенту (ещё один, если еженедельный ответ изменился, см. «Стабильность»). У ChatGPT и Claude мы запрашиваем один поиск на ответ. Perplexity работает в своём быстром режиме поиска.',
         },
         {
           term: 'Без персонализации.',
@@ -240,7 +240,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Уведомления.',
-          body: 'О проблемах с состоянием сайта предупреждаем письмом, когда включены «Письма-предупреждения», а в Telegram — когда чат подключён и включён переключатель «Сообщения в Telegram». Еженедельный дайджест приходит в понедельник в 12:00 UTC на почту, когда включён «Еженедельный дайджест», а также в Telegram, когда чат подключён и включены и переключатель «Сообщения в Telegram», и еженедельный дайджест. Отписка от дайджеста останавливает оба. Письма содержат ваш сайт, цифры, даты, тексты ваших собственных вопросов и ссылки в приложение; сообщения в Telegram содержат меньше. Ни там, ни там нет текста ответов, названий других компаний или страниц, найденных в ответах; каталог из нашего собственного списка, например Doc.ua или Prom.ua, может быть назван. Подробности — в приложении, а на тарифах с отчётом и в PDF.',
+          body: 'О проблемах с состоянием сайта предупреждаем письмом, когда включены «Письма-предупреждения», а в Telegram — когда чат подключён и включён переключатель «Сообщения в Telegram». Еженедельный дайджест приходит в понедельник в 12:00 UTC на почту, когда включён «Еженедельный дайджест», а также в Telegram, когда чат подключён и включены и переключатель «Сообщения в Telegram», и еженедельный дайджест. Отписка от дайджеста останавливает оба. Письма содержат ваш сайт, цифры, даты, тексты ваших собственных вопросов и ссылки в приложение; сообщения в Telegram содержат меньше. Ни там, ни там нет текста ответов, названий других компаний или страниц, найденных в ответах; каталог из нашего собственного списка, например Doc.ua или Prom.ua, может быть назван в письме с дайджестом. Подробности — в приложении, а на тарифах с отчётом и в PDF.',
         },
         {
           term: 'Что исправить и черновики.',
@@ -248,7 +248,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Ежемесячная проверка.',
-          body: 'У ежемесячной проверки по подписке свой лимит запросов к ассистентам, по 1 поиску на каждый. Этот лимит показан на экране отчётов.',
+          body: 'У ежемесячной проверки по подписке свой лимит запросов к ассистентам, и в каждом мы запрашиваем один поиск. Этот лимит показан на экране отчётов.',
         },
       ],
     },

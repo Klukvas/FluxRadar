@@ -112,28 +112,56 @@ describe('the monitoring landing', () => {
     expect(screen.queryByText(monitoringPricingCopy.en.heading)).toBeNull();
   });
 
+  /** What takes focus from here on, in order. */
+  function recordFocus() {
+    const focused: EventTarget[] = [];
+    const record = (event: Event) => {
+      if (event.target !== null) focused.push(event.target);
+    };
+    document.addEventListener('focus', record, true);
+    return { focused, stop: () => document.removeEventListener('focus', record, true) };
+  }
+
+  /** Presses Retry on the failed page and reports what takes focus afterwards. */
+  async function retryAfterFailure(next: MonitoringOffers | 'down') {
+    stubApi('down');
+    visit('/monitoring/ai-visibility?lang=en');
+    const alert = await screen.findByRole('alert');
+    const button = screen.getByRole('button', { name: monitoringLandingCopy.en.retry });
+    button.focus();
+    stubApi(next);
+    const record = recordFocus();
+    fireEvent.click(button);
+    expect(button).not.toBeInTheDocument();
+    return { alert, record };
+  }
+
   it('offers a retry when the prices cannot be read', async () => {
     stubApi('down');
     visit('/monitoring/ai-visibility?lang=en');
     expect(await screen.findByRole('alert')).toHaveTextContent(monitoringLandingCopy.en.loadFailed);
-    stubApi(sample.subscriptions);
-    screen.getByRole('button', { name: monitoringLandingCopy.en.retry }).click();
-    const title = await heading(monitoringLandingCopy.en.title);
-    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.getByRole('button', { name: monitoringLandingCopy.en.retry })).toBeVisible();
   });
 
-  it('puts focus on the message when the retry fails as well', async () => {
-    stubApi('down');
-    visit('/monitoring/ai-visibility?lang=en');
-    await screen.findByRole('alert');
-    const button = screen.getByRole('button', { name: monitoringLandingCopy.en.retry });
-    button.focus();
-    fireEvent.click(button);
-    expect(button).not.toBeInTheDocument();
-    const again = await screen.findByRole('alert');
+  it('moves focus once, to the title, when the retry works', async () => {
+    const { record } = await retryAfterFailure(sample.subscriptions);
+    const title = await heading(monitoringLandingCopy.en.title);
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    record.stop();
+    // The alert that was on screen at the click is never focused again on the way.
+    expect(record.focused).toEqual([title]);
+  });
+
+  it('moves focus once, to the new message, when the retry fails as well', async () => {
+    const { alert, record } = await retryAfterFailure('down');
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(alert));
+    const again = screen.getByRole('alert');
     // The test DOM focuses anything, a browser only what can take it.
     expect(again).toHaveAttribute('tabindex', '-1');
     await waitFor(() => expect(document.activeElement).toBe(again));
+    record.stop();
+    expect(record.focused).toHaveLength(1);
+    expect(record.focused[0]).toBe(again);
   });
 
   it('leaves focus alone when the first read works', async () => {

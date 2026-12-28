@@ -21,7 +21,7 @@ export async function holdsJobClaim(
   const rows = await tx.$queryRaw<unknown[]>`
     SELECT 1 FROM "MonitoringJob"
     WHERE "id" = ${claim.id} AND "status" = 'claimed'
-      AND "claimedAt" = ${claimedAt}::text::timestamptz AT TIME ZONE 'UTC'
+      AND "claimedAt" = ${claimedAt}::timestamptz AT TIME ZONE 'UTC'
     FOR SHARE`;
   return rows.length === 1;
 }

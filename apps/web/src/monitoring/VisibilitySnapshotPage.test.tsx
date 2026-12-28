@@ -412,21 +412,130 @@ describe('a finished snapshot', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('offers the form again the day after a released failure', async () => {
+  // The API gives the claims back with the failure, so the same day is not a reason to wait.
+  it('offers the form again at once after a released failure', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2027-01-21T08:00:00.000Z'));
+    vi.setSystemTime(new Date('2027-01-20T10:01:00.000Z'));
     await showState(viewWith({ status: 'failed', statusReason: 'generation' }), false);
     expect(text()).toContain(copy.failedReleased);
     expect(screen.queryByRole('link', { name: copy.pricingLink })).toBeNull();
     expect(screen.getByRole('checkbox', { name: copy.consent })).toBeInTheDocument();
   });
+});
 
-  it('keeps the form closed on the day of the released failure', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2027-01-20T18:00:00.000Z'));
-    await showState(viewWith({ status: 'failed', statusReason: 'providers' }), false);
-    expect(text()).toContain(copy.failedReleased);
-    expect(screen.queryByRole('checkbox')).toBeNull();
+/** The sample with its answers kept for the first `answered` questions only. */
+function answeredOnly(answered: number): SnapshotView['questions'] {
+  return completed.questions.map((question, index) =>
+    index < answered
+      ? question
+      : {
+          ...question,
+          results: question.results.map((cell) => ({
+            ...cell,
+            outcome: 'no-answer' as const,
+            position: null,
+          })),
+        },
+  );
+}
+
+const CUT_SHORT_SENTENCES = {
+  en: {
+    failed: 'No answers came back, so this snapshot was not used. You can ask for a new one.',
+    open: 'Paused for maintenance. It will continue.',
+    released:
+      'Free snapshots were paused before any answer came back, so this snapshot was not used. You can ask for a new one once snapshots are back.',
+    kept: 'Free snapshots were paused while yours was being asked, and no answer came back. This snapshot is used.',
+    partial:
+      'Free snapshots were paused while yours was running; answers came back for 6 of 10 questions.',
+    died: 'Answers came back for 6 of 10 questions.',
+    providers: 'Some assistants did not answer.',
+  },
+  uk: {
+    failed: 'Відповідей не отримано, тож зріз не використано. Можна замовити новий.',
+    open: 'Призупинено на обслуговування. Роботу буде продовжено.',
+    released:
+      'Безкоштовні зрізи призупинили до того, як надійшла хоч одна відповідь, тож цей зріз не використано. Новий можна замовити, коли зрізи знову запрацюють.',
+    kept: 'Безкоштовні зрізи призупинили, поки ваш зріз виконувався, і відповідей не надійшло. Цей зріз використано.',
+    partial:
+      'Безкоштовні зрізи призупинили, поки ваш зріз виконувався; відповіді отримано на 6 із 10 запитань.',
+    died: 'Відповіді отримано на 6 із 10 запитань.',
+    providers: 'Деякі асистенти не відповіли.',
+  },
+  ru: {
+    failed: 'Ответов не получено, поэтому срез не использован. Можно заказать новый.',
+    open: 'Приостановлено на обслуживание. Работа будет продолжена.',
+    released:
+      'Бесплатные срезы приостановили до того, как пришёл хоть один ответ, поэтому этот срез не использован. Новый можно заказать, когда срезы снова заработают.',
+    kept: 'Бесплатные срезы приостановили, пока ваш срез выполнялся, и ответов не пришло. Этот срез использован.',
+    partial:
+      'Бесплатные срезы приостановили, пока ваш срез выполнялся; ответы получены на 6 из 10 вопросов.',
+    died: 'Ответы получены на 6 из 10 вопросов.',
+    providers: 'Некоторые ассистенты не ответили.',
+  },
+} as const;
+
+describe.each(['en', 'uk', 'ru'] as const)('a snapshot cut short, in %s', (language) => {
+  const said = CUT_SHORT_SENTENCES[language];
+
+  /** Everything the page says about where the snapshot stands. */
+  async function linesFor(snapshot: SnapshotView, accountClaimed = true) {
+    stubApi({ state: () => ok({ emailVerified: true, accountClaimed, snapshot }) });
+    show({ language });
+    const heading = await screen.findByRole('heading', { name: new RegExp(snapshot.domain) });
+    const lines: string[] = [];
+    let next = heading.nextElementSibling;
+    while (next instanceof HTMLParagraphElement) {
+      lines.push(next.textContent ?? '');
+      next = next.nextElementSibling;
+    }
+    return lines;
+  }
+
+  it('says a failure with no answer was not used and offers the form', async () => {
+    const snapshot = viewWith({
+      status: 'failed',
+      statusReason: 'providers',
+      questions: answeredOnly(0),
+    });
+    await expect(linesFor(snapshot, false)).resolves.toEqual([said.failed]);
+    const consent = visibilitySnapshotCopy[language].consent;
+    expect(screen.getByRole('checkbox', { name: consent })).toBeInTheDocument();
+  });
+
+  it('says an unfinished one is paused and will continue', async () => {
+    const snapshot = viewWith({ status: 'running', statusReason: 'paused' });
+    await expect(linesFor(snapshot)).resolves.toEqual([said.open]);
+  });
+
+  it.each([
+    ['released', false],
+    ['kept', true],
+  ] as const)('says a paused one with no answer was %s', async (claim, accountClaimed) => {
+    const snapshot = viewWith({
+      status: 'failed',
+      statusReason: 'paused',
+      questions: answeredOnly(0),
+    });
+    await expect(linesFor(snapshot, accountClaimed)).resolves.toEqual([said[claim]]);
+    expect(screen.queryByRole('table')).toBeNull();
+    // A new one may be asked for at once, or not at all.
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(accountClaimed ? 0 : 1);
+  });
+
+  it.each([
+    ['partial', 'it was paused midway', 'paused', 6],
+    ['died', 'its job ended before every question was answered', 'providers', 6],
+    ['providers', 'every question got some answer', 'providers', 10],
+  ] as const)('says the %s line and shows the results when %s', async (line, _, reason, count) => {
+    const snapshot = viewWith({
+      status: 'partial',
+      statusReason: reason,
+      questions: answeredOnly(count),
+    });
+    await expect(linesFor(snapshot)).resolves.toEqual([said[line]]);
+    expect(screen.getAllByRole('row')).toHaveLength(completed.questions.length + 1);
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3);
   });
 });
 

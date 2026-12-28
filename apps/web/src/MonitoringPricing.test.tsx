@@ -392,6 +392,20 @@ it.each([
   expect(screen.getByRole('radio', { name: year })).not.toBeChecked();
 });
 
+// The API refunds a yearly plan by the days left, not by whole months.
+it.each([
+  ['en', 'Yearly plans: a pro-rata refund for the unused part of the year on request.'],
+  ['uk', 'Річні тарифи: пропорційне повернення за невикористану частину року на ваш запит.'],
+  ['ru', 'Годовые тарифы: пропорциональный возврат за неиспользованную часть года по запросу.'],
+] as const)(
+  'states the yearly refund by the unused part of the year in %s',
+  async (language, said) => {
+    await showPricing(offers, language);
+    await findBlock();
+    expect(screen.getByText(said, { selector: 'li' })).toBeInTheDocument();
+  },
+);
+
 describe.each(['en', 'uk', 'ru'] as const)('the pricing page wording in %s', (language) => {
   const page = pricingPageCopy[language];
   const { monitoringSubscription } = page;
@@ -487,6 +501,13 @@ describe('the title and description of the pricing page', () => {
     expect(document.title).toBe(title);
     expect(metaContents()).toEqual([description, title, description, title, description]);
   };
+
+  it('describes the English page in these words', async () => {
+    await visitPricing('/pricing', offers);
+    const said =
+      'Compare the one-time Basic and Complete website audits and the AI visibility monitoring subscription: prices, checks, limits and reports.';
+    await waitFor(() => expect(metaContents()[0]).toBe(said));
+  });
 
   it.each([
     ['/pricing', 'en'],
