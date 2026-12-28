@@ -9,11 +9,12 @@ import {
   runHealthChecks,
   tlsReasonCode,
 } from './checks.ts';
-import { MAX_HEALTH_REQUESTS } from './summary.ts';
+import { MAX_HEALTH_REQUESTS, MAX_KEY_PAGES } from './summary.ts';
 import {
   FIXED_NOW,
   HOME,
   HOME_HTML,
+  PAGE_HTML,
   SITE,
   checkInput,
   fakeProbes,
@@ -415,5 +416,131 @@ describe('the SSRF guard and loopback', () => {
     const probes = defaultHealthProbes({ proxy: null, allowLoopback: true, now: () => FIXED_NOW });
     const error = await probes.fetch('http://10.0.0.1/').catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SsrfBlockedError);
+  });
+});
+
+describe('runHealthChecks: key pages saved on the www host', () => {
+  const WWW = 'https://www.smile.example';
+  const seeds = [`${WWW}/implants`, `${WWW}/about`];
+  const wwwPages = {
+    [`${WWW}/`]: html(HOME_HTML),
+    [`${WWW}/implants`]: html(PAGE_HTML),
+    [`${WWW}/about`]: html(PAGE_HTML),
+  };
+
+  const redirected = { ...html(HOME_HTML), finalUrl: `${WWW}/`, redirectHops: 1 };
+  const bareKeyPages = [`${SITE}/implants`, `${SITE}/about`];
+
+  it('reads and keeps them when the home page redirects to www', async () => {
+    const probes = fakeProbes(healthySite({ ...wwwPages, [HOME]: redirected }));
+    const outcome = await runHealthChecks(checkInput({ previousKeyPages: seeds }), probes);
+
+    expect(outcome.status).toBe('completed');
+    expect(outcome.summary.pages.map((page) => page.url)).toEqual([HOME, ...seeds]);
+    expect(outcome.summary.keyPages).toEqual(seeds);
+  });
+
+  it('keeps them when the crawl lost the home page and only the re-try saw the redirect', async () => {
+    const flaky = [new Error('connect ECONNRESET'), redirected];
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: seeds }),
+      fakeProbes(healthySite({ ...wwwPages, [HOME]: flaky })),
+    );
+
+    expect(outcome.status).toBe('partial');
+    expect(outcome.summary.keyPages).toEqual(seeds);
+    expect(outcome.summary.retiredPages).not.toContain(seeds[0]);
+  });
+
+  it('is partial when the home page stays on the bare host and they are never read', async () => {
+    const probes = fakeProbes(healthySite(wwwPages));
+    const outcome = await runHealthChecks(checkInput({ previousKeyPages: seeds }), probes);
+
+    expect(probes.calls.filter((call) => seeds.includes(call.url))).toEqual([]);
+    expect(outcome.status).toBe('partial');
+    expect(outcome.summary.keyPages).toEqual(bareKeyPages);
+    expect(outcome.summary.retiredPages).toEqual(expect.arrayContaining(seeds));
+
+    const next = await runHealthChecks(
+      checkInput({
+        previousKeyPages: outcome.summary.keyPages,
+        previousSitemapPaths: outcome.summary.sitemapPaths,
+      }),
+      fakeProbes(healthySite(wwwPages)),
+    );
+    expect(next.status).toBe('completed');
+    expect(next.summary.pages.map((page) => page.url)).toEqual([HOME, ...bareKeyPages]);
+  });
+
+  it.each([
+    ['redirects to a parked domain', { finalUrl: 'https://parked.example/', redirectHops: 1 }],
+    [
+      'redirects to another subdomain',
+      { finalUrl: 'https://shop.smile.example/', redirectHops: 1 },
+    ],
+    ['answers 404', { status: 404, body: '<html><body><h1>Not found</h1></body></html>' }],
+  ])('retires none of them when the bare home page %s', async (_name, answer) => {
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: seeds }),
+      fakeProbes(
+        healthySite({
+          [HOME]: { ...html(HOME_HTML), ...answer },
+          [`${SITE}/sitemap.xml`]: text(404),
+        }),
+      ),
+    );
+
+    expect(outcome.summary.keyPages).toEqual(seeds);
+    expect(outcome.summary.retiredPages).toEqual([]);
+  });
+
+  it('picks a www link on a first run when only the re-try saw the redirect', async () => {
+    const linked = {
+      ...redirected,
+      body: `<html><head><title>Smile</title></head><body><h1>Smile</h1><a href="${seeds[0] ?? ''}">x</a></body></html>`,
+    };
+    const flaky = [new Error('connect ECONNRESET'), linked];
+    const outcome = await runHealthChecks(
+      checkInput(),
+      fakeProbes(healthySite({ ...wwwPages, [HOME]: flaky })),
+    );
+
+    expect(outcome.summary.keyPages).toContain(seeds[0]);
+  });
+
+  it('lists a re-tried home once, so that ten key pages all fit', async () => {
+    const keyPages = Array.from({ length: MAX_KEY_PAGES }, (_, n) => `${SITE}/page-${String(n)}`);
+    const flaky = [new Error('connect ECONNRESET'), html(HOME_HTML)];
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: keyPages }),
+      fakeProbes(
+        healthySite({
+          ...Object.fromEntries(keyPages.map((url) => [url, html(PAGE_HTML)])),
+          [HOME]: flaky,
+        }),
+      ),
+    );
+
+    expect(outcome.summary.pages.map((page) => page.url)).toEqual([HOME, ...keyPages]);
+  });
+
+  it('never picks a www link of a home page that stays on the bare host', async () => {
+    const linksToWww = html(
+      `<html><head><title>Smile</title></head><body><h1>Smile</h1><a href="${seeds[0] ?? ''}">x</a></body></html>`,
+    );
+    const sitemap = text(
+      200,
+      `<urlset><url><loc>${seeds[1] ?? ''}</loc></url></urlset>`,
+      'application/xml',
+    );
+    const outcome = await runHealthChecks(
+      checkInput(),
+      fakeProbes(
+        healthySite({ ...wwwPages, [HOME]: linksToWww, [`${SITE}/sitemap.xml`]: sitemap }),
+      ),
+    );
+
+    expect(outcome.status).toBe('completed');
+    expect(outcome.summary.keyPages).toEqual([]);
   });
 });

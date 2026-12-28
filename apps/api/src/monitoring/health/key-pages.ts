@@ -11,6 +11,7 @@ import { extractLinks, parseHtml, type CrawlResult, type PageSnapshot } from '@f
 import { normalizeUrl } from '@fluxradar/fingerprint';
 import { validJsonLdObjects } from '@fluxradar/rules';
 
+import { servedHomeUrl, type HomeRead } from './home-read.ts';
 import {
   MAX_KEY_PAGES,
   MAX_SITEMAP_PATHS,
@@ -259,14 +260,42 @@ export interface KeyPageInput {
   readonly offerings: string | null;
 }
 
+/**
+ * Whether the health crawl reads an address: it does not follow subdomains, and takes the www
+ * twin only when the home page leads there (a re-tried home says so by where it was served).
+ */
+function readByCrawl(
+  origin: string,
+  siteTwinHostname: string | undefined,
+  home: PageSnapshot | null,
+): (rawUrl: string) => boolean {
+  const hosts = new Set([origin, servedHomeUrl(home, origin)].map((url) => new URL(url).hostname));
+  if (siteTwinHostname !== undefined) hosts.add(siteTwinHostname);
+  return (rawUrl) => URL.canParse(rawUrl) && hosts.has(new URL(rawUrl).hostname);
+}
+
+/** Whether the home page was read as a page, and served by the saved host itself. */
+function isServedByOrigin(home: PageSnapshot | null, origin: string): boolean {
+  return (
+    home !== null && isOkHtml(home) && new URL(home.finalUrl).hostname === new URL(origin).hostname
+  );
+}
+
 /** The key pages after this run, the pages it retired, and the sitemap it saw. */
 export function keyPageState(
   input: KeyPageInput,
-  result: Pick<CrawlResult, 'sitemapUrls'>,
-  home: PageSnapshot | null,
+  result: Pick<CrawlResult, 'sitemapUrls' | 'rejectedSeeds' | 'siteTwinHostname'>,
+  homeRead: HomeRead,
   pages: readonly PageSnapshot[],
-  siteAnswered: boolean,
 ) {
+  const home = homeRead.page;
+  const siteAnswered = homeRead.verdict.kind === 'ok';
+  const isRead = readByCrawl(input.origin, result.siteTwinHostname, home);
+  // A stored key page the crawl refused as a seed would stay unread for good, so it is replaced.
+  // Only a home page the crawl got from the saved host proves that: after a re-try, an error page
+  // or a redirect elsewhere, a later crawl may well read it.
+  const isProvenUnread = !homeRead.retried && isServedByOrigin(home, input.origin);
+  const neverRead = isProvenUnread ? result.rejectedSeeds.map((seed) => seed.url) : [];
   const homeUrl = normalizeUrl(input.origin);
   const seen = sitemapPathsOf(result.sitemapUrls, input.origin);
   // A sitemap that could not be read this week is not a sitemap that changed.
@@ -274,14 +303,13 @@ export function keyPageState(
   const sitemapPaths = seen.length === 0 && previousPaths.length > 0 ? [...previousPaths] : seen;
   const ranked = rankKeyPageCandidates({
     siteOrigin: input.origin,
-    homeLinks: home?.html == null ? [] : extractLinks(home.html, home.finalUrl),
-    sitemapUrls: result.sitemapUrls,
+    homeLinks: home?.html == null ? [] : extractLinks(home.html, home.finalUrl).filter(isRead),
+    sitemapUrls: result.sitemapUrls.filter(isRead),
     offerings: input.offerings,
   });
+  const failedReads = pages.filter((page) => page !== home && pageFailed(page));
   const failed = new Set(
-    siteAnswered
-      ? pages.filter((page) => page !== home && pageFailed(page)).map((page) => page.normalizedUrl)
-      : [],
+    siteAnswered ? [...failedReads.map((page) => page.normalizedUrl), ...neverRead] : [],
   );
   const selection = selectKeyPages({
     previous: input.previousKeyPages,

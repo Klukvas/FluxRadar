@@ -309,6 +309,182 @@ describe('crawl: a paused crawl of a www-twin site resumes on the twin', () => {
   });
 });
 
+describe('crawl: seeds on the www twin of the saved host', () => {
+  const KEY_PAGES = { '/': linksTo('/about'), '/about': '', '/key': '', '/pricing': '' };
+  const notRead = (host: string, path: string) => ({
+    url: `https://${host}${path}`,
+    reason: `host "${host}" is outside the scanned site`,
+  });
+
+  it.each([
+    ['a.test', 'www.a.test'],
+    ['www.a.test', 'a.test'],
+  ])('reads them ahead of found pages once %s redirects to %s', async (saved, served) => {
+    const fetcher = multiHostFetcher({
+      [saved]: {
+        redirectTo: `https://${served}`,
+      },
+      [served]: {
+        pages: KEY_PAGES,
+        robotsTxt: `Sitemap: https://${served}/sitemap.xml\n`,
+        sitemapXml: `<urlset><url><loc>https://${served}/about</loc></url></urlset>`,
+      },
+    });
+    const seedUrls = [`https://${served}/key`, `https://${served}/pricing`];
+
+    const result = await crawl(
+      scope(`https://${saved}`, { maxPages: 3, seedUrls }),
+      options(fetcher),
+    );
+
+    expect(finalUrls(result.pages)).toEqual([`https://${served}/`, ...seedUrls].sort());
+    expect(result.rejectedSeeds).toEqual([]);
+  });
+
+  it('keeps them ahead of saved-host addresses the sitemap listed before adoption', async () => {
+    const fetcher = multiHostFetcher({
+      'a.test': {
+        homepageRedirectTo: 'https://www.a.test/',
+        pages: { '/about': '' },
+        sitemapXml: '<urlset><url><loc>https://a.test/about</loc></url></urlset>',
+      },
+      'www.a.test': { pages: KEY_PAGES },
+    });
+
+    const result = await crawl(
+      scope('https://a.test', { maxPages: 2, seedUrls: ['https://www.a.test/key'] }),
+      options(fetcher),
+    );
+
+    expect(finalUrls(result.pages)).toEqual(['https://www.a.test/', 'https://www.a.test/key']);
+    expect(result.skippedOverLimit).toContain('https://a.test/about');
+  });
+
+  it('still rejects a seed on an unrelated host, and applies the path filters', async () => {
+    const fetcher = multiHostFetcher({
+      'a.test': { redirectTo: 'https://www.a.test' },
+      'www.a.test': { pages: KEY_PAGES },
+    });
+
+    const result = await crawl(
+      scope('https://a.test', {
+        excludePatterns: ['/pricing'],
+        seedUrls: ['https://b.test/key', 'https://www.a.test/pricing'],
+      }),
+      options(fetcher),
+    );
+
+    expect(result.rejectedSeeds).toEqual([
+      notRead('b.test', '/key'),
+      { url: 'https://www.a.test/pricing', reason: expect.stringContaining('excluded') },
+    ]);
+    expect(finalUrls(result.pages)).not.toContain('https://www.a.test/pricing');
+  });
+
+  it('rejects a twin seed when the start page does not lead to the twin', async () => {
+    const fetcher = multiHostFetcher({
+      'a.test': { pages: KEY_PAGES },
+      'www.a.test': { pages: KEY_PAGES },
+    });
+
+    const result = await crawl(
+      scope('https://a.test', { seedUrls: ['https://www.a.test/key'] }),
+      options(fetcher),
+    );
+
+    expect(result.rejectedSeeds).toEqual([notRead('www.a.test', '/key')]);
+    expect(finalUrls(result.pages)).not.toContain('https://www.a.test/key');
+  });
+
+  const redirecting = () =>
+    multiHostFetcher({
+      'a.test': { redirectTo: 'https://www.a.test' },
+      'www.a.test': { pages: KEY_PAGES },
+    });
+
+  it('hands an adopted seed to the pending queue when paused after the start page', async () => {
+    let paused = false;
+    const result = await crawl(scope('https://a.test', { seedUrls: ['https://www.a.test/key'] }), {
+      ...options(redirecting()),
+      shouldStop: () => paused,
+      onProgress: () => {
+        paused = true;
+      },
+    });
+
+    expect(result.pendingQueue).toContainEqual({ url: 'https://www.a.test/key', depth: 0 });
+    expect(result.rejectedSeeds).toEqual([]);
+  });
+
+  // The pause arrives while the request is out, so it is already set when the twin is adopted.
+  it('hands an adopted seed to the pending queue when paused during the start-page fetch', async () => {
+    let paused = false;
+    const fetcher = redirecting();
+    const pausing: CrawlFetcher = (url, init) => {
+      paused ||= new URL(url).pathname === '/';
+      return fetcher(url, init);
+    };
+
+    const result = await crawl(scope('https://a.test', { seedUrls: ['https://www.a.test/key'] }), {
+      ...options(pausing),
+      shouldStop: () => paused,
+    });
+
+    expect(result.pages).toHaveLength(1);
+    expect(result.pendingQueue).toContainEqual({ url: 'https://www.a.test/key', depth: 0 });
+    expect(result.rejectedSeeds).toEqual([]);
+  });
+
+  it('lists a rejected seed once after a resume', async () => {
+    const run = scope('https://a.test', {
+      seedUrls: ['https://b.test/key', 'https://www.a.test/key'],
+    });
+    // The home page stays on the saved host, so the twin seed is held and rejected every time.
+    const staying = () => multiHostFetcher({ 'a.test': { pages: KEY_PAGES } });
+    let paused = false;
+    const first = await crawl(run, {
+      ...options(staying()),
+      shouldStop: () => paused,
+      onProgress: () => {
+        paused = true;
+      },
+    });
+
+    const resumed = await crawl(run, {
+      ...options(staying()),
+      resumeSeeds: first.pendingQueue,
+      restored: {
+        pages: first.pages,
+        coverage: {
+          skippedOverLimit: first.skippedOverLimit,
+          blockedByRobots: first.blockedByRobots,
+          errors: first.errors,
+          rejectedSeeds: first.rejectedSeeds,
+          urlVariants: first.urlVariants,
+        },
+      },
+    });
+
+    expect(resumed.rejectedSeeds).toEqual([
+      notRead('b.test', '/key'),
+      notRead('www.a.test', '/key'),
+    ]);
+  });
+
+  it('does not reject a held seed when paused before the start page was read', async () => {
+    let checks = 0;
+    const result = await crawl(
+      scope('https://a.test', { seedUrls: ['https://www.a.test/key'] }),
+      // The first check is the one before any request; the second is the loop's.
+      { ...options(redirecting()), shouldStop: () => ++checks > 1 },
+    );
+
+    expect(result.pages).toEqual([]);
+    expect(result.stoppedEarly).toBe(true);
+    expect(result.rejectedSeeds).toEqual([]);
+  });
+});
+
 describe('isWwwTwin', () => {
   it('pairs a host with its www form in both directions', () => {
     expect(isWwwTwin('www.a.com', 'a.com')).toBe(true);

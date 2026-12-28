@@ -430,7 +430,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       digest:
         'You will stop getting the weekly digest, by email and in Telegram. Alerts are not affected.',
       alerts: 'You will stop getting alert emails. The weekly digest is not affected.',
-      all: 'You will stop getting the weekly digest (by email and in Telegram) and the alert emails. Telegram alerts are separate: you can change them with the Telegram messages switch in your notification settings.',
+      all: 'You will stop getting the weekly digest (by email and in Telegram) and the alert emails. Telegram alerts are separate: you can change them with the “Telegram messages” switch in your notification settings.',
     },
     button: 'Unsubscribe',
     working: 'Unsubscribing…',
