@@ -14,7 +14,11 @@ import type { WorkerCrawlOptions, WorkerDeps } from '../orchestrator/deps.ts';
 import { countPayingSubscriptions } from '../subscriptions/monitoring-off-report.ts';
 import { defaultSubscriptionRuntime } from '../subscriptions/runtime-default.ts';
 import { monitoringPublicRouter } from './alerts/public-routes.ts';
-import { grantScanWorkerDeps, type GrantScanWiringOptions } from './monthly/grant-scan-wiring.ts';
+import {
+  grantScanHoldReason,
+  grantScanWorkerDeps,
+  type GrantScanWiringOptions,
+} from './monthly/grant-scan-wiring.ts';
 import { monitoringRouter, type MonitoringRouterDeps } from './router.ts';
 import type { MonitoringRuntimePlan } from './runtime-plan.ts';
 
@@ -69,6 +73,7 @@ export function withGrantScanWorkerDeps(
   return {
     ...base,
     ...(wiring.grantSpend === undefined ? {} : { grantSpend: wiring.grantSpend }),
+    ...(wiring.holdGrantScans === true ? { holdGrantScans: true } : {}),
     createAiProvider,
     ...(crawl === undefined ? {} : { crawl }),
   };
@@ -81,7 +86,18 @@ export async function reportMonitoringBootState(
   plan: MonitoringRuntimePlan,
 ): Promise<void> {
   logMonitoringState(logger, plan);
+  logGrantScanHold(logger, plan);
   await warnAboutSubscriptionsWhileMonitoringIsOff(prisma, logger, plan);
+}
+
+/** Said here, once per boot, and not where the worker is wired: the server wires it twice. */
+function logGrantScanHold(logger: ApiLogger, plan: MonitoringRuntimePlan): void {
+  const reason = grantScanHoldReason(plan);
+  if (reason === null) return;
+  const message = `queued monthly scans wait: ${reason}`;
+  // Off is how a deployment without the feature runs: worth a line, not a warning.
+  if (plan.enabled) logger.warn(message);
+  else logger.info(message);
 }
 
 /** The boot line for "customers are subscribed but monitoring is off"; a failed read only logs. */

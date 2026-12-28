@@ -34,6 +34,7 @@ import type { WorkerDeps } from './deps.ts';
 import {
   JOB_LEASE_MS,
   claimNextJob,
+  claimableJobWhere,
   finishJob,
   refreshJobLease,
   requeueAndClaimJob,
@@ -78,7 +79,7 @@ export async function processScan(deps: WorkerDeps, scanId: string): Promise<Sca
     }
     return resultFromExisting(scanId, activeScan.status as ScanRuntimeStatus);
   }
-  const job = await claimJobForScan(deps.prisma, scanId, new Date());
+  const job = await claimJobForScan(deps, scanId, new Date());
   if (job === null) {
     const scan = await deps.prisma.scan.findUnique({ where: { id: scanId } });
     if (scan === null) {
@@ -91,7 +92,7 @@ export async function processScan(deps: WorkerDeps, scanId: string): Promise<Sca
 
 /** Claims the oldest pending job and executes it; null means the queue is idle. */
 export async function processNextJob(deps: WorkerDeps): Promise<ScanProcessResult | null> {
-  const job = await claimNextJob(deps.prisma, new Date(), activeScanIds);
+  const job = await claimNextJob(deps.prisma, new Date(), activeScanIds, deps.holdGrantScans);
   return job === null ? null : processClaimedJob(deps, job.jobId, job.scanId, job.type);
 }
 
@@ -114,7 +115,7 @@ interface ClaimedScanJob {
 }
 
 async function claimJobForScan(
-  prisma: PrismaClient,
+  { prisma, holdGrantScans }: WorkerDeps,
   scanId: string,
   now: Date,
 ): Promise<ClaimedScanJob | null> {
@@ -123,7 +124,7 @@ async function claimJobForScan(
     throw new Error(`processScan: scan ${scanId} has no job`);
   }
   const { count } = await prisma.job.updateMany({
-    where: { id: job.id, status: 'Pending' },
+    where: { id: job.id, status: 'Pending', ...claimableJobWhere(holdGrantScans === true) },
     data: {
       status: 'Claimed',
       claimedAt: now,

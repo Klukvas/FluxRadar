@@ -48,6 +48,12 @@ export interface WorkerDeps {
    * Scans without a grant never read it.
    */
   readonly grantSpend?: GrantSpendDeps;
+  /**
+   * Leaves the jobs of monthly grant scans in the queue: set by a process that may not spend for
+   * them (monitoring off, the scheduler's emergency stop, scan models over the grant budgets).
+   * Running one there would refuse every AI call and still use up the month's scan.
+   */
+  readonly holdGrantScans?: boolean;
   readonly createPerformanceRunner?: () => PerformanceRunner | undefined;
   /**
    * Reads Search Console/GA4 for the scan's account. Absent means the Google

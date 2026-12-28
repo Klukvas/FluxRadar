@@ -1,16 +1,18 @@
 // What the scan worker is given for grant scans, and when it is given nothing at all.
 
 import { MockMailer } from '../../email/mailer.ts';
-import { silentLogger } from '../../http/logger.ts';
+import { silentLogger, type ApiLogger } from '../../http/logger.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
+import { reportMonitoringBootState } from '../server-wiring.ts';
 import type { PrismaClient, Scan, SiteProfile } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   GRANT_SCANS_OFF_ALERT_KIND,
   alertGrantScansOffOnce,
+  grantScanHoldReason,
   grantScanWorkerDeps,
   logSpendEvent,
   type GrantScanWiringOptions,
@@ -51,14 +53,14 @@ const oneTimeScan = { monitoringGrantKey: null, domain: 'https://shop.example.co
 const profile = { name: 'Shop' } as SiteProfile;
 
 describe('grantScanWorkerDeps', () => {
-  it('gives nothing when monitoring is off, so a grant scan keeps the closed default', () => {
-    expect(grantScanWorkerDeps(wiring({}))).toEqual({});
+  it('holds grant scans and wires no ledger when monitoring is off', () => {
+    expect(grantScanWorkerDeps(wiring({}))).toEqual({ holdGrantScans: true });
   });
 
-  it('gives nothing while the scheduler is stopped: the emergency stop reaches queued scans', () => {
+  it('holds them while the scheduler is stopped: the emergency stop reaches queued scans', () => {
     expect(
       grantScanWorkerDeps(wiring({ ...ENABLED, MONITORING_SCHEDULER_ENABLED: 'false' })),
-    ).toEqual({});
+    ).toEqual({ holdGrantScans: true });
   });
 
   it('gives the database ledger and the estimator when monitoring is on', () => {
@@ -75,7 +77,7 @@ describe('grantScanWorkerDeps', () => {
     ).toBe(7);
   });
 
-  it('gives nothing, and tells the owner, when a scan model has no price', async () => {
+  it('holds grant scans, and tells the owner, when a scan model has no price', async () => {
     const { prisma, createMany } = prismaWithMarkerCount([1]);
     const mailer = new MockMailer();
 
@@ -83,7 +85,7 @@ describe('grantScanWorkerDeps', () => {
       wiring(ENABLED, { ANTHROPIC_MODEL: 'claude-unpriced-9' }, prisma, mailer),
     );
 
-    expect(deps).toEqual({});
+    expect(deps).toEqual({ holdGrantScans: true });
     await vi.waitFor(() => expect(mailer.messages).toHaveLength(1));
     expect(mailer.messages[0]?.to).toBe('owner@example.com');
     expect(createMany).toHaveBeenCalledOnce();
@@ -196,10 +198,10 @@ describe('grantScanWorkerDeps', () => {
       expect(grantScanWorkerDeps(wiring(ENABLED)).crawl).toBeUndefined();
     });
 
-    it('is refused in production: the plan drops monitoring and the wiring gives nothing', () => {
+    it('is refused in production: the plan drops monitoring and grant scans are held', () => {
       const production = wiring({ ...map, NODE_ENV: 'production' });
       expect(production.plan.enabled).toBe(false);
-      expect(grantScanWorkerDeps(production)).toEqual({});
+      expect(grantScanWorkerDeps(production)).toEqual({ holdGrantScans: true });
     });
   });
 });
@@ -278,6 +280,35 @@ describe('alertGrantScansOffOnce', () => {
       `${GRANT_SCANS_OFF_ALERT_KIND}:2027-01-15`,
       `${GRANT_SCANS_OFF_ALERT_KIND}:2027-01-15`,
       `${GRANT_SCANS_OFF_ALERT_KIND}:2027-01-16`,
+    ]);
+  });
+});
+
+describe('why queued grant scans wait', () => {
+  const STOPPED = { ...ENABLED, MONITORING_SCHEDULER_ENABLED: 'false' };
+  const UNPRICED = { ANTHROPIC_MODEL: 'claude-unpriced' };
+
+  it('names monitoring being off, the emergency stop and the grant budgets apart', () => {
+    const reason = (env: Record<string, string>, scanEnvironment: NodeJS.ProcessEnv = {}) =>
+      grantScanHoldReason(monitoringRuntimePlan(env), scanEnvironment);
+
+    expect(reason({})).toBe('monitoring is off');
+    expect(reason(STOPPED)).toBe('the scheduler emergency stop is on');
+    expect(reason(ENABLED, UNPRICED)).toBe('the scan models do not fit the grant budgets');
+    expect(reason(ENABLED)).toBeNull();
+  });
+
+  it('is said once by the boot report, and not each time the worker is wired', async () => {
+    const warn = vi.fn();
+    const logger: ApiLogger = { ...silentLogger, warn };
+
+    grantScanWorkerDeps({ ...wiring(STOPPED), logger });
+    grantScanWorkerDeps({ ...wiring(STOPPED), logger });
+    expect(warn).not.toHaveBeenCalled();
+
+    await reportMonitoringBootState({} as PrismaClient, logger, monitoringRuntimePlan(STOPPED));
+    expect(warn.mock.calls).toEqual([
+      ['queued monthly scans wait: the scheduler emergency stop is on'],
     ]);
   });
 });

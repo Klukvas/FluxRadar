@@ -462,6 +462,7 @@ export function createApp(options: CreateAppOptions): Express {
       requestRateLimiter,
       freeCheckAllowedOrigins,
       egress,
+      holdGrantScans: workerDeps.holdGrantScans,
     }),
   );
   app.use(issuesRouter({ prisma: options.prisma, now }));

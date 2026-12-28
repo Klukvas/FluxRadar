@@ -76,6 +76,24 @@ describe('subscription checkout', () => {
     );
   });
 
+  it('stores consent to exactly the AI services the checkout notice names', async () => {
+    // The notice is the web app's; a computed specifier keeps its source out of this project.
+    const webList = new URL(
+      '../../../web/src/monitoring/subscription-copy-providers.ts',
+      import.meta.url,
+    ).href;
+    const { NOTICE_PROVIDERS } = (await import(webList)) as { NOTICE_PROVIDERS: string[] };
+
+    const result = await createSubscriptionCheckout(kit.runtime, accountId, input());
+
+    const row = await db.prisma.subscriptionCheckout.findUniqueOrThrow({
+      where: { reference: result.reference },
+    });
+    expect((JSON.parse(row.consentProvidersJson) as string[]).sort()).toEqual(
+      [...NOTICE_PROVIDERS].sort(),
+    );
+  });
+
   it('refuses terms that are out of date, and a plan with no Creem product', async () => {
     await expect(
       createSubscriptionCheckout(kit.runtime, accountId, input({ renewalTermsVersion: 'old' })),

@@ -268,6 +268,52 @@ describe('directories the answers cited, in the email', () => {
   });
 });
 
+describe('the link under a directory line, in the email', () => {
+  const cited = (index: number, siteId: string) => ({
+    id: `dir-${index}`,
+    siteId,
+    domain: 'smile.example',
+    kind: 'appear-in-directory' as const,
+    severity: 'warning' as const,
+    status: 'open' as const,
+    params: { origin: 'found-in-answers', domain: `directory-${index}.test` },
+    appPath: `/monitoring/sites/${siteId}`,
+    createdAt: '2027-01-01T00:00:00Z',
+    doneAt: null,
+    resolvedAt: null,
+    isNewOrChanged: false,
+    openSince: '2027-01-05T00:00:00Z',
+  });
+
+  function emailOf(language: 'en' | 'uk' | 'ru', siteIds: readonly string[]) {
+    const input = source({ language, actions: siteIds.map((id, index) => cited(index, id)) });
+    return renderMonitoringDigestEmail({
+      language,
+      timeZone: input.timeZone,
+      content: buildDigestContent(input),
+      links: LINKS,
+    });
+  }
+
+  const listUrl = 'https://app.example.com/monitoring';
+  const siteUrl = `${listUrl}/sites/site_sample_1`;
+
+  it.each([
+    ['en', 'Open your sites in FluxRadar', 'Open this site in FluxRadar'],
+    ['uk', 'Відкрити ваші сайти у FluxRadar', 'Відкрити цей сайт у FluxRadar'],
+    ['ru', 'Открыть ваши сайты в FluxRadar', 'Открыть этот сайт в FluxRadar'],
+  ] as const)('names the site list or one site by where it goes (%s)', (language, many, one) => {
+    const folded = emailOf(language, ['site_sample_1', 'site_sample_2']);
+    const single = emailOf(language, ['site_sample_1']);
+
+    expect(folded.text.split('\n')).toContain(`${many}: ${listUrl}`);
+    expect(folded.text).not.toContain(`${one}: ${listUrl}\n`);
+    expect(folded.html).toContain(many);
+    expect(single.text).toContain(`${one}: ${siteUrl}`);
+    expect(single.text).not.toContain(many);
+  });
+});
+
 describe('a page address with a query, in the email', () => {
   it('reaches it as a path only', () => {
     const url = 'https://smile.example/prices?token=SECRET-VALUE';

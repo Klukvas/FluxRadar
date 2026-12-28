@@ -15,6 +15,15 @@ const REFUSALS = [
     },
   ],
   [
+    'MONITORING_GRANT_HELD',
+    'paused, retry later',
+    {
+      en: 'Monthly scans are paused for now, so the retry did not start. Your report is kept; try again once they resume.',
+      uk: 'Місячні сканування зараз призупинено, тому повтор не запустився. Звіт збережено; спробуйте ще раз, коли їх відновлять.',
+      ru: 'Месячные сканирования сейчас приостановлены, поэтому повтор не запустился. Отчёт сохранён; попробуйте ещё раз, когда их возобновят.',
+    },
+  ],
+  [
     'MONITORING_GRANT_UNAVAILABLE',
     'this monthly scan cannot be run again: its service month is over, its budget is spent or the subscription is not active',
     {

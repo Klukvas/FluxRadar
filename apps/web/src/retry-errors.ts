@@ -16,6 +16,15 @@ const REFUSALS = new Map<string, Sentence>([
     },
   ],
   [
+    // No monthly scan runs for anyone: the emergency stop, monitoring off or unfit models.
+    'MONITORING_GRANT_HELD',
+    {
+      en: 'Monthly scans are paused for now, so the retry did not start. Your report is kept; try again once they resume.',
+      uk: 'Місячні сканування зараз призупинено, тому повтор не запустився. Звіт збережено; спробуйте ще раз, коли їх відновлять.',
+      ru: 'Месячные сканирования сейчас приостановлены, поэтому повтор не запустился. Отчёт сохранён; попробуйте ещё раз, когда их возобновят.',
+    },
+  ],
+  [
     // A past month, a spent budget or an inactive subscription: one code for all three.
     'MONITORING_GRANT_UNAVAILABLE',
     {
