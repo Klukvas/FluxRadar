@@ -38,7 +38,7 @@ Status notes (2026-12-23):
 
 - Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
 
-Next step: INT-1 and INT-2 merged (INT-2 after 3 fix rounds, D-C82). INT-3: one Telegram sender, 6d/INT-1/INT-2 carry-overs (branding gate and the Basic tail test are must-dos), cross-package QA of §6.3; then package 9, QA-REPORT, PR description.
+Next step: INT-1, INT-2 and INT-3 (3a Telegram digest + revoke, 3b crawler/history carry-overs, 3c branding gate, grant limit label, copy) merged; INT-3a before INT-3c (same release). Now: cross-package QA of §6.3 on the merged branch with evidence; small follow-up package (uk/ru alert word in emails, Telegram retention purge, kill-switch route list, contracts dismissedAt required); then package 9, QA-REPORT, PR description, PR out of draft on green CI.
 
 - 2026-12-28: CI on a459bfe9 red in Test backend: queue/job-store.db.test.ts "never releases a crashed worker's reservation" got job status done instead of pending. The rerun could not start (workspace-dist artifact expired), so the next commit triggers a fresh run; the test is being reproduced locally.
 - 2026-12-28: cause found: since INT-1, opening the generation budget also opens the service month, which writes a finished month-open marker job; the lease test read the first job row. Test-only fix merged (7ed58e6f, lookup by dedupKey). CI GREEN 13/13 on 7ed58e6f.
