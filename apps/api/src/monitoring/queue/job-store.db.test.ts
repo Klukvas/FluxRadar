@@ -243,7 +243,10 @@ describe('leases', () => {
     await recoverExpiredJobs(db.prisma, clock.now());
     const budget = await db.prisma.monitoringBudget.findFirstOrThrow();
     expect(budget.committedMicroUsd).toBe(13_100n);
-    expect((await db.prisma.monitoringJob.findFirstOrThrow()).status).toBe('pending');
+    const crashed = await db.prisma.monitoringJob.findUniqueOrThrow({
+      where: { dedupKey: 'crash' },
+    });
+    expect(crashed.status).toBe('pending');
   });
 });
 
