@@ -65,6 +65,7 @@ export interface MonthlyReportCopy {
   readonly grantPartialNoReason: string;
   readonly grantVoid: string;
   readonly grantRequestLabel: (limit: number) => string;
+  readonly grantPlan: (plan: string) => string;
   readonly grantFinished: (date: string) => string;
   readonly grantIssues: (total: number) => string;
   readonly severities: Readonly<Record<'Critical' | 'High' | 'Medium' | 'Low', string>>;
@@ -151,6 +152,7 @@ const EN: MonthlyReportCopy = {
   grantPartialNoReason: 'Partial: some checks did not run.',
   grantVoid: 'This month was refunded; its scan report is not available.',
   grantRequestLabel: GRANT_SCAN_REQUEST_LABEL.en,
+  grantPlan: (plan) => `Plan: ${plan}.`,
   grantFinished: (date) => `Finished ${date}.`,
   grantIssues: (total) => `Findings: ${total}.`,
   severities: { Critical: 'Critical', High: 'High', Medium: 'Medium', Low: 'Low' },
@@ -245,6 +247,7 @@ const UK: MonthlyReportCopy = {
   grantPartialNoReason: 'Частково: деякі перевірки не виконано.',
   grantVoid: 'Цей місяць повернуто; звіт сканування недоступний.',
   grantRequestLabel: GRANT_SCAN_REQUEST_LABEL.uk,
+  grantPlan: (plan) => `Тариф: ${plan}.`,
   grantFinished: (date) => `Завершено ${date}.`,
   grantIssues: (total) => `Знахідок: ${total}.`,
   severities: { Critical: 'Критичні', High: 'Високі', Medium: 'Середні', Low: 'Низькі' },
@@ -338,6 +341,7 @@ const RU: MonthlyReportCopy = {
   grantPartialNoReason: 'Частично: некоторые проверки не выполнены.',
   grantVoid: 'За этот месяц сделан возврат; отчёт сканирования недоступен.',
   grantRequestLabel: GRANT_SCAN_REQUEST_LABEL.ru,
+  grantPlan: (plan) => `Тариф: ${plan}.`,
   grantFinished: (date) => `Завершено ${date}.`,
   grantIssues: (total) => `Находок: ${total}.`,
   severities: { Critical: 'Критичные', High: 'Высокие', Medium: 'Средние', Low: 'Низкие' },

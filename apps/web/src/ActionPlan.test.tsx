@@ -461,4 +461,49 @@ describe('the Action Plan block on a report that checked nothing', () => {
     await waitFor(() => expect(screen.queryByText('Run a Complete scan')).toBeNull());
     expect(screen.queryByText('AI Action Plan')).toBeNull();
   });
+
+  // The server refuses a plan for a monthly scan of the subscription whatever its plan says
+  // (api action-plan/routes.ts), so the report offers neither the button nor an upgrade.
+  it.each([
+    ['Complete', 'en'],
+    ['Basic', 'uk'],
+    ['WebsiteAudit', 'ru'],
+  ] as const)('draws nothing for a monthly %s scan', async (plan, language) => {
+    const fetchMock = stubFetch({ state: stateOf() });
+    const ready: boolean[] = [];
+    const view = renderPlan({
+      scan: { ...SCAN, plan, monthlyScan: true },
+      language,
+      onPlanReadyChange: (value) => ready.push(value),
+    });
+
+    await act(async () => {
+      await Promise.all(fetchMock.mock.results.map((result) => result.value));
+    });
+    expect(view.container).toBeEmptyDOMElement();
+    expect(ready).not.toContain(true);
+  });
+
+  it('still offers a plan for a one-time scan the server calls one', async () => {
+    stubFetch({ state: stateOf() });
+    renderPlan({ scan: { ...SCAN, monthlyScan: false } });
+
+    expect(await screen.findByRole('button', { name: 'Write the Action Plan' })).toBeTruthy();
+  });
+
+  it('keeps the PDF hint quiet on a monthly scan when the page language changes', async () => {
+    stubFetch({ state: stateOf() });
+    const reported: string[] = [];
+    const props = {
+      scan: { ...SCAN, monthlyScan: true },
+      onPlanLanguageChange: (language: string) => reported.push(language),
+      onOpenProblem: () => {},
+      onUpgrade: () => {},
+      hasOpenIssues: true,
+    };
+    const view = render(<ActionPlan {...props} language="en" />);
+    view.rerender(<ActionPlan {...props} language="uk" />);
+
+    await waitFor(() => expect(reported.at(-1)).toBe('uk'));
+  });
 });

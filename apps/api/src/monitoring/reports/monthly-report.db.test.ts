@@ -237,7 +237,7 @@ describeDb('the monthly report of a finished month', () => {
     expect(text).toContain(
       'Subscription monthly scan: up to 100 assistant requests, 1 search each',
     );
-    expect(text).toContain('Finished.');
+    expect(text).toContain('Plan: Complete. Finished 2027-01-21.');
   });
 
   for (const scanStatus of ['Failed', 'Cancelled'] as const) {

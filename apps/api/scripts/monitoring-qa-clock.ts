@@ -377,7 +377,21 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
+/**
+ * Holds the process open until `work` settles. The safe-fetch rate limiter unrefs its wait
+ * timer, so in a health crawl it can be the only timer left: Node would then exit with code 0
+ * halfway through the weeks, without a word.
+ */
+async function keptAlive(work: Promise<void>): Promise<void> {
+  const keepAlive = setInterval(() => {}, HOUR_MS);
+  try {
+    await work;
+  } finally {
+    clearInterval(keepAlive);
+  }
+}
+
+keptAlive(main()).catch((error: unknown) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 });

@@ -173,9 +173,12 @@ export function ActionPlan(props: ActionPlanProps) {
   }, [notifyPlanReady, planReady]);
 
   const notifyPlanLanguage = props.onPlanLanguageChange;
+  // A monthly scan has no picker, so nothing the reader chose can differ from the report's
+  // language: the hint beside the PDF button must not ask them to write a plan.
+  const planLanguage = props.scan.monthlyScan === true ? reportLanguage(props.language) : selected;
   useEffect(() => {
-    notifyPlanLanguage?.(selected);
-  }, [notifyPlanLanguage, selected]);
+    notifyPlanLanguage?.(planLanguage);
+  }, [notifyPlanLanguage, planLanguage]);
 
   const notifyPlanLanguages = props.onPlanLanguagesChange;
   const writtenLanguages = state?.languages;
@@ -210,8 +213,10 @@ export function ActionPlan(props: ActionPlanProps) {
 
   // Free has no plan and no locked block either: its own upsell already sells
   // Basic, the cheapest plan that includes one. What still reaches the locked
-  // block is a retired plan's report, which is read-only.
-  if (props.scan.plan === 'Free') return null;
+  // block is a retired plan's report, which is read-only. A monthly scan of the
+  // subscription is refused a plan by the server whatever its plan says, and no
+  // upgrade would change that, so it draws nothing either.
+  if (props.scan.plan === 'Free' || props.scan.monthlyScan === true) return null;
   const nothingChecked = props.nothingChecked === true;
   if (!hasActionPlan) {
     return props.hasOpenIssues === true && !nothingChecked ? (

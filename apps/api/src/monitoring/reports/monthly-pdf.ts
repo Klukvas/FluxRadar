@@ -16,7 +16,7 @@ import { ruleTitle, type FindingLanguage } from '@fluxradar/rules';
 
 import type { ReportBrand } from '../../branding/load.ts';
 import { brandPalette } from '../../export/pdf/branding.ts';
-import { ReportDocument, type ReportInfo } from '../../export/pdf/document.ts';
+import { ReportDocument, type ReportInfo, type TableColumn } from '../../export/pdf/document.ts';
 import { displayDomain } from '../../export/pdf/report-format.ts';
 import { actionDescription, actionTitle, type ActionSummary } from '../actions/top-actions.ts';
 import { LONG_TEXT_MAX, cleanText } from './content-limits.ts';
@@ -31,14 +31,18 @@ export type MonthlyPdfLimits = { readonly maxPages: number; readonly maxBytes: n
 const CLOSED_ACTIONS_SHOWN = 15;
 const LOGO_BOX = { width: 150, height: 36 } as const;
 const NAME_X_AFTER_LOGO = 180;
+/** Share of the content width left empty between two columns of a crowded table. */
+const COLUMN_GUTTER = 0.025;
 
 export class MonthlyPdfTooLargeError extends Error {
-  constructor(
-    readonly pages: number,
-    readonly bytes: number,
-  ) {
+  readonly pages: number;
+  readonly bytes: number;
+
+  constructor(pages: number, bytes: number) {
     super(`the monthly report would be ${pages} pages and ${bytes} bytes`);
     this.name = 'MonthlyPdfTooLargeError';
+    this.pages = pages;
+    this.bytes = bytes;
   }
 }
 
@@ -69,6 +73,25 @@ function weeks(window: { fromWeek: string; toWeek: string } | null): string {
 /** Rule titles exist in en and uk; Russian reads the Ukrainian ones, as the scan report does. */
 function ruleLanguage(language: MonthlyReportLanguage): FindingLanguage {
   return language === 'en' ? 'en' : 'uk';
+}
+
+/**
+ * `ReportDocument.table` lays its columns edge to edge, so a right-aligned figure is printed
+ * against the left-aligned cell after it. An empty column between each two keeps them apart;
+ * the given widths must leave room for those gutters.
+ */
+function spacedTable(
+  doc: ReportDocument,
+  columns: readonly TableColumn[],
+  rows: readonly (readonly string[])[],
+): void {
+  const gutter: TableColumn = { heading: '', width: COLUMN_GUTTER };
+  const spaced = <T>(cells: readonly T[], empty: T): T[] =>
+    cells.flatMap((cell, index) => (index === 0 ? [cell] : [empty, cell]));
+  doc.table(
+    spaced(columns, gutter),
+    rows.map((row) => spaced(row, '')),
+  );
 }
 
 function header(doc: ReportDocument, brand: ReportBrand | null, copy: MonthlyReportCopy): number {
@@ -151,12 +174,13 @@ function headlineSection({ doc, copy, data }: Context): void {
 
 function enginesSection({ doc, copy, data }: Context): void {
   doc.heading(copy.enginesHeading, 2);
-  doc.table(
+  spacedTable(
+    doc,
     [
-      { heading: copy.engineColumn, width: 0.18 },
-      { heading: copy.searchColumn, width: 0.32 },
-      { heading: copy.shareColumn, width: 0.25, align: 'right' },
-      { heading: copy.windowColumn, width: 0.25 },
+      { heading: copy.engineColumn, width: 0.15 },
+      { heading: copy.searchColumn, width: 0.35 },
+      { heading: copy.shareColumn, width: 0.2, align: 'right' },
+      { heading: copy.windowColumn, width: 0.225 },
     ],
     data.engines.map((row) => [
       copy.engineNames[row.engine],
@@ -219,6 +243,16 @@ function grantStatusLine(copy: MonthlyReportCopy, scan: ReportGrantScan): string
   return scan.partialReason === 'budget' ? copy.grantPartialBudget : copy.grantPartialNoReason;
 }
 
+/** The plan, what became of the scan and when it ended, each its own sentence. */
+function grantSummaryLine(copy: MonthlyReportCopy, scan: ReportGrantScan): string {
+  const plan = scan.plan === null ? null : copy.grantPlan(scan.plan);
+  const finished = scan.finishedAt === null ? null : copy.grantFinished(day(scan.finishedAt));
+  // "Finished 2027-01-21." already says the status of a finished scan.
+  const status =
+    scan.status === 'finished' && finished !== null ? null : grantStatusLine(copy, scan);
+  return [plan, status, finished].filter((sentence) => sentence !== null).join(' ');
+}
+
 function grantSection({ doc, copy, data, language }: Context): void {
   const scan = data.grantScan;
   if (scan === null) return;
@@ -230,8 +264,7 @@ function grantSection({ doc, copy, data, language }: Context): void {
     doc.paragraph(copy.grantVoid);
     return;
   }
-  const finished = scan.finishedAt === null ? '' : ` ${copy.grantFinished(day(scan.finishedAt))}`;
-  doc.paragraph(`${scan.plan ?? ''} ${grantStatusLine(copy, scan)}${finished}`.trim());
+  doc.paragraph(grantSummaryLine(copy, scan));
   if (scan.issues !== null) {
     const counts = ISSUE_SEVERITIES.map(
       (severity) => `${copy.severities[severity]} ${scan.issues?.bySeverity[severity] ?? 0}`,
@@ -260,7 +293,9 @@ function actionLine(
   const title = cleanText(actionTitle(action, language), LONG_TEXT_MAX);
   const description = cleanText(actionDescription(action, language), LONG_TEXT_MAX * 2);
   const dated = date === null ? title : copy.actionDated(title, day(new Date(date)));
-  return description === '' ? dated : `${dated}. ${description}`;
+  if (description === '') return dated;
+  // A title can be a question, which needs no full stop after it.
+  return /[.?!…]$/.test(dated) ? `${dated} ${description}` : `${dated}. ${description}`;
 }
 
 function actionGroup(
