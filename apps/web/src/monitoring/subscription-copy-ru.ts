@@ -88,6 +88,17 @@ export const RU: SubscriptionCopy = {
     'Цены указаны в долларах США. Ваш банк может показать сумму в вашей местной валюте.',
   expressConsent:
     'Я хочу, чтобы мониторинг начался сразу. Я понимаю, что после начала услуги право отказаться от покупки, которое может давать мне местный закон, больше не действует.',
+  aiNoticeQuestions: (services) =>
+    `Переходя к оплате, вы поручаете FluxRadar отправлять вопросы о вашем бизнесе и рынке этим ИИ-сервисам: ${services}.`,
+  aiNoticeSiteData:
+    'OpenAI также получает данные из профиля вашего бизнеса и названия страниц, чтобы предлагать вопросы и писать черновики. Anthropic также получает ваш профиль и текст ваших публичных страниц для ежемесячного аудита.',
+  aiServiceNames: {
+    openai: 'OpenAI (ChatGPT)',
+    perplexity: 'Perplexity',
+    google: 'Google (Gemini, без веб-поиска)',
+    anthropic: 'Anthropic (Claude)',
+  },
+  aiPrivacyLink: 'Политика приватности',
   subscribe: 'Перейти к оплате',
   openCheckoutTitle: 'Оплата ожидает',
   openCheckoutBody: (tier, period) =>

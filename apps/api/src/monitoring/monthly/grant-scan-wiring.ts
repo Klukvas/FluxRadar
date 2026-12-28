@@ -3,8 +3,9 @@
 //
 // Every piece here is a way of failing closed. With monitoring off, with the scheduler's
 // emergency stop on, or with scan models whose bound does not fit the grant budgets, this
-// returns nothing, and a grant scan keeps the worker's default ledger, which refuses every
-// paid call. A grant scan can therefore never spend through a process that was not asked to.
+// returns only `holdGrantScans`: the worker leaves grant scan jobs queued until a process
+// that may spend for them starts. The worker's default ledger refuses every paid call too,
+// so a grant scan can never spend through a process that was not asked to.
 
 import { mockRoutingProvider, type AiProvider, type SpendGuardEvent } from '@fluxradar/ai';
 import type { PrismaClient, Scan } from '@prisma/client';
@@ -43,7 +44,7 @@ export interface GrantScanWiringOptions {
   readonly environment?: NodeJS.ProcessEnv | undefined;
 }
 
-export type GrantScanWorkerDeps = Pick<WorkerDeps, 'grantSpend'> & {
+export type GrantScanWorkerDeps = Pick<WorkerDeps, 'grantSpend' | 'holdGrantScans'> & {
   /** Wraps the default factory: grant scans in fake mode get the fake provider; others unchanged. */
   readonly wrapCreateAiProvider?: (
     inner: WorkerDeps['createAiProvider'],
@@ -123,7 +124,7 @@ export async function alertGrantScansOffOnce(deps: {
     detail: {
       reason: deps.reason,
       day,
-      effect: 'every monthly scan is skipped and no grant scan can spend',
+      effect: 'no new monthly scan is made, and one already queued waits',
     },
   });
   return true;
@@ -234,8 +235,11 @@ export function logSpendEvent(logger: ApiLogger, event: SpendGuardEvent): void {
 
 export function grantScanWorkerDeps(options: GrantScanWiringOptions): GrantScanWorkerDeps {
   const { plan, prisma, now, logger } = options;
-  // Off means off: the scheduler's emergency stop also stops grant scans that are already queued.
-  if (!plan.enabled || !plan.scheduler || plan.env === null) return {};
+  // Off means off: the scheduler's emergency stop also holds grant scans that are already queued.
+  if (!plan.enabled || !plan.scheduler || plan.env === null) {
+    if (plan.enabled) logger.warn('queued monthly scans wait: the scheduler emergency stop is on');
+    return { holdGrantScans: true };
+  }
   const { env } = plan;
 
   const check = currentGrantScanBoundCheck(options.environment);
@@ -253,7 +257,7 @@ export function grantScanWorkerDeps(options: GrantScanWiringOptions): GrantScanW
         logger.error('the grant scans off alert failed', { error: describeError(error) });
       },
     );
-    return {};
+    return { holdGrantScans: true };
   }
 
   const grantSpend: GrantSpendDeps = {

@@ -332,10 +332,10 @@ describe('stubs stay inert', () => {
   const prisma = {} as unknown as PrismaClient;
   const now = () => new Date('2027-01-11T09:00:00Z');
 
-  it('has no grant-scan wiring while monitoring is off, so grant spend stays fail-closed', () => {
+  it('wires no grant ledger while monitoring is off, and holds queued grant scans', () => {
     expect(
       grantScanWorkerDeps({ plan: monitoringRuntimePlan({}), prisma, now, logger: silentLogger }),
-    ).toEqual({});
+    ).toEqual({ holdGrantScans: true });
   });
 
   it('refuses a QA origin map that points anywhere but loopback', () => {
@@ -363,10 +363,10 @@ describe('withGrantScanWorkerDeps', () => {
     crawl: { dangerouslyAllowLoopback: true },
   };
 
-  it('changes nothing while monitoring is off (the grant-scan wiring gives nothing)', () => {
+  it('only holds grant scans while monitoring is off', () => {
     wiring.override = null;
     const result = withGrantScanWorkerDeps(base, options);
-    expect(result).toEqual(base);
+    expect(result).toEqual({ ...base, holdGrantScans: true });
     expect(result.grantSpend).toBeUndefined();
     expect(result.createAiProvider).toBe(base.createAiProvider);
   });

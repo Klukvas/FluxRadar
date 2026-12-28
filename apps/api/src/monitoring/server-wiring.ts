@@ -69,6 +69,7 @@ export function withGrantScanWorkerDeps(
   return {
     ...base,
     ...(wiring.grantSpend === undefined ? {} : { grantSpend: wiring.grantSpend }),
+    ...(wiring.holdGrantScans === true ? { holdGrantScans: true } : {}),
     createAiProvider,
     ...(crawl === undefined ? {} : { crawl }),
   };

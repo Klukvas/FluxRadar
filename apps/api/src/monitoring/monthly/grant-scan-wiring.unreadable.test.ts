@@ -52,7 +52,7 @@ describe('grant scans with an unreadable tier file', () => {
     expect(check.ok ? '' : check.reason).toContain('tiers.json is unreadable');
   });
 
-  it('gives the worker nothing, logs the reason and tells the owner once', async () => {
+  it('gives the worker no ledger, logs the reason and tells the owner once', async () => {
     const { prisma, createMany } = markerPrisma();
     const { logger, errors } = recordingLogger();
     const mailer = new MockMailer();
@@ -65,7 +65,7 @@ describe('grant scans with an unreadable tier file', () => {
       mailer,
     });
 
-    expect(deps).toEqual({});
+    expect(deps).toEqual({ holdGrantScans: true });
     expect(errors.join('\n')).toContain('cannot be read');
     await vi.waitFor(() => expect(mailer.messages).toHaveLength(1));
     expect(mailer.messages[0]?.to).toBe('owner@example.com');

@@ -51,14 +51,14 @@ const oneTimeScan = { monitoringGrantKey: null, domain: 'https://shop.example.co
 const profile = { name: 'Shop' } as SiteProfile;
 
 describe('grantScanWorkerDeps', () => {
-  it('gives nothing when monitoring is off, so a grant scan keeps the closed default', () => {
-    expect(grantScanWorkerDeps(wiring({}))).toEqual({});
+  it('holds grant scans and wires no ledger when monitoring is off', () => {
+    expect(grantScanWorkerDeps(wiring({}))).toEqual({ holdGrantScans: true });
   });
 
-  it('gives nothing while the scheduler is stopped: the emergency stop reaches queued scans', () => {
+  it('holds them while the scheduler is stopped: the emergency stop reaches queued scans', () => {
     expect(
       grantScanWorkerDeps(wiring({ ...ENABLED, MONITORING_SCHEDULER_ENABLED: 'false' })),
-    ).toEqual({});
+    ).toEqual({ holdGrantScans: true });
   });
 
   it('gives the database ledger and the estimator when monitoring is on', () => {
@@ -75,7 +75,7 @@ describe('grantScanWorkerDeps', () => {
     ).toBe(7);
   });
 
-  it('gives nothing, and tells the owner, when a scan model has no price', async () => {
+  it('holds grant scans, and tells the owner, when a scan model has no price', async () => {
     const { prisma, createMany } = prismaWithMarkerCount([1]);
     const mailer = new MockMailer();
 
@@ -83,7 +83,7 @@ describe('grantScanWorkerDeps', () => {
       wiring(ENABLED, { ANTHROPIC_MODEL: 'claude-unpriced-9' }, prisma, mailer),
     );
 
-    expect(deps).toEqual({});
+    expect(deps).toEqual({ holdGrantScans: true });
     await vi.waitFor(() => expect(mailer.messages).toHaveLength(1));
     expect(mailer.messages[0]?.to).toBe('owner@example.com');
     expect(createMany).toHaveBeenCalledOnce();
@@ -196,10 +196,10 @@ describe('grantScanWorkerDeps', () => {
       expect(grantScanWorkerDeps(wiring(ENABLED)).crawl).toBeUndefined();
     });
 
-    it('is refused in production: the plan drops monitoring and the wiring gives nothing', () => {
+    it('is refused in production: the plan drops monitoring and grant scans are held', () => {
       const production = wiring({ ...map, NODE_ENV: 'production' });
       expect(production.plan.enabled).toBe(false);
-      expect(grantScanWorkerDeps(production)).toEqual({});
+      expect(grantScanWorkerDeps(production)).toEqual({ holdGrantScans: true });
     });
   });
 });

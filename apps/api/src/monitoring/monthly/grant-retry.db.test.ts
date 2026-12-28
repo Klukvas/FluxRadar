@@ -335,14 +335,17 @@ describe('the grant-scan wiring of createApp (S2)', () => {
     expect((await spendRows(scan.grantId)).committed).toBeGreaterThan(0n);
   });
 
-  it('refuses every call of the retry when monitoring is off, because no ledger was wired', async () => {
+  it('keeps the retry queued when monitoring is off, because no ledger was wired', async () => {
     const provider = new RecordingProvider();
     const app = appOver(db.prisma, { autoProcess: true, provider, env: {} });
     const scan = await partialGrantScan(app, 'paused, retry later');
 
     expect((await retry(app, scan)).status).toBe(202);
-    await waitForRetryToFinish(scan.scanId);
+    // The claim of a held job is one query; long enough that a claimed job would show.
+    await new Promise((resolve) => setTimeout(resolve, 500));
 
+    const job = await db.prisma.job.findUniqueOrThrow({ where: { scanId: scan.scanId } });
+    expect(job).toMatchObject({ status: 'Pending', attempts: 0 });
     expect(provider.requests).toHaveLength(0);
     expect((await spendRows(scan.grantId)).committed).toBe(0n);
   });

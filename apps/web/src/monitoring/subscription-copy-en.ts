@@ -82,6 +82,17 @@ export const EN: SubscriptionCopy = {
   currencyNote: 'Prices are in US dollars. Your bank may show the amount in your local currency.',
   expressConsent:
     'I want monitoring to start right away. I understand that once it has started, a right to withdraw from the purchase that my local law may give me no longer applies.',
+  aiNoticeQuestions: (services) =>
+    `By continuing to payment you instruct FluxRadar to send questions about your business and market to these AI services: ${services}.`,
+  aiNoticeSiteData:
+    'OpenAI also receives details from your business profile and page titles, to suggest questions and write drafts. Anthropic also receives your profile and text from your public pages, for the monthly audit.',
+  aiServiceNames: {
+    openai: 'OpenAI (ChatGPT)',
+    perplexity: 'Perplexity',
+    google: 'Google (Gemini, without web search)',
+    anthropic: 'Anthropic (Claude)',
+  },
+  aiPrivacyLink: 'Privacy policy',
   subscribe: 'Continue to payment',
   openCheckoutTitle: 'A payment is waiting',
   openCheckoutBody: (tier, period) =>

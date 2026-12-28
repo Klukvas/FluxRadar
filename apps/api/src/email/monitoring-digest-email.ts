@@ -9,6 +9,7 @@ import type {
   DigestSiteContent,
   TrendDirection,
 } from '../monitoring/alerts/digest-content.ts';
+import { SITES_PATH } from '../monitoring/alerts/notification-links.ts';
 import { renderEmailLayout } from './email-layout.ts';
 import {
   describeAlert,
@@ -38,6 +39,7 @@ interface DigestCopy {
   readonly settingsLabel: string;
   readonly unsubscribeLabel: string;
   readonly openSiteLabel: string;
+  readonly openSiteListLabel: string;
   readonly notEnoughData: string;
   readonly visibility: (
     percent: number,
@@ -69,6 +71,7 @@ const DIGEST_COPY: Record<EmailLanguage, DigestCopy> = {
     settingsLabel: 'Notification settings',
     unsubscribeLabel: 'Unsubscribe from the weekly digest',
     openSiteLabel: 'Open this site in FluxRadar',
+    openSiteListLabel: 'Open your sites in FluxRadar',
     notEnoughData: 'Not enough data yet to show a visibility share.',
     visibility: (percent, engines, answers, window) =>
       `Mentioned in ${percent}% of answers (${engines}; ${answers} answers; weeks ${window}).`,
@@ -101,6 +104,7 @@ const DIGEST_COPY: Record<EmailLanguage, DigestCopy> = {
     settingsLabel: 'Налаштування сповіщень',
     unsubscribeLabel: 'Відписатися від щотижневого дайджесту',
     openSiteLabel: 'Відкрити цей сайт у FluxRadar',
+    openSiteListLabel: 'Відкрити ваші сайти у FluxRadar',
     notEnoughData: 'Поки замало даних, щоб показати частку видимості.',
     visibility: (percent, engines, answers, window) =>
       `Згадки у ${percent}% відповідей (${engines}; відповідей: ${answers}; тижні ${window}).`,
@@ -132,6 +136,7 @@ const DIGEST_COPY: Record<EmailLanguage, DigestCopy> = {
     settingsLabel: 'Настройки уведомлений',
     unsubscribeLabel: 'Отписаться от еженедельного дайджеста',
     openSiteLabel: 'Открыть этот сайт в FluxRadar',
+    openSiteListLabel: 'Открыть ваши сайты в FluxRadar',
     notEnoughData: 'Пока мало данных, чтобы показать долю видимости.',
     visibility: (percent, engines, answers, window) =>
       `Упоминания в ${percent}% ответов (${engines}; ответов: ${answers}; недели ${window}).`,
@@ -250,8 +255,11 @@ function digestLines(input: DigestEmailInput, copy: DigestCopy): DigestLine[] {
     lines.push({ kind: 'site', text: copy.actions });
     for (const action of input.content.actions) {
       lines.push({ kind: 'bullet', text: actionLine(action, input, copy) });
-      if (action.url !== null)
-        lines.push({ kind: 'link', text: copy.openSiteLabel, url: action.url });
+      if (action.url !== null) {
+        // A folded line of several sites links to the list of them, and says so.
+        const label = action.url.endsWith(SITES_PATH) ? copy.openSiteListLabel : copy.openSiteLabel;
+        lines.push({ kind: 'link', text: label, url: action.url });
+      }
     }
   }
   return lines;

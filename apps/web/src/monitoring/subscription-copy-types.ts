@@ -1,5 +1,6 @@
 // The shape of the subscription screen's words; each language fills it in.
 
+import type { NoticeProvider } from './subscription-copy-providers';
 import type {
   SubscriptionBillingPeriod,
   SubscriptionStatus,
@@ -54,6 +55,11 @@ export interface SubscriptionCopy {
   readonly refundTermsAgain: string;
   readonly currencyNote: string;
   readonly expressConsent: string;
+  /** What continuing to payment sends to the AI services; the names are filled in as a list. */
+  readonly aiNoticeQuestions: (services: string) => string;
+  readonly aiNoticeSiteData: string;
+  readonly aiServiceNames: Readonly<Record<NoticeProvider, string>>;
+  readonly aiPrivacyLink: string;
   readonly subscribe: string;
   readonly openCheckoutTitle: string;
   readonly openCheckoutBody: (tier: string, period: string) => string;
