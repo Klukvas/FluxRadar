@@ -7,9 +7,8 @@ A change list against `apps/web/src/legal/TermsOfService.tsx` (Russian from line
 <!--
 Code references: paths are relative to apps/api/src/ unless they start with apps/, packages/ or docs/.
 The uk and ru blocks state the same facts as the en block above them, so references are given once.
-Line numbers are those of the code that will ship together with this text: snapshot and retention at
-commit 9286010a (package 9a); web pages at 6cffefc8 (package 9b); everything else at db4a245d (the
-monitoring branch). snapshot-job.ts and snapshot-finish.ts are cited by function name.
+Line numbers are those of commit 7dc7bc83 (the monitoring branch with the snapshot API, prices and web
+pages merged).
 -->
 
 | # | Section (id) | Change |
@@ -19,6 +18,7 @@ monitoring branch). snapshot-job.ts and snapshot-finish.ts are cited by function
 | T3 | new `terms-subscription`, after `terms-paid` | the subscription |
 | T4 | new `terms-snapshot` | the free visibility snapshot |
 | T5 | `terms-results` | what monitoring measures and does not promise |
+| T6 | `terms-use` | rules for tracked questions and free snapshots |
 
 ---
 
@@ -40,19 +40,19 @@ monitoring branch). snapshot-job.ts and snapshot-finish.ts are cited by function
 
 `terms-operator`: добавить, что ФЛП является стороной Условий также по услуге мониторинга.
 
-`terms-service`, добавить: «Мониторинг — это подписка: по расписанию мы задаём AI-ассистентам ваши вопросы, показываем, как часто и на каком месте упоминают ваш бизнес, и каждую неделю проверяем состояние ваших публичных страниц. Ваш сайт мы не изменяем».
+`terms-service`, добавить: «Мониторинг — это подписка: по расписанию мы задаём ИИ-ассистентам ваши вопросы, показываем, как часто и на каком месте упоминают ваш бизнес, и каждую неделю проверяем состояние ваших публичных страниц. Ваш сайт мы не изменяем».
 
 ---
 
 ## T2. `terms-paid` — the existing text covers one-time audits only
 
-The current paragraph "FluxRadar offers no voluntary refunds except..." would contradict the subscription refunds.
+Two changes. The published sentence "Basic and Complete are one-time audits with no subscription or automatic renewal." and the current paragraph "FluxRadar offers no voluntary refunds except..." would both contradict the subscription. <!-- apps/web/src/legal/TermsOfService.tsx:101, :108 (ru), :292, :299 (uk), :478, :484 (en) -->
 
-| | New opening of that paragraph |
-|---|---|
-| en | For one-time audits, FluxRadar offers no voluntary refunds except... (rest unchanged). Subscriptions follow "Monitoring subscription". |
-| uk | Щодо разових аудитів FluxRadar не пропонує добровільного повернення коштів, крім... (далі без змін). Для підписки діє розділ «Підписка на моніторинг». |
-| ru | По разовым аудитам FluxRadar не предлагает добровольного возврата денег, кроме... (далее без изменений). Для подписки действует раздел «Подписка на мониторинг». |
+| | Replace the one-time sentence with | New opening of the refund paragraph |
+|---|---|---|
+| en | Basic and Complete bought on their own are one-time audits with no subscription or automatic renewal. Monthly scans included in a subscription follow "Monitoring subscription". | For one-time audits, FluxRadar offers no voluntary refunds except... (rest unchanged). Subscriptions follow "Monitoring subscription". |
+| uk | Basic і Complete, придбані окремо, — разові аудити без підписки й автоматичного продовження. Щомісячні сканування, що входять у підписку, регулюються розділом «Підписка на моніторинг». | Щодо разових аудитів FluxRadar не надає добровільних повернень, крім... (далі без змін). Для підписки діє розділ «Підписка на моніторинг». |
+| ru | Basic и Complete, купленные отдельно, — разовые аудиты без подписки и автоматического продления. Ежемесячные сканирования, входящие в подписку, регулируются разделом «Подписка на мониторинг». | По разовым аудитам FluxRadar не предоставляет добровольных возвратов, кроме... (далее без изменений). Для подписки действует раздел «Подписка на мониторинг». |
 
 ---
 
@@ -75,17 +75,19 @@ The current paragraph "FluxRadar offers no voluntary refunds except..." would co
 | Monthly full scan of each site | Basic | Complete | Complete |
 | Monthly report | none | PDF | PDF with your branding |
 
-On Agency you can add sites for $15 per month or $150 per year each, with the same billing period as your plan. Each monthly full scan uses up to 100 assistant requests. <!-- apps/api/config/monitoring/tiers.json:81-86, :9-11; subscriptions/checkout.ts (extra sites only with an active Agency plan); subscriptions/addon.ts:66-68; monitoring/scheduler/monthly-work.ts:175-182 -->
+On Agency you can add sites for $15 per month or $150 per year each, with the same billing period as your plan. Each monthly full scan makes up to 100 assistant requests within a cost limit; a scan that reaches the limit ends as Partial and says so. <!-- apps/api/config/monitoring/tiers.json:81-86, :9-11; subscriptions/checkout.ts:112-118; monitoring/scheduler/monthly-work.ts:175-182; monitoring/monthly/grant-capabilities.ts:135-147, :287, :374-393; orchestrator/run-attempt.ts:709-717 -->
+
+Extra sites are a separate charge with their own renewal date. While your Agency plan is active you can remove them; they run to the end of their own paid period. If you move from Agency to a smaller plan, they end too; the screen shows the date. <!-- subscriptions/addon.ts:49-56, :96, :114-133; subscriptions/plan-change.ts:206-227; apps/web/src/monitoring/SubscriptionChangePlan.tsx:86 -->
 
 **Price and currency.** Prices are set in US dollars. Your bank or the payment page may show the amount in your currency. Hryvnia and złoty amounts shown next to a price are approximate and for information only. Paying yearly costs ten monthly prices: two months free. Creem is the merchant of record and calculates taxes. <!-- apps/api/config/monitoring/tiers.json:3, :21-22, :41-42, :61-62, :82-83; subscriptions/checkout.ts:169-170; apps/web/src/monitoring-price-format.ts:1-2, :62-76; apps/web/src/monitoring/subscription-money.ts:34-39; docs/monitoring/FACTS.md:102-105 -->
 
 **Renewal.** The subscription renews automatically for the same period until you cancel. For yearly plans we email a reminder 15 to 45 days before renewal. <!-- subscriptions/renewal-reminder.ts:17-18, :58-69 -->
 
-**Cancellation.** You can cancel at any time in your account. You keep access until the end of the period you paid for, and until then you can resume. If a payment is already overdue and the paid period has ended, cancellation takes effect at once. <!-- subscriptions/cancel.ts:46-52, :116-123; subscriptions/access.ts:61-102 -->
+**Cancellation.** You can cancel at any time in your account, including during the 7-day grace period. You keep access until the end of the period you paid for, and until then you can resume. If a payment is already overdue and the paid period has ended, cancellation takes effect at once. <!-- subscriptions/cancel.ts:46-52, :90-114, :116-123; subscriptions/access.ts:61-102 -->
 
 **Refunds.**
 - Monthly plans: a full refund within 14 days of the first payment of your first FluxRadar subscription, covering all payments of that period, including charges for a plan upgrade or extra sites. It is not available on later subscriptions. <!-- subscriptions/subscription-state.ts:40; subscriptions/refunds.ts:46-111 -->
-- Yearly plans: on request, a refund for the unused part of the year. We confirm the amount and make this refund by hand. <!-- subscriptions/refunds.ts:100-111, :155-183, :185-191 -->
+- Yearly plans: on request, a refund for the unused part of the year, estimated by days. We confirm the amount and refund it by hand. When the refund is issued, the subscription ends at once; until then monitoring keeps working. <!-- subscriptions/refunds.ts:103-111, :161-179, :185-191; subscriptions/payment-refund.ts:138-181 -->
 - The price of an earlier one-time scan is not credited towards a subscription. <!-- docs/monitoring/PLAN.md D-C11; no discount code is sent: subscriptions/checkout.ts:162-171 -->
 - A full refund of a period's payment ends access at once and cancels that period's monthly scans. A partial refund of the plan payment also ends access. A payment dispute ends access, cancels the subscription and voids that period's monthly scans. <!-- subscriptions/payment-refund.ts:23-34, :138-190; subscriptions/refunds.ts:370-395 -->
 
@@ -103,7 +105,7 @@ Rights that cannot be waived under applicable law continue to apply.
 
 **No trial.** There is no free trial of the subscription. The free visibility snapshot is a separate, one-time check. <!-- apps/web/src/monitoring-pricing-copy.ts:77-78 -->
 
-**Deleting your account** cancels the subscription at once. The paid time that remains is forfeited. <!-- subscriptions/account-deletion-guard.ts:49-77 -->
+**Deleting your account** cancels the subscription at once. The paid time that remains is forfeited. Ask for any refund you are entitled to before you delete the account. <!-- subscriptions/account-deletion-guard.ts:49-77 -->
 
 ### uk
 
@@ -116,23 +118,25 @@ Rights that cannot be waived under applicable law continue to apply.
 | Сайтів | 1 | 3 | 10 |
 | Запитань під наглядом | 25 | 100 | 300 |
 | Запитань щотижня | 25 | 50 | 100 |
-| Решта запитань щомісяця, до | 0 | 50 | 200 |
+| Інші запитання — щомісяця, до | 0 | 50 | 200 |
 | Пріоритетних запитань до Claude щомісяця | 0 | 25 | 100 |
 | Конкурентів під наглядом | 3 | 5 | 5 |
 | Щомісячне повне сканування кожного сайту | Basic | Complete | Complete |
 | Щомісячний звіт | немає | PDF | PDF з вашим брендом |
 
-На Agency можна додавати сайти по $15 на місяць або $150 на рік кожен, з тим самим періодом оплати, що й план. Кожне щомісячне повне сканування використовує до 100 запитів до асистентів.
+На Agency можна додавати сайти по $15 на місяць або $150 на рік кожен, з тим самим періодом оплати, що й план. Кожне щомісячне повне сканування робить до 100 запитів до асистентів у межах ліміту вартості; сканування, яке його досягло, завершується як часткове й так і позначається.
+
+Додаткові сайти — окремий платіж із власною датою продовження. Поки план Agency активний, їх можна прибрати; вони діють до кінця свого оплаченого періоду. Якщо ви переходите з Agency на менший план, вони теж закінчуються; дату показано на екрані.
 
 **Ціна та валюта.** Ціни встановлено в доларах США. Ваш банк або платіжна сторінка можуть показувати суму у вашій валюті. Суми в гривнях і злотих поруч із ціною орієнтовні й наведені лише для довідки. Річна оплата дорівнює десяти місячним: два місяці безкоштовно. Creem є merchant of record і нараховує податки.
 
 **Продовження.** Підписка автоматично продовжується на такий самий період, доки ви її не скасуєте. Для річних планів ми надсилаємо лист-нагадування за 15–45 днів до продовження.
 
-**Скасування.** Ви можете скасувати підписку будь-коли в акаунті. Доступ зберігається до кінця оплаченого періоду, і до того часу підписку можна відновити. Якщо платіж уже прострочено, а оплачений період закінчився, скасування діє одразу.
+**Скасування.** Ви можете скасувати підписку будь-коли в акаунті, зокрема під час 7-денного пільгового періоду. Доступ зберігається до кінця оплаченого періоду, і до того часу підписку можна відновити. Якщо платіж уже прострочено, а оплачений період закінчився, скасування діє одразу.
 
 **Повернення коштів.**
 - Місячні плани: повне повернення протягом 14 днів від першого платежу за вашу першу підписку FluxRadar — усі платежі цього періоду, включно з доплатами за вищий план чи додаткові сайти. Для наступних підписок недоступне.
-- Річні плани: на ваш запит — повернення за невикористану частину року. Суму ми підтверджуємо й повертаємо вручну.
+- Річні плани: на ваш запит — повернення за невикористану частину року, яку ми попередньо рахуємо за днями. Суму ми підтверджуємо й повертаємо вручну. Коли повернення здійснено, підписка одразу припиняється; доти моніторинг працює.
 - Вартість раніше купленого разового сканування не зараховується в підписку.
 - Повне повернення платежу за період одразу припиняє доступ і скасовує щомісячні сканування цього періоду. Часткове повернення платежу за план також припиняє доступ. Оскарження платежу припиняє доступ, скасовує підписку та щомісячні сканування цього періоду.
 
@@ -150,7 +154,7 @@ Rights that cannot be waived under applicable law continue to apply.
 
 **Без пробного періоду.** Безкоштовного пробного періоду підписки немає. Безкоштовний зріз видимості — окрема разова перевірка.
 
-**Видалення акаунта** одразу скасовує підписку. Оплачений залишок часу втрачається.
+**Видалення акаунта** одразу скасовує підписку. Оплачений залишок часу втрачається. Попросіть повернення, на яке маєте право, до видалення акаунта.
 
 ### ru
 
@@ -169,17 +173,19 @@ Rights that cannot be waived under applicable law continue to apply.
 | Ежемесячное полное сканирование каждого сайта | Basic | Complete | Complete |
 | Ежемесячный отчёт | нет | PDF | PDF с вашим брендом |
 
-На Agency можно добавлять сайты по $15 в месяц или $150 в год каждый, с тем же периодом оплаты, что и план. Каждое ежемесячное полное сканирование использует до 100 запросов к ассистентам.
+На Agency можно добавлять сайты по $15 в месяц или $150 в год каждый, с тем же периодом оплаты, что и план. Каждое ежемесячное полное сканирование делает до 100 запросов к ассистентам в пределах лимита стоимости; сканирование, достигшее его, завершается как частичное и так и помечается.
+
+Дополнительные сайты — отдельный платёж со своей датой продления. Пока план Agency активен, их можно убрать; они действуют до конца своего оплаченного периода. Если вы переходите с Agency на меньший план, они тоже заканчиваются; дата показана на экране.
 
 **Цена и валюта.** Цены установлены в долларах США. Ваш банк или платёжная страница могут показывать сумму в вашей валюте. Суммы в гривнах и злотых рядом с ценой ориентировочные и приведены только для справки. Годовая оплата равна десяти месячным: два месяца бесплатно. Creem является merchant of record и начисляет налоги.
 
 **Продление.** Подписка автоматически продлевается на такой же период, пока вы её не отмените. Для годовых планов мы присылаем письмо-напоминание за 15–45 дней до продления.
 
-**Отмена.** Вы можете отменить подписку в любой момент в аккаунте. Доступ сохраняется до конца оплаченного периода, и до этого времени подписку можно возобновить. Если платёж уже просрочен, а оплаченный период закончился, отмена действует сразу.
+**Отмена.** Вы можете отменить подписку в любой момент в аккаунте, в том числе во время 7-дневного льготного периода. Доступ сохраняется до конца оплаченного периода, и до этого времени подписку можно возобновить. Если платёж уже просрочен, а оплаченный период закончился, отмена действует сразу.
 
 **Возврат денег.**
 - Месячные планы: полный возврат в течение 14 дней с первого платежа за вашу первую подписку FluxRadar — все платежи этого периода, включая доплаты за более высокий план или дополнительные сайты. Для следующих подписок недоступен.
-- Годовые планы: по вашему запросу — возврат за неиспользованную часть года. Сумму мы подтверждаем и возвращаем вручную.
+- Годовые планы: по вашему запросу — возврат за неиспользованную часть года, которую мы предварительно считаем по дням. Сумму мы подтверждаем и возвращаем вручную. Когда возврат оформлен, подписка сразу прекращается; до этого мониторинг работает.
 - Стоимость ранее купленного разового сканирования не засчитывается в подписку.
 - Полный возврат платежа за период сразу прекращает доступ и отменяет ежемесячные сканирования этого периода. Частичный возврат платежа за план также прекращает доступ. Оспаривание платежа прекращает доступ, отменяет подписку и ежемесячные сканирования этого периода.
 
@@ -191,13 +197,13 @@ Rights that cannot be waived under applicable law continue to apply.
 
 **Начало сразу.** Перед оплатой вы просите начать мониторинг немедленно. Если вы потребитель в ЕС, вы даёте на это прямое согласие и признаёте его влияние на право отказа от договора в той мере, в какой это предусмотрено законом. Это не отменяет прав, от которых нельзя отказаться.
 
-**AI-сервисы.** Экран оплаты называет AI-сервисы, которым отправляются ваши вопросы и данные о бизнесе; переходя к оплате, вы поручаете нам их отправлять. См. Политику конфиденциальности.
+**ИИ-сервисы.** Экран оплаты называет ИИ-сервисы, которым отправляются ваши вопросы и данные о бизнесе; переходя к оплате, вы поручаете нам их отправлять. См. Политику конфиденциальности.
 
 **Паузы на обслуживание.** Мы можем приостановить платную работу мониторинга на обслуживание. Пока ежемесячные сканирования приостановлены, новые ежемесячные сканирования не создаются. Ежемесячное сканирование, которое уже в очереди или выполняется, сохраняется: сканирование месяца не считается использованным и выполняется после паузы, даже если месяц услуги или ваша подписка к тому времени закончились (кроме случаев, когда платёж возвращён или оспорен). Повторный запуск частично выполненного ежемесячного сканирования во время паузы может быть отклонён; отказ не расходует попытку, а повторный запуск возможен только пока идёт месяц услуги. Сканирование, которое к началу паузы ещё не стояло в очереди, создаётся после неё только тогда, когда его месяц услуги ещё идёт.
 
 **Без пробного периода.** Бесплатного пробного периода подписки нет. Бесплатный срез видимости — отдельная разовая проверка.
 
-**Удаление аккаунта** сразу отменяет подписку. Оставшееся оплаченное время сгорает.
+**Удаление аккаунта** сразу отменяет подписку. Оставшееся оплаченное время не возвращается. Попросите возврат, на который имеете право, до удаления аккаунта.
 
 ---
 
@@ -209,9 +215,9 @@ en bullets, in order:
  who: monitoring/snapshot/service.ts:58-62, :125-152
  one per account and domain: monitoring/snapshot/claim.ts:128-143; monitoring/snapshot/domain-key.ts:12-24; monitoring/retention.ts:35, :150-154; apps/api/prisma/schema.prisma:1882-1894
  limits: monitoring/snapshot/claim.ts:20-23, :68-126; monitoring/config.ts:480-485
- used or not: monitoring/snapshot/snapshot-finish.ts finishSnapshot; monitoring/snapshot/claim.ts releaseSnapshotClaims
+ used or not: monitoring/snapshot/snapshot-finish.ts:87-89; monitoring/snapshot/claim.ts:109-126, :185-196; unfinished after 30 days: monitoring/retention.ts:147-149 (deletes the row, releases no claim)
  who sees it: monitoring/snapshot/service.ts:138-141, :179-195; monitoring/snapshot/claim.ts:25-34, :167-168
- pause: monitoring/snapshot/service.ts:153; monitoring/snapshot/snapshot-view.ts:131; monitoring/snapshot/snapshot-job.ts handle; monitoring/snapshot/routes.ts:38; monitoring/runtime-plan.ts:54
+ pause: monitoring/snapshot/service.ts:153; monitoring/snapshot/snapshot-view.ts:132; monitoring/snapshot/snapshot-job.ts handle; monitoring/snapshot/routes.ts:38; monitoring/runtime-plan.ts:54
 -->
 
 ### en
@@ -221,9 +227,9 @@ The free snapshot writes up to ten questions about your market from your site pr
 - You need an account with a confirmed email address and a site profile with the industry, services or a business description filled in.
 - One free snapshot per account and one per domain (the address in your profile, without a leading "www." or "m."). After a domain has used its snapshot, it cannot have another for 24 months.
 - In any 30 days there are at most three snapshots from one network address and three for one registrable domain with its subdomains. There is also a daily limit for the whole service; when it is reached, try again the next day. A snapshot may end with only part of the answers.
-- If no answer came back and nothing was spent on answers, the snapshot does not count as used. Otherwise it counts, also when it is incomplete or fails.
+- If no answer came back, nothing was spent on answers and no request was left with an unknown result, the snapshot does not count as used. Otherwise it counts, also when it is incomplete or fails. Either way it counts towards the network, domain and daily limits.
 - The result is shown only to the account that made it, for 30 days from the request. Another account learns only that the domain already had a snapshot, and its date.
-- We may pause or switch off free snapshots. While they are paused, new ones are not accepted and one already requested continues after the pause. If they are switched off, an unfinished snapshot may end without all its answers and earlier results may not be available.
+- We may pause or switch off free snapshots. While they are paused, new ones are not accepted and one already requested continues after the pause. If it is still unfinished 30 days after the request, it is deleted and still counts as used. If they are switched off, an unfinished snapshot may end without all its answers and earlier results may not be available.
 
 ### uk
 
@@ -232,9 +238,9 @@ The free snapshot writes up to ten questions about your market from your site pr
 - Потрібні акаунт із підтвердженим email і профіль сайту, у якому заповнено галузь, послуги або опис бізнесу.
 - Один безкоштовний зріз на акаунт і один на домен (адреса з вашого профілю без «www.» чи «m.» на початку). Якщо домен уже використав зріз, інший можливий не раніше ніж через 24 місяці.
 - За будь-які 30 днів — не більше трьох зрізів з однієї мережевої адреси і трьох на реєстрований домен разом із піддоменами. Є також добовий ліміт на весь сервіс; коли його вичерпано, спробуйте наступного дня. Зріз може завершитися лише з частиною відповідей.
-- Якщо жодної відповіді не отримано й на відповіді нічого не витрачено, зріз не вважається використаним. Інакше він вважається використаним, навіть якщо неповний чи невдалий.
+- Якщо жодної відповіді не отримано, на відповіді нічого не витрачено і жоден запит не залишився з невідомим результатом, зріз не вважається використаним. Інакше він вважається використаним, навіть якщо неповний чи невдалий. У будь-якому разі він враховується в лімітах за мережею, доменом і добою.
 - Результат бачить лише акаунт, який зробив зріз, протягом 30 днів від замовлення. Інший акаунт дізнається тільки, що для домену вже був зріз, і його дату.
-- Ми можемо призупинити або вимкнути безкоштовні зрізи. Під час паузи нові не приймаються, а вже замовлений продовжиться після неї. Якщо зрізи вимкнено, незавершений може закінчитися не з усіма відповідями, а попередні результати можуть бути недоступні.
+- Ми можемо призупинити або вимкнути безкоштовні зрізи. Під час паузи нові не приймаються, а вже замовлений продовжиться після неї. Якщо через 30 днів після замовлення його не завершено, він видаляється і все одно вважається використаним. Якщо зрізи вимкнено, незавершений може закінчитися не з усіма відповідями, а попередні результати можуть бути недоступні.
 
 ### ru
 
@@ -243,9 +249,9 @@ The free snapshot writes up to ten questions about your market from your site pr
 - Нужны аккаунт с подтверждённым email и профиль сайта, в котором заполнены отрасль, услуги или описание бизнеса.
 - Один бесплатный срез на аккаунт и один на домен (адрес из вашего профиля без «www.» или «m.» в начале). Если домен уже использовал срез, следующий возможен не раньше чем через 24 месяца.
 - За любые 30 дней — не более трёх срезов с одного сетевого адреса и трёх на регистрируемый домен вместе с поддоменами. Есть также суточный лимит на весь сервис; когда он исчерпан, попробуйте на следующий день. Срез может завершиться лишь с частью ответов.
-- Если не получено ни одного ответа и на ответы ничего не потрачено, срез не считается использованным. Иначе он считается использованным, даже если неполный или неудачный.
+- Если не получено ни одного ответа, на ответы ничего не потрачено и ни один запрос не остался с неизвестным результатом, срез не считается использованным. Иначе он считается использованным, даже если неполный или неудачный. В любом случае он учитывается в лимитах по сети, домену и суткам.
 - Результат видит только аккаунт, сделавший срез, в течение 30 дней с заказа. Другой аккаунт узнаёт только, что у домена уже был срез, и его дату.
-- Мы можем приостановить или выключить бесплатные срезы. Во время паузы новые не принимаются, а уже заказанный продолжится после неё. Если срезы выключены, незавершённый может закончиться не со всеми ответами, а прежние результаты могут быть недоступны.
+- Мы можем приостановить или выключить бесплатные срезы. Во время паузы новые не принимаются, а уже заказанный продолжится после неё. Если через 30 дней после заказа он не завершён, он удаляется и всё равно считается использованным. Если срезы выключены, незавершённый может закончиться не со всеми ответами, а прежние результаты могут быть недоступны.
 
 ---
 
@@ -254,7 +260,7 @@ The free snapshot writes up to ten questions about your market from your site pr
 ### en
 
 - We ask the assistants' official APIs, never their consumer apps, with web search for ChatGPT, Perplexity and Claude. Each question is one request per assistant (a failed or changed answer may be asked again); each request to ChatGPT or Claude is limited to one web search; Perplexity uses its fast search mode. <!-- monitoring/runs/engine-requests.ts:68-101, :221-238; packages/ai/src/perplexity-agent-provider.ts:209-210; apps/web/src/monitoring-methodology-copy.ts:39-41 -->
-- No account, history or location is attached beyond what your question says. Requests are sent from our servers in the EU. <!-- monitoring/runs/engine-requests.ts:221-238; apps/web/src/monitoring-methodology-copy.ts:43-45; Hetzner Germany in PrivacyPolicy.tsx privacy-providers -->
+- No account, history or location is attached beyond what your question says. Requests are sent from our servers in the EU. <!-- monitoring/runs/engine-requests.ts:221-238; apps/web/src/monitoring-methodology-copy.ts:43-45; apps/web/src/legal/PrivacyPolicy.tsx:378, :823 (Hetzner, Germany) -->
 - Answers vary between runs and between people. We show shares and trends over the last four ISO weeks (UTC), each with the assistant and dates, not a copy of one person's screen. <!-- apps/web/src/monitoring-methodology-copy.ts:35, :60-63 -->
 - A weekly result that changes against the previous one is asked once more. The earlier or the new result counts, whichever the second answer supports; a change that could not be rechecked is marked "not re-checked". Monthly results and the free snapshot are single observations. A change of the assistant's model is marked. <!-- monitoring/runs/settle.ts:62-95; apps/web/src/monitoring-methodology-copy.ts:64-67; apps/web/src/monitoring/dashboard-copy.ts:369 -->
 - Gemini answers from model knowledge without web search, has its own panel and is not in the headline figure. "AI visibility" means ChatGPT and Perplexity. <!-- monitoring/runs/engine-requests.ts:45-47; apps/web/src/monitoring-methodology-copy.ts:47-49, :68 -->
@@ -262,6 +268,7 @@ The free snapshot writes up to ten questions about your market from your site pr
 - Drafts are suggestions to check before publishing. llms.txt is a proposed convention that no assistant has confirmed using. FAQ markup promises no rich result. Before and after numbers are dated, show the number of answers and claim no cause. A directory marked "not found in answers" was not seen in answers naming you, which does not mean you are not listed. <!-- apps/web/src/monitoring-methodology-copy.ts:69-72, :87-89 -->
 - Google AI Overviews and AI Mode are not measured. <!-- apps/web/src/monitoring-methodology-copy.ts:53-56; monitoring/runs/engine-requests.ts:27-32 lists the only engines -->
 - We do not guarantee a ranking, a recommendation or a mention by any assistant.
+- Answers and the names in them come from the assistants; we do not verify them or endorse the businesses named. <!-- monitoring/runs/engine-requests.ts:258-282; monitoring/reports/content-limits.ts:3 -->
 
 ### uk
 
@@ -274,6 +281,7 @@ The free snapshot writes up to ten questions about your market from your site pr
 - Чернетки — це пропозиції, які треба перевірити перед публікацією. llms.txt — запропонована домовленість, використання якої не підтвердив жоден асистент. Розмітка FAQ не гарантує розширеного результату. Цифри «до і після» мають дати й кількість відповідей і не стверджують причину. Позначка «не знайдено у відповідях» означає, що каталог не траплявся у відповідях, які називають вас, а не те, що вас там немає.
 - Google AI Overviews та AI Mode не вимірюються.
 - Ми не гарантуємо позицію, рекомендацію чи згадку жодним асистентом.
+- Відповіді та назви в них надають асистенти; ми їх не перевіряємо й не рекомендуємо названих бізнесів.
 
 ### ru
 
@@ -281,22 +289,48 @@ The free snapshot writes up to ten questions about your market from your site pr
 - К запросу не добавляются аккаунт, история или местоположение сверх того, что сказано в вопросе. Запросы идут с наших серверов в ЕС.
 - Ответы различаются между запусками и между людьми. Мы показываем доли и тренды за последние четыре ISO-недели (UTC) с названием ассистента и датами, а не копию чьего-то экрана.
 - Если еженедельный результат изменился по сравнению с предыдущим, мы спрашиваем ещё раз. Засчитывается тот результат, который подтверждает второй ответ; изменение, которое не удалось проверить, помечается «без повторной проверки». Ежемесячные результаты и бесплатный срез — единичные наблюдения. Смену модели ассистента отмечаем.
-- Gemini отвечает из знаний модели без веб-поиска, имеет отдельную панель и не входит в главный показатель. «AI-видимость» — это ChatGPT и Perplexity.
+- Gemini отвечает из знаний модели без веб-поиска, имеет отдельную панель и не входит в главный показатель. «ИИ-видимость» — это ChatGPT и Perplexity.
 - Еженедельная проверка состояния читает только публичные страницы: главную и до 10 ключевых, не более 25 запросов. Время ответа измеряется из нашей локации. Если нашу проверку заблокировали, мы так и пишем; это не значит, что сайт не работает.
 - Черновики — это предложения, которые нужно проверить перед публикацией. llms.txt — предложенная договорённость, использование которой не подтвердил ни один ассистент. Разметка FAQ не гарантирует расширенного результата. Цифры «до и после» имеют даты и число ответов и не утверждают причину. Пометка «не найдено в ответах» означает, что каталог не встречался в ответах, называющих вас, а не то, что вас там нет.
 - Google AI Overviews и AI Mode не измеряются.
 - Мы не гарантируем позицию, рекомендацию или упоминание ни одним ассистентом.
+- Ответы и названия в них принадлежат ассистентам; мы их не проверяем и не рекомендуем названные бизнесы.
+
+---
+
+## T6. `terms-use` — add a rule
+
+One more bullet in "Acceptable use". <!-- monitoring/snapshot/claim.ts:185-196 has no admin path; a claim is cancelled by hand, docs/monitoring/OWNER-QUEUE.md item 41 -->
+
+### en
+
+- Track questions and competitors about businesses, not private individuals. Request a free snapshot only for a site you run or may represent; we may cancel a claim made for someone else's domain.
+
+### uk
+
+- Відстежуйте запитання й конкурентів щодо бізнесів, а не приватних осіб. Замовляйте безкоштовний зріз лише для сайту, яким ви керуєте або який маєте право представляти; заявку, зроблену на чужий домен, ми можемо скасувати.
+
+### ru
+
+- Отслеживайте вопросы и конкурентов о бизнесах, а не о частных лицах. Заказывайте бесплатный срез только для сайта, которым вы управляете или который вправе представлять; заявку, сделанную на чужой домен, мы можем отменить.
 
 ---
 
 ## Before publishing (notes for the owner, not Terms text)
 
-1. **OPEN. Liability (`terms-liability`) does not cover a subscription.** It limits liability to "the amount paid for the specific affected audit". A limit for subscriptions is a legal choice; no wording is proposed here.
-2. **OPEN. Right of withdrawal.** The checkout box says the right "no longer applies" once monitoring has started, while `terms-paid` says the Terms do not claim it is automatically lost when an audit starts, and the refund rules above are narrower than a statutory withdrawal. A lawyer should align the box, `terms-paid` and T3. <!-- apps/web/src/monitoring/subscription-copy-en.ts:83-84; subscription-copy-uk.ts:84-85; subscription-copy-ru.ts:89-90 -->
-3. **OPEN. Yearly refund wording differs between screens.** The pricing page says "unused months", the payment screen says "unused time", the code estimates by days and the owner decides the figure. T3 says "unused part of the year". PLAN-9 §6.2 speaks of unused months. <!-- apps/web/src/monitoring-pricing-copy.ts:72, :114, :157; apps/web/src/monitoring/subscription-copy-en.ts:79; subscriptions/refunds.ts:185-191 -->
-4. A partial refund of a plan payment ends access, including one issued by hand in Creem. Take this into account before making a goodwill partial refund. <!-- subscriptions/payment-refund.ts:138-190 -->
-5. The grace period is configurable (`MONITORING_GRACE_DAYS`, 0 to 60). The text says 7; keep them equal. <!-- subscriptions/creem-subscription-config.ts:111 -->
-6. Prices and limits must match `tiers.json` on the day of publishing.
-7. Publish the snapshot section (T4) only if the snapshot is enabled (OWNER-QUEUE 36). Anyone with a verified account can use up a domain's free snapshot by adding it to a profile (OWNER-QUEUE 41).
-8. **OPEN. Pauses.** T3 promises no extension or compensation for a pause; decide whether it should. Weekly checks and assistant runs missed during a pause are not described. A long pause can leave a month without a monthly scan when that scan was not yet queued. <!-- monitoring/scheduler/monthly-work.ts:56-70; monitoring/monthly/monthly-scan-job.ts:142-152 -->
-9. **OPEN. Provider search limit.** "Limited to one web search" is what we ask for. A provider can exceed it (OWNER-QUEUE 25), while the methodology page says ChatGPT and Claude run "at most one". <!-- apps/web/src/monitoring-methodology-copy.ts:41; docs/monitoring/OWNER-QUEUE.md item 25 -->
+Ordered by risk.
+
+1. **OPEN. Right of withdrawal.** The checkout box says the right "no longer applies" once monitoring has started, while `terms-paid` says the Terms do not claim it is automatically lost when an audit starts, and the refund rules above are narrower than a statutory withdrawal. A lawyer should align the box, `terms-paid` and T3. <!-- apps/web/src/monitoring/subscription-copy-en.ts:83-84; apps/web/src/monitoring/subscription-copy-uk.ts:84-85; apps/web/src/monitoring/subscription-copy-ru.ts:89-90 -->
+2. **OPEN. The FAQ says there is no renewal.** `/faq` is prerendered with "Is this a subscription? No. ... Nothing renews" in all three languages and stays so while monitoring is on. That is a false public statement about renewal; change it before monitoring is switched on. <!-- apps/web/src/faq-copy.ts:378-380, :704; apps/web/src/faq-copy.ru.ts:305; apps/web/vite.config.ts:110-135 -->
+3. **OPEN. Liability (`terms-liability`) does not cover a subscription.** It limits liability to "the amount paid for the specific affected audit". A limit for subscriptions is a legal choice. A starting point for the lawyer:
+   - en: For a subscription, the limit is what you paid for it in the 12 months before the event giving rise to the claim.
+   - uk: Для підписки межею є сума, яку ви сплатили за неї за 12 місяців до події, що стала підставою вимоги.
+   - ru: Для подписки предел — сумма, которую вы заплатили за неё за 12 месяцев до события, ставшего основанием требования.
+4. **OPEN. Pauses.** T3 promises no extension or compensation for a pause; decide whether it should. Weekly checks and assistant runs missed during a pause are not described. A long pause can leave a month without a monthly scan when that scan was not yet queued. A cost-safeguard hold that is never cleared forfeits that month's scans (OWNER-QUEUE 28). We also refund no unused prepaid time when we end the service ourselves (monitoring switched off, discontinued, long pause). <!-- monitoring/scheduler/monthly-work.ts:56-70; monitoring/monthly/monthly-scan-job.ts:142-152; docs/monitoring/OWNER-QUEUE.md item 28 -->
+5. **OPEN. Price changes and ending the service.** No clause covers a price change for existing subscribers (notice before renewal, right to cancel), or what a subscriber gets back if we switch monitoring off or discontinue it (see item 4).
+6. **OPEN. Refund method for yearly plans.** T3 now says pro rata for the unused part of the year, estimated by days, confirmed and refunded by hand (ruling D-C107). The pricing page says "unused months" and the payment screen "unused time": align the copy, or change the method and T3. <!-- apps/web/src/monitoring-pricing-copy.ts:72, :114, :157; apps/web/src/monitoring/subscription-copy-en.ts:79; subscriptions/refunds.ts:185-191; docs/monitoring/OWNER-QUEUE.md item 7 -->
+7. A partial refund of a plan payment ends access, including one issued by hand in Creem. Take this into account before making a goodwill partial refund. <!-- subscriptions/payment-refund.ts:138-190 -->
+8. The grace period is configurable (`MONITORING_GRACE_DAYS`, 0 to 60). The text says 7; keep them equal. <!-- subscriptions/creem-subscription-config.ts:111 -->
+9. Prices and limits must match `tiers.json` on the day of publishing.
+10. Publish the snapshot section (T4) only if the snapshot is enabled (OWNER-QUEUE 36). Anyone with a verified account can use up a domain's free snapshot by adding it to a profile (OWNER-QUEUE 41); cancelling such a claim (T6) is a manual production database delete.
+11. **OPEN. Provider search limit.** "Limited to one web search" is what we ask for. A provider can exceed it (OWNER-QUEUE 25), while the methodology page says ChatGPT and Claude run "at most one". <!-- apps/web/src/monitoring-methodology-copy.ts:41; docs/monitoring/OWNER-QUEUE.md item 25 -->
