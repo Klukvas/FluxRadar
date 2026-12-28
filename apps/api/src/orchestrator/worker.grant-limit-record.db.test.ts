@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   grantRequestLimitOfMetadata,
   recordedGrantRequestLimit,
-  recordGrantRequestLimit,
 } from '../monitoring/monthly/grant-request-limit-record.ts';
 import {
   grantRunDeps,
@@ -137,21 +136,51 @@ describe('recording the limit never costs a finished scan', () => {
     expect(scan.job?.status).toBe('Done');
     expect(recordedGrantRequestLimit(scan.modules.map((row) => row.metadataJson))).toBeNull();
   });
+});
 
-  it('records the latest attempt limit over an earlier one, raised or lowered', async () => {
+describe('a module retry of a grant scan', () => {
+  /** The scan put back into a run as the retry route leaves it, then run by the worker. */
+  async function retryModule(scanId: string, module: string, operatorLimit: number) {
+    await db.prisma.scan.update({ where: { id: scanId }, data: { status: 'Running' } });
+    await db.prisma.job.update({
+      where: { scanId },
+      data: { status: 'Pending', type: `module-retry:${module}`, claimedAt: null },
+    });
+    await processScan(depsWithOperatorLimit(operatorLimit), scanId);
+  }
+
+  async function limitsByModule(scanId: string) {
+    const rows = await db.prisma.scanModule.findMany({ where: { scanId } });
+    return new Map(
+      rows.map((row) => [row.module, grantRequestLimitOfMetadata(row.metadataJson)] as const),
+    );
+  }
+
+  it('keeps the recorded limit when another module is retried after the operator lowers it', async () => {
     const { scanId } = await queueGrantScan(db.prisma);
     await processScan(depsWithOperatorLimit(20), scanId);
-    const scan = await db.prisma.scan.findUniqueOrThrow({ where: { id: scanId } });
-    const recordedLimit = async () =>
-      recordedGrantRequestLimit(
-        (await db.prisma.scanModule.findMany({ where: { scanId } })).map((row) => row.metadataJson),
-      );
 
-    // A module retry after the operator raised the ceiling: 20 would now understate it.
-    await recordGrantRequestLimit(db.prisma, scan, 90);
-    expect(await recordedLimit()).toBe(90);
-    await recordGrantRequestLimit(db.prisma, scan, 10);
-    expect(await recordedLimit()).toBe(10);
+    await retryModule(scanId, 'Security', 10);
+
+    const limits = await limitsByModule(scanId);
+    // The retried row is written anew, which shows the retry ran; it takes no limit of its own.
+    expect(limits.get('Security')).toBeNull();
+    expect(limits.get('AI SEO / GEO')).toBe(20);
+    const scan = await scanWithModules(scanId);
+    expect(await loadGrantRequestLimit(db.prisma, scan)).toBe(20);
+  });
+
+  it('writes the limit of an assistant retry after the operator raises it', async () => {
+    const { scanId } = await queueGrantScan(db.prisma);
+    await processScan(depsWithOperatorLimit(20), scanId);
+
+    await retryModule(scanId, 'AI SEO / GEO', 90);
+
+    const recorded = [...(await limitsByModule(scanId)).values()].filter((limit) => limit !== null);
+    expect(recorded.length).toBeGreaterThan(5);
+    expect(recorded.every((limit) => limit === 90)).toBe(true);
+    const scan = await scanWithModules(scanId);
+    expect(await loadGrantRequestLimit(db.prisma, scan)).toBe(90);
   });
 });
 

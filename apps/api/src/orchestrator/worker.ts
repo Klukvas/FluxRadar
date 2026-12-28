@@ -273,7 +273,10 @@ async function processClaimedJob(
         // A failed write must not turn a finished scan into a platform failure that crawls again;
         // the readers fall back to the limit computed today.
         try {
-          await recordGrantRequestLimit(prisma, scan, deps.grantSpend?.requestLimit ?? null);
+          await recordGrantRequestLimit(prisma, scan, {
+            operatorAiRequestLimit: deps.grantSpend?.requestLimit ?? null,
+            ranAssistantModule: runsAssistantModule(scan.plan, moduleFromRetryJob(jobType)),
+          });
         } catch (error) {
           logger.warn('grant request limit not recorded', {
             scanId,
@@ -601,6 +604,13 @@ async function terminalizeIncompleteModules(
 function moduleFromRetryJob(jobType: string): string | undefined {
   const prefix = 'module-retry:';
   return jobType.startsWith(prefix) ? jobType.slice(prefix.length) : undefined;
+}
+
+/** Whether an attempt runs the assistant module: a module retry runs its one module only. */
+function runsAssistantModule(plan: string, retryModule: string | undefined): boolean {
+  return retryModule === undefined
+    ? modulePlanFor(parsePlan(plan)).geo
+    : retryModule === 'AI SEO / GEO';
 }
 
 /**

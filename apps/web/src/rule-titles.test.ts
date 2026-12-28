@@ -75,6 +75,22 @@ describe('rule titles', () => {
     expect(interfaceRuleTitle('SEC-PASSIVE-003', 'uk')).toBe('HTTPS не обов’язковий (немає HSTS)');
   });
 
+  it('names the asset rule in its knowledge-base guide as the report does', () => {
+    const guide = new DOMParser().parseFromString(
+      readFileSync(
+        resolve(process.cwd(), 'public', 'knowledge-base', 'novi-perevirky-saitu', 'index.html'),
+        'utf8',
+      ),
+      'text/html',
+    );
+    const wanted = `SEO-TECH-016: ${ruleTitle('SEO-TECH-016', 'uk')}`;
+    const named = [...guide.querySelectorAll('a[href="#seo-tech-016"], h2')]
+      .map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+      .filter((text) => text.startsWith('SEO-TECH-016'));
+
+    expect(named).toEqual([wanted, wanted]);
+  });
+
   it('names sections in the report language and links them to the coverage page', () => {
     expect(moduleLabel('Security', 'uk')).toBe('Безпека');
     expect(moduleLabel('Unknown', 'uk')).toBe('Unknown');

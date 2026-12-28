@@ -302,11 +302,12 @@ export function scansRouter(deps: ScansRouterDeps): Router {
     // The claim validator and the DTO must judge against the same snapshot, so
     // it is parsed once here rather than twice below.
     const geoEvidence = geoEvidenceFrom(geoModule?.metadataJson);
+    const [grantRequestLimit, whiteLabel] = await Promise.all([
+      loadGrantRequestLimit(deps.prisma, scan),
+      carriesBrand(deps.prisma, scan),
+    ]);
     sendOk(res, {
-      scan: toScanDto(scan, scan.modules, {
-        grantRequestLimit: await loadGrantRequestLimit(deps.prisma, scan),
-        whiteLabel: await carriesBrand(deps.prisma, scan),
-      }),
+      scan: toScanDto(scan, scan.modules, { grantRequestLimit, whiteLabel }),
       overall,
       modules: sortModules(scan.modules).map((module) => toModuleDto(module, scan.plan)),
       geoObservations: geoObservationsFrom(geoModule?.metadataJson, geoResponses, geoEvidence),

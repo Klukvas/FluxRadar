@@ -558,16 +558,21 @@ describe('a failure that still counts as one of the month’s FAQ drafts', () =>
   });
 
   it('counts it "in" the ten drafts of the month in Russian and Ukrainian', () => {
-    for (const [language, wanted] of [
-      ['ru', 'всё равно входит в 10 черновиков этого месяца'],
-      ['uk', 'все одно входить до 10 чернеток цього місяця'],
+    // Ukrainian takes "все" after a vowel ("Вона") and "усе" after a consonant ("FAQ").
+    for (const [language, failed, notStored] of [
+      [
+        'ru',
+        'всё равно входит в 10 черновиков этого месяца',
+        'всё равно входит в 10 черновиков этого месяца',
+      ],
+      [
+        'uk',
+        'Вона все одно входить до 10 чернеток цього місяця',
+        'FAQ усе одно входить до 10 чернеток цього місяця',
+      ],
     ] as const) {
-      expect(draftCopy[language].draftFailedCounted).toContain(wanted);
-      expect(draftCopy[language].errors.DRAFT_STORE_FAILED).toMatch(
-        language === 'ru'
-          ? /всё равно входит в 10 черновиков этого месяца/
-          : /все одно входить до 10 чернеток цього місяця/,
-      );
+      expect(draftCopy[language].draftFailedCounted).toContain(failed);
+      expect(draftCopy[language].errors.DRAFT_STORE_FAILED).toContain(notStored);
     }
   });
 

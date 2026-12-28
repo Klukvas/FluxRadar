@@ -5,7 +5,8 @@
 // operator's setting is by then, can print a number the scan never had. The worker records it on
 // the scan's module rows beside the stop marker (`grantStop`), and both PDFs and the reports list
 // print that. A scan from before this was recorded has no key, and the readers fall back to the
-// limit computed today.
+// limit computed today. The printed number is about assistant requests, so only an attempt that
+// ran the assistant module (AI SEO / GEO) writes it.
 
 import type { PrismaClient, Scan } from '@prisma/client';
 
@@ -51,21 +52,29 @@ export function recordedGrantRequestLimit(metadataJsons: Iterable<string>): numb
   return recorded;
 }
 
+export interface GrantAttemptLimit {
+  /** `MONITORING_SCAN_AI_REQUEST_LIMIT` as this attempt had it; null when the operator set none. */
+  readonly operatorAiRequestLimit: number | null;
+  /** Whether this attempt ran the assistant module, AI SEO / GEO. */
+  readonly ranAssistantModule: boolean;
+}
+
 /**
  * Writes the limit this attempt ran with on every module row of a grant scan. A scan that is not
  * a grant scan, or whose grant is gone, records nothing.
  *
- * A module retry runs the same scan again with whatever the grant and the operator say today, so
- * the latest attempt's limit replaces what an earlier one wrote: after the operator raises it,
- * keeping the smaller value would print a ceiling below what the retry could ask. The rows are
+ * An attempt that did not run the assistant module records nothing either, and what an earlier one
+ * wrote stays: a retry of another module says nothing about how much the assistants could be asked,
+ * whatever the operator's setting is by then. An attempt that did run it replaces the earlier
+ * value, raised or lowered, because that is the ceiling its requests were asked under. The rows are
  * written in one transaction, so a failure leaves all of them as they were.
  */
 export async function recordGrantRequestLimit(
   prisma: PrismaClient,
   scan: Pick<Scan, 'id' | 'plan' | 'monitoringGrantKey'>,
-  operatorAiRequestLimit: number | null,
+  attempt: GrantAttemptLimit,
 ): Promise<void> {
-  if (scan.monitoringGrantKey === null) return;
+  if (scan.monitoringGrantKey === null || !attempt.ranAssistantModule) return;
   const grant = await prisma.monthlyScanGrant.findUnique({
     where: { id: scan.monitoringGrantKey },
     select: { aiRequestLimit: true },
@@ -75,7 +84,7 @@ export async function recordGrantRequestLimit(
   const appliedNow = grantRequestLimit(
     TARIFFS[scan.plan].aiRequestLimit,
     grant.aiRequestLimit,
-    operatorAiRequestLimit,
+    attempt.operatorAiRequestLimit,
   );
   // Read outside the transaction: once the attempt has ended nothing else writes these rows'
   // `metadataJson`, so what is read here cannot change before the writes below.
