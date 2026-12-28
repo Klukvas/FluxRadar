@@ -11,7 +11,7 @@ import { extractLinks, parseHtml, type CrawlResult, type PageSnapshot } from '@f
 import { normalizeUrl } from '@fluxradar/fingerprint';
 import { validJsonLdObjects } from '@fluxradar/rules';
 
-import { servedHomeUrl, type HomeRead } from './home-read.ts';
+import { safeNormalize, servedHomeUrl, type HomeRead } from './home-read.ts';
 import {
   MAX_KEY_PAGES,
   MAX_SITEMAP_PATHS,
@@ -274,11 +274,20 @@ function readByCrawl(
   return (rawUrl) => URL.canParse(rawUrl) && hosts.has(new URL(rawUrl).hostname);
 }
 
+/**
+ * The addresses that are the home page itself: its own and where it is served. None unless it was
+ * read as a page, since a redirect to an error page says nothing about where the home is.
+ */
+function homeAddressesOf(home: PageSnapshot | null): ReadonlySet<string> {
+  if (home === null || !isOkHtml(home)) return new Set();
+  const served = safeNormalize(home.finalUrl);
+  return new Set(served === null ? [home.normalizedUrl] : [home.normalizedUrl, served]);
+}
+
 /** Whether the home page was read as a page, and served by the saved host itself. */
 function isServedByOrigin(home: PageSnapshot | null, origin: string): boolean {
-  return (
-    home !== null && isOkHtml(home) && new URL(home.finalUrl).hostname === new URL(origin).hostname
-  );
+  if (home === null || !isOkHtml(home) || !URL.canParse(home.finalUrl)) return false;
+  return new URL(home.finalUrl).hostname === new URL(origin).hostname;
 }
 
 /** The key pages after this run, the pages it retired, and the sitemap it saw. */
@@ -295,25 +304,36 @@ export function keyPageState(
   // Only a home page the crawl got from the saved host proves that: after a re-try, an error page
   // or a redirect elsewhere, a later crawl may well read it.
   const isProvenUnread = !homeRead.retried && isServedByOrigin(home, input.origin);
-  const neverRead = isProvenUnread ? result.rejectedSeeds.map((seed) => seed.url) : [];
+  const rejected = result.rejectedSeeds.map((seed) => seed.url);
+  const neverRead = isProvenUnread ? rejected : [];
   const homeUrl = normalizeUrl(input.origin);
   const seen = sitemapPathsOf(result.sitemapUrls, input.origin);
   // A sitemap that could not be read this week is not a sitemap that changed.
   const previousPaths = input.previousSitemapPaths ?? [];
   const sitemapPaths = seen.length === 0 && previousPaths.length > 0 ? [...previousPaths] : seen;
-  const ranked = rankKeyPageCandidates({
+  const homeAddresses = homeAddressesOf(home);
+  const candidates = rankKeyPageCandidates({
     siteOrigin: input.origin,
     homeLinks: home?.html == null ? [] : extractLinks(home.html, home.finalUrl).filter(isRead),
     sitemapUrls: result.sitemapUrls.filter(isRead),
     offerings: input.offerings,
   });
-  const failedReads = pages.filter((page) => page !== home && pageFailed(page));
+  // Where the home page is served (`/` → `/en/`) is the home page, not a page to check beside it.
+  const ranked = candidates.filter((url) => !homeAddresses.has(url));
+  // A page that now redirects to the home page is gone too, whatever status the redirect ended on.
+  const endsAtHome = (page: PageSnapshot): boolean =>
+    homeAddresses.has(safeNormalize(page.finalUrl) ?? '');
+  const failedReads = pages.filter(
+    (page) => page !== home && (pageFailed(page) || endsAtHome(page)),
+  );
   const failed = new Set(
     siteAnswered ? [...failedReads.map((page) => page.normalizedUrl), ...neverRead] : [],
   );
   const selection = selectKeyPages({
     previous: input.previousKeyPages,
-    ranked,
+    // A refused seed stays listed, so that only `failed` can drop it: a changed sitemap must not,
+    // when the host filter above hid the address this week.
+    ranked: [...ranked, ...rejected],
     failed,
     sitemapChanged:
       siteAnswered &&

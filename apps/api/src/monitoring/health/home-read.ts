@@ -251,7 +251,7 @@ function snapshotOfRetry(url: string, result: SafeFetchResult): PageSnapshot {
   };
 }
 
-function safeNormalize(url: string): string | null {
+export function safeNormalize(url: string): string | null {
   try {
     return normalizeUrl(url);
   } catch {
