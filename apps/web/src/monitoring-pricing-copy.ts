@@ -53,7 +53,8 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     monthlyRotation: (count) => `Every month: the remaining questions (${count})`,
     claude: (count) => `Every month: Claude with web search, priority questions: ${count}`,
     competitors: (count) => `Competitors per site: up to ${count}`,
-    scan: (plan) => `A monthly ${plan} scan of each site, with a reduced request limit`,
+    scan: (plan) =>
+      `A monthly ${plan} scan of each site, with its own limit of AI assistant requests`,
     report: {
       none: 'No PDF report',
       pdf: 'Monthly PDF report',
@@ -94,7 +95,8 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     monthlyRotation: (count) => `Щомісяця: решта запитань (${count})`,
     claude: (count) => `Щомісяця: Claude з пошуком в інтернеті, пріоритетних запитань: ${count}`,
     competitors: (count) => `Конкурентів на сайт: до ${count}`,
-    scan: (plan) => `Щомісяця перевірка ${plan} кожного сайту зі зменшеним лімітом запитів`,
+    scan: (plan) =>
+      `Щомісяця перевірка ${plan} кожного сайту з власним лімітом запитів до асистентів ШІ`,
     report: {
       none: 'Без PDF-звіту',
       pdf: 'Щомісячний PDF-звіт',
@@ -124,7 +126,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     heading: 'Мониторинг видимости в ИИ',
     lead: 'Почему ChatGPT не рекомендует ваш бизнес и что исправить.',
     periodLabel: 'Период оплаты',
-    periodNames: { month: 'Помесячно', year: 'За год' },
+    periodNames: { month: 'Помесячная оплата', year: 'Годовая оплата' },
     periodUnit: { month: 'в месяц', year: 'в год' },
     monthlyEquivalent: (amount) => `это примерно ${amount} в месяц`,
     twoMonthsFree: '2 месяца бесплатно',
@@ -136,7 +138,8 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     claude: (count) =>
       `Каждый месяц: Claude с поиском в интернете, приоритетных вопросов: ${count}`,
     competitors: (count) => `Конкурентов на сайт: до ${count}`,
-    scan: (plan) => `Каждый месяц проверка ${plan} каждого сайта с уменьшенным лимитом запросов`,
+    scan: (plan) =>
+      `Каждый месяц проверка ${plan} каждого сайта со своим лимитом запросов к ИИ-ассистентам`,
     report: {
       none: 'Без PDF-отчёта',
       pdf: 'Ежемесячный PDF-отчёт',

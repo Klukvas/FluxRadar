@@ -30,7 +30,12 @@ export function listPrice(cents: number, language: Language): string {
   const [whole = '', fraction = ''] = (cents / 100).toFixed(2).split('.');
   const decimal = language === 'en' ? '.' : ',';
   const tail = fraction === '00' ? '' : `${decimal}${fraction}`;
-  return `$${grouped(whole, language)}${tail}${NON_BREAKING_SPACE}USD`;
+  return `$${grouped(whole, language)}${tail} USD`;
+}
+
+/** The same price inside a sentence, where the figure must not be parted from "USD". */
+export function listPriceInText(cents: number, language: Language): string {
+  return listPrice(cents, language).replaceAll(' ', NON_BREAKING_SPACE);
 }
 
 export function approximateAmount(
@@ -85,18 +90,17 @@ export function estimateDateSuffix(isoDate: string | null, language: Language): 
   return ` (${sourceName('NBU', language)}, ${formatRateDate(isoDate, language)})`;
 }
 
-/** The line under a price, or null when there is no fresh rate for either currency. */
-export function approximateLine(
+/** One figure per currency that has a fresh rate, to go under a price. */
+export function approximateParts(
   cents: number,
   fx: FxView | null | undefined,
   language: Language,
-): string | null {
-  if (fx === null || fx === undefined) return null;
-  const parts = [
+): readonly string[] {
+  if (fx === null || fx === undefined) return [];
+  return [
     approximatePart(cents, 'uah', fx.uah, language),
     approximatePart(cents, 'pln', fx.pln, language),
   ].filter((part) => part !== null);
-  return parts.length === 0 ? null : parts.join(' · ');
 }
 
 export function monthlyEquivalentCents(annualCents: number): number {

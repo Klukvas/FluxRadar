@@ -17,8 +17,9 @@ export interface MethodGroup {
 export interface MonitoringMethodologyCopy {
   readonly heading: string;
   readonly evidence: string;
-  /** The plan-dependent Claude point closes this group. */
+  /** The plan-dependent Claude point and then `unmeasured` close this group. */
   readonly asking: MethodGroup;
+  readonly unmeasured: MethodPoint;
   readonly reading: MethodGroup;
   readonly acting: MethodGroup;
   readonly data: MethodGroup;
@@ -33,7 +34,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
     heading: 'How AI visibility monitoring measures',
     evidence: 'Every figure carries its assistant and its dates.',
     asking: {
-      title: 'What we ask, and how',
+      title: 'Which assistants we ask, and how',
       points: [
         {
           term: 'How we ask.',
@@ -47,11 +48,11 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
           term: 'Gemini without search.',
           body: 'Gemini answers from model knowledge without web search, because Google’s terms do not allow storing or analysing search-grounded results. It has its own panel and is not part of the headline figure.',
         },
-        {
-          term: 'Not measured.',
-          body: 'Google AI Overviews and AI Mode: there is no official API.',
-        },
       ],
+    },
+    unmeasured: {
+      term: 'Not measured.',
+      body: 'Google AI Overviews and AI Mode: there is no official API.',
     },
     reading: {
       title: 'How the answers are counted',
@@ -80,14 +81,14 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Notifications.',
-          body: 'Site health problems are sent as alerts by email, and also in Telegram when a chat is linked and Telegram alerts are on. A weekly digest is sent on Monday at 12:00 UTC by email, and also in Telegram when the chat is linked and both the Telegram switch and the digest are on. Unsubscribing from the digest stops both. Emails carry your site, numbers, dates, your own question texts and links into the app; Telegram messages carry less. Neither includes answer text, names of other businesses or pages found in answers; a directory from our own list, such as Doc.ua or Prom.ua, may be named. The details are in the app and, on plans with a report, in the PDF.',
+          body: 'Site health problems are sent as alerts by email, and also in Telegram when a chat is linked and the “Telegram messages” switch is on. A weekly digest is sent on Monday at 12:00 UTC by email, and also in Telegram when the chat is linked and both the “Telegram messages” switch and the weekly digest are on. Unsubscribing from the digest stops both. Emails carry your site, numbers, dates, your own question texts and links into the app; Telegram messages carry less. Neither includes answer text, names of other businesses or pages found in answers; a directory from our own list, such as Doc.ua or Prom.ua, may be named. The details are in the app and, on plans with a report, in the PDF.',
         },
         {
           term: 'What to fix and drafts.',
           body: 'Drafts are suggestions: check every fact before publishing. llms.txt is a proposed convention that no assistant has confirmed using. FAQ markup comes with no rich-result promise. Before-and-after figures are dated, show how many answers they rest on and never claim a cause.',
         },
         {
-          term: 'Monthly full scan.',
+          term: 'Monthly scan.',
           body: 'The subscription’s monthly scan has its own limit of assistant requests, with 1 search each. The reports screen shows that limit.',
         },
       ],
@@ -111,7 +112,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
     heading: 'Як вимірює моніторинг видимості в ШІ',
     evidence: 'Біля кожної цифри вказано асистента й дати.',
     asking: {
-      title: 'Що і як ми запитуємо',
+      title: 'Яких асистентів і як ми запитуємо',
       points: [
         {
           term: 'Як ми запитуємо.',
@@ -125,11 +126,11 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
           term: 'Gemini без пошуку.',
           body: 'Gemini відповідає зі знань моделі без пошуку в інтернеті, бо умови Google не дозволяють зберігати чи аналізувати результати з пошуком. Він має окрему панель і не входить у головний показник.',
         },
-        {
-          term: 'Не вимірюємо.',
-          body: 'Google AI Overviews і AI Mode: офіційного API немає.',
-        },
       ],
+    },
+    unmeasured: {
+      term: 'Не вимірюємо.',
+      body: 'Google AI Overviews і AI Mode: офіційного API немає.',
     },
     reading: {
       title: 'Як рахуємо відповіді',
@@ -158,14 +159,14 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Сповіщення.',
-          body: 'Про проблеми зі станом сайту попереджаємо листом, а в Telegram — коли чат підключено і ввімкнено попередження в Telegram. Щотижневий дайджест надходить у понеділок о 12:00 UTC на пошту, а також у Telegram, коли чат підключено і ввімкнені й перемикач Telegram, і дайджест. Відписка від дайджесту зупиняє обидва. Листи містять ваш сайт, цифри, дати, тексти ваших власних запитань і посилання в застосунок; повідомлення в Telegram містять менше. Ні там, ні там немає тексту відповідей, назв інших компаній чи сторінок, знайдених у відповідях; каталог із нашого власного списку, як-от Doc.ua чи Prom.ua, може бути названий. Деталі — у застосунку, а на тарифах зі звітом і в PDF.',
+          body: 'Про проблеми зі станом сайту попереджаємо листом, а в Telegram — коли чат підключено і ввімкнено перемикач «Повідомлення в Telegram». Щотижневий дайджест надходить у понеділок о 12:00 UTC на пошту, а також у Telegram, коли чат підключено і ввімкнені й перемикач «Повідомлення в Telegram», і дайджест. Відписка від дайджесту зупиняє обидва. Листи містять ваш сайт, цифри, дати, тексти ваших власних запитань і посилання в застосунок; повідомлення в Telegram містять менше. Ні там, ні там немає тексту відповідей, назв інших компаній чи сторінок, знайдених у відповідях; каталог із нашого власного списку, як-от Doc.ua чи Prom.ua, може бути названий. Деталі — у застосунку, а на тарифах зі звітом і в PDF.',
         },
         {
           term: 'Що виправити і чернетки.',
           body: 'Чернетки — це пропозиції: перевірте кожен факт перед публікацією. llms.txt — запропонований формат, використання якого не підтвердив жоден асистент. Розмітка FAQ не обіцяє розширеного результату в пошуку. Цифри «до і після» мають дати, показують, на скількох відповідях вони ґрунтуються, і ніколи не стверджують причину.',
         },
         {
-          term: 'Щомісячна повна перевірка.',
+          term: 'Щомісячна перевірка.',
           body: 'Щомісячне сканування за підпискою має власний ліміт запитів до асистентів, по 1 пошуку на кожен. Цей ліміт показано на екрані звітів.',
         },
       ],
@@ -189,7 +190,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
     heading: 'Как измеряет мониторинг видимости в ИИ',
     evidence: 'У каждой цифры указаны ассистент и даты.',
     asking: {
-      title: 'Что и как мы спрашиваем',
+      title: 'Каких ассистентов и как мы спрашиваем',
       points: [
         {
           term: 'Как мы спрашиваем.',
@@ -203,11 +204,11 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
           term: 'Gemini без поиска.',
           body: 'Gemini отвечает из знаний модели без поиска в интернете, потому что условия Google не разрешают хранить и анализировать результаты с поиском. У него отдельная панель, и он не входит в главный показатель.',
         },
-        {
-          term: 'Что не измеряем.',
-          body: 'Google AI Overviews и AI Mode: официального API нет.',
-        },
       ],
+    },
+    unmeasured: {
+      term: 'Что не измеряем.',
+      body: 'Google AI Overviews и AI Mode: официального API нет.',
     },
     reading: {
       title: 'Как считаем ответы',
@@ -239,14 +240,14 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Уведомления.',
-          body: 'О проблемах с состоянием сайта предупреждаем письмом, а в Telegram — когда чат подключён и включены предупреждения в Telegram. Еженедельный дайджест приходит в понедельник в 12:00 UTC на почту, а также в Telegram, когда чат подключён и включены и переключатель Telegram, и дайджест. Отписка от дайджеста останавливает оба. Письма содержат ваш сайт, цифры, даты, тексты ваших собственных вопросов и ссылки в приложение; сообщения в Telegram содержат меньше. Ни там, ни там нет текста ответов, названий других компаний или страниц, найденных в ответах; каталог из нашего собственного списка, например Doc.ua или Prom.ua, может быть назван. Подробности — в приложении, а на тарифах с отчётом и в PDF.',
+          body: 'О проблемах с состоянием сайта предупреждаем письмом, а в Telegram — когда чат подключён и включён переключатель «Сообщения в Telegram». Еженедельный дайджест приходит в понедельник в 12:00 UTC на почту, а также в Telegram, когда чат подключён и включены и переключатель «Сообщения в Telegram», и дайджест. Отписка от дайджеста останавливает оба. Письма содержат ваш сайт, цифры, даты, тексты ваших собственных вопросов и ссылки в приложение; сообщения в Telegram содержат меньше. Ни там, ни там нет текста ответов, названий других компаний или страниц, найденных в ответах; каталог из нашего собственного списка, например Doc.ua или Prom.ua, может быть назван. Подробности — в приложении, а на тарифах с отчётом и в PDF.',
         },
         {
           term: 'Что исправить и черновики.',
           body: 'Черновики — это предложения: проверьте каждый факт перед публикацией. llms.txt — предложенный формат, использование которого не подтвердил ни один ассистент. Разметка FAQ не обещает расширенного результата в поиске. Цифры «до и после» датированы, показывают, на скольких ответах они основаны, и никогда не утверждают причину.',
         },
         {
-          term: 'Ежемесячная полная проверка.',
+          term: 'Ежемесячная проверка.',
           body: 'У ежемесячного сканирования по подписке свой лимит запросов к ассистентам, по 1 поиску на каждый. Этот лимит показан на экране отчётов.',
         },
       ],

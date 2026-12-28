@@ -374,6 +374,8 @@ describe('a finished snapshot', () => {
     );
     await showState(viewWith({ status: 'partial', statusReason: 'budget', questions }));
     expect(text()).toContain(copy.partialBudget(6, 10));
+    expect(text()).toContain('Mentioned in 4 of 10 ChatGPT answers.');
+    expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
   it('says some assistants did not answer, and still shows what was found', async () => {
@@ -439,9 +441,12 @@ describe('keyboard focus around the request', () => {
       },
     });
     show();
+    // The same region all along: one that is mounted anew with its text is not read out.
+    const region = announced();
     await sendForm();
     await waitFor(() => expect(document.activeElement).toBe(resultHeading()));
     expect(announced()).toHaveTextContent(copy.ready);
+    expect(announced()).toBe(region);
   });
 
   // A disabled button drops focus to the page, so while sending it is only marked as such.
@@ -481,6 +486,48 @@ describe('keyboard focus around the request', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: copy.pageTitle }));
   });
 
+  // Each retry button goes away with what it retries, so focus leaves it for the heading first.
+  const pageHeading = () => screen.getByRole('heading', { name: copy.pageTitle });
+  const pressRetry = async () => {
+    const button = await screen.findByRole('button', { name: copy.retry });
+    button.focus();
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(pageHeading());
+    return button;
+  };
+
+  it('keeps focus on the page when the state is read again', async () => {
+    let answers = 0;
+    stubApi({ state: () => (answers++ === 0 ? refused(500, 'INTERNAL') : ok(FRESH)) });
+    show();
+    const button = await pressRetry();
+    expect(button).not.toBeInTheDocument();
+    expect(await screen.findByRole('checkbox', { name: copy.consent })).toBeInTheDocument();
+    expect(document.activeElement).toBe(pageHeading());
+  });
+
+  it('keeps focus on the page when the processing notice is read again', async () => {
+    const api = stubApi();
+    const answer = api.fetchMock.getMockImplementation()!;
+    let answers = 0;
+    api.fetchMock.mockImplementation(async (input, init) =>
+      new URL(input).pathname === '/monitoring/subscription' && answers++ === 0
+        ? refused(500, 'INTERNAL')
+        : answer(input, init),
+    );
+    show();
+    const button = await pressRetry();
+    await waitFor(() => expect(button).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(pageHeading());
+  });
+
+  it('keeps focus on the page when the sites are read again', async () => {
+    stubApi();
+    const props = show({ profiles: [], profilesFailed: true });
+    await pressRetry();
+    expect(props.onReloadProfiles).toHaveBeenCalledOnce();
+  });
+
   it('offers no second resend button while the workspace banner offers one', async () => {
     stubApi({ state: () => ok({ ...FRESH, emailVerified: false }) });
     show({ hasVerifyBanner: true });
@@ -510,9 +557,16 @@ describe('what a refusal says', () => {
       create: () => refused(409, 'SNAPSHOT_DOMAIN_USED', { claimedAt: '2027-01-05T09:00:00.000Z' }),
     });
     show();
-    await sendForm();
+    fireEvent.click(await screen.findByRole('checkbox', { name: copy.consent }));
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    const page = document.querySelector('.snapshot-screen')!;
+    const before = page.textContent ?? '';
+    fireEvent.click(submitButton());
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('This domain already had a free snapshot on 5 January 2027.');
+    const message = 'This domain already had a free snapshot on 5 January 2027.';
+    expect(alert.textContent).toBe(message);
+    // Nothing else anywhere on the page: the sentence and the way to subscribe replace the button.
+    expect(page.textContent).toBe(before.replace(copy.submit, message + copy.subscribe));
     expect(document.activeElement).toBe(alert);
     expect(screen.queryByRole('button', { name: copy.submit })).toBeNull();
     fireEvent.change(screen.getByRole('combobox', { name: copy.siteLabel }), {

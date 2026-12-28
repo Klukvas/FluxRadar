@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { App } from './App';
 import { copy, type Language } from './i18n';
+import { paymentTrustCopy } from './payment-trust';
 import { PricingPage } from './PricingPage';
 import { pricingPageCopy } from './pricing-page-copy';
 import { resetPublicPrices } from './public-prices';
@@ -46,6 +48,13 @@ async function showPricing(subscriptions: MonitoringOffers | null, language: Lan
 
 const block = () => document.querySelector<HTMLElement>('.monitoring-offer');
 const offerText = () => (block()?.textContent ?? '').replaceAll('\u00a0', ' ');
+/** The approximations under the first price, one string per currency. */
+const approximations = () =>
+  [
+    ...document
+      .querySelector('.monitoring-offer__approx')!
+      .querySelectorAll('.monitoring-offer__approx-part'),
+  ].map((part) => (part.textContent ?? '').replaceAll('\u00a0', ' '));
 
 async function findBlock() {
   await waitFor(() => expect(block()).not.toBeNull());
@@ -81,7 +90,7 @@ describe('the monitoring block on the pricing page', () => {
     expect(offerText()).toContain('Claude with web search, priority questions: 25');
     expect(offerText()).toContain('the remaining questions (50)');
     expect(offerText()).toContain(
-      'A monthly Basic scan of each site, with a reduced request limit',
+      'A monthly Basic scan of each site, with its own limit of AI assistant requests',
     );
     expect(offerText()).toContain('Monthly PDF report with your branding');
     expect(offerText()).toContain('Extra site: $15 USD per month');
@@ -131,13 +140,20 @@ describe('the monitoring block on the pricing page', () => {
   it('gives both approximate currencies with their source and date', async () => {
     await showPricing(offers);
     await findBlock();
-    expect(offerText()).toContain('≈ ₴1,220 (NBU, 28 Dec 2026) · ≈ PLN 105 (NBP, 24 Dec 2026)');
+    expect(approximations()).toEqual([
+      '≈ ₴1,220 (NBU, 28 Dec 2026)',
+      '≈ PLN 105 (NBP, 24 Dec 2026)',
+    ]);
+    expect(offerText()).not.toContain('·');
   });
 
   it('writes the approximations the Ukrainian way', async () => {
     await showPricing(offers, 'uk');
     await findBlock();
-    expect(offerText()).toContain('≈ 1 220 грн (НБУ, 28.12.2026) · ≈ 105 zł (НБП, 24.12.2026)');
+    expect(approximations()).toEqual([
+      '≈ 1 220 грн (НБУ, 28.12.2026)',
+      '≈ 105 zł (НБП, 24.12.2026)',
+    ]);
   });
 
   it('keeps only the zloty figure when there is no hryvnia rate', async () => {
@@ -223,7 +239,7 @@ describe('the monitoring block on the pricing page', () => {
     const weekly = (count: number) =>
       `Every week: ChatGPT and Perplexity with web search, Gemini from model knowledge with no search. Questions each week: ${count}`;
     const scan = (plan: string) =>
-      `A monthly ${plan} scan of each site, with a reduced request limit`;
+      `A monthly ${plan} scan of each site, with its own limit of AI assistant requests`;
     expect(cards).toEqual([
       [
         'Monitor',
@@ -277,7 +293,7 @@ describe('the monitoring block on the pricing page', () => {
     expect(offerText()).toContain('≈ ₴1,220 (NBU, 28 Dec 2026)');
     expect(offerText()).not.toContain('PLN');
     expect(offerText()).not.toContain('NBP');
-    expect(offerText()).not.toContain(' · ≈');
+    expect(approximations()).toHaveLength(1);
   });
 
   it('offers no switch when there is only one period to choose', async () => {
@@ -323,33 +339,155 @@ describe('the monitoring block on the pricing page', () => {
   });
 });
 
-describe.each(['en', 'uk', 'ru'] as const)('the pricing page wording in %s', (language) => {
-  const { faq } = copy[language];
-  const oneTime = faq.sections
-    .find((section) => section.id === 'buying')!
-    .entries.find((entry) => entry.question === faq.monitoringSubscription.question)!;
-  const answerText = () => screen.getByText(faq.monitoringSubscription.question).parentElement!;
+// Written out here: Gemini is asked without search, and a change of the copy that says
+// otherwise, or drops the scan's own limit, has to show.
+it.each([
+  [
+    'uk',
+    'Щотижня: ChatGPT і Perplexity з пошуком в інтернеті, Gemini зі знань моделі без пошуку. Запитань щотижня: 25',
+    'Щомісяця перевірка Basic кожного сайту з власним лімітом запитів до асистентів ШІ',
+  ],
+  [
+    'ru',
+    'Каждую неделю: ChatGPT и Perplexity с поиском в интернете, Gemini из знаний модели без поиска. Вопросов еженедельно: 25',
+    'Каждый месяц проверка Basic каждого сайта со своим лимитом запросов к ИИ-ассистентам',
+  ],
+] as const)('says what is asked each week and month in %s', async (language, weekly, scan) => {
+  await showPricing(offers, language);
+  await findBlock();
+  const lines = [...document.querySelectorAll('.monitoring-offer__card li')].map(
+    (line) => line.textContent,
+  );
+  expect(lines).toContain(weekly);
+  expect(lines).toContain(scan);
+});
 
-  it('keeps the one-time heading and answer while monitoring is off', async () => {
+it.each([
+  ['uk', 'Помісячна оплата', 'Річна оплата'],
+  ['ru', 'Помесячная оплата', 'Годовая оплата'],
+] as const)('names the billing periods in %s', async (language, month, year) => {
+  await showPricing(offers, language);
+  await findBlock();
+  expect(screen.getByRole('radio', { name: month })).toBeChecked();
+  expect(screen.getByRole('radio', { name: year })).not.toBeChecked();
+});
+
+describe.each(['en', 'uk', 'ru'] as const)('the pricing page wording in %s', (language) => {
+  const page = pricingPageCopy[language];
+  const { monitoringSubscription } = page;
+  const oneTime = copy[language].faq.sections
+    .find((section) => section.id === 'buying')!
+    .entries.find((entry) => entry.question === monitoringSubscription.question)!;
+  const answerText = () => screen.getByText(monitoringSubscription.question).parentElement!;
+  const trust = () => document.querySelector('.payment-trust')!.textContent;
+
+  it('keeps the one-time heading, answer and payment line while monitoring is off', async () => {
     await showPricing(null, language);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      pricingPageCopy[language].title,
-    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(page.title);
     for (const paragraph of oneTime.answer) expect(answerText()).toHaveTextContent(paragraph);
+    expect(trust()).toBe(paymentTrustCopy[language]);
   });
 
-  it('covers the subscription in the heading and the answer once it is offered', async () => {
+  it('covers the subscription in the heading, answer and payment line once offered', async () => {
     await showPricing(offers, language);
     await findBlock();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      pricingPageCopy[language].monitoringTitle,
-    );
-    expect(screen.getAllByText(faq.monitoringSubscription.question)).toHaveLength(1);
-    for (const paragraph of faq.monitoringSubscription.answer) {
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(page.monitoringTitle);
+    expect(screen.getAllByText(monitoringSubscription.question)).toHaveLength(1);
+    for (const paragraph of monitoringSubscription.answer) {
       expect(answerText()).toHaveTextContent(paragraph);
     }
     for (const paragraph of oneTime.answer) {
       expect(answerText().textContent).not.toContain(paragraph);
     }
+    expect(trust()).toContain(page.reportsPaymentTrust);
+    expect(trust()).not.toContain(paymentTrustCopy[language]);
+  });
+
+  // The heading is swapped after load: a longer one would push the page down a line.
+  it('swaps in a heading no longer than the one it replaces', () => {
+    expect(page.monitoringTitle.length).toBeLessThanOrEqual(page.title.length);
+  });
+
+  it('says the subscription renews by itself and where its terms are', () => {
+    const said = {
+      en: ['renews automatically until you cancel', 'Payment terms'],
+      uk: ['поновлюється автоматично, доки ви її не скасуєте', '«Умовах оплати»'],
+      ru: ['продлевается автоматически, пока вы её не отмените', '«Условиях оплаты»'],
+    };
+    for (const phrase of said[language]) expect(monitoringSubscription.answer[1]).toContain(phrase);
+  });
+});
+
+const META = [
+  'meta[name="description"]',
+  'meta[property="og:title"]',
+  'meta[property="og:description"]',
+  'meta[name="twitter:title"]',
+  'meta[name="twitter:description"]',
+];
+const metaContents = () =>
+  META.map((selector) => document.head.querySelector(selector)?.getAttribute('content'));
+
+/** The real app, so that the shell's own title and description are written as well. */
+async function visitPricing(path: string, subscriptions: MonitoringOffers | null) {
+  window.history.replaceState(null, '', path);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) =>
+      new URL(input).pathname === '/billing/prices'
+        ? Response.json({ success: true, data: { ...sample, subscriptions }, error: null })
+        : Response.json(
+            { success: false, data: null, error: { code: 'UNAUTHORIZED', message: 'No' } },
+            { status: 401 },
+          ),
+    ),
+  );
+  render(<App />);
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+}
+
+describe('the title and description of the pricing page', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  const expectMonitoringMetadata = (language: Language) => {
+    const { monitoringDocumentTitle: title, monitoringDescription: description } =
+      pricingPageCopy[language];
+    expect(document.title).toBe(title);
+    expect(metaContents()).toEqual([description, title, description, title, description]);
+  };
+
+  it.each([
+    ['/pricing', 'en'],
+    ['/uk/pricing', 'uk'],
+    ['/ru/pricing', 'ru'],
+  ] as const)('covers monitoring at %s once it is offered', async (path, language) => {
+    await visitPricing(path, offers);
+    await waitFor(() => expectMonitoringMetadata(language));
+  });
+
+  it('stays as the shell wrote it while monitoring is off', async () => {
+    await visitPricing('/pricing', null);
+    expect(document.title).toBe(copy.en.seo.pricing.title);
+    expect(metaContents()[0]).toBe(copy.en.seo.pricing.description);
+  });
+
+  it('still covers monitoring after the language is changed', async () => {
+    await visitPricing('/pricing', offers);
+    await waitFor(() => expectMonitoringMetadata('en'));
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Українська' }));
+    await waitFor(() => expectMonitoringMetadata('uk'));
+  });
+
+  it('leaves the title to the sign-up dialog and takes it back after', async () => {
+    await visitPricing('/pricing', offers);
+    await waitFor(() => expectMonitoringMetadata('en'));
+    fireEvent.click(screen.getByRole('button', { name: copy.en.pricing.chooseComplete }));
+    await screen.findByRole('dialog');
+    await act(() => new Promise((done) => setTimeout(done, 0)));
+    expect(document.title).not.toBe(pricingPageCopy.en.monitoringDocumentTitle);
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expectMonitoringMetadata('en'));
   });
 });

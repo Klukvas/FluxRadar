@@ -32,7 +32,7 @@ export function MonitoringMethodologyBlock(props: {
   const groups = [
     {
       ...copy.asking,
-      points: claude === null ? copy.asking.points : [...copy.asking.points, claude],
+      points: [...copy.asking.points, ...(claude === null ? [] : [claude]), copy.unmeasured],
     },
     copy.reading,
     copy.acting,

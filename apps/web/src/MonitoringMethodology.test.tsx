@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Language } from './i18n';
+import { settingsCopy } from './monitoring/alerts-copy';
 import { MonitoringMethodology, MonitoringMethodologyBlock } from './MonitoringMethodology';
 import { monitoringMethodologyCopy } from './monitoring-methodology-copy';
 import { resetPublicPrices } from './public-prices';
@@ -33,7 +34,7 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
     ['the home page and up to 10 key pages, at most 25 requests', 'our check was blocked'],
     [
       'on Monday at 12:00 UTC',
-      'when a chat is linked and Telegram alerts are on',
+      'when a chat is linked and the “Telegram messages” switch is on',
       'Telegram messages carry less',
       'Neither includes answer text, names of other businesses',
     ],
@@ -59,7 +60,7 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
     ['головна й до 10 ключових сторінок, не більше 25 запитів', 'заблоковано нашу перевірку'],
     [
       'у понеділок о 12:00 UTC',
-      'коли чат підключено і ввімкнено попередження в Telegram',
+      'коли чат підключено і ввімкнено перемикач «Повідомлення в Telegram»',
       'повідомлення в Telegram містять менше',
       'немає тексту відповідей, назв інших компаній',
     ],
@@ -85,7 +86,7 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
     ['главная и до 10 ключевых страниц, не больше 25 запросов', 'заблокирована наша проверка'],
     [
       'в понедельник в 12:00 UTC',
-      'когда чат подключён и включены предупреждения в Telegram',
+      'когда чат подключён и включён переключатель «Сообщения в Telegram»',
       'сообщения в Telegram содержат меньше',
       'нет текста ответов, названий других компаний',
     ],
@@ -132,6 +133,26 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
     const text = show();
     expect(REQUIRED[language]).toHaveLength(14);
     for (const phrase of REQUIRED[language].flat()) expect(text).toContain(phrase);
+  });
+
+  it('names the Telegram switch as the notification settings do, both times', () => {
+    const label = settingsCopy[language].telegramLabel;
+    const quoted = language === 'en' ? `“${label}”` : `«${label}»`;
+    expect(show().split(quoted)).toHaveLength(3);
+  });
+
+  it('closes the asking group with what is not measured, after Claude', () => {
+    show();
+    const { asking, claudeTerm, unmeasured } = monitoringMethodologyCopy[language];
+    const group = screen.getByRole('heading', { name: asking.title }).parentElement!;
+    const terms = [...group.querySelectorAll('li > strong')].map((term) => term.textContent);
+    expect(terms.slice(-2)).toEqual([claudeTerm, unmeasured.term]);
+  });
+
+  it('calls the monthly scan monthly, not full', () => {
+    const terms = { en: 'Monthly scan.', uk: 'Щомісячна перевірка.', ru: 'Ежемесячная проверка.' };
+    show();
+    expect(screen.getByText(terms[language], { selector: 'strong' })).toBeInTheDocument();
   });
 
   it('groups the points under headings of their own', () => {

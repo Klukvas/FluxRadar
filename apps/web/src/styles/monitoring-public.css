@@ -59,11 +59,17 @@
 }
 .monitoring-offer__price .home__price {
   font-size: 34px;
+  white-space: nowrap;
 }
 .monitoring-offer__approx {
   display: block;
   margin: var(--sp-1) 0 0;
   font: 12px/1.5 var(--mono-font);
+}
+/* One currency each: they wrap between one another, so no separator is left at a line end. */
+.monitoring-offer__approx-part {
+  display: inline-block;
+  margin-right: var(--sp-3);
 }
 .monitoring-offer .home__plan .monitoring-offer__cta,
 .monitoring-offer .monitoring-offer__cta,
@@ -191,9 +197,6 @@
 .monitoring-landing .legal-header h1:focus {
   outline: 2px solid #fff;
   outline-offset: 3px;
-}
-.monitoring-landing .window--terminal .button:focus-visible {
-  outline-color: var(--term-green);
 }
 
 /* The one-line method note under the cabinet's dashboard heading. */

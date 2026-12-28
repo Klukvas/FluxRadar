@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 
 import { methodNoteCopy } from './monitoring/method-note-copy';
 import { monitoringMethodologyCopy } from './monitoring-methodology-copy';
+import { paymentTrustCopy } from './payment-trust';
+import { pricingPageCopy } from './pricing-page-copy';
 import { publicPagePath } from './public-page-routing';
 import { staticPublicFiles } from './static-public-render';
 
@@ -25,6 +27,7 @@ function methodStrings(language: 'en' | 'uk' | 'ru'): readonly string[] {
     copy.evidence,
     copy.claudeTerm,
     methodNoteCopy[language].statement,
+    copy.unmeasured.body,
     ...points.map((point) => point.body),
   ];
 }
@@ -38,5 +41,19 @@ describe.each(['en', 'uk', 'ru'] as const)('the prerendered /checks page in %s',
     for (const text of methodStrings(language)) {
       expect(html).not.toContain(text);
     }
+  });
+});
+
+// The wording for a page that also sells the subscription is swapped in after load only.
+describe.each(['en', 'uk', 'ru'] as const)('the prerendered /pricing page in %s', (language) => {
+  it('keeps the one-time payment line, heading and title', () => {
+    const fileName = `${publicPagePath('pricing', language).slice(1)}/index.html`;
+    const html = files.find((file) => file.fileName === fileName)?.html ?? '';
+    const page = pricingPageCopy[language];
+    expect(html).toContain(paymentTrustCopy[language]);
+    expect(html).not.toContain(page.reportsPaymentTrust);
+    expect(html).not.toContain(page.monitoringTitle);
+    expect(html).not.toContain(page.monitoringDocumentTitle);
+    expect(html).not.toContain(page.monitoringDescription);
   });
 });

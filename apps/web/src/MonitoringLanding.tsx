@@ -7,7 +7,7 @@ import type { AppModel } from './app-model';
 import { Button, LoadingState, MenuBar, Window } from './components';
 import { copy, type Language } from './i18n';
 import { MonitoringMethodologyBlock } from './MonitoringMethodology';
-import { MonitoringPricingBlock } from './MonitoringPricing';
+import { MONITORING_OFFER_TITLE_ID, MonitoringPricingBlock } from './MonitoringPricing';
 import { monitoringLandingCopy, type LandingItem } from './monitoring-landing-copy';
 import { NotFoundScreen } from './NotFoundScreen';
 import { PublicDocumentFooter } from './PublicDocumentFooter';
@@ -20,8 +20,6 @@ import './styles/buyer-pages.css';
 import './styles/monitoring-public.css';
 
 const METHOD_ID = 'method';
-/** The heading of the pricing block on this page. */
-const PLANS_ID = 'monitoring-offer-title';
 const SNAPSHOT_PATH = '/monitoring/snapshot';
 
 /**
@@ -112,7 +110,10 @@ function HeaderActions(props: { readonly language: Language; readonly offers: Mo
         </a>
       ) : null}
       {hasPlans ? (
-        <a className="button button--default monitoring-offer__cta" href={`#${PLANS_ID}`}>
+        <a
+          className="button button--default monitoring-offer__cta"
+          href={`#${MONITORING_OFFER_TITLE_ID}`}
+        >
           {text.seePlans}
         </a>
       ) : null}

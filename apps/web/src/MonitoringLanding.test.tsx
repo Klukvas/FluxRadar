@@ -174,3 +174,10 @@ describe('the monitoring landing', () => {
     expect(document.title).toBe(documentTitle);
   });
 });
+
+// The green ring belongs to dark surfaces; every panel these styles add is light, the retry
+// window's body included, so the shared selection ring is the one to use there.
+it('draws no green focus ring in the monitoring styles', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-public.css'), 'utf8');
+  expect(css).not.toContain('--term-green');
+});

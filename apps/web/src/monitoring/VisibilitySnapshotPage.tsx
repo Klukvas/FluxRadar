@@ -420,6 +420,8 @@ interface FormProps extends VisibilitySnapshotPageProps {
   readonly onCreated: (snapshot: SnapshotView) => void;
   /** The server knows something this screen does not: read the state again. */
   readonly onStale: () => void;
+  /** Moves focus to the page heading, before the focused control goes away. */
+  readonly onFocusPage: () => void;
 }
 
 function useSnapshotRequest(props: FormProps) {
@@ -457,13 +459,20 @@ function useSnapshotRequest(props: FormProps) {
   return { refusal, isSending, send, clear: () => setRefusal(null) };
 }
 
-function NoSites(props: VisibilitySnapshotPageProps) {
+function NoSites(props: FormProps) {
   const copy = visibilitySnapshotCopy[props.language];
   if (props.profilesFailed) {
     return (
       <>
         <p role="alert">{copy.sitesFailed}</p>
-        <SubscriptionButton onClick={props.onReloadProfiles}>{copy.retry}</SubscriptionButton>
+        <SubscriptionButton
+          onClick={() => {
+            props.onFocusPage();
+            props.onReloadProfiles();
+          }}
+        >
+          {copy.retry}
+        </SubscriptionButton>
       </>
     );
   }
@@ -525,7 +534,14 @@ function SnapshotForm(props: FormProps) {
       {notice.hasFailed ? (
         <>
           <p role="alert">{copy.noticeFailed}</p>
-          <SubscriptionButton onClick={notice.retry}>{copy.retry}</SubscriptionButton>
+          <SubscriptionButton
+            onClick={() => {
+              props.onFocusPage();
+              notice.retry();
+            }}
+          >
+            {copy.retry}
+          </SubscriptionButton>
         </>
       ) : null}
       {request.refusal === null ? null : (
@@ -625,9 +641,10 @@ export function VisibilitySnapshotPage(props: VisibilitySnapshotPageProps) {
     setFollowedId(created.id);
     show(created);
   }
+  // For a control that is about to go away: the page heading is what stays.
+  const focusPage = () => heading.current?.focus();
   function handleStale() {
-    // The form is about to be replaced; the page heading is what stays.
-    heading.current?.focus();
+    focusPage();
     reload();
   }
   let body: ReactNode;
@@ -647,7 +664,14 @@ export function VisibilitySnapshotPage(props: VisibilitySnapshotPageProps) {
     body = (
       <>
         <p role="alert">{copy.loadFailed}</p>
-        <SubscriptionButton onClick={retry}>{copy.retry}</SubscriptionButton>
+        <SubscriptionButton
+          onClick={() => {
+            focusPage();
+            retry();
+          }}
+        >
+          {copy.retry}
+        </SubscriptionButton>
       </>
     );
   } else {
@@ -660,6 +684,7 @@ export function VisibilitySnapshotPage(props: VisibilitySnapshotPageProps) {
         onCheckAgain={checkAgain}
         onCreated={handleCreated}
         onStale={handleStale}
+        onFocusPage={focusPage}
       />
     );
   }
