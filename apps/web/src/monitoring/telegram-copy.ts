@@ -21,6 +21,9 @@ export interface TelegramCopy {
   readonly openTelegramHint: (time: string) => string;
   readonly waiting: string;
   readonly expired: string;
+  /** The link ran out and no answer arrived, on an account that already has a chat. */
+  readonly expiredWhileLinked: string;
+  readonly disconnected: string;
   readonly stillLinked: (username: string | null) => string;
   readonly appliesRightAway: string;
   readonly loadFailed: string;
@@ -32,7 +35,7 @@ export interface TelegramCopy {
 
 export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
   en: {
-    notLinkedLead: 'Connect a Telegram chat to get the same alerts there.',
+    notLinkedLead: 'Connect a Telegram chat.',
     connect: 'Connect Telegram',
     connecting: 'Creating a link…',
     linkedTo: (username) => `Connected to @${username}.`,
@@ -47,13 +50,15 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     cancel: 'Cancel',
     openTelegram: 'Open Telegram',
     openTelegramHint: (time) =>
-      `Opens Telegram in a new tab. Press Start in the bot chat. It works once, until ${time}.`,
+      `Opens Telegram. Press Start in the bot chat. It works once, until ${time}.`,
     waiting: 'Waiting for you to press Start in Telegram…',
     expired: 'The link has expired. Create a new one to connect.',
+    expiredWhileLinked: 'The link has expired. To move alerts to another chat, create a new one.',
+    disconnected: 'Disconnected.',
     stillLinked: (username) =>
       username === null
-        ? `Still connected to a Telegram chat. If you pressed Start in another chat, the bot’s reply there says whether alerts moved.`
-        : `Still connected to @${username}. No other chat used the link, and it has now expired. Create a new one to move alerts.`,
+        ? 'If you pressed Start in another chat, the bot’s reply there says whether alerts moved.'
+        : 'No other chat used the link, and it has now expired. Create a new one to move alerts.',
     appliesRightAway: 'Connecting and disconnecting apply right away.',
     loadFailed: 'The Telegram connection could not be loaded.',
     retry: 'Try again',
@@ -62,7 +67,7 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     genericError: 'That did not work. Try again in a moment.',
   },
   uk: {
-    notLinkedLead: 'Підключіть чат у Telegram, щоб отримувати там ті самі попередження.',
+    notLinkedLead: 'Підключіть чат у Telegram.',
     connect: 'Підключити Telegram',
     connecting: 'Створюємо посилання…',
     linkedTo: (username) => `Підключено до @${username}.`,
@@ -77,13 +82,16 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     cancel: 'Скасувати',
     openTelegram: 'Відкрити Telegram',
     openTelegramHint: (time) =>
-      `Відкриє Telegram у новій вкладці. Натисніть Start / Почати в чаті з ботом. Посилання спрацює один раз, до ${time}.`,
+      `Відкриє Telegram. Натисніть Start / Почати в чаті з ботом. Посилання спрацює один раз, до ${time}.`,
     waiting: 'Чекаємо, поки ви натиснете Start / Почати в Telegram…',
     expired: 'Строк дії посилання минув. Створіть нове, щоб підключитися.',
+    expiredWhileLinked:
+      'Строк дії посилання минув. Щоб перенести попередження в інший чат, створіть нове.',
+    disconnected: 'Відключено.',
     stillLinked: (username) =>
       username === null
-        ? `Досі підключено до чату в Telegram. Якщо ви натиснули Start / Почати в іншому чаті, відповідь бота там покаже, чи перейшли попередження.`
-        : `Досі підключено до @${username}. Жоден інший чат не скористався посиланням, і воно вже закінчилося. Створіть нове, щоб перенести попередження.`,
+        ? 'Якщо ви натиснули Start / Почати в іншому чаті, відповідь бота там покаже, чи перейшли попередження.'
+        : 'Жоден інший чат не скористався посиланням, і строк його дії минув. Створіть нове, щоб перенести попередження.',
     appliesRightAway: 'Підключення й відключення діють одразу.',
     loadFailed: 'Не вдалося завантажити підключення Telegram.',
     retry: 'Спробувати ще раз',
@@ -92,7 +100,7 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     genericError: 'Не вдалося. Спробуйте ще раз за мить.',
   },
   ru: {
-    notLinkedLead: 'Подключите чат в Telegram, чтобы получать там те же предупреждения.',
+    notLinkedLead: 'Подключите чат в Telegram.',
     connect: 'Подключить Telegram',
     connecting: 'Создаём ссылку…',
     linkedTo: (username) => `Подключено к @${username}.`,
@@ -107,13 +115,16 @@ export const telegramCopy: Readonly<Record<Language, TelegramCopy>> = {
     cancel: 'Отмена',
     openTelegram: 'Открыть Telegram',
     openTelegramHint: (time) =>
-      `Откроет Telegram в новой вкладке. Нажмите Start / Запустить в чате с ботом. Ссылка сработает один раз, до ${time}.`,
+      `Откроет Telegram. Нажмите Start / Запустить в чате с ботом. Ссылка сработает один раз, до ${time}.`,
     waiting: 'Ждём, пока вы нажмёте Start / Запустить в Telegram…',
     expired: 'Срок действия ссылки истёк. Создайте новую, чтобы подключиться.',
+    expiredWhileLinked:
+      'Срок действия ссылки истёк. Чтобы перенести предупреждения в другой чат, создайте новую.',
+    disconnected: 'Отключено.',
     stillLinked: (username) =>
       username === null
-        ? `По-прежнему подключено к чату в Telegram. Если вы нажали Start / Запустить в другом чате, ответ бота там покажет, перешли ли предупреждения.`
-        : `По-прежнему подключено к @${username}. Ни один другой чат не воспользовался ссылкой, и она уже истекла. Создайте новую, чтобы перенести предупреждения.`,
+        ? 'Если вы нажали Start / Запустить в другом чате, ответ бота там покажет, перешли ли предупреждения.'
+        : 'Ни один другой чат не воспользовался ссылкой, и срок её действия истёк. Создайте новую, чтобы перенести предупреждения.',
     appliesRightAway: 'Подключение и отключение действуют сразу.',
     loadFailed: 'Не удалось загрузить подключение Telegram.',
     retry: 'Попробовать ещё раз',

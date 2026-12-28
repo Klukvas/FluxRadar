@@ -1,7 +1,7 @@
 // The Telegram link of an account, and the bot's webhook.
 //
-//  - `GET/DELETE /monitoring/telegram/link` and `POST /monitoring/telegram/link-code` need a
-//    session and only ever touch the caller's own row: there is no id in the path to point at
+//  - `GET/DELETE /monitoring/telegram/link` and `POST/DELETE /monitoring/telegram/link-code` need
+//    a session and only ever touch the caller's own row: there is no id in the path to point at
 //    another account's link.
 //  - `POST /monitoring/telegram/webhook` is public and is called by Telegram. It is trusted only
 //    with the secret header, which is compared as two SHA-256 digests with `timingSafeEqual`, so a
@@ -32,6 +32,7 @@ import {
   deepLinkFor,
   issueLinkCode,
   readLinkView,
+  revokeLinkCode,
   unlinkAccount,
   unlinkChat,
 } from './link.ts';
@@ -238,6 +239,16 @@ export function monitoringTelegramRouter(deps: MonitoringAreaDeps): Router {
         expiresAt: issued.expiresAt.toISOString(),
       },
     });
+  });
+
+  router.delete('/monitoring/telegram/link-code', auth, async (req, res) => {
+    const accountId = accountIdFrom(res);
+    res.setHeader('Cache-Control', 'no-store');
+    if (config === null) return sendOk(res, NOT_CONFIGURED);
+    limitAccount('monitoring-telegram-write', TELEGRAM_WRITE_LIMITS, accountId, req);
+    await revokeLinkCode(deps.prisma, accountId);
+    // The answer is the link as it is now: a Start that beat the Cancel shows as linked.
+    sendOk(res, await readLinkView(deps.prisma, accountId, true));
   });
 
   router.delete('/monitoring/telegram/link', auth, async (req, res) => {

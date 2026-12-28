@@ -12,7 +12,10 @@
 // secret, and exits non-zero on failure. To try it without Telegram, point
 // MONITORING_TELEGRAM_API_BASE_URL at scripts/fake-telegram-server.ts (outside production).
 
-import { registerTelegramWebhook } from '../src/monitoring/telegram/set-webhook.ts';
+import {
+  CHECK_WEBHOOK_HINT,
+  registerTelegramWebhook,
+} from '../src/monitoring/telegram/set-webhook.ts';
 
 async function main(): Promise<void> {
   const outcome = await registerTelegramWebhook({
@@ -26,6 +29,6 @@ async function main(): Promise<void> {
 
 main().catch(() => {
   // A bug here must not print an error object: its text could carry the request URL.
-  process.stdout.write('fail: the script stopped before it finished\n');
+  process.stdout.write(`fail: the script stopped before it finished; ${CHECK_WEBHOOK_HINT}\n`);
   process.exitCode = 1;
 });

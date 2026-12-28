@@ -16,19 +16,18 @@
 .telegram-link__status {
   display: grid;
   gap: var(--sp-1);
-  padding-left: calc(44px + var(--sp-2));
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) calc(44px + var(--sp-2) - 1px);
+  border: 1px solid transparent;
 }
 .telegram-link__status p {
   margin: 0;
 }
-/* A focus target the script moves to when the control that had focus goes away. It keeps the
-   indent, so the line does not jump sideways when it takes focus. */
-.telegram-link .telegram-link__status[tabindex='-1']:focus {
+/* A focus target the script moves to when the control that had focus goes away. The box is the
+   same size with and without focus, so nothing moves; only keyboard users see it marked. */
+.telegram-link__status:focus-visible {
   outline: 2px solid var(--selection);
   outline-offset: 2px;
-  margin: 0;
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) calc(44px + var(--sp-2));
-  border: 1px solid var(--plat-300);
+  border-color: var(--plat-300);
   background: var(--plat-50);
 }
 

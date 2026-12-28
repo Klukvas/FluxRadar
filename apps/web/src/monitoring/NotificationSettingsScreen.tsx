@@ -126,6 +126,7 @@ function SettingsForm(props: {
     setIsSaving(true);
     setIsSaved(false);
     setProblem(null);
+    const telegramWhenSaved = stored.telegram;
     try {
       const saved = await saveNotificationSettings({
         timezone: zone,
@@ -134,10 +135,14 @@ function SettingsForm(props: {
         emailAlertsEnabled,
         telegramAlertsEnabled,
       });
-      // The panel owns the link: it may have learned a connect or a disconnect while this save was
-      // in flight, and the save's answer was read before that.
+      // The panel may have learned a connect or a disconnect while this save was in flight, and the
+      // save's answer was read before that: then the panel's copy stands. Otherwise the answer is
+      // the newer one (a chat that was unlinked from Telegram's side, say).
       if (isNotificationSettingsView(saved)) {
-        setStored((current) => ({ ...saved, telegram: current.telegram }));
+        setStored((current) => ({
+          ...saved,
+          telegram: current.telegram === telegramWhenSaved ? saved.telegram : current.telegram,
+        }));
       }
       setIsSaved(true);
       setFocusTarget(SETTINGS_SAVE_ID);

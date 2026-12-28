@@ -1,5 +1,5 @@
 // What the Telegram link panel asks the monitoring API: the account's link, a new one-time
-// code, and Disconnect.
+// code, revoking that code, and Disconnect.
 //
 // The web app does not depend on the contracts package, so the shape mirrors
 // `TelegramLinkView` in monitoring-alerts.ts there by hand (interface F of the package plan).
@@ -63,6 +63,11 @@ export function loadTelegramLink(): Promise<TelegramLinkView> {
 
 export function createTelegramCode(): Promise<TelegramLinkView> {
   return checked(apiRequest<unknown>(CODE_PATH, { method: 'POST', body: '{}' }));
+}
+
+/** Makes the live code stop working; a linked chat stays linked. */
+export function revokeTelegramCode(): Promise<TelegramLinkView> {
+  return checked(apiRequest<unknown>(CODE_PATH, { method: 'DELETE' }));
 }
 
 export function disconnectTelegram(): Promise<TelegramLinkView> {

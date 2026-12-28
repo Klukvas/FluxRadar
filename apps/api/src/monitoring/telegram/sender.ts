@@ -1,11 +1,13 @@
-// The Telegram side of an alert: one message per site per health run, through an outbox on
-// `TelegramNotification` that shares the email sweep's tick (6b's `runNotificationSweeps`).
+// The process's one Telegram sender: one message per site per health run for alerts, and one per
+// account per week for the digest, through an outbox on `TelegramNotification` that shares the
+// email sweep's tick (6b's `runNotificationSweeps`).
 //
-// A row is written first (`telegram-alert:<healthRunId>`, unique) and sent second, so a crash in
-// between leaves a row a later sweep sends, and two callers never message a chat twice. What the
-// message says is built from the stored `Alert` rows at send time, in the language and zone the
-// customer has then. Rules that tests pin:
-//  - a message goes out only while the link is `linked` and `telegramAlertsEnabled` is on;
+// A row is written first (`telegram-alert:<healthRunId>` or `telegram-digest:<account>:<week>`,
+// unique) and sent second, so a crash in between leaves a row a later sweep sends, and two callers
+// never message a chat twice. What a message says is built from stored rows at send time, in the
+// language and zone the customer has then. Rules that tests pin:
+//  - a message goes out only while the link is `linked` and `telegramAlertsEnabled` is on; the
+//    digest also needs `digestEnabled`, the switch that stops the digest email;
 //  - a 403 from Telegram (the bot was blocked) unlinks the chat with reason `blocked` and ends
 //    every retry of it;
 //  - a 429 waits the `retry_after` Telegram asked for, between 1 second and an hour; other
@@ -19,8 +21,9 @@ import { describeError, type ApiLogger } from '../../http/logger.ts';
 import { alertsOfRun } from '../alerts/alert-email-build.ts';
 import { retryDelayMs } from '../alerts/email-outbox.ts';
 import { sitePageUrl } from '../alerts/notification-links.ts';
-import { readNotificationSettingsView } from '../alerts/settings.ts';
+import { ensureNotificationSettings, readNotificationSettingsView } from '../alerts/settings.ts';
 import type { MonitoringEnv } from '../config.ts';
+import { prepareDigestMessage } from './digest-message.ts';
 import { unlinkChat } from './link.ts';
 import { renderAlertMessage } from './messages.ts';
 import {
@@ -30,12 +33,13 @@ import {
   type TelegramFetch,
 } from './telegram-client.ts';
 
+export type TelegramSendResult = 'sent' | 'queued' | 'not-linked' | 'disabled';
+
 export interface TelegramSender {
   /** Enqueues (eventKey = 'telegram-alert:<healthRunId>') and attempts one send; 403 unlinks. */
-  sendRunAlerts(
-    accountId: string,
-    healthRunId: string,
-  ): Promise<'sent' | 'queued' | 'not-linked' | 'disabled'>;
+  sendRunAlerts(accountId: string, healthRunId: string): Promise<TelegramSendResult>;
+  /** The same for one account's weekly digest, `telegram-digest:<accountId>:<isoWeek>`. */
+  sendDigest(accountId: string, isoWeek: string): Promise<TelegramSendResult>;
   retryDue(limit: number): Promise<number>;
 }
 
@@ -43,11 +47,16 @@ export interface TelegramSenderDeps {
   readonly prisma: PrismaClient;
   readonly now: () => Date;
   readonly logger: ApiLogger;
+  /** Days a past-due subscription keeps its access; only the digest's reads use it. */
+  readonly graceDays?: number;
   /** Test seam; the server sends with the global `fetch`. */
   readonly fetch?: TelegramFetch;
 }
 
 export const TELEGRAM_ALERT_KIND = 'telegram-alert';
+export const TELEGRAM_DIGEST_KIND = 'telegram-digest';
+const TELEGRAM_KINDS = [TELEGRAM_ALERT_KIND, TELEGRAM_DIGEST_KIND];
+const DEFAULT_GRACE_DAYS = 7;
 export const TELEGRAM_MAX_ATTEMPTS = 5;
 export const TELEGRAM_LEASE_MS = 2 * 60 * 1000;
 /** A `retry_after` outside 1 s .. 1 h is clamped: no wait is dropped, and none outlives the alert. */
@@ -60,21 +69,32 @@ export function telegramAlertEventKey(healthRunId: string): string {
   return `${TELEGRAM_ALERT_KIND}:${healthRunId}`;
 }
 
+export function telegramDigestEventKey(accountId: string, isoWeek: string): string {
+  return `${TELEGRAM_DIGEST_KIND}:${accountId}:${isoWeek}`;
+}
+
 interface ClaimedRow {
   readonly id: string;
   readonly accountId: string;
   readonly eventKey: string;
+  readonly kind: string;
   readonly attemptCount: number;
 }
 
-type SkipReason = 'disabled' | 'not-linked' | 'no-alerts';
+type SkipReason = 'disabled' | 'not-linked' | 'no-alerts' | 'no-data';
 
 type SendOutcome =
   | { readonly kind: 'sent' }
   | { readonly kind: 'skipped'; readonly reason: SkipReason }
   | { readonly kind: 'failed' };
 
-const CANDIDATE_SELECT = { id: true, accountId: true, eventKey: true, attemptCount: true } as const;
+const CANDIDATE_SELECT = {
+  id: true,
+  accountId: true,
+  eventKey: true,
+  kind: true,
+  attemptCount: true,
+} as const;
 
 /** Takes the row with a compare-and-swap on its attempt count and a 2-minute lease; null if lost. */
 async function claim(
@@ -85,7 +105,7 @@ async function claim(
   const { count } = await prisma.telegramNotification.updateMany({
     where: {
       id: candidate.id,
-      kind: TELEGRAM_ALERT_KIND,
+      kind: { in: TELEGRAM_KINDS },
       status: { in: SENDABLE_STATUSES },
       attemptCount: candidate.attemptCount,
       nextAttemptAt: { lte: now },
@@ -122,36 +142,30 @@ type PreparedMessage =
   | { readonly kind: 'ready'; readonly chatId: string; readonly text: string }
   | { readonly kind: 'skip'; readonly reason: SkipReason };
 
-/** The message of a run for this account, or why there is none to send now. */
-async function prepareMessage(
-  prisma: PrismaClient,
-  frontendOrigin: string,
-  row: ClaimedRow,
-): Promise<PreparedMessage> {
-  const [link, settings] = await Promise.all([
-    prisma.telegramLink.findUnique({
-      where: { accountId: row.accountId },
-      select: { status: true, chatId: true },
-    }),
+function digestWeekOf(row: ClaimedRow): string {
+  return row.eventKey.slice(telegramDigestEventKey(row.accountId, '').length);
+}
+
+/** The text of an alert row: the run's notified alerts of one site. */
+async function alertText(context: SenderContext, row: ClaimedRow): Promise<string | null> {
+  const { prisma } = context.deps;
+  const [settings, allOfRun] = await Promise.all([
     readNotificationSettingsView(prisma, row.accountId, true),
+    alertsOfRun(prisma, healthRunIdOf(row.eventKey)),
   ]);
-  if (!settings.telegramAlertsEnabled) return { kind: 'skip', reason: 'disabled' };
-  if (link?.status !== 'linked' || link.chatId === null) {
-    return { kind: 'skip', reason: 'not-linked' };
-  }
-  const runAlerts = (await alertsOfRun(prisma, healthRunIdOf(row.eventKey))).filter(
+  const runAlerts = allOfRun.filter(
     ({ row: alert, payload }) => alert.accountId === row.accountId && payload.notify,
   );
   const first = runAlerts[0];
   const siteId = first?.row.monitoredSiteId ?? null;
-  if (first === undefined || siteId === null) return { kind: 'skip', reason: 'no-alerts' };
+  if (first === undefined || siteId === null) return null;
   // One run belongs to one site; anything else naming the run is not part of this message.
   const alerts = runAlerts.filter(({ row: alert }) => alert.monitoredSiteId === siteId);
   const site = await prisma.monitoredSite.findUnique({
     where: { id: siteId },
     select: { domain: true },
   });
-  const text = renderAlertMessage({
+  return renderAlertMessage({
     language: settings.notificationLanguage,
     domain: first.payload.domain || site?.domain || '',
     openedAt: first.row.createdAt,
@@ -161,9 +175,51 @@ async function prepareMessage(
       metric: payload.metric,
       returned: payload.returned,
     })),
-    siteUrl: sitePageUrl(frontendOrigin, siteId),
+    siteUrl: sitePageUrl(context.frontendOrigin, siteId),
   });
-  return { kind: 'ready', chatId: link.chatId, text };
+}
+
+/** Whether the settings let this kind of message out now. */
+async function isKindEnabled(
+  prisma: PrismaClient,
+  accountId: string,
+  kind: string,
+): Promise<boolean> {
+  const settings = await readNotificationSettingsView(prisma, accountId, true);
+  if (!settings.telegramAlertsEnabled) return false;
+  return kind !== TELEGRAM_DIGEST_KIND || settings.digestEnabled;
+}
+
+/** The message of a row, or why there is none to send now. */
+async function prepareMessage(context: SenderContext, row: ClaimedRow): Promise<PreparedMessage> {
+  const { prisma, graceDays } = context.deps;
+  const [link, isEnabled] = await Promise.all([
+    prisma.telegramLink.findUnique({
+      where: { accountId: row.accountId },
+      select: { status: true, chatId: true },
+    }),
+    isKindEnabled(prisma, row.accountId, row.kind),
+  ]);
+  if (!isEnabled) return { kind: 'skip', reason: 'disabled' };
+  if (link?.status !== 'linked' || link.chatId === null) {
+    return { kind: 'skip', reason: 'not-linked' };
+  }
+  if (row.kind !== TELEGRAM_DIGEST_KIND) {
+    const text = await alertText(context, row);
+    return text === null
+      ? { kind: 'skip', reason: 'no-alerts' }
+      : { kind: 'ready', chatId: link.chatId, text };
+  }
+  const text = await prepareDigestMessage(prisma, {
+    accountId: row.accountId,
+    week: digestWeekOf(row),
+    settings: await ensureNotificationSettings(prisma, row.accountId),
+    frontendOrigin: context.frontendOrigin,
+    graceDays: graceDays ?? DEFAULT_GRACE_DAYS,
+  });
+  return text === null
+    ? { kind: 'skip', reason: 'no-data' }
+    : { kind: 'ready', chatId: link.chatId, text };
 }
 
 interface SenderContext {
@@ -217,7 +273,7 @@ async function sendClaimed(context: SenderContext, row: ClaimedRow): Promise<Sen
   const { prisma, now } = context.deps;
   let chatId: string | null = null;
   try {
-    const prepared = await prepareMessage(prisma, context.frontendOrigin, row);
+    const prepared = await prepareMessage(context, row);
     if (prepared.kind === 'skip') {
       await finish(prisma, row, { status: 'skipped', lastError: prepared.reason });
       return { kind: 'skipped', reason: prepared.reason };
@@ -240,7 +296,7 @@ async function sendClaimed(context: SenderContext, row: ClaimedRow): Promise<Sen
 async function closeExhaustedRows(prisma: PrismaClient, now: Date): Promise<void> {
   await prisma.telegramNotification.updateMany({
     where: {
-      kind: TELEGRAM_ALERT_KIND,
+      kind: { in: TELEGRAM_KINDS },
       status: 'pending',
       attemptCount: { gte: TELEGRAM_MAX_ATTEMPTS },
       OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
@@ -252,7 +308,7 @@ async function closeExhaustedRows(prisma: PrismaClient, now: Date): Promise<void
 async function claimNextDue(prisma: PrismaClient, now: Date): Promise<ClaimedRow | null> {
   const candidate = await prisma.telegramNotification.findFirst({
     where: {
-      kind: TELEGRAM_ALERT_KIND,
+      kind: { in: TELEGRAM_KINDS },
       status: { in: SENDABLE_STATUSES },
       attemptCount: { lt: TELEGRAM_MAX_ATTEMPTS },
       nextAttemptAt: { lte: now },
@@ -264,33 +320,40 @@ async function claimNextDue(prisma: PrismaClient, now: Date): Promise<ClaimedRow
   return candidate === null ? null : claim(prisma, candidate, now);
 }
 
-function answerOf(outcome: SendOutcome): 'sent' | 'queued' | 'not-linked' | 'disabled' {
+function answerOf(outcome: SendOutcome): TelegramSendResult {
   if (outcome.kind === 'sent') return 'sent';
   if (outcome.kind === 'failed') return 'queued';
   return outcome.reason === 'not-linked' ? 'not-linked' : 'disabled';
 }
 
-async function sendRunAlerts(
+interface NewMessage {
+  readonly accountId: string;
+  readonly eventKey: string;
+  readonly kind: string;
+  readonly payload: Readonly<Record<string, string>>;
+}
+
+/** Writes the message's row if it does not exist, and attempts the send of a row just written. */
+async function enqueueAndSend(
   context: SenderContext,
-  accountId: string,
-  healthRunId: string,
-): Promise<'sent' | 'queued' | 'not-linked' | 'disabled'> {
+  message: NewMessage,
+): Promise<TelegramSendResult> {
   const { prisma, now } = context.deps;
-  const [link, settings] = await Promise.all([
+  const { accountId, eventKey, kind } = message;
+  const [link, isEnabled] = await Promise.all([
     prisma.telegramLink.findUnique({ where: { accountId }, select: { id: true, status: true } }),
-    readNotificationSettingsView(prisma, accountId, true),
+    isKindEnabled(prisma, accountId, kind),
   ]);
-  if (!settings.telegramAlertsEnabled) return 'disabled';
+  if (!isEnabled) return 'disabled';
   if (link === null || link.status !== 'linked') return 'not-linked';
-  const eventKey = telegramAlertEventKey(healthRunId);
   const { count } = await prisma.telegramNotification.createMany({
     data: [
       {
         accountId,
         telegramLinkId: link.id,
         eventKey,
-        kind: TELEGRAM_ALERT_KIND,
-        payloadJson: JSON.stringify({ healthRunId }),
+        kind,
+        payloadJson: JSON.stringify(message.payload),
         status: 'pending',
         attemptCount: 0,
         nextAttemptAt: now(),
@@ -325,7 +388,20 @@ export function createTelegramSender(
     botToken: config.botToken,
   };
   return {
-    sendRunAlerts: (accountId, healthRunId) => sendRunAlerts(context, accountId, healthRunId),
+    sendRunAlerts: (accountId, healthRunId) =>
+      enqueueAndSend(context, {
+        accountId,
+        eventKey: telegramAlertEventKey(healthRunId),
+        kind: TELEGRAM_ALERT_KIND,
+        payload: { healthRunId },
+      }),
+    sendDigest: (accountId, isoWeek) =>
+      enqueueAndSend(context, {
+        accountId,
+        eventKey: telegramDigestEventKey(accountId, isoWeek),
+        kind: TELEGRAM_DIGEST_KIND,
+        payload: { isoWeek },
+      }),
     async retryDue(limit) {
       await closeExhaustedRows(deps.prisma, deps.now());
       let sent = 0;

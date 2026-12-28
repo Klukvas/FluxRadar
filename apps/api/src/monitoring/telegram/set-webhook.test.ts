@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { registerTelegramWebhook } from './set-webhook.ts';
+import { CHECK_WEBHOOK_HINT, registerTelegramWebhook } from './set-webhook.ts';
 import type { TelegramFetch } from './telegram-client.ts';
 
 const TOKEN = '555000:SET-webhook_token';
@@ -143,7 +143,7 @@ describe('registerTelegramWebhook', () => {
     expect(outcome.message).not.toContain(SECRET);
   });
 
-  it('says the call did not run, without the token, when something outside Telegram’s answer breaks', async () => {
+  it('says the call may have reached Telegram, without the token, when something else breaks', async () => {
     // A failure that is not a Telegram answer: here the response object itself throws.
     const fetch: TelegramFetch = async () => ({
       get status(): number {
@@ -156,7 +156,11 @@ describe('registerTelegramWebhook', () => {
       args: ['https://a.example/h'],
       fetch,
     });
-    expect(outcome).toEqual({ ok: false, message: 'fail: setWebhook did not run' });
+    expect(outcome).toEqual({
+      ok: false,
+      message: `fail: setWebhook did not finish; ${CHECK_WEBHOOK_HINT}`,
+    });
+    expect(CHECK_WEBHOOK_HINT).toContain('getWebhookInfo');
     expect(outcome.message).not.toContain(TOKEN);
     expect(outcome.message).not.toContain(SECRET);
   });
@@ -168,6 +172,21 @@ describe('registerTelegramWebhook', () => {
       args: ['https://a.example/h'],
       fetch,
     });
-    expect(outcome).toEqual({ ok: false, message: 'fail: setWebhook got no answer from Telegram' });
+    expect(outcome).toEqual({
+      ok: false,
+      message: `fail: setWebhook got no answer from Telegram; ${CHECK_WEBHOOK_HINT}`,
+    });
+  });
+
+  it('says a FRONTEND_ORIGIN that cannot be read is not a URL, rather than asking to set it', async () => {
+    const { fetch, seen } = stubFetch({ status: 200, body: { ok: true } });
+    const outcome = await registerTelegramWebhook({
+      env: { ...BOT_ENV, FRONTEND_ORIGIN: 'not a url' },
+      args: [],
+      fetch,
+    });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain('FRONTEND_ORIGIN is not a valid URL');
+    expect(seen).toEqual([]);
   });
 });

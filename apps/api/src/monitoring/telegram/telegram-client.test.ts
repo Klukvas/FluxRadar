@@ -245,6 +245,21 @@ describe('the reason Telegram gives', () => {
     expect(description?.length).toBeLessThanOrEqual(TELEGRAM_DESCRIPTION_MAX_LENGTH);
   });
 
+  it('drops invisible format characters and line separators, so none can split a secret', async () => {
+    const split = `${TOKEN.slice(0, 9)}\u200b${TOKEN.slice(9)}`;
+    const { fetch } = stubFetch({
+      status: 400,
+      body: { ok: false, description: `Bad\u2028Request\u2029\u202eabout ${split}\ufeff` },
+    });
+    const error = await caught(
+      createTelegramClient({ botToken: TOKEN, fetch }).setWebhook(
+        'https://x.example/hook',
+        'hook_secret-3',
+      ),
+    );
+    expect((error as TelegramApiError).description).toBe('Bad Request about [redacted]');
+  });
+
   it('is never kept for sendMessage, which runs on every alert', async () => {
     const { fetch } = stubFetch({
       status: 400,

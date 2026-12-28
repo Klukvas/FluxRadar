@@ -1,5 +1,4 @@
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 
 import type { Express } from 'express';
 import request from 'supertest';
@@ -17,42 +16,17 @@ import { monitoringRuntimePlan } from '../runtime-plan.ts';
 import { consumeLinkCode, issueLinkCode } from './link.ts';
 import { START_PER_CHAT_LIMIT, WEBHOOK_401_LIMIT, WEBHOOK_PATH } from './routes.ts';
 import { createTelegramSender } from './sender.ts';
+import {
+  BOT,
+  ORIGIN,
+  SECRET,
+  SECRET_HEADER,
+  TOKEN,
+  botEnv,
+  startFakeTelegram,
+  update,
+} from './test-support.ts';
 import type { TelegramFetch } from './telegram-client.ts';
-
-const TOKEN = '424242:THE-real_bot-token';
-const SECRET = 'webhook_secret-value_0123456789-abcdef';
-const BOT = 'fluxradar_test_bot';
-const ORIGIN = 'https://app.example.com';
-const SECRET_HEADER = 'X-Telegram-Bot-Api-Secret-Token';
-
-interface SentMessage {
-  readonly method: string;
-  readonly chatId: string;
-  readonly text: string;
-}
-
-/** A Bot API stand-in on loopback: records every call, and answers 403 for blocked chats. */
-async function startFakeTelegram() {
-  const sent: SentMessage[] = [];
-  const paths: string[] = [];
-  const blocked = new Set<string>();
-  const server = createServer((req, res) => {
-    let data = '';
-    req.on('data', (chunk: Buffer) => (data += chunk.toString('utf8')));
-    req.on('end', () => {
-      const body = JSON.parse(data || '{}') as { chat_id?: string; text?: string };
-      const chatId = String(body.chat_id ?? '');
-      paths.push(req.url ?? '');
-      sent.push({ method: (req.url ?? '').split('/').pop() ?? '', chatId, text: body.text ?? '' });
-      const refused = blocked.has(chatId);
-      res.writeHead(refused ? 403 : 200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(refused ? { ok: false, error_code: 403 } : { ok: true, result: {} }));
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, sent, paths, blocked, server };
-}
 
 function spyLogger() {
   const lines: string[] = [];
@@ -60,33 +34,6 @@ function spyLogger() {
     lines.push(`${message} ${JSON.stringify(context ?? {})}`);
   const logger: ApiLogger = { info: write, warn: write, error: write };
   return { lines, logger };
-}
-
-function botEnv(apiBaseUrl: string | null): Record<string, string> {
-  return {
-    MONITORING_ENABLED: 'true',
-    FRONTEND_ORIGIN: ORIGIN,
-    ...(apiBaseUrl === null
-      ? {}
-      : {
-          MONITORING_TELEGRAM_BOT_TOKEN: TOKEN,
-          MONITORING_TELEGRAM_BOT_USERNAME: BOT,
-          MONITORING_TELEGRAM_WEBHOOK_SECRET: SECRET,
-          MONITORING_TELEGRAM_API_BASE_URL: apiBaseUrl,
-        }),
-  };
-}
-
-function update(text: string, options: { chatId?: number; type?: string; lang?: string } = {}) {
-  return {
-    update_id: 1,
-    message: {
-      message_id: 7,
-      text,
-      chat: { id: options.chatId ?? 5001, type: options.type ?? 'private', username: 'tg_person' },
-      from: { id: 5001, is_bot: false, username: 'tg_person', language_code: options.lang ?? 'en' },
-    },
-  };
 }
 
 const asApp = (server: Server): Express => server as unknown as Express;
@@ -145,6 +92,7 @@ describeDb('Telegram routes and webhook', () => {
     expect((await request(server).get('/monitoring/telegram/link')).status).toBe(401);
     expect((await request(server).post('/monitoring/telegram/link-code')).status).toBe(401);
     expect((await request(server).delete('/monitoring/telegram/link')).status).toBe(401);
+    expect((await request(server).delete('/monitoring/telegram/link-code')).status).toBe(401);
   });
 
   it('says configured: false and hides the webhook without the bot variables', async () => {
@@ -155,6 +103,7 @@ describeDb('Telegram routes and webhook', () => {
       request(server).get('/monitoring/telegram/link'),
       request(server).post('/monitoring/telegram/link-code'),
       request(server).delete('/monitoring/telegram/link'),
+      request(server).delete('/monitoring/telegram/link-code'),
     ]) {
       const answer = await call.set('Cookie', user.cookie);
       expect(answer.status).toBe(200);
@@ -203,6 +152,45 @@ describeDb('Telegram routes and webhook', () => {
       .post('/monitoring/telegram/link-code')
       .set('Cookie', user.cookie);
     expect(sixth.status).toBe(429);
+  });
+
+  it('revokes the caller’s live code only, and keeps a chat that is already connected', async () => {
+    const server = await app();
+    const owner = await signInWithProfile(asApp(server), 'owner@example.com');
+    const other = await signInWithProfile(asApp(server), 'other@example.com');
+    const revoke = (cookie: string) =>
+      request(server).delete('/monitoring/telegram/link-code').set('Cookie', cookie);
+    const start = (code: string, chatId: number) =>
+      hook(server, update(`/start ${code}`, { chatId }));
+    const rowOf = (accountId: string) =>
+      db.prisma.telegramLink.findUnique({ where: { accountId } });
+
+    // With no row yet there is nothing to revoke, and nothing is created.
+    expect((await revoke(owner.cookie)).status).toBe(200);
+    expect(await rowOf(owner.accountId)).toBeNull();
+
+    await start(await newCode(server, owner.cookie), 5001);
+    const moving = await newCode(server, owner.cookie);
+    const others = await newCode(server, other.cookie);
+    const answer = await revoke(owner.cookie);
+    expect(answer.headers['cache-control']).toBe('no-store');
+    expect(telegramLinkViewSchema.parse(answer.body.data)).toEqual({
+      configured: true,
+      status: 'linked',
+      username: 'tg_person',
+      code: null,
+    });
+
+    await start(moving, 6002);
+    expect(await rowOf(owner.accountId)).toMatchObject({
+      status: 'linked',
+      chatId: '5001',
+      linkCodeHash: null,
+      codeExpiresAt: null,
+    });
+    expect(telegram.sent.at(-1)?.text).toContain('not valid or has expired');
+    await start(others, 7003);
+    expect(await rowOf(other.accountId)).toMatchObject({ status: 'linked', chatId: '7003' });
   });
 
   it('never lets another account read or change a link', async () => {

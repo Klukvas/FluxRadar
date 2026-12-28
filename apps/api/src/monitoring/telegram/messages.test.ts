@@ -107,3 +107,16 @@ describe('bot replies', () => {
     expect(languageOfCode(undefined)).toBe('en');
   });
 });
+
+describe('the crawler wording', () => {
+  it('says "assistant crawlers" for a robots.txt block, in every language', () => {
+    const alerts = [{ kind: 'robots-blocks-ai', metric: [], returned: false }];
+    const texts = (['en', 'uk', 'ru'] as const).map((language) =>
+      renderAlertMessage(input({ language, alerts })),
+    );
+    expect(texts[0]).toContain('Your robots.txt blocks assistant crawlers.');
+    expect(texts[1]).toContain('Ваш robots.txt блокує краулери асистентів.');
+    expect(texts[2]).toContain('Ваш robots.txt блокирует краулеры ассистентов.');
+    expect(texts.join('\n')).not.toMatch(/AI crawler|ШІ-краулер|ИИ-краулер/);
+  });
+});

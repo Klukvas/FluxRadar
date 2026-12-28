@@ -195,7 +195,12 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
     });
   // One sender for the process: the notifier that opens a channel and the sweep that retries
   // it must share its state, or a chat could be messaged twice for one alert.
-  const telegram = createTelegramSender(env.telegram, { prisma, now, logger });
+  const telegram = createTelegramSender(env.telegram, {
+    prisma,
+    now,
+    logger,
+    graceDays: env.graceDays,
+  });
   const notification = {
     prisma,
     now,
