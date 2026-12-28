@@ -13,7 +13,7 @@ describe('the Telegram words of the notification copy', () => {
       'Telegram messages',
       'The weekly digest is turned off, by email and in Telegram.',
       'The weekly digest (email and Telegram) and alert emails are turned off. Telegram messages for alerts are not changed.',
-      'You will stop getting the weekly digest (by email and in Telegram) and the alert emails. Telegram alerts are separate: you can change them with the Telegram messages switch in your notification settings.',
+      'You will stop getting the weekly digest (by email and in Telegram) and the alert emails. Telegram alerts are separate: you can change them with the "Telegram messages" switch in your notification settings.',
     ],
     [
       'uk',

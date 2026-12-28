@@ -59,13 +59,9 @@ const CHALLENGE_TEXT_MARKERS: readonly string[] = [
   // Cloudflare
   'cf-chl-',
   '_cf_chl_opt',
-  // Only the orchestrator of a challenge: the per-page JSD script lives under `/h/b/scripts/`.
-  '/cdn-cgi/challenge-platform/h/b/orchestrate/',
   'cf-browser-verification',
   'checking your browser',
   'verifying you are human',
-  // Imperva Incapsula
-  'incapsula incident id',
   // DataDome
   'captcha-delivery.com',
   // PerimeterX / HUMAN
@@ -73,6 +69,10 @@ const CHALLENGE_TEXT_MARKERS: readonly string[] = [
   // Sucuri
   'sucuri website firewall',
 ];
+
+/** Only the orchestrator of a challenge: the per-page JSD script lives under `scripts/`. */
+const CLOUDFLARE_ORCHESTRATOR = /\/cdn-cgi\/challenge-platform\/h\/[a-z]\/orchestrate\//;
+const IMPERVA_INCIDENT_TEXT = 'incapsula incident id';
 
 /** An interstitial is a few KB of markup; a page this long is a real page. */
 const INTERSTITIAL_MAX_CHARS = 30_000;
@@ -159,7 +159,13 @@ export function isBotChallenge(response: {
   const isSuccess =
     response.status === undefined || (response.status >= 200 && response.status < 300);
   if (isSuccess && !isInterstitialShaped(response.html)) return false;
-  return CHALLENGE_TEXT_MARKERS.some((marker) => head.includes(marker));
+  // Imperva's error page for a down origin (5xx) can carry an incident id too: not a refusal.
+  const isServerError = response.status !== undefined && response.status >= 500;
+  if (!isServerError && head.includes(IMPERVA_INCIDENT_TEXT)) return true;
+  return (
+    CLOUDFLARE_ORCHESTRATOR.test(head) ||
+    CHALLENGE_TEXT_MARKERS.some((marker) => head.includes(marker))
+  );
 }
 
 export type HomeVerdict =

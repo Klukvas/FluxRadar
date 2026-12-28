@@ -152,9 +152,8 @@ describeDb('action history as the service writes it', () => {
   });
 
   describe('the history’s safety bound', () => {
-    /** An open item whose history is already as long as the bound allows. */
-    async function fullItem(): Promise<string> {
-      const id = await openItem();
+    /** Makes the item's history as long as the bound allows; answers its id. */
+    async function fill(id: string): Promise<string> {
       const state = readItemState((await rowOf(id)).paramsJson);
       const entry = { status: 'open' as const, at: FIRST_NOW.toISOString() };
       await db.prisma.actionItem.update({
@@ -169,25 +168,52 @@ describeDb('action history as the service writes it', () => {
       return id;
     }
     const spyOnWarn = () => vi.spyOn(stdoutLogger, 'warn').mockImplementation(() => undefined);
-
-    it('logs the item id when the customer’s write hits it', async () => {
-      const id = await fullItem();
-      const warn = spyOnWarn();
-      await command(id, 'dismiss');
+    const expectBoundLogged = (warn: ReturnType<typeof spyOnWarn>, id: string) =>
       expect(warn).toHaveBeenCalledExactlyOnceWith('monitoring.action-history-bound-reached', {
         actionItemId: id,
       });
+    /** An item marked done whose history is then filled up to the bound. */
+    async function fullDoneItem(): Promise<string> {
+      const id = await openItem();
+      advance(MINUTE);
+      await command(id, 'done');
+      return fill(id);
+    }
+
+    it.each(['done', 'dismiss'] as const)(
+      'logs the item id when the customer’s %s hits it',
+      async (name) => {
+        const id = await fill(await openItem());
+        const warn = spyOnWarn();
+        await command(id, name);
+        expectBoundLogged(warn, id);
+      },
+    );
+
+    it('logs the item id when the customer’s reopen hits it', async () => {
+      const id = await fullDoneItem();
+      const warn = spyOnWarn();
+      await command(id, 'reopen');
+      expectBoundLogged(warn, id);
     });
 
-    it('logs the item id when a refresh hits it', async () => {
-      const id = await fullItem();
+    it('logs the item id when a refresh that resolves hits it', async () => {
+      const id = await fill(await openItem());
       await seedRun('2027-W03', '2027-01-19T09:00:00Z', []);
       advance(MINUTES_11);
       const warn = spyOnWarn();
       expect((await list())[0]?.status).toBe('resolved');
-      expect(warn).toHaveBeenCalledExactlyOnceWith('monitoring.action-history-bound-reached', {
-        actionItemId: id,
-      });
+      expectBoundLogged(warn, id);
+    });
+
+    it('logs the item id when a refresh that reopens hits it', async () => {
+      const id = await fullDoneItem();
+      await seedRun('2027-W04', '2027-01-27T09:00:00Z', [ROBOTS]);
+      advance(DAYS_7);
+      const warn = spyOnWarn();
+      expect((await list())[0]?.status).toBe('open');
+      expect((await historyOf(id)).at(-1)).toMatchObject({ reason: 'source-returned' });
+      expectBoundLogged(warn, id);
     });
   });
 });

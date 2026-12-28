@@ -2,6 +2,7 @@
 
 import { RedirectLimitError } from '@fluxradar/safe-fetch';
 import type { PageSnapshot } from '@fluxradar/crawler';
+import { normalizeUrl } from '@fluxradar/fingerprint';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -246,6 +247,27 @@ describe('a page declared as a sitemap is never counted as one', () => {
     for (const url of maps.slice(0, MAX_SITEMAP_REQUESTS - 1)) await fetch(url);
     await expect(fetch(maps[3] ?? '')).rejects.toThrow(SITEMAP_LIMIT_REACHED);
     await expect(fetch(HOME)).resolves.toMatchObject({ status: 404 });
+  });
+
+  // A seed is stored as `normalizeUrl` wrote it (key-pages.ts) and is requested in that form.
+  it.each([
+    ['a trailing slash', `${SITE}/about/`, `${SITE}/about/`],
+    ['no trailing slash on the declared address', `${SITE}/about/`, `${SITE}/about`],
+    [
+      'the www host, declared with capitals and the default port',
+      'https://www.smile.example/about',
+      'HTTPS://WWW.Smile.Example:443/about',
+    ],
+    ['the bare host, declared with www', `${SITE}/about`, 'https://www.smile.example/about'],
+  ])('keeps a stored seed readable past the cap: %s', async (_name, seed, declared) => {
+    expect(normalizeUrl(seed)).toBe(seed);
+    const fetch = limitSitemapRequests(
+      fakeTransport({ [`${SITE}/robots.txt`]: robotsDeclaring([declared, ...maps]) }).fetch,
+      [SITE, seed],
+    );
+    await fetch(`${SITE}/robots.txt`);
+    for (const url of maps) await fetch(url);
+    await expect(fetch(seed)).resolves.toBeDefined();
   });
 });
 

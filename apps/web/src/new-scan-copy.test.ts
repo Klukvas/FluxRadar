@@ -20,3 +20,11 @@ describe('Ukrainian new-scan wording', () => {
     expect(offending).toEqual([]);
   });
 });
+
+describe('Google context wording', () => {
+  it('says in Ukrainian that the audit can go on when Google cannot be checked', () => {
+    expect(newScanCopy.uk.googleContext.unavailable).toBe(
+      'Не вдалося перевірити підключення Google. Аудит усе одно може продовжитися.',
+    );
+  });
+});

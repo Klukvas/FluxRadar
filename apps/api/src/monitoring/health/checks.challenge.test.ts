@@ -204,6 +204,53 @@ describe('runHealthChecks: a refused check is checker-blocked, never unavailable
       expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(false);
     });
 
+    const orchestrator = (heading: string) =>
+      `<html><body>${heading}<script src="/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1"></script></body></html>`;
+
+    it('reads the orchestrator under any letter: a 503 challenge is a blocked check', async () => {
+      const probes = fakeProbes(healthySite({ [HOME]: text(503, orchestrator('')) }));
+      const outcome = await runHealthChecks(checkInput(), probes);
+      expect(siteLevel(outcome.findings)).toEqual([
+        { kind: 'checker-blocked', httpStatus: null, reason: 'bot-challenge' },
+      ]);
+    });
+
+    it('a 200 page with a heading that carries the orchestrator is an ordinary page', () => {
+      const page = orchestrator('<h1>Clinic</h1>');
+      expect(isBotChallenge({ status: 200, headers: {}, html: page })).toBe(false);
+    });
+
+    it('a page that only mentions /cdn-cgi/ elsewhere is not a challenge', () => {
+      const page =
+        '<html><body><a href="/cdn-cgi/l/email-protection">Mail</a><script src="/cdn-cgi/scripts/orchestrate/x.js"></script></body></html>';
+      for (const status of [200, 403, 503]) {
+        expect(isBotChallenge({ status, headers: {}, html: page })).toBe(false);
+      }
+    });
+
+    const INCIDENT_PAGE =
+      '<html><body><h1>Error</h1><p>Incapsula incident ID: 123-456</p></body></html>';
+
+    it.each([500, 502, 503, 522])(
+      'an Imperva incident id on a %i is an unavailable site, not a blocked check',
+      (status) => {
+        expect(verdictOfResponse({ status, headers: {}, html: INCIDENT_PAGE })).toMatchObject({
+          kind: 'failed',
+          detail: { kind: 'site-unavailable', httpStatus: status, reason: 'http-5xx' },
+        });
+      },
+    );
+
+    it.each([401, 403, 429])('an Imperva incident id on a %i is a bot challenge', (status) => {
+      expect(isBotChallenge({ status, headers: {}, html: INCIDENT_PAGE })).toBe(true);
+    });
+
+    it('reads the Imperva challenge frame as a challenge on a 5xx', () => {
+      const page =
+        '<html><body><iframe src="/_Incapsula_Resource?CWUDNSAI=23&incident_id=123">Incapsula incident ID: 123</iframe></body></html>';
+      expect(isBotChallenge({ status: 503, headers: {}, html: page })).toBe(true);
+    });
+
     it('a 404 key page that carries the Incapsula resource is not a challenge', () => {
       const page =
         '<html><head><title>Not found</title></head><body><script src="/_Incapsula_Resource?SWJIYLWA=1"></script></body></html>';
