@@ -1,4 +1,4 @@
-import { isWorkspaceScreen, type InitialRoute } from './app-routes';
+import { isWorkspaceScreen, MONITORING_LANDING_PATH, type InitialRoute } from './app-routes';
 import type { VisitorIntent } from './app-state';
 import { MONITORING_PATH } from './workspace-paths';
 
@@ -38,6 +38,12 @@ function validIntent(value: unknown): value is VisitorIntent {
   );
 }
 
+/** The public landing lives below /monitoring too, and is not a page to come back to. */
+function isLandingAddress(address: string): boolean {
+  if (address === MONITORING_LANDING_PATH) return true;
+  return ['?', '/'].some((next) => address.startsWith(`${MONITORING_LANDING_PATH}${next}`));
+}
+
 /**
  * The value as an address below /monitoring that is safe to put back in the bar, else
  * undefined. It comes from storage, so it is never repaired: anything the browser would
@@ -46,7 +52,7 @@ function validIntent(value: unknown): value is VisitorIntent {
 function monitoringAddressFrom(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > MAX_MONITORING_ADDRESS_LENGTH) return undefined;
   if (!value.startsWith(`${MONITORING_PATH}/`)) return undefined;
-  if (value.includes('//') || value.includes('\\')) return undefined;
+  if (value.includes('//') || value.includes('\\') || isLandingAddress(value)) return undefined;
   const url = new URL(value, window.location.origin);
   return url.pathname + url.search === value ? value : undefined;
 }

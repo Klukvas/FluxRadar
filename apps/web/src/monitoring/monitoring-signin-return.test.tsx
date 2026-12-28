@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Fragment, StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
@@ -36,9 +37,16 @@ afterEach(() => {
 });
 
 it.each([
-  ['/monitoring/snapshot', visibilitySnapshotCopy.en.pageTitle],
-  ['/monitoring/subscription?checkout=return', subscriptionCopy.en.pageTitle],
-])('returns a visitor who signs in with Google to %s', async (address, heading) => {
+  ['/monitoring/snapshot', 'booted once', visibilitySnapshotCopy.en.pageTitle, Fragment],
+  [
+    '/monitoring/subscription?checkout=return',
+    'booted once',
+    subscriptionCopy.en.pageTitle,
+    Fragment,
+  ],
+  // A development build boots twice, and the second run finds the Google return spent.
+  ['/monitoring/snapshot', 'booted twice', visibilitySnapshotCopy.en.pageTitle, StrictMode],
+])('returns a Google sign-in to %s (%s)', async (address, _boot, heading, Boot) => {
   let authenticated = false;
   const responses: Readonly<Record<string, unknown>> = {
     '/auth/google/status': { enabled: true },
@@ -75,9 +83,16 @@ it.each([
   cleanup();
   authenticated = true;
   window.history.replaceState(null, '', '/profiles?google_auth=success');
-  render(<App />);
+  render(
+    <Boot>
+      <App />
+    </Boot>,
+  );
 
-  expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+  await screen.findByRole('heading', { name: heading });
+  // A second boot run may still be on its way; let it finish before looking.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
   expect(window.location.pathname + window.location.search).toBe(address);
 });
 

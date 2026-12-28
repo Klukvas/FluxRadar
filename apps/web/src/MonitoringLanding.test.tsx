@@ -80,7 +80,7 @@ describe('the monitoring landing', () => {
     );
     expect(screen.queryByRole('link', { name: monitoringPricingCopy.en.howItWorks })).toBeNull();
     expect(document.body.textContent).toContain(
-      'A monthly PDF report on these plans: Pro, Agency.',
+      'A monthly PDF report on these plans: Pro and Agency.',
     );
     await waitFor(() => expect(document.title).toBe(copy.documentTitle));
   });
@@ -89,6 +89,17 @@ describe('the monitoring landing', () => {
     stubApi(sample.subscriptions);
     visit('/monitoring/ai-visibility?lang=uk');
     expect(await heading(monitoringLandingCopy.uk.title)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', 'A monthly PDF report on these plans: Pro and Agency.'],
+    ['uk', 'Щомісячний PDF-звіт на тарифах: Pro і Agency.'],
+    ['ru', 'Ежемесячный PDF-отчёт на тарифах: Pro и Agency.'],
+  ] as const)('joins the plans with a report as a sentence reads, in %s', async (lang, line) => {
+    stubApi(sample.subscriptions);
+    visit(`/monitoring/ai-visibility?lang=${lang}`);
+    await heading(monitoringLandingCopy[lang].title);
+    expect(document.body.textContent).toContain(line);
   });
 
   // The shell writes its own title again when the language changes; the landing's must win.

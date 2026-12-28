@@ -96,9 +96,38 @@ describe('navigation across Google login', () => {
     ['a fragment', '/monitoring/snapshot#top'],
     ['an overlong address', `/monitoring/sites/${'a'.repeat(600)}`],
     ['a value that is no text', ['/monitoring/snapshot']],
+    ['a tab the browser would strip', '/monitoring/snap\tshot'],
+    ['a line break the browser would strip', '/monitoring/a\nb'],
+    ['an upper-case encoded dot segment', '/monitoring/%2E%2E/account'],
+    ['a query the browser would encode', '/monitoring/snapshot?x="<a>'],
+    ['the public landing', '/monitoring/ai-visibility'],
+    ['the public landing with a query', '/monitoring/ai-visibility?lang=uk'],
+    ['a path below the public landing', '/monitoring/ai-visibility/more'],
   ])('drops a stored address that is %s', (_name, address) => {
     expect(restoredRoute(address)).toEqual({ screen: 'monitoring', scanId: null, profileId: null });
     expect(restoredRoute(address)?.monitoringAddress).toBeUndefined();
+  });
+
+  // An encoded slash is no separator: the router reads "%2F..%2F" as one segment, a site id,
+  // and the API calls encode that id again, so it never climbs out of /monitoring/sites/.
+  it('keeps encoded slashes inside one segment', () => {
+    const address = '/monitoring/sites/%2F..%2F';
+    expect(restoredRoute(address)?.monitoringAddress).toBe(address);
+  });
+
+  // Read from storage itself: the reading side validates again and would hide a lax save.
+  it.each([
+    '/monitoring/snapshot?next=//evil.example',
+    '/monitoring/ai-visibility',
+    `/monitoring/sites/${'a'.repeat(600)}`,
+    '/reports',
+  ])('stores no monitoring address when leaving from %s', (address) => {
+    window.history.replaceState(null, '', address);
+    prepareGoogleReturn({ ...route, screen: 'monitoring' });
+    const stored = JSON.parse(sessionStorage.getItem('fluxradar.google-return') ?? '') as {
+      readonly route: Record<string, unknown>;
+    };
+    expect(stored.route).toEqual({ screen: 'monitoring', scanId: null, profileId: null });
   });
 
   it('reads a value stored before monitoring addresses were kept', () => {

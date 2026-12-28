@@ -134,7 +134,10 @@ function LandingContent(props: {
       ? text.features
       : [
           ...text.features,
-          { title: text.reportTitle, body: text.reportBody(reportTiers.join(', ')) },
+          {
+            title: text.reportTitle,
+            body: text.reportBody(new Intl.ListFormat(language).format(reportTiers)),
+          },
         ];
   return (
     <>
