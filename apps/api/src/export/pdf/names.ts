@@ -33,7 +33,7 @@ export const RULE_TITLES: Readonly<Record<string, LocalizedName>> = {
   },
   'SEO-TECH-016': {
     en: 'Broken stylesheet, script or font',
-    uk: 'Биті таблиця стилів, скрипт або шрифт',
+    uk: 'Не завантажується таблиця стилів, скрипт або шрифт',
   },
   'SEO-ONPAGE-007': {
     en: 'Page is not configured for mobile screens',

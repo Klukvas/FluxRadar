@@ -279,8 +279,9 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     alertsHint:
       'An email when the weekly health check finds a problem. One email per site per check.',
     telegramTitle: 'Telegram',
-    telegramLabel: 'Telegram alerts',
-    telegramHint: 'The same alerts as a Telegram message.',
+    telegramLabel: 'Telegram messages',
+    telegramHint:
+      'The same alerts as a Telegram message, and a short weekly digest while the weekly digest is on.',
     telegramNotLinked: 'Telegram is not connected yet, so nothing is sent there.',
     telegramUnlinked: 'Telegram is not connected, so nothing is sent there.',
     languageLabel: 'Language of emails and messages',
@@ -320,8 +321,9 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     alertsHint:
       'Лист, коли щотижнева перевірка стану знаходить проблему. Один лист на сайт за перевірку.',
     telegramTitle: 'Telegram',
-    telegramLabel: 'Попередження в Telegram',
-    telegramHint: 'Ті самі попередження повідомленням у Telegram.',
+    telegramLabel: 'Повідомлення в Telegram',
+    telegramHint:
+      'Ті самі попередження повідомленням у Telegram, а також короткий щотижневий дайджест, якщо дайджест увімкнено.',
     telegramNotLinked: 'Telegram ще не підключено, тож туди нічого не надсилається.',
     telegramUnlinked: 'Telegram не підключено, тож туди нічого не надсилається.',
     languageLabel: 'Мова листів і повідомлень',
@@ -361,8 +363,9 @@ export const settingsCopy: Readonly<Record<Language, SettingsCopy>> = {
     alertsHint:
       'Письмо, когда еженедельная проверка состояния находит проблему. Одно письмо на сайт за проверку.',
     telegramTitle: 'Telegram',
-    telegramLabel: 'Предупреждения в Telegram',
-    telegramHint: 'Те же предупреждения сообщением в Telegram.',
+    telegramLabel: 'Сообщения в Telegram',
+    telegramHint:
+      'Те же предупреждения сообщением в Telegram, а также короткий еженедельный дайджест, если дайджест включён.',
     telegramNotLinked: 'Telegram ещё не подключён, поэтому туда ничего не отправляется.',
     telegramUnlinked: 'Telegram не подключён, поэтому туда ничего не отправляется.',
     languageLabel: 'Язык писем и сообщений',
@@ -424,17 +427,18 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       all: 'Unsubscribe from all FluxRadar monitoring emails',
     },
     explanations: {
-      digest: 'You will stop getting the weekly digest email. Alert emails are not affected.',
+      digest:
+        'You will stop getting the weekly digest, by email and in Telegram. Alerts are not affected.',
       alerts: 'You will stop getting alert emails. The weekly digest is not affected.',
-      all: 'You will stop getting the weekly digest and the alert emails. Telegram messages are separate: you can change them in your notification settings.',
+      all: 'You will stop getting the weekly digest (by email and in Telegram) and the alert emails. Telegram alerts are separate: you can change them with the Telegram messages switch in your notification settings.',
     },
     button: 'Unsubscribe',
     working: 'Unsubscribing…',
     doneTitle: 'You are unsubscribed.',
     done: {
-      digest: 'The weekly digest email is turned off.',
+      digest: 'The weekly digest is turned off, by email and in Telegram.',
       alerts: 'Alert emails are turned off.',
-      all: 'The weekly digest and alert emails are turned off. Telegram messages are not changed.',
+      all: 'The weekly digest (email and Telegram) and alert emails are turned off. Telegram messages for alerts are not changed.',
     },
     settingsLink: 'Open notification settings',
     invalidTitle: 'This unsubscribe link is not valid.',
@@ -459,17 +463,18 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       all: 'Відписатися від усіх листів моніторингу FluxRadar',
     },
     explanations: {
-      digest: 'Ви перестанете отримувати щотижневий дайджест. Листи-попередження не зміняться.',
+      digest:
+        'Ви перестанете отримувати щотижневий дайджест листом і в Telegram. Попередження не зміняться.',
       alerts: 'Ви перестанете отримувати листи-попередження. Щотижневий дайджест не зміниться.',
-      all: 'Ви перестанете отримувати щотижневий дайджест і листи-попередження. Повідомлення в Telegram окремі: їх можна змінити в налаштуваннях сповіщень.',
+      all: 'Ви перестанете отримувати щотижневий дайджест (листом і в Telegram) і листи-попередження. Попередження в Telegram окремі: їх можна змінити перемикачем «Повідомлення в Telegram» у налаштуваннях сповіщень.',
     },
     button: 'Відписатися',
     working: 'Відписуємо…',
     doneTitle: 'Ви відписалися.',
     done: {
-      digest: 'Щотижневий дайджест вимкнено.',
+      digest: 'Щотижневий дайджест вимкнено: і листом, і в Telegram.',
       alerts: 'Листи-попередження вимкнено.',
-      all: 'Щотижневий дайджест і листи-попередження вимкнено. Повідомлення в Telegram не змінено.',
+      all: 'Щотижневий дайджест (листом і в Telegram) і листи-попередження вимкнено. Повідомлення в Telegram про попередження не змінено.',
     },
     settingsLink: 'Відкрити налаштування сповіщень',
     invalidTitle: 'Це посилання для відписки недійсне.',
@@ -494,17 +499,18 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
       all: 'Отписаться от всех писем мониторинга FluxRadar',
     },
     explanations: {
-      digest: 'Вы перестанете получать еженедельный дайджест. Письма-предупреждения не изменятся.',
+      digest:
+        'Вы перестанете получать еженедельный дайджест письмом и в Telegram. Предупреждения не изменятся.',
       alerts: 'Вы перестанете получать письма-предупреждения. Еженедельный дайджест не изменится.',
-      all: 'Вы перестанете получать еженедельный дайджест и письма-предупреждения. Сообщения в Telegram отдельные: их можно изменить в настройках уведомлений.',
+      all: 'Вы перестанете получать еженедельный дайджест (письмом и в Telegram) и письма-предупреждения. Предупреждения в Telegram отдельные: их можно изменить переключателем «Сообщения в Telegram» в настройках уведомлений.',
     },
     button: 'Отписаться',
     working: 'Отписываем…',
     doneTitle: 'Вы отписались.',
     done: {
-      digest: 'Еженедельный дайджест выключен.',
+      digest: 'Еженедельный дайджест выключен: и письмом, и в Telegram.',
       alerts: 'Письма-предупреждения выключены.',
-      all: 'Еженедельный дайджест и письма-предупреждения выключены. Сообщения в Telegram не изменены.',
+      all: 'Еженедельный дайджест (письмом и в Telegram) и письма-предупреждения выключены. Сообщения в Telegram о предупреждениях не изменены.',
     },
     settingsLink: 'Открыть настройки уведомлений',
     invalidTitle: 'Эта ссылка для отписки недействительна.',

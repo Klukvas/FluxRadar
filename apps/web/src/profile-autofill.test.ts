@@ -169,6 +169,10 @@ describe('what the owner is told when the read did not happen', () => {
     expect(autofillProblemMessage('SITE_ACCESS_DENIED', 'uk')).toContain(
       'Ми не змогли прочитати цей сайт',
     );
+    // "усе", not "все": the word before it ends in a consonant.
+    expect(autofillProblemMessage('SITE_ACCESS_DENIED', 'uk')).toContain(
+      'Сайт усе одно можна зберегти й описати самостійно.',
+    );
     expect(autofillProblemMessage(null, 'uk')).toContain('Не вдалося прочитати публічні дані');
   });
 });

@@ -7,7 +7,6 @@ import { extractPdfPages, pdfPageCount } from '../../test-utils/pdf-text.ts';
 import type { ActionSummary } from '../actions/top-actions.ts';
 import { cleanText, printableUrl, printableUrls } from './content-limits.ts';
 import { MONTHLY_PDF_LIMITS, MonthlyPdfTooLargeError, renderMonthlyPdf } from './monthly-pdf.ts';
-import { MONTHLY_REPORT_COPY } from './report-copy.ts';
 import type { MonthlyReportData } from './monthly-report.ts';
 
 const at = (iso: string): Date => new Date(iso);
@@ -133,9 +132,50 @@ describe('the monthly PDF', () => {
     expect(ru).toContain('2027-02-17');
   });
 
-  it('names the monthly scan section with the one term of each language', () => {
-    expect(MONTHLY_REPORT_COPY.uk.grantHeading).toBe('Місячне сканування сайту');
-    expect(MONTHLY_REPORT_COPY.ru.grantHeading).toBe('Месячное сканирование сайта');
+  it.each([
+    [
+      'uk',
+      'Місячний звіт про видимість в асистентах для example.com',
+      'Місячне сканування сайту',
+      'Частково: досягнуто місячного ліміту витрат.',
+      'Місячний звіт FluxRadar.',
+      'Місячні спостереження',
+      'Місячне спостереження — це одна відповідь на запитання за місяць.',
+    ],
+    [
+      'ru',
+      'Месячный отчёт о видимости в ассистентах для example.com',
+      'Месячное сканирование сайта',
+      'Частично: достигнут месячный лимит расходов.',
+      'Месячный отчёт FluxRadar.',
+      'Месячные наблюдения',
+      'Месячное наблюдение — это один ответ на вопрос за месяц.',
+    ],
+  ] as const)(
+    'prints the %s headings with the one word for monthly',
+    async (language, ...printed) => {
+      const grantScan = {
+        status: 'partial' as const,
+        plan: 'Complete' as const,
+        scanId: 'scan_1',
+        reportPath: '/scans/scan_1',
+        partialReason: 'budget' as const,
+        requestLimit: 100,
+        finishedAt: at('2027-01-21T10:00:00Z'),
+        isVoid: false,
+        issues: null,
+      };
+      const text = textOf(await renderMonthlyPdf(reportData({ grantScan }), null, language));
+      for (const line of printed) expect(text).toContain(line);
+    },
+  );
+
+  it.each([
+    ['uk', 'У цьому місяці місячного спостереження немає.'],
+    ['ru', 'В этом месяце месячного наблюдения нет.'],
+  ] as const)('says in %s that the month has no monthly observation', async (language, line) => {
+    const text = textOf(await renderMonthlyPdf(reportData({ monthly: [] }), null, language));
+    expect(text).toContain(line);
   });
 
   it('says a partial scan stopped by the monthly cost limit, and promises no retry without a reason', async () => {

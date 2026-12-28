@@ -58,6 +58,7 @@ import { overallScoreView } from './free-score-view.ts';
 import { sortModules } from './module-order.ts';
 import { toModuleDto, toScanDto } from './scan-dto.ts';
 import { loadGrantRequestLimit } from '../export/pdf/report-data.ts';
+import { carriesBrand } from '../export/carries-brand.ts';
 import { listScanHistory } from './scan-history.ts';
 import { geoEvidenceFrom, geoObservationsFrom, geoVisibilitySummaryFrom } from './geo-report.ts';
 import { captureExecutionConfig, lockOwnProfile } from '../profiles/execution-config.ts';
@@ -301,10 +302,12 @@ export function scansRouter(deps: ScansRouterDeps): Router {
     // The claim validator and the DTO must judge against the same snapshot, so
     // it is parsed once here rather than twice below.
     const geoEvidence = geoEvidenceFrom(geoModule?.metadataJson);
+    const [grantRequestLimit, whiteLabel] = await Promise.all([
+      loadGrantRequestLimit(deps.prisma, scan),
+      carriesBrand(deps.prisma, scan),
+    ]);
     sendOk(res, {
-      scan: toScanDto(scan, scan.modules, {
-        grantRequestLimit: await loadGrantRequestLimit(deps.prisma, scan),
-      }),
+      scan: toScanDto(scan, scan.modules, { grantRequestLimit, whiteLabel }),
       overall,
       modules: sortModules(scan.modules).map((module) => toModuleDto(module, scan.plan)),
       geoObservations: geoObservationsFrom(geoModule?.metadataJson, geoResponses, geoEvidence),

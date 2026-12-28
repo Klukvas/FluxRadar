@@ -64,7 +64,8 @@ const EN: DraftCopy = {
   copied: 'Copied.',
   copyFailed: 'Copying did not work. Select the text and copy it yourself.',
   close: 'Close',
-  spendBlockedNote: 'Drafts stay off because spending on your account is stopped. Contact support.',
+  spendBlockedNote:
+    'FAQ drafts stay off because spending on your account is stopped. Contact support.',
   errors: {
     DRAFT_LIMIT: 'All 10 FAQ drafts of this month are used.',
     BUDGET_STOPPED: 'Drafts are paused for now because of your plan’s cost limit.',
@@ -113,14 +114,14 @@ const UK: DraftCopy = {
   copyFailed: 'Не вдалося скопіювати. Виділіть текст і скопіюйте самі.',
   close: 'Закрити',
   spendBlockedNote:
-    'Чернетки вимкнено, бо витрати на вашому обліковому записі зупинено. Зверніться до підтримки.',
+    'Чернетки FAQ вимкнено, бо витрати на вашому обліковому записі зупинено. Зверніться до підтримки.',
   errors: {
     DRAFT_LIMIT: 'Усі 10 чернеток FAQ цього місяця використано.',
     BUDGET_STOPPED: 'Чернетки поки призупинено через ліміт вартості вашого тарифу.',
     BUDGET_BLOCKED:
       'Чернетки призупинено для вашого облікового запису, бо витрати на ньому зупинено. Очікування цього не змінить, і нічого не зараховано. Зверніться до підтримки.',
     DRAFT_STORE_FAILED:
-      'Чернетку створено, але не вдалося зберегти, тож вона втрачена. Ця чернетка FAQ усе одно входить у 10 чернеток цього місяця. Зверніться до підтримки.',
+      'Чернетку створено, але не вдалося зберегти, тож вона втрачена. Ця чернетка FAQ усе одно входить до 10 чернеток цього місяця. Зверніться до підтримки.',
     CONSENT_REQUIRED: 'Для чернеток потрібна ваша згода на обробку даних сайту, її зараз немає.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такий вид чернетки не підходить до цього пункту.',
     MONITORING_NOT_AVAILABLE: 'Для чернеток потрібна активна підписка.',
@@ -129,7 +130,7 @@ const UK: DraftCopy = {
     RATE_LIMITED: 'Досягнуто ліміт: 20 чернеток на годину. Спробуйте трохи згодом.',
   },
   draftFailedCounted:
-    'Чернетку FAQ не вдалося створити. Вона все одно входить у 10 чернеток цього місяця.',
+    'Чернетку FAQ не вдалося створити. Вона все одно входить до 10 чернеток цього місяця.',
   draftFailedNotCounted: 'Чернетку не вдалося створити з даних вашого сайту; нічого не зараховано.',
   genericError: 'Не вдалося створити чернетку. Спробуйте ще раз.',
   dismissError: 'Закрити це повідомлення',
@@ -163,7 +164,7 @@ const RU: DraftCopy = {
   copyFailed: 'Скопировать не получилось. Выделите текст и скопируйте сами.',
   close: 'Закрыть',
   spendBlockedNote:
-    'Черновики отключены, потому что расходы по вашей учётной записи остановлены. Обратитесь в поддержку.',
+    'Черновики FAQ отключены, потому что расходы по вашей учётной записи остановлены. Обратитесь в поддержку.',
   errors: {
     DRAFT_LIMIT: 'Все 10 черновиков FAQ этого месяца использованы.',
     BUDGET_STOPPED: 'Черновики пока приостановлены из-за лимита стоимости вашего тарифа.',
@@ -259,6 +260,9 @@ export function DraftDialog(props: {
 
   const isFaq = kind === 'faq';
   const hasNoSlot = isFaq && faqLeft <= 0;
+  // The alert already says why; this line takes over once it is dismissed, so the button that
+  // stays off keeps a reason.
+  const showsSpendBlockedNote = isSpendBlocked && problem === null;
 
   /** Generate to try again; when it is off, the way out is the one thing left to reach. */
   function focusNextStep() {
@@ -370,7 +374,11 @@ export function DraftDialog(props: {
                 </button>
               </div>
             )}
-            {isSpendBlocked ? <p className="muted">{copy.spendBlockedNote}</p> : null}
+            {showsSpendBlockedNote ? (
+              <p id="actions-draft-blocked" className="muted">
+                {copy.spendBlockedNote}
+              </p>
+            ) : null}
             {draft === null ? null : (
               <div className="actions-draft__result">
                 <label htmlFor="actions-draft-text">{copy.resultLabel}</label>
@@ -404,6 +412,7 @@ export function DraftDialog(props: {
               className="button button--primary"
               type="button"
               disabled={hasNoSlot || isSpendBlocked}
+              aria-describedby={showsSpendBlockedNote ? 'actions-draft-blocked' : undefined}
               aria-disabled={isBusy}
               aria-busy={isBusy}
               onClick={() => void generate()}

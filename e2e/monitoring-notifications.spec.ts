@@ -137,7 +137,7 @@ test.describe('notification settings', () => {
 
     await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Weekly digest' })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Telegram alerts' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Telegram messages' })).toBeVisible();
 
     await page.getByRole('checkbox', { name: 'Weekly digest' }).uncheck();
     await page
@@ -182,7 +182,7 @@ test.describe('notification settings', () => {
     await dismissCookies(page);
 
     await expect(page.getByRole('checkbox', { name: 'Weekly digest' })).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: 'Telegram alerts' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: 'Telegram messages' })).toHaveCount(0);
     await expect(page.locator('[data-block="telegram"]')).toHaveCount(0);
     expect(fixture.unexpected).toEqual([]);
   });
@@ -204,7 +204,9 @@ test.describe('the unsubscribe page', () => {
 
     await page.getByRole('button', { name: 'Unsubscribe' }).click();
     await expect(page.getByRole('heading', { name: 'You are unsubscribed.' })).toBeVisible();
-    await expect(page.getByText('The weekly digest email is turned off.')).toBeVisible();
+    await expect(
+      page.getByText('The weekly digest is turned off, by email and in Telegram.'),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open notification settings' })).toHaveAttribute(
       'href',
       '/monitoring/notifications',

@@ -331,7 +331,7 @@ export const newScanCopy: Record<Language, NewScanClarityCopy> = {
         'Search Console або GA4 підключено для цього сайту. Цей контекст буде додано до аудиту; PageSpeed від підключення не залежить.',
       missing:
         'Підключіть Search Console або GA4, щоб додати контекст Google до цього аудиту. PageSpeed цього не потребує.',
-      unavailable: 'Не вдалося перевірити підключення Google. Аудит все одно може продовжитися.',
+      unavailable: 'Не вдалося перевірити підключення Google. Аудит усе одно може продовжитися.',
       open: 'Відкрити інтеграції',
     },
   },

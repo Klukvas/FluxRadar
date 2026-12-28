@@ -149,7 +149,7 @@ describe('the API action copy and the web action copy', () => {
     }
   });
 
-  it('sends a scan issue to the scan’s issues in the app, true in the panel and in the PDF', async () => {
+  it('sends a scan issue to the scan’s issues in the account, true in the panel and in the PDF', async () => {
     const web = await loadWebCopy();
     const item = {
       kind: 'fix-scan-issue',
@@ -157,9 +157,9 @@ describe('the API action copy and the web action copy', () => {
       status: 'open',
     } as const;
     const wanted = {
-      en: 'Open the scan’s issues in the app',
-      uk: 'Відкрийте проблеми сканування в застосунку',
-      ru: 'Откройте проблемы сканирования в приложении',
+      en: 'Open the scan’s issues in your account',
+      uk: 'Відкрийте проблеми сканування у вашому кабінеті',
+      ru: 'Откройте проблемы сканирования в вашем кабинете',
     } as const;
     for (const language of LANGUAGES) {
       expect(actionDescription(item, language)).toContain(wanted[language]);

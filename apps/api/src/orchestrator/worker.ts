@@ -273,7 +273,11 @@ async function processClaimedJob(
         // A failed write must not turn a finished scan into a platform failure that crawls again;
         // the readers fall back to the limit computed today.
         try {
-          await recordGrantRequestLimit(prisma, scan, deps.grantSpend?.requestLimit ?? null);
+          await recordGrantRequestLimit(prisma, scan, {
+            operatorAiRequestLimit: deps.grantSpend?.requestLimit ?? null,
+            targetsGeo: facts.targetsGeo === true,
+            targetsUx: facts.targetsUx === true,
+          });
         } catch (error) {
           logger.warn('grant request limit not recorded', {
             scanId,

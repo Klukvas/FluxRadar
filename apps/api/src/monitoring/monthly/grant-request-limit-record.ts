@@ -5,7 +5,8 @@
 // operator's setting is by then, can print a number the scan never had. The worker records it on
 // the scan's module rows beside the stop marker (`grantStop`), and both PDFs and the reports list
 // print that. A scan from before this was recorded has no key, and the readers fall back to the
-// limit computed today.
+// limit computed today. The printed number is about assistant requests, so only an attempt that
+// used the request quota (AI SEO / GEO or UX/Conversion, run-attempt.ts) writes it.
 
 import type { PrismaClient, Scan } from '@prisma/client';
 
@@ -51,21 +52,31 @@ export function recordedGrantRequestLimit(metadataJsons: Iterable<string>): numb
   return recorded;
 }
 
+export interface GrantAttemptLimit {
+  /** `MONITORING_SCAN_AI_REQUEST_LIMIT` as this attempt had it; null when the operator set none. */
+  readonly operatorAiRequestLimit: number | null;
+  /** `ScanAttemptFacts.targetsGeo`: the assistant questions, AI SEO / GEO, are part of this run. */
+  readonly targetsGeo: boolean;
+  /** `ScanAttemptFacts.targetsUx`: UX/Conversion, which draws on the same quota, is part of it. */
+  readonly targetsUx: boolean;
+}
+
 /**
  * Writes the limit this attempt ran with on every module row of a grant scan. A scan that is not
  * a grant scan, or whose grant is gone, records nothing.
  *
- * A module retry runs the same scan again with whatever the grant and the operator say today.
- * The smaller of the recorded and today's limit is kept. That is a deliberate understatement,
- * chosen so a retry never raises the printed ceiling, even when the retry ran under a higher
- * one. The rows are written in one transaction, so a failure leaves the scan with all of them or none.
+ * An attempt that targets AI SEO / GEO replaces the earlier value, raised or lowered, because that
+ * is the ceiling its questions were asked under. One that targets UX/Conversion without it only
+ * raises the value: the GEO answers it keeps were asked under the earlier ceiling, so a lower one
+ * would not be true of them. One that targets neither records nothing. The rows are written in one
+ * transaction, so a failure leaves all of them as they were.
  */
 export async function recordGrantRequestLimit(
   prisma: PrismaClient,
   scan: Pick<Scan, 'id' | 'plan' | 'monitoringGrantKey'>,
-  operatorAiRequestLimit: number | null,
+  attempt: GrantAttemptLimit,
 ): Promise<void> {
-  if (scan.monitoringGrantKey === null) return;
+  if (scan.monitoringGrantKey === null || !(attempt.targetsGeo || attempt.targetsUx)) return;
   const grant = await prisma.monthlyScanGrant.findUnique({
     where: { id: scan.monitoringGrantKey },
     select: { aiRequestLimit: true },
@@ -75,7 +86,7 @@ export async function recordGrantRequestLimit(
   const appliedNow = grantRequestLimit(
     TARIFFS[scan.plan].aiRequestLimit,
     grant.aiRequestLimit,
-    operatorAiRequestLimit,
+    attempt.operatorAiRequestLimit,
   );
   // Read outside the transaction: once the attempt has ended nothing else writes these rows'
   // `metadataJson`, so what is read here cannot change before the writes below.
@@ -83,9 +94,8 @@ export async function recordGrantRequestLimit(
     where: { scanId: scan.id },
     select: { id: true, metadataJson: true },
   });
-  const earlier = recordedGrantRequestLimit(rows.map((row) => row.metadataJson));
-  // Deliberately the lower of the two: a retry never raises the ceiling a report prints.
-  const limit = earlier === null ? appliedNow : Math.min(earlier, appliedNow);
+  const earlier = recordedGrantRequestLimit(rows.map((row) => row.metadataJson)) ?? appliedNow;
+  const limit = attempt.targetsGeo ? appliedNow : Math.max(earlier, appliedNow);
   await prisma.$transaction(
     rows.map((row) =>
       prisma.scanModule.update({
