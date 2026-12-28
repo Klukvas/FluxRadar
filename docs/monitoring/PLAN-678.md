@@ -1947,3 +1947,19 @@ INT-3a (Telegram: one sender for alerts and the weekly digest, 6d carry-overs, Q
 - Digest spacing (2 days) is pinned from below at 30 h; the offer window is about 31.75 h (24 h + 7.75 h of email retries). Tighten with a `{ retriedAfter: 7.75, sweptAfter: 31.75 }` case if the spacing is ever lowered.
 - uk «листів-попереджень» / ru «писем-предупреждений» are correct but bookish; «листів із попередженнями / писем с предупреждениями» is an optional style change.
 
+### D-C84: email and Telegram keep D-C63 for directory actions (2026-12-28)
+
+QA found identical "Appear on a site…" lines in the email digest. INT-5b first named the directory host there, which breaks D-C63 (no entity names or cited URLs in email/Telegram) and would leak a competitor host whenever name matching misses one. Ruling: email and Telegram never carry a directory host; repeated directory actions collapse into one line with a count. Web and PDF may name the directory host. Health actions may show the page path, since that is the customer's own site.
+
+### D-C85: INT-4b merged after its third and last fix round (2026-12-28)
+
+Final review approve (all rounds); final verify FAIL on one test gap and one edge found by probes. Ruling (most cautious that keeps the fixes already proven): merge INT-4b and carry both items into the follow-up package INT-6, which gets its own verify and review. Not merging would leave the crawler twin-seed bug and the permanent-partial fix out of the release.
+
+### INT-4b carry-overs (for INT-6; must-do before go-live)
+
+- Test gap: dropping `!homeRead.retried` in key-pages.ts `isProvenUnread` passes every test. Add to checks.test.ts: `[HOME]: [new Error('connect ECONNRESET'), html(HOME_HTML)]` with `previousKeyPages: seeds`, expect `keyPages` equal to `seeds`.
+- Edge introduced by the host filter (525cfa4e): a www site whose bare home is odd for one week (404, redirect to a parked domain or another subdomain, 5xx then bare 404/maintenance) loses its stored www key pages if the sitemap paths change that same week, because `ranked` is host-filtered and `selectKeyPages` drops them on `sitemapChanged`. Fix sketch tried by the verifier: pass `ranked: isProvenUnread ? ranked : [...ranked, ...result.rejectedSeeds.map((seed) => seed.url)]` to `selectKeyPages`; add probes as tests.
+- By design: a 200 maintenance page on the bare host with no redirect retires the www pages in one run (same as a real move off www). A site stuck on a bare 404 or parked redirect stays partial every week (safe direction; watch for it).
+- key-pages.ts:280 guard `new URL(home.finalUrl)` with `URL.canParse`; checks.ts:509 also drop pages whose normalised finalUrl equals the home (only if seen).
+- crawler.ts is 917 lines and run-attempt.ts 1007, both over the 800-line cap; split in a later refactor.
+
