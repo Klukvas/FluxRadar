@@ -38,25 +38,47 @@ const BUSINESS_KIND_WORDS = wordSet([
   'clinic clinics studio center centre group company co ltd llc inc',
   'dental dentistry dentist dentists stomatology medical med doctor',
   'клініка клініки студія центр група компанія лікарня лікарні поліклініка лікар доктор',
-  'стоматологія стоматологічна стоматологічний медичний медична',
+  'стоматологія стоматологічна стоматологічний стоматолог дантист лабораторія медичний медична',
   'клиника клиники студия центр группа компания больница больницы поликлиника врач',
-  'стоматология стоматологическая стоматологический медицинский медицинская',
+  'стоматология стоматологическая стоматологический лаборатория медцентр',
+  'медицинский медицинская',
   'klinika centrum grupa firma stomatologia stomatologiya',
+  'gabinet przychodnia dentysta stomatolog lekarz',
 ]);
 
-/** A city after a name says where the business is, not what it is called. */
+// By sound as well, so `Стоматолог` and `Дентал` are no more anyone's name than the Latin words.
+const BUSINESS_KIND_SKELETONS: ReadonlySet<string> = new Set(
+  [...BUSINESS_KIND_WORDS].map(skeletonOf),
+);
+
+/** A city says where the business is, not what it is called; the locatives follow a preposition. */
 const CITY_WORDS = wordSet([
-  'kyiv київ киев lviv львів львов odesa odessa одеса одесса dnipro дніпро днепр',
-  'kharkiv kharkov харків харьков zaporizhzhia запоріжжя запорожье vinnytsia вінниця винница',
-  'poltava полтава chernivtsi чернівці черновцы ternopil тернопіль тернополь lutsk луцьк луцк',
-  'rivne рівне ровно zhytomyr житомир cherkasy черкаси черкассы sumy суми сумы',
-  'chernihiv чернігів чернигов mykolaiv миколаїв николаев kherson херсон uzhhorod ужгород',
-  'khmelnytskyi хмельницький хмельницкий kropyvnytskyi кропивницький кропивницкий',
-  'warsaw warszawa варшава krakow kraków краків краков wroclaw wrocław вроцлав',
-  'gdansk gdańsk гданськ гданьск poznan poznań познань lodz łódź лодзь',
+  'kyiv київ киев києві киеве lviv львів львов львові львове',
+  'odesa odessa одеса одесса одесі одессе dnipro дніпро днепр дніпрі днепре',
+  'kharkiv kharkov харків харьков харкові харькове',
+  'zaporizhzhia запоріжжя запорожье запоріжжі vinnytsia вінниця винница вінниці виннице',
+  'poltava полтава полтаві полтаве chernivtsi чернівці черновцы чернівцях черновцах',
+  'ternopil тернопіль тернополь тернополі тернополе lutsk луцьк луцк луцьку луцке',
+  'rivne рівне ровно рівному zhytomyr житомир житомирі житомире',
+  'cherkasy черкаси черкассы черкасах черкассах sumy суми сумы сумах',
+  'chernihiv чернігів чернигов чернігові чернигове',
+  'mykolaiv миколаїв николаев миколаєві николаеве kherson херсон херсоні херсоне',
+  'uzhhorod ужгород ужгороді ужгороде khmelnytskyi хмельницький хмельницкий хмельницькому',
+  'хмельницком kropyvnytskyi кропивницький кропивницкий кропивницькому кропивницком',
+  'irpin ірпінь ирпень ірпені ирпене brovary бровари бровары броварах bucha буча бучі буче',
+  'warsaw warszawa варшава варшаві варшаве krakow kraków краків краков кракові кракове',
+  'wroclaw wrocław вроцлав gdansk gdańsk гданськ гданьск poznan poznań познань',
+  'lodz łódź лодзь lublin katowice szczecin',
 ]);
 
-const isKindWord = (word: string | undefined): boolean => BUSINESS_KIND_WORDS.has(word ?? '');
+/** What stands between a name and its city: `Люкс у Львові`. */
+const PLACE_PREPOSITIONS = wordSet(['в у во in']);
+
+const isKindWord = (word: string): boolean => BUSINESS_KIND_SKELETONS.has(skeletonOf(word));
+
+/** A word that would be true of any such business: what it is, where it is, or what joins them. */
+const isGenericWord = (word: string): boolean =>
+  isKindWord(word) || CITY_WORDS.has(word) || PLACE_PREPOSITIONS.has(word);
 
 /**
  * The name, and without a leading or trailing kind word when two words or more remain
@@ -66,25 +88,35 @@ const isKindWord = (word: string | undefined): boolean => BUSINESS_KIND_WORDS.ha
 function kindVariants(words: readonly string[]): (readonly string[])[] {
   const variants = [words];
   if (words.length > 2) {
-    if (isKindWord(words[0])) variants.push(words.slice(1));
-    if (isKindWord(words.at(-1))) variants.push(words.slice(0, -1));
+    if (isKindWord(words[0] ?? '')) variants.push(words.slice(1));
+    if (isKindWord(words.at(-1) ?? '')) variants.push(words.slice(0, -1));
   }
   return variants;
 }
 
-/** Not only kind words, and long enough: a single short word is too common to be anyone's. */
+/** Not only generic words, and long enough: a single short word is too common to be anyone's. */
 function isDistinctive(words: readonly string[]): boolean {
-  if (words.every(isKindWord)) return false;
+  if (words.every(isGenericWord)) return false;
   const length = Array.from(words.join('')).length;
   return length >= (words.length === 1 ? MIN_SINGLE_WORD_LENGTH : MIN_JOINED_NAME_LENGTH);
 }
 
-/** The ways an address may spell a name: a bracketed note and a trailing city may be left off. */
+/** The name without the city it ends with, and the preposition before it; null if it has none. */
+function withoutTrailingCity(words: readonly string[]): readonly string[] | null {
+  if (words.length < 2 || !CITY_WORDS.has(words.at(-1) ?? '')) return null;
+  const rest = words.slice(0, -1);
+  return rest.length > 1 && PLACE_PREPOSITIONS.has(rest.at(-1) ?? '') ? rest.slice(0, -1) : rest;
+}
+
+/**
+ * The ways an address may spell a name: a bracketed note and a trailing city may be left off.
+ * Unlike a kind word, which goes only if two words remain, a city may leave a single one
+ * (`DentaLux Kyiv`): the city is surely not the brand, and the one word still has to pass the
+ * five-letter rule, and the customer's own site is never taken for a competitor.
+ */
 function labelSpellings(name: string): string[] {
   const bases = [name, name.replace(BRACKETED, ' ')].map(wordsOf);
-  const withoutCity = bases
-    .filter((words) => words.length > 1 && CITY_WORDS.has(words.at(-1) ?? ''))
-    .map((words) => words.slice(0, -1));
+  const withoutCity = bases.map(withoutTrailingCity).filter((words) => words !== null);
   return [...bases, ...withoutCity]
     .flatMap(kindVariants)
     .filter(isDistinctive)

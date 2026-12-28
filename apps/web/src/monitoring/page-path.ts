@@ -10,6 +10,11 @@ import type { ActionItemView } from './actions-api';
 export const NAME_PATH_LENGTH = 120;
 /** The card line and the draft dialog: the whole address of any real page. */
 export const LINE_PATH_LENGTH = 300;
+/**
+ * Control, bidi and other invisible characters, and white space. The two joiners (U+200C,
+ * U+200D) stay: an emoji made of several, and some scripts, need them.
+ */
+const UNPRINTABLE_RUN = /(?:(?![\u200C\u200D])[\p{Cc}\p{Cf}\s])+/gu;
 
 type PageItem = Pick<ActionItemView, 'kind' | 'params'>;
 
@@ -36,7 +41,7 @@ function readable(text: string): string {
   } catch {
     // Not a valid encoding: it is shown as it is.
   }
-  return decoded.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+  return decoded.replace(UNPRINTABLE_RUN, ' ').trim();
 }
 
 function partsOf(url: string): { readonly path: string; readonly query: string } {

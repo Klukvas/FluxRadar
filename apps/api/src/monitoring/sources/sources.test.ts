@@ -232,6 +232,28 @@ describe('isNamedCompetitorHost', () => {
     }
   });
 
+  it.each([
+    ['odesa.test', 'Odesa'],
+    ['poltava.info', 'Poltava'],
+    ['kharkiv.com', 'Kharkiv'],
+    ['warszawa.test', 'Warszawa'],
+    ['dentalkyiv.test', 'Dental Kyiv'],
+    ['lublin.test', 'Lublin'],
+    ['irpin.test', 'Irpin'],
+    ['stomatolog.test', 'Стоматолог'],
+    ['dental.test', 'Дентал'],
+    ['dantist.test', 'Дантист'],
+    ['laboratoriia.test', 'Лабораторія'],
+    ['medcentr.test', 'Медцентр'],
+    ['gabinet.test', 'Gabinet'],
+    ['przychodnia.test', 'Przychodnia'],
+    ['dentysta.test', 'Dentysta'],
+    ['lekarz.test', 'Lekarz'],
+    ['stomatolog-lublin.test', 'Stomatolog Lublin'],
+  ])('never takes %s for a business called %s: a kind word or a city', (host, name) => {
+    expect(isNamedCompetitorHost(host, [name])).toBe(false);
+  });
+
   it('asks five letters of a one-word name, and three of a longer one', () => {
     expect(isNamedCompetitorHost('zuby.test', ['Zuby'])).toBe(false);
     expect(isNamedCompetitorHost('helsi.test', ['Helsi'])).toBe(true);
@@ -247,6 +269,13 @@ describe('isNamedCompetitorHost', () => {
     ['brightteeth.test', 'Bright Teeth Clinic Lviv'],
     ['bilyi-zub.test', 'Стоматологія Білий Зуб, Одеса'],
     ['dentalux.test', 'DentaLux Варшава'],
+    ['dentalux.test', 'DentaLux Katowice'],
+    ['dentalux.test', 'DentaLux Irpin'],
+    ['dentalux.test', 'DentaLux у Києві'],
+    ['dentalux.test', 'DentaLux в Киеве'],
+    ['dentalux.test', 'DentaLux в Одесі'],
+    ['bilyi-zub.test', 'Білий Зуб у Львові'],
+    ['brightteeth.test', 'Gabinet Bright Teeth'],
   ])('finds %s under the name %s', (host, name) => {
     expect(isNamedCompetitorHost(host, [name])).toBe(true);
   });

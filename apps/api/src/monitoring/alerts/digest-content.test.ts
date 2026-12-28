@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 
 import { siteDashboardResponseSchema, type SiteDashboardResponse } from '@fluxradar/contracts';
+import { RULE_TITLES } from '@fluxradar/rules';
 import { describe, expect, it } from 'vitest';
 
-import type { ActionSummary } from '../actions/top-actions.ts';
+import { actionTitle, type ActionSummary } from '../actions/top-actions.ts';
 import { buildDigestContent, type DigestSiteSource, type DigestSource } from './digest-content.ts';
 
 function sampleDashboard(): SiteDashboardResponse {
@@ -249,6 +250,22 @@ describe('digest content', () => {
       ]);
       expect(lines.map((line) => line.title)).toEqual(['Appear on a site the answers often cite']);
       expect(JSON.stringify(lines)).not.toContain('dentker.test');
+    });
+
+    it('never cuts the longest rule title with the longest page path', () => {
+      const [longest] = Object.entries(RULE_TITLES).sort(
+        ([, a], [, b]) => b.uk.length - a.uk.length,
+      );
+      const scan = action('a', {
+        kind: 'fix-scan-issue',
+        params: {
+          ruleId: longest?.[0] ?? '',
+          targetUrl: `https://smile.example/${'a'.repeat(300)}`,
+        },
+      });
+      const whole = actionTitle(scan, 'uk');
+      expect(whole.length).toBeGreaterThan(160);
+      expect(contentOf([scan], 'uk').map((line) => line.title)).toEqual([whole]);
     });
 
     it('keeps two long page paths that differ in the middle of a title apart', () => {

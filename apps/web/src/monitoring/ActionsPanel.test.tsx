@@ -352,11 +352,16 @@ describe('pages that read alike', () => {
   const inDistrict = (district: string) =>
     `/services/dental-implants/kyiv-${district}-district/full-arch-restoration-in-one-day`;
 
-  it('shows the whole path on each card and describes its buttons with it', async () => {
+  it('shows the whole path on each card and, when names are not cut, only names it', async () => {
     show([lost('a', inDistrict('obolon')), lost('b', inDistrict('podil'))]);
     const lines = [`Page: ${inDistrict('obolon')}`, `Page: ${inDistrict('podil')}`];
     for (const line of lines) expect(await screen.findByText(line)).toBeTruthy();
-    expect(buttonDescriptions()).toEqual(lines);
+    const names = screen
+      .getAllByRole('button', { name: /^Done: / })
+      .map((button) => button.getAttribute('aria-label') ?? '');
+    expect(names[0]).toContain(`(${inDistrict('obolon')})`);
+    expect(names[1]).toContain(`(${inDistrict('podil')})`);
+    expect(buttonDescriptions()).toEqual([undefined, undefined]);
   });
 
   it('keeps the description whole where the button names are cut alike', async () => {
@@ -369,6 +374,46 @@ describe('pages that read alike', () => {
     expect(names[0]).toBe(names[1]);
     expect(buttonDescriptions()).toEqual([`Page: ${long('obolon')}`, `Page: ${long('podil')}`]);
   });
+
+  const LONG_PATH = `/blog/${'a'.repeat(150)}`;
+
+  it.each([
+    ['open', 4],
+    ['done', 3],
+    ['dismissed', 2],
+  ] as const)(
+    'describes every button of a %s item when its name is cut, and none when it is not',
+    async (status, buttonCount) => {
+      for (const path of [LONG_PATH, '/prices']) {
+        stubApi(
+          withList({
+            items: [
+              {
+                ...scanned('a', path),
+                status,
+                link: '/scans/scan_jan/issues',
+                draftKinds: ['faq'],
+              },
+            ],
+            writable: true,
+            draftsAvailable: true,
+            draftsLeftThisMonth: 2,
+          }),
+        );
+        render(<ActionsPanel language="en" siteId="site_1" onOpenScan={vi.fn()} />);
+        await screen.findByText(`Page: ${path}`);
+        const buttons = [...document.querySelectorAll('li.actions__item button')];
+        expect(buttons).toHaveLength(buttonCount);
+        for (const button of buttons) {
+          const id = button.getAttribute('aria-describedby');
+          expect(id === null ? null : document.getElementById(id)?.textContent).toBe(
+            path === LONG_PATH ? `Page: ${path}` : null,
+          );
+        }
+        cleanup();
+      }
+    },
+  );
 
   it('tells two pages of one scan rule apart, by path and not by full address', async () => {
     show([scanned('a', '/services'), scanned('b', '/prices')]);

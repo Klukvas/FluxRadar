@@ -294,6 +294,14 @@ describe('a health finding about one page', () => {
     expect(title.match(/\u{1F9B7}/gu)).toHaveLength(2);
   });
 
+  it('keeps an emoji made of several whole, and drops bidi controls', () => {
+    const family = '\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}';
+    const title = (path: string) => actionTitle(rule(`https://smile.example/${path}`), 'en');
+    expect(title(encodeURIComponent(family))).toContain(`(/${family})`);
+    expect(title('a%E2%80%AEb%E2%81%A6c')).toContain('(/a b c)');
+    expect(title('a%E2%80%8Cb')).toContain('(/a\u{200C}b)');
+  });
+
   it('reads an encoded path as words and cuts a long one in the middle', () => {
     expect(actionTitle(rule('https://smile.example/%D1%86%D1%96%D0%BD%D0%B8'), 'uk')).toContain(
       '(/ціни)',

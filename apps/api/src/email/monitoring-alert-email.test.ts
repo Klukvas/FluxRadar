@@ -212,6 +212,9 @@ describe('alert email', () => {
     expect(email.subject).not.toMatch(/[\r\n]/);
     expect(email.html).not.toContain('<b>');
     expect(plainText('a\u202eb\u0000c   d', 20)).toBe('a b c d');
+    // Counted and cut in code points: never half of a character.
+    expect(plainText('ab\u{1F9B7}cd', 4)).toBe('ab\u{1F9B7}\u2026');
+    expect(plainText('ab\u{1F9B7}c', 4)).toBe('ab\u{1F9B7}c');
   });
 });
 

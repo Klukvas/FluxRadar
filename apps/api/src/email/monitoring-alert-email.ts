@@ -80,12 +80,16 @@ const CONTROL_AND_BIDI_CHARACTERS =
 
 /**
  * Text that came from outside, made safe to print on one line: control and bidi
- * characters are dropped, runs of white space collapse, and the length is capped.
+ * characters are dropped, runs of white space collapse, and the length is capped. It is
+ * counted and cut in code points, so a cut never leaves half a character.
  */
 export function plainText(value: string, maxLength: number): string {
   const cleaned = value.replace(CONTROL_AND_BIDI_CHARACTERS, ' ');
   const collapsed = cleaned.replace(/\s+/g, ' ').trim();
-  return collapsed.length > maxLength ? `${collapsed.slice(0, maxLength - 1)}…` : collapsed;
+  const characters = Array.from(collapsed);
+  return characters.length > maxLength
+    ? `${characters.slice(0, maxLength - 1).join('')}…`
+    : collapsed;
 }
 
 function metricValue(item: AlertEmailItem, name: string): number | string | null {

@@ -43,7 +43,7 @@ import {
 } from './actions-copy';
 import { dashboardCopy } from './dashboard-copy';
 import { DraftDialog } from './DraftDialog';
-import { LINE_PATH_LENGTH, pageOf, pathsNeedingQuery } from './page-path';
+import { LINE_PATH_LENGTH, NAME_PATH_LENGTH, pageOf, pathsNeedingQuery } from './page-path';
 import '../styles/monitoring-actions.css';
 
 /** The heading that the dashboard's "see what to fix" links jump to. */
@@ -156,18 +156,23 @@ interface ItemViewContext {
 }
 
 /**
- * A button's name may cut a long path short; the card's line has all of it, and describes the
- * button. Undefined for an item about no page.
+ * A button's name may cut a long path short; then the card's line, which has more of it, describes
+ * the button. Undefined when the name says all the line does, or the item is about no page.
  */
-function describingLineOf(item: ActionItemView): string | undefined {
-  return pageOf(item) === null ? undefined : pageLineId(item.id);
+function describingLineOf(
+  item: ActionItemView,
+  queryPaths: ReadonlySet<string>,
+): string | undefined {
+  const line = pageOf(item, { maxLength: LINE_PATH_LENGTH, queryPaths });
+  const inName = pageOf(item, { maxLength: NAME_PATH_LENGTH, queryPaths });
+  return line === inName ? undefined : pageLineId(item.id);
 }
 
 function ItemButtons(props: { readonly item: ActionItemView; readonly view: ItemViewContext }) {
   const { item, view } = props;
   const { copy } = view;
   const name = actionName(item, view.language, { queryPaths: view.queryPaths });
-  const describedBy = describingLineOf(item);
+  const describedBy = describingLineOf(item, view.queryPaths);
   const isBusy = view.busyId === item.id;
   const commands: readonly ActionCommand[] = !view.list.writable
     ? []
@@ -218,7 +223,7 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
   const day = (iso: string | null) =>
     iso === null ? null : formatActionDay(iso, list.displayTimeZone, language);
   const detail = copy.detail(item, view.queryPaths);
-  const describedBy = describingLineOf(item);
+  const describedBy = describingLineOf(item, view.queryPaths);
   const problem = view.problems[item.id];
   // The count is of the last four weeks, so it says nothing true about a closed item.
   const hasCitations =

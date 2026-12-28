@@ -7,8 +7,8 @@
 // seen in answers" and never "you are not listed", drafts are suggestions to review, and
 // before/after numbers are dated, show n and are never causal.
 //
-// D-C63: a host the answers chose never appears in a title. Its name stays in the app,
-// in the item's description.
+// D-C84: a directory the answers cited is named by its host here and in the PDF; the digest
+// and other messages never carry that host (D-C63).
 
 import { INTL_LOCALES, type Language } from '../i18n';
 import { interfaceRuleTitle } from '../rule-titles';

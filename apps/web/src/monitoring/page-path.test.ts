@@ -20,6 +20,13 @@ describe('a shown page path', () => {
     expect(pageOf(at(url))).toContain('…');
   });
 
+  it('keeps an emoji made of several whole, and drops bidi controls', () => {
+    const family = '\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}';
+    expect(pageOf(at(`https://smile.example/${encodeURIComponent(family)}`))).toBe(`/${family}`);
+    expect(pageOf(at('https://smile.example/a%E2%80%AEb%E2%81%A6c'))).toBe('/a b c');
+    expect(pageOf(at('/a%E2%80%8Cb'))).toBe('/a\u{200C}b');
+  });
+
   it('keeps the query and the fragment of a relative address out too', () => {
     expect(pageOf(at('/p?token=x#y'))).toBe('/p');
   });
