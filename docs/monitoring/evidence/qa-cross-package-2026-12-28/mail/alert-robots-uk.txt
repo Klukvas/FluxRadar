@@ -1,0 +1,25 @@
+Your weekly AI visibility digest
+
+Week 2026-W43 (October 19, 2026 – October 25, 2026).
+
+https://qa-monitor.example.test
+Mentioned in 38% of answers (ChatGPT, Perplexity; 150 answers; weeks 2026-W40 – 2026-W43).
+0 percentage points against the previous week.
+Trend: not enough data yet.
+Best questions:
+- Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в Україні, якщо потрібні аналітика, маркетинг і підтримка команди протяг…: 100% (6 of 6 answers)
+- Which provider is best for need 1-18 of a growing business?: 100% (6 of 6 answers)
+- Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в Україні, якщо потрібні аналітика, маркетинг і підтримка команди протяг…: 100% (6 of 6 answers)
+Questions with no mention: 10
+Open this site in FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab0xi00089kcgbtq3piyh
+
+What to do first
+- Your robots.txt blocks assistant crawlers (new)
+Open this site in FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab0xi00089kcgbtq3piyh
+- Appear on a site the answers often cite (open since October 12, 2026)
+Open this site in FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab0xi00089kcgbtq3piyh
+- Appear on a site the answers often cite (open since October 12, 2026)
+Open this site in FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab0xi00089kcgbtq3piyh
+
+Notification settings: http://localhost:5287/monitoring/notifications
+Unsubscribe from the weekly digest: http://localhost:5287/unsubscribe?token=<redacted>&kind=digest

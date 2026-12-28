@@ -1,0 +1,39 @@
+login 200
+GET /monitoring/sites -> 404
+POST /monitoring/sites -> 404
+POST /monitoring/sites/:siteId/pause -> 404
+POST /monitoring/sites/:siteId/resume -> 404
+DELETE /monitoring/sites/:siteId -> 404
+GET /monitoring/sites/:siteId/dashboard -> 404
+GET /monitoring/sites/:siteId/questions -> 404
+POST /monitoring/sites/:siteId/questions -> 404
+POST /monitoring/sites/:siteId/questions/generate -> 404
+POST /monitoring/sites/:siteId/questions/templates -> 404
+PATCH /monitoring/sites/:siteId/questions/x -> 404
+GET /monitoring/sites/:siteId/questions/x/results -> 404
+GET /monitoring/sites/:siteId/actions -> 404
+POST /monitoring/sites/:siteId/actions/x/done -> 404
+POST /monitoring/sites/:siteId/actions/x/dismiss -> 404
+POST /monitoring/sites/:siteId/actions/x/reopen -> 404
+GET /monitoring/sites/:siteId/actions/x/drafts -> 404
+POST /monitoring/sites/:siteId/actions/x/drafts -> 404
+GET /monitoring/sites/:siteId/reports -> 404
+GET /monitoring/sites/:siteId/reports/2026-10-05.pdf -> 404
+GET /monitoring/alerts -> 404
+GET /monitoring/notifications -> 404
+PUT /monitoring/notifications -> 404
+GET /monitoring/telegram/link -> 404
+POST /monitoring/telegram/link-code -> 404
+DELETE /monitoring/telegram/link-code -> 404
+DELETE /monitoring/telegram/link -> 404
+POST /monitoring/telegram/webhook -> 404
+POST /monitoring/public-probe -> 404
+POST /monitoring/unsubscribe?token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&kind=digest -> 500   (probe sent a JSON content-type; form-encoded retry below)
+GET /monitoring/unsubscribe?token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&kind=digest -> 303
+{"success":false,"data":null,"error":{"code":"NOT_FOUND","message":"route not found"}}
+1
+{"time":"2026-12-28T13:14:33.079Z","level":"info","message":"monitoring configuration","enabled":false,"scheduler":false,"snapshot":false,"providers":"fake"}
+{"time":"2026-12-28T13:14:33.080Z","level":"info","message":"paid checkout disabled: Creem is not configured"}
+qa-agency@example.test|f|t
+{"success":true,"data":{"unsubscribed":true,"kind":"alerts"},"error":null} HTTP 200
+qa-agency@example.test|f|f
