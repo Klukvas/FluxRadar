@@ -159,7 +159,7 @@ Grant scan reports print "up to N assistant requests", where N is `MONITORING_SC
 
 ## 36. Enabling the free snapshot
 
-Keep `MONITORING_SNAPSHOT_ENABLED=false` until item 23 (paid capture) passed and monitoring runs on real providers. Then enable it with the default caps ($5/day, 20/day) and read the owner alerts in the first week.
+Keep `MONITORING_SNAPSHOT_ENABLED=false` until item 23 (paid capture) passed and monitoring runs on real providers. Then enable it with the default caps ($5/day, 20/day) and read the owner alerts in the first week. Do it after items 14 (legal DRAFTs published), 42 and 43. Switching it off again stops queued snapshots before any paid call; customers whose snapshot was stopped that way are told so and, if nothing was answered, can ask again the next day.
 
 ## 37. Landing address and indexing
 
@@ -186,3 +186,11 @@ The one-time cards keep the static NBU reference of 2026-12-23 (`payment-trust.t
 ## 41. Domain claims can be taken by anyone (D-C92)
 
 A verified account can add any business's domain as a profile and use that domain's free snapshot, blocking it for 24 months. The owner of the domain then gets no free snapshot. Accepted for launch. If it happens, the manual fix is a production DB delete of that one `VisibilitySnapshotClaim` row (asks first, like any prod write). A domain-ownership check is a later option.
+
+## 42. Database time zone must stay UTC (recommended: one read-only check, then leave it)
+
+`recoverExpiredJobs` (`queue/job-store.ts:178-193`) and the free-snapshot domain cap (`snapshot/claim.ts:73`) compare times in raw SQL and are correct only while the database session time zone is UTC. Production runs `postgres:17-alpine` with no time zone set, so it should be UTC today. To confirm, run one read-only `SHOW timezone;` on the prod database (expected `UTC` or `Etc/UTC`). Do not change the Postgres, role or connection time zone: east of UTC, jobs on their last attempt fail early; west of UTC, they are retried without limit. A follow-up converts these comparisons the way the snapshot job fence does.
+
+## 43. `SESSION_SECRET` and the free-snapshot address limit (recommended: set it before enabling the snapshot, then leave it)
+
+The free snapshot stores only a keyed hash of the visitor's address prefix. The key is derived from `SESSION_SECRET`, or from `INTEGRATION_ENCRYPTION_KEY` when it is unset; with neither, the snapshot answers "paused". Setting or rotating `SESSION_SECRET` later changes the key, so address counts restart for up to 30 days. Set it once before item 36.

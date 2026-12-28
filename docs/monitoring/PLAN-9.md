@@ -136,6 +136,8 @@ Stage: **prod** (folder `Прод +`). CI runs only on GitHub. A developer runs 
 
   *Reason:* a required field would break e2e stubs and tests in files owned by no package of this step.
 - **D-C104 (council review): the first client render equals the prerender.** Hydrated components keep their data in state set inside an effect, so the first client render returns `null` even when the page-load prices read has already resolved. A `hydrateRoot` test over the prerendered `/pricing` and `/checks` HTML fails on any hydration mismatch. *Reason:* `readPageLoadPrices` is shared and can resolve before hydration, and a synchronous read would render the block during hydration.
+- **D-C105 (orchestrator, 2026-12-28): 9b merged after its third and last fix round.** The final check passed every claimed change (6647 web tests, prerender byte-identical, browser measurements). Two items had no further round: the en /pricing description is not pinned literally, and on landing Retry focus briefly lands on the stale failure alert before the new read. *Reason:* neither affects money, access or what a customer is told; both go to INT-8 (precedent D-C82, D-C85).
+- **D-C106 (orchestrator, 2026-12-28): how a snapshot ends when its job dies or snapshots are switched off.** A snapshot whose job died ends `completed` if every answer is stored, `partial` if any answer is stored, otherwise `failed`. Claims are released only with zero answers, zero answer and extraction cost and nothing in flight (D-C102). `MONITORING_SNAPSHOT_ENABLED=false` stops queued snapshot jobs before any paid call; they end with `statusReason: 'paused'` stored (status `failed` or `partial`), which amends §3.2. Every worker write and finish holds the current job claim (`snapshot/job-fence.ts`), so a worker whose lease was handed over writes nothing. *Reason:* the independent verify and review of 9a showed a released claim after a billed ask was possible through a dead or stale worker; failed must mean no answers so customers see what they got.
 
 ---
 
@@ -253,7 +255,7 @@ Envelope: `{ ok, data, error }` as every monitoring route. The sample is validat
 | `GET /monitoring/snapshot/:id` | session | same read limiter | own snapshot view (poll). Foreign or unknown id → 404 `NOT_FOUND` |
 | `POST /monitoring/snapshot` | session | below | body `snapshotRequestSchema`; answers in the order below |
 
-`statusReason: 'paused'` is never stored. A read returns it when the snapshot is `queued` or `running` and the runtime plan's scheduler is off (the emergency stop holds the job). Otherwise reads return the stored reason, which is set only at the end: `budget`, `providers` or `generation`.
+`statusReason: 'paused'` is stored only when snapshots were switched off while the job was queued or running (D-C106). A read also returns it when the snapshot is `queued` or `running` and the runtime plan's scheduler is off (the emergency stop holds the job). Otherwise reads return the stored reason, which is set only at the end: `budget`, `providers` or `generation`.
 
 POST, in this order (the first refusal wins; nothing is written or spent before step 10):
 
@@ -355,7 +357,7 @@ Add the purge of `VisibilitySnapshotClaim` with `claimedAt < now − 730 days`, 
   - verified email required (403, nothing written);
   - one per account, also after the snapshot row is purged (create → clock +31 d → retention → POST another domain → 409 `SNAPSHOT_USED`);
   - one per domain globally: a second account with the same claim key (www, `m.`, port and trailing-dot variants) gets 409 `SNAPSHOT_DOMAIN_USED` with `claimedAt` and no other field, no row, no spend, its own account claim untouched;
-  - IP limit (third snapshot from the same IPv6 /56 in 30 days → 429; another /56 passes);
+  - IP limit (fourth snapshot from the same IPv6 /56 in 30 days → 429, as §3.2 says: three pass; another /56 passes);
   - registrable-domain cap (`a.`, `b.`, `c.example.com` pass, `d.example.com` → 429 `SNAPSHOT_DOMAIN_LIMIT`);
   - daily count (`MONITORING_SNAPSHOT_DAILY_LIMIT` reached → 503 with `retryAfter`);
   - USD sub-cap (snapshot day committed so that remaining < bound → 503, no claim);
@@ -654,7 +656,7 @@ Each point is true of the code at `43d15b66`. A sentence that cannot be checked 
 9. **Notifications.**
    - Alerts by email and Telegram for site-health problems.
    - A weekly digest on Monday at 12:00 UTC by email, and also in Telegram when the chat is linked and both the Telegram switch and the digest are on. Unsubscribing from the digest stops both (D-C83).
-   - Email and Telegram carry your site, numbers, dates, your own question texts and links into the app. They never include answer text, names of other businesses, cited addresses or directory sites (D-C63, D-C84). Those are shown in the app and the PDF.
+   - Email and Telegram carry your site, numbers, dates, your own question texts and links into the app. They never include answer text, names of other businesses or cited addresses; only directories from our own catalogue list may be named (D-C63, D-C84). Those are shown in the app and the PDF.
 10. **What to fix and drafts** (§3 I 1, 2, 5, 7):
     - drafts are suggestions to check before publishing;
     - llms.txt is a proposed convention no assistant has confirmed using;
@@ -829,3 +831,19 @@ Real-answer parsing stays "not measured" until OWNER-QUEUE 23.
 - New environment variables: none. The PR description lists the existing snapshot variables and their defaults.
 - Each package gets at most three fix rounds. A package still failing is merged dark (9a: D-C100) or recorded as blocked with an honest note.
 - After 9: QA-REPORT.md and the PR description (PLAN.md "QA + PR"). The PR "Not finished" section gains nothing from package 9 unless D-C100 applies. The PR records the deviations D-C87 (no nginx edit), D-C93 (no cached results) and D-C98 (Perplexity wording).
+
+## 10. Merge records (2026-12-28)
+
+### 9a merged after 3 fix rounds (verify PASS, review approve)
+
+- Cost per snapshot at the bound $0.23915; 20 a day $4.78 of the $5 cap. A takeover while a question is in flight re-asks it, so one snapshot can cost more than the bound (measured $0.26); the day caps still hold. PR note.
+- The IP hash uses a subkey derived from `SESSION_SECRET`, or from `INTEGRATION_ENCRYPTION_KEY` when it is unset. Setting `SESSION_SECRET` later changes the key and resets address counts for up to 30 days (OWNER-QUEUE 43).
+- `recoverExpiredJobs` (queue/job-store.ts:178-193) and the domain-cap count (snapshot/claim.ts:73) compare Dates bound in raw SQL against UTC `timestamp` columns, correct only while the database session is on UTC (OWNER-QUEUE 42). Pre-existing; follow-up.
+- To INT-8: `saveProgress` transaction timeouts; the abort-guard comment; a test for a takeover between the generation save and the first mark.
+
+### 9b merged after 3 fix rounds (D-C105)
+
+- To INT-8: copy for a finished snapshot with `statusReason: 'paused'`; the en /pricing description pin; landing Retry focus.
+- Already on main, not changed here: public menubar and language button focus rings (base.css:3421), the "Start with Complete" ring on the dark card, older in-text links in light /checks panels, header buttons on the blue desktop, landing lede and footer contrast. Follow-up.
+- /faq still prerenders "Is this a subscription? No… Nothing renews" while monitoring is on (owner item: changing it moves prerender pins).
+- The /pricing JSON-LD name keeps the one-time title after load.
