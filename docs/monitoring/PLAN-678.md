@@ -1941,3 +1941,9 @@ INT-3a (Telegram: one sender for alerts and the weekly digest, 6d carry-overs, Q
 - run-attempt.ts is 1007 lines (923 on main), over the 800-line cap; split it in a later refactor.
 - alerts-copy.ts en: quote the switch name (the "Telegram messages" switch) to match «…» in uk/ru.
 
+### INT-4a carry-overs (merged after 1 fix round: verify PASS, review approve)
+
+- ActionsPanel.tsx:103 and ActionsPanel.fold.test.tsx: the comment says an older API may leave `dismissedAt` out during a deploy; no released API serves the action list (main has no monitoring code). Reword to "a response without the field must not crash the panel".
+- Digest spacing (2 days) is pinned from below at 30 h; the offer window is about 31.75 h (24 h + 7.75 h of email retries). Tighten with a `{ retriedAfter: 7.75, sweptAfter: 31.75 }` case if the spacing is ever lowered.
+- uk «листів-попереджень» / ru «писем-предупреждений» are correct but bookish; «листів із попередженнями / писем с предупреждениями» is an optional style change.
+
