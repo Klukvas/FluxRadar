@@ -5,6 +5,7 @@ import {
   languageOfCode,
   renderAlertMessage,
   renderBotReply,
+  stopFooter,
   type AlertMessageInput,
 } from './messages.ts';
 
@@ -43,11 +44,11 @@ describe('the alert message', () => {
 
   it('is written in Ukrainian and Russian', () => {
     const uk = renderAlertMessage(input({ language: 'uk' }));
-    expect(uk).toContain('FluxRadar: нові сповіщення для smile.example');
+    expect(uk).toContain('FluxRadar: нові попередження для smile.example');
     expect(uk).toContain('TLS-сертифікат вашого сайту спливає через 9 дн.');
     expect(uk).toContain('Надішліть /stop');
     const ru = renderAlertMessage(input({ language: 'ru' }));
-    expect(ru).toContain('FluxRadar: новые уведомления для smile.example');
+    expect(ru).toContain('FluxRadar: новые предупреждения для smile.example');
     expect(ru).toContain('TLS-сертификат вашего сайта истекает через 9 дн.');
     expect(ru).toContain('Отправьте /stop');
   });
@@ -96,9 +97,36 @@ describe('bot replies', () => {
       }
     }
     expect(renderBotReply('invalid-code', 'en')).toContain('not valid or has expired');
-    expect(renderBotReply('linked', 'uk')).toContain('підключено');
-    expect(renderBotReply('stopped', 'ru')).toContain('выключены');
   });
+
+  it.each([
+    [
+      'en',
+      'FluxRadar: this chat is connected. Alerts and a weekly digest about your sites will come here. Send /stop to disconnect.',
+      'Telegram messages are off for this chat. You can connect again in FluxRadar notification settings.',
+      'Send /stop to turn off Telegram messages.',
+    ],
+    [
+      'uk',
+      'FluxRadar: цей чат підключено. Сюди надходитимуть попередження та щотижневий дайджест про ваші сайти. Надішліть /stop, щоб відключити.',
+      'Повідомлення в Telegram для цього чату вимкнено. Підключити знову можна в налаштуваннях сповіщень FluxRadar.',
+      'Надішліть /stop, щоб вимкнути повідомлення в Telegram.',
+    ],
+    [
+      'ru',
+      'FluxRadar: этот чат подключён. Сюда будут приходить предупреждения и еженедельный дайджест о ваших сайтах. Отправьте /stop, чтобы отключить.',
+      'Сообщения в Telegram для этого чата выключены. Подключить снова можно в настройках уведомлений FluxRadar.',
+      'Отправьте /stop, чтобы выключить сообщения в Telegram.',
+    ],
+  ] as const)(
+    'say in %s what the chat gets and how to stop it',
+    (language, linked, stopped, footer) => {
+      expect(renderBotReply('linked', language)).toBe(linked);
+      expect(renderBotReply('stopped', language)).toBe(stopped);
+      expect(stopFooter(language)).toBe(footer);
+      expect(renderAlertMessage(input({ language })).split('\n').at(-1)).toBe(footer);
+    },
+  );
 
   it('read a chat language code, falling back to English', () => {
     expect(languageOfCode('uk')).toBe('uk');

@@ -629,7 +629,7 @@ describe('alert delivery', () => {
     });
 
     /** An account with a linked chat whose digest email of the week has gone out. */
-    async function seedSentDigest(n: number): Promise<void> {
+    async function seedSentDigest(n: number, emailAt: Date = TEST_NOW): Promise<void> {
       const account = await db.prisma.account.create({
         data: { email: `digest-${n}@example.com`, passwordHash: 'test-hash' },
       });
@@ -643,7 +643,7 @@ describe('alert delivery', () => {
           kind: 'monitoring-digest',
           detail: '2027-W02',
           status: 'sent',
-          nextAttemptAt: TEST_NOW,
+          nextAttemptAt: emailAt,
         },
       });
     }
@@ -685,6 +685,25 @@ describe('alert delivery', () => {
       expect(new Set(telegram.digests.map((one) => one.accountId)).size).toBe(
         EMAIL_SWEEP_BATCH + extra,
       );
+    });
+
+    it('keeps offered digests out of the batch when their email is retried hours later', async () => {
+      const hoursLater = (hours: number) => new Date(TEST_NOW.getTime() + hours * HOUR_MS);
+      for (let n = 0; n < EMAIL_SWEEP_BATCH; n += 1) await seedSentDigest(n);
+      const telegram = recordingTelegram();
+      const sweepAt = (at: Date) =>
+        runNotificationSweeps(
+          deliveryDeps(db.prisma, { telegram, mailer: new ScriptedMailer(), clock: { now: at } }),
+        );
+      await sweepAt(TEST_NOW);
+      expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH);
+
+      // Each email row moves past its Telegram row; one more account's digest is queued after them.
+      await db.prisma.emailNotification.updateMany({ data: { nextAttemptAt: hoursLater(5) } });
+      await seedSentDigest(EMAIL_SWEEP_BATCH, hoursLater(20));
+      await sweepAt(hoursLater(26));
+
+      expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH + 1);
     });
 
     it('never lets a failing sender stop the email or throw out of the notifier', async () => {

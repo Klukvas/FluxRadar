@@ -132,6 +132,8 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   const { link, setLink, loadFailed, retry } = useInitialLink(props.status);
   const [issued, setIssued] = useState<IssuedLink | null>(null);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
+  // The issued link that was clicked here; a later link is another object, so nothing resets this.
+  const [openedLink, setOpenedLink] = useState<IssuedLink | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -297,6 +299,7 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   function opened() {
     if (issued === null) return;
     setWaiting({ deadline: issued.deadline, before: issued.before });
+    setOpenedLink(issued);
     say(copy.waiting);
   }
 
@@ -345,7 +348,7 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
   const linked = current.status === 'linked';
   const described = error === null ? undefined : errorId;
   // Shown below the buttons, so the tap that starts the wait does not move them.
-  const isWaitingShown = notice === copy.waiting;
+  const isWaitingShown = issued !== null && issued === openedLink;
   return (
     <div ref={rootRef} className="telegram-link" data-block="telegram-link">
       <div ref={statusRef} className="telegram-link__status muted" tabIndex={-1}>
@@ -394,7 +397,7 @@ export function TelegramLinkPanel(props: TelegramLinkPanelProps) {
           <p id={hintId} className="muted telegram-link__hint">
             {copy.openTelegramHint(formatExpiryTime(issued.expiresAt, props.language))}
           </p>
-          {isWaitingShown ? <p className="muted telegram-link__waiting">{notice}</p> : null}
+          {isWaitingShown ? <p className="muted telegram-link__waiting">{copy.waiting}</p> : null}
         </>
       )}
       {!linked ? null : isConfirming ? (

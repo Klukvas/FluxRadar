@@ -2,8 +2,9 @@
 // words go while it happens.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { telegramCopy } from './telegram-copy';
 import { TELEGRAM_POLL_LIMIT_MS, TELEGRAM_POLL_MS, TelegramLinkPanel } from './TelegramLinkPanel';
 import {
   CODE_PATH,
@@ -86,6 +87,20 @@ describe('connecting', () => {
     await advance(TELEGRAM_POLL_MS * 10);
     expect(reads(calls)).toBe(2);
     expect(screen.queryByRole('link', { name: en.openTelegram })).toBeNull();
+  });
+
+  it('keeps the waiting line below the buttons when the language changes mid-wait', async () => {
+    vi.useFakeTimers();
+    stubApi({ reads: [pending] });
+    const { rerender } = render(<TelegramLinkPanel language="en" status={NONE} />);
+    fireEvent.click(screen.getByRole('button', { name: en.connect }));
+    await advance(0);
+    fireEvent.click(screen.getByRole('link', { name: en.openTelegram }));
+
+    rerender(<TelegramLinkPanel language="uk" status={NONE} />);
+
+    expect(waitingText()).toBe(telegramCopy.uk.waiting);
+    expect(statusText()).toBe(telegramCopy.uk.notLinkedLead);
   });
 
   it('polls for at most 15 minutes, then says the link expired', async () => {

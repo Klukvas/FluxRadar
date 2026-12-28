@@ -70,6 +70,8 @@ export const NO_OP_ALERT_NOTIFIER: AlertNotifier = {
 const DEFAULT_GRACE_DAYS = 7;
 /** Alerts older than this are never mailed by a sweep: a day-old problem is the digest's to tell. */
 const MISSED_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** A digest is weekly, so an account with a Telegram digest row this recent has had this week's. */
+const TELEGRAM_DIGEST_SPACING_MS = 6 * 24 * 60 * 60 * 1000;
 const MISSED_ALERTS_READ = 500;
 /** How `JSON.stringify` writes a payload that may be sent; the payload read still decides. */
 const NOTIFY_TRUE_MARKER = '"notify":true';
@@ -291,11 +293,13 @@ function alertOffer({ healthRunId, accountId }: NotifiedRun): TelegramOffer {
  * a few hours later for one that is being retried (the column default of `createdAt` is the
  * database clock, not the process clock the window is measured with).
  *
- * At most one batch is read, and so sent, per tick. An account that already has its digest row is
- * left out by the query itself, so the next tick reaches the accounts behind this batch.
+ * At most one batch is read, and so sent, per tick. An account with a Telegram digest row from the
+ * last six days is left out by the query itself, so the next tick reaches the accounts behind this
+ * batch. The two rows' times are not compared: a retried email moves hours past its Telegram row.
  */
 async function recentDigestOffers(deps: NotificationDeps): Promise<TelegramOffer[]> {
   const since = new Date(deps.now().getTime() - MISSED_ALERT_WINDOW_MS);
+  const offeredSince = new Date(deps.now().getTime() - TELEGRAM_DIGEST_SPACING_MS);
   const rows = await deps.prisma.emailNotification.findMany({
     where: {
       kind: 'monitoring-digest',
@@ -304,7 +308,7 @@ async function recentDigestOffers(deps: NotificationDeps): Promise<TelegramOffer
       account: {
         telegramLink: { is: { status: 'linked' } },
         telegramNotifications: {
-          none: { kind: TELEGRAM_DIGEST_KIND, nextAttemptAt: { gte: since } },
+          none: { kind: TELEGRAM_DIGEST_KIND, nextAttemptAt: { gte: offeredSince } },
         },
       },
     },

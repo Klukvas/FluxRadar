@@ -57,7 +57,7 @@ const COPY: Record<NotificationLanguage, MessageCopy> = {
     notLinked: 'This chat is not connected to FluxRadar.',
   },
   uk: {
-    heading: (domain) => `FluxRadar: нові сповіщення для ${domain}`,
+    heading: (domain) => `FluxRadar: нові попередження для ${domain}`,
     intro: (date) => `${date}. Наша щотижнева перевірка знайшла:`,
     more: (count) => `…і ще ${count}.`,
     open: 'Відкрити сайт у FluxRadar:',
@@ -71,7 +71,7 @@ const COPY: Record<NotificationLanguage, MessageCopy> = {
     notLinked: 'Цей чат не підключено до FluxRadar.',
   },
   ru: {
-    heading: (domain) => `FluxRadar: новые уведомления для ${domain}`,
+    heading: (domain) => `FluxRadar: новые предупреждения для ${domain}`,
     intro: (date) => `${date}. Наша еженедельная проверка нашла:`,
     more: (count) => `…и ещё ${count}.`,
     open: 'Открыть сайт в FluxRadar:',

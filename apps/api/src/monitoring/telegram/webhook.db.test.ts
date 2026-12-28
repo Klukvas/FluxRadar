@@ -235,6 +235,35 @@ describeDb('Telegram routes and webhook', () => {
     expect((await revoke()).status).toBe(429);
   });
 
+  it('disconnects nothing of another account named in the query or the body', async () => {
+    const server = await app();
+    const owner = await signInWithProfile(asApp(server), 'owner@example.com');
+    const intruder = await signInWithProfile(asApp(server), 'intruder@example.com');
+    await hook(server, update(`/start ${await newCode(server, owner.cookie)}`, { chatId: 5001 }));
+    const disconnect = () =>
+      request(server)
+        .delete('/monitoring/telegram/link')
+        .query({ accountId: owner.accountId })
+        .set('Cookie', intruder.cookie);
+
+    expect((await disconnect()).status).toBe(200);
+    expect((await disconnect().send({ accountId: owner.accountId })).status).toBe(400);
+    expect(
+      await db.prisma.telegramLink.findUnique({ where: { accountId: owner.accountId } }),
+    ).toMatchObject({ status: 'linked', chatId: '5001' });
+  });
+
+  it('answers 429 to a disconnect past the account limit', async () => {
+    const server = await app();
+    const user = await signInWithProfile(asApp(server), 'owner@example.com');
+    const disconnect = () =>
+      request(server).delete('/monitoring/telegram/link').set('Cookie', user.cookie);
+    for (let n = 0; n < TELEGRAM_WRITE_LIMITS.account; n += 1) {
+      expect((await disconnect()).status).toBe(200);
+    }
+    expect((await disconnect()).status).toBe(429);
+  });
+
   it('never lets another account read or change a link', async () => {
     const server = await app();
     const owner = await signInWithProfile(asApp(server), 'owner@example.com');
@@ -490,7 +519,7 @@ describeDb('Telegram sender', () => {
     expect(await telegramSender.retryDue(20)).toBe(0);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.chatId).toBe('8001');
-    expect(calls[0]?.text).toContain('FluxRadar: новые уведомления для smile.example');
+    expect(calls[0]?.text).toContain('FluxRadar: новые предупреждения для smile.example');
     expect(calls[0]?.text).toContain('истекает через 9 дн.');
     expect(calls[0]?.text).toContain('недействителен');
     expect(calls[0]?.text).not.toContain('недоступен');
