@@ -375,10 +375,13 @@ async function restoreSignedInSession(
         const requestedProfile = profiles.find((profile) => profile.id === requestedProfileId);
         if (target === 'new-scan' && requestedProfile !== undefined)
           setSelectedProfile(requestedProfile);
+        // Monitoring has pages of its own (the free snapshot, a site's questions).
+        const monitoringAddress =
+          target === 'monitoring' ? googleReturn?.route.monitoringAddress : undefined;
         const targetUrl = new URL(
           target === 'new-scan'
             ? newScanPath(requestedProfile?.id ?? null)
-            : pathForScreen(target, null),
+            : (monitoringAddress ?? pathForScreen(target, null)),
           window.location.origin,
         );
         if (googleLanguage !== null) targetUrl.searchParams.set('lang', googleLanguage);
@@ -400,9 +403,13 @@ async function restoreSignedInSession(
     // Keep the explicit plan ahead of onboarding, including on session retry.
     if (hasRequestedPlan) return;
     if (value.onboarding?.status === 'pending') {
+      setTourOpen(true);
+      // A monitoring address asks for that very page (the free snapshot link, the
+      // return from the subscription checkout, a link in an email), so it is kept,
+      // as after the sign-in dialog. The tour is drawn on My sites and waits there.
+      if (entryRoute.screen === 'monitoring') return;
       setScreen('desktop');
       window.history.replaceState(null, '', pathForScreen('desktop', null));
-      setTourOpen(true);
       return;
     }
     // A workspace URL is an explicit request for that screen, so the

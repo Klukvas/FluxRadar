@@ -13,7 +13,7 @@ function claudePoint(language: Language, offers: MonitoringOffers): MethodPoint 
   const copy = monitoringMethodologyCopy[language];
   const withClaude = offers.tiers.filter((tier) => tier.claudeQuestions > 0);
   if (withClaude.length === 0) return null;
-  const tiers = withClaude.map((tier) => tier.tier).join(', ');
+  const tiers = new Intl.ListFormat(language).format(withClaude.map((tier) => tier.tier));
   const counts = withClaude
     .map((tier) => copy.claudeCount(tier.claudeQuestions, tier.tier))
     .join(', ');
