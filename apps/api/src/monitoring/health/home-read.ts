@@ -25,11 +25,11 @@ const REDIRECT_LIMIT_MESSAGE = /^safe-fetch: redirect limit of \d+ exceeded$/;
 const BLOCKED_STATUSES: readonly number[] = [403, 429, 451];
 /**
  * What only a challenge page carries, on any status: the interstitial's own title (an ordinary
- * page is never titled so) and the vendors' challenge scripts. A script a vendor injects into every
- * page it merely fronts (Cloudflare's `/cdn-cgi/challenge-platform/scripts/jsd/`, Incapsula's
- * `_incapsula_resource`, DDoS-Guard's `check.ddos-guard.net`, Sucuri's privacy-policy seal,
- * Akamai's `errors.edgesuite.net`, or a bare vendor path prefix) says only that the site uses the
- * vendor, so none of those is a marker anywhere in this file.
+ * page is never titled so) and the vendors' challenge scripts and frames. A script a vendor injects
+ * into every page it merely fronts (Cloudflare's `/cdn-cgi/challenge-platform/.../scripts/jsd/`,
+ * Incapsula's bare `_incapsula_resource`, DDoS-Guard's `check.ddos-guard.net`, Sucuri's
+ * privacy-policy seal, Akamai's `errors.edgesuite.net`, or a bare vendor path prefix) says only
+ * that the site uses the vendor, so none of those is a marker anywhere in this file.
  */
 const CHALLENGE_PAGE_MARKERS: readonly string[] = [
   '<title>just a moment...</title>',
@@ -38,13 +38,16 @@ const CHALLENGE_PAGE_MARKERS: readonly string[] = [
   '/.well-known/ddos-guard/js-challenge',
   // Sucuri's JavaScript challenge sets its cookie from this variable.
   'sucuri_cloudproxy_js',
+  // The frame of Imperva's JavaScript challenge; its ordinary sensor script has another query.
+  '_incapsula_resource?cwudnsai=',
 ];
 
 /**
- * AWS WAF answers a challenge with a 202 whose page loads its challenge script. The same script on
- * a 200 is a site's own captcha widget, so the status is part of the marker.
+ * AWS WAF answers a challenge with a 202 and a CAPTCHA (`captcha.awswaf.com`) with a 405, on a
+ * page that loads its script. The same script on a 200 is a site's own captcha widget, so the
+ * status is part of the marker.
  */
-const AWS_WAF_CHALLENGE_STATUS = 202;
+const AWS_WAF_CHALLENGE_STATUSES: readonly number[] = [202, 405];
 const AWS_WAF_MARKERS: readonly string[] = ['awswaf', 'aws-waf-token'];
 
 /**
@@ -56,7 +59,8 @@ const CHALLENGE_TEXT_MARKERS: readonly string[] = [
   // Cloudflare
   'cf-chl-',
   '_cf_chl_opt',
-  '/cdn-cgi/challenge-platform/h/',
+  // Only the orchestrator of a challenge: the per-page JSD script lives under `/h/b/scripts/`.
+  '/cdn-cgi/challenge-platform/h/b/orchestrate/',
   'cf-browser-verification',
   'checking your browser',
   'verifying you are human',
@@ -146,7 +150,8 @@ export function isBotChallenge(response: {
   const head = response.html.slice(0, 20_000).toLowerCase();
   if (CHALLENGE_PAGE_MARKERS.some((marker) => head.includes(marker))) return true;
   if (
-    response.status === AWS_WAF_CHALLENGE_STATUS &&
+    response.status !== undefined &&
+    AWS_WAF_CHALLENGE_STATUSES.includes(response.status) &&
     AWS_WAF_MARKERS.some((marker) => head.includes(marker))
   ) {
     return true;

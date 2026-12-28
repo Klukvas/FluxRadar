@@ -524,6 +524,7 @@ function viewOf(
     createdAt: row.createdAt.toISOString(),
     openSince: status === 'open' ? (snapshot?.openSince ?? row.createdAt.toISOString()) : null,
     doneAt: iso(row.doneAt),
+    dismissedAt: status === 'dismissed' ? (snapshot?.dismissedAt ?? null) : null,
     resolvedAt: status === 'resolved' ? (snapshot?.resolvedAt ?? null) : null,
     notSeenInAnswersSince:
       status === 'done' && ANSWER_DEPENDENT_KINDS.has(kind) ? iso(row.doneAt) : null,

@@ -45,7 +45,7 @@ export interface ActionHistoryEntry {
   /** The health run or grant scan id that proved it. */
   readonly evidenceRunId?: string;
   readonly reason?: 'retired' | 'source-returned' | 'customer';
-  /** The baseline moved here on reopen; never deleted. */
+  /** The baseline moved here on reopen; kept while a reportable month can read it. */
   readonly baseline?: unknown;
   /**
    * When the entry was written (the injected clock), as opposed to `at`, the date of the evidence.

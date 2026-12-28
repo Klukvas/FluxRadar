@@ -29,7 +29,7 @@ import {
 import { monthFinalAt } from '../actions/top-actions.ts';
 import { FINISHED_RUN_STATUSES } from '../dashboard/run-window.ts';
 import { ROLLING_WEEKS, shiftWeek } from '../metrics/visibility-metrics.ts';
-import { MONITORING_RETENTION_DAYS } from '../retention.ts';
+import { EVIDENCE_KEPT_DAYS } from '../retention-windows.ts';
 import {
   currentServiceMonthSlice,
   serviceMonthSlices,
@@ -71,13 +71,8 @@ export function monthEndOf(nextStart: Date): Date {
   return new Date(nextStart.getTime() - 1);
 }
 
-/**
- * The shortest time retention keeps anything a monthly report reads: answers' evidence and the
- * month's grant scan. Health runs are not read (the report's actions come from their own history
- * rows), so their retention does not limit a report.
- */
-const EVIDENCE_KEPT_MS =
-  Math.min(MONITORING_RETENTION_DAYS.answerText, MONITORING_RETENTION_DAYS.grantScan) * DAY_MS;
+/** How long retention keeps what a monthly report reads: answers' evidence and the grant scan. */
+const EVIDENCE_KEPT_MS = EVIDENCE_KEPT_DAYS * DAY_MS;
 
 /**
  * The first instant a month's report reads: the month's first ISO week is a trend point that pools

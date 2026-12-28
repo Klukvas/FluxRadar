@@ -230,6 +230,11 @@ export interface ItemSnapshot {
   readonly status: ActionSummaryStatus;
   /** The last time the customer marked it done, whatever happened after. */
   readonly doneAt: string | null;
+  /**
+   * Only while the status is `dismissed`: the latest dismissal. Read from the last entry, the one
+   * trimming always keeps, so it cannot fall back to an older dismissal.
+   */
+  readonly dismissedAt: string | null;
   /** Only while the status is `resolved`: the finishedAt of the check that proved the fix. */
   readonly resolvedAt: string | null;
   /** Resolved because its question or page went away: never shown as fixed, never listed. */
@@ -285,6 +290,7 @@ export function snapshotAsOf(
   return {
     status: last.status,
     doneAt: lastOf('done')?.at ?? null,
+    dismissedAt: last.status === 'dismissed' ? last.at : null,
     resolvedAt: last.status === 'resolved' ? last.at : null,
     isRetired: last.status === 'resolved' && last.reason === 'retired',
     openSince: lastOf('open')?.at ?? null,

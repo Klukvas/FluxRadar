@@ -55,9 +55,17 @@ function indexChildren(body: string): string[] {
   });
 }
 
-/** Refuses sitemap requests past the limit before they reach the meter; the crawler skips that file. */
-export function limitSitemapRequests(fetch: HealthFetch): HealthFetch {
+/**
+ * Refuses sitemap requests past the limit before they reach the meter; the crawler skips that file.
+ * `pageUrls` are the pages the run has to read (the home and the previous key pages): a site that
+ * declares one of them as a sitemap must not have the page itself counted, and refused, as a file.
+ */
+export function limitSitemapRequests(fetch: HealthFetch, pageUrls: readonly string[]): HealthFetch {
+  const pages = new Set(pageUrls.map(hrefOf));
   const knownSitemaps = new Set<string>();
+  const remember = (sitemaps: readonly string[]): void => {
+    for (const sitemap of sitemaps) if (!pages.has(sitemap)) knownSitemaps.add(sitemap);
+  };
   let used = 0;
   return async (url, init) => {
     const address = addressOf(url);
@@ -71,11 +79,8 @@ export function limitSitemapRequests(fetch: HealthFetch): HealthFetch {
     }
     const result = await fetch(url, init);
     if (address !== null && result.status === 200) {
-      if (address.pathname === '/robots.txt') {
-        for (const declared of declaredSitemaps(result.body)) knownSitemaps.add(declared);
-      } else if (isSitemap) {
-        for (const child of indexChildren(result.body)) knownSitemaps.add(child);
-      }
+      if (address.pathname === '/robots.txt') remember(declaredSitemaps(result.body));
+      else if (isSitemap) remember(indexChildren(result.body));
     }
     return result;
   };
