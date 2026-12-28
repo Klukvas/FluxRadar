@@ -50,7 +50,6 @@ import {
   isBotChallenge,
   looksLikeHtml,
   readHome,
-  safeNormalize,
   sameSite,
   servedHomeUrl,
   stoppedAtRedirectCap,
@@ -504,25 +503,10 @@ function refusedByUs(page: Pick<PageSnapshot, 'fetchError'>): boolean {
   return page.fetchError === REQUEST_LIMIT_REACHED || page.fetchError === SITEMAP_LIMIT_REACHED;
 }
 
-/**
- * Whether a page's redirects ended on the home page, which makes it the home page read again. Only
- * a home seen as a page counts: a key page redirected to an error page has failed and is replaced.
- */
-function endsAtHome(home: PageSnapshot | null): (page: PageSnapshot) => boolean {
-  if (home === null || !isOkHtml(home)) return () => false;
-  const homeAddresses = new Set([home.normalizedUrl, safeNormalize(home.finalUrl)]);
-  return (page) => {
-    const final = safeNormalize(page.finalUrl);
-    return final !== null && homeAddresses.has(final);
-  };
-}
-
 function readPages(result: CrawlResult, home: PageSnapshot | null): PageSnapshot[] {
-  const isHomeAgain = endsAtHome(home);
   // By address: after a re-try the crawl's own failed read of the home page is another object.
   const others = result.pages.filter(
-    (page) =>
-      page.normalizedUrl !== home?.normalizedUrl && !refusedByUs(page) && !isHomeAgain(page),
+    (page) => page.normalizedUrl !== home?.normalizedUrl && !refusedByUs(page),
   );
   return (home === null ? others : [home, ...others]).slice(0, MAX_HEALTH_PAGES);
 }
