@@ -112,7 +112,7 @@ export function createSnapshotService(deps: SnapshotServiceDeps) {
   ): Promise<VisibilitySnapshot> {
     const isDead = jobStatus !== null && DEAD_JOB_STATUSES.has(jobStatus);
     if (!isDead || !isOpenSnapshot(row.status)) return row;
-    await finishSnapshot(deps, row.id, 'job-died');
+    await finishSnapshot(deps, row.id);
     return prisma.visibilitySnapshot.findUniqueOrThrow({ where: { id: row.id } });
   }
 

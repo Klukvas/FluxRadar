@@ -129,6 +129,30 @@ describeDb('the free snapshot: which refusal wins', () => {
     );
   });
 
+  it('names the incomplete profile before the pause', async () => {
+    const who = await candidate({ profile: INCOMPLETE });
+
+    await expect(ask(who.accountId, who.profileId)).rejects.toMatchObject({
+      code: 'PROFILE_INCOMPLETE',
+    });
+  });
+
+  it('refuses a market language the domain cannot have before looking at its claim', async () => {
+    const { who } = await queued();
+    const other = await candidate();
+    await db.prisma.siteProfile.update({
+      where: { id: other.profileId },
+      data: { domain: who.domain },
+    });
+
+    await expect(
+      service().create(other.accountId, '203.0.113.51', {
+        ...requestFor(other.profileId),
+        marketLanguage: 'pl',
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
   it('names the used account before the incomplete profile and the pause', async () => {
     const { who } = await queued();
     await db.prisma.siteProfile.update({

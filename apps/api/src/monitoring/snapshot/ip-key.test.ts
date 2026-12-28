@@ -29,6 +29,14 @@ describe('the address key of a snapshot', () => {
     expect(snapshotIpHash('secret', '203.0.113.7')).not.toBe(withSecret);
   });
 
+  // HMAC-SHA256 of `snapshot-ip:203.0.113.7`, keyed with
+  // HMAC-SHA256('secret', 'snapshot-ip-key-v1'). A change of either resets every count.
+  it('is stable for a given secret and address', () => {
+    expect(snapshotIpHash('secret', '203.0.113.7')).toBe(
+      '0449267f50c1ed83680964ab0dac1207cad793eac614df8c1f799361ca772799',
+    );
+  });
+
   it('takes the session secret, else the encryption key, and never an empty one', () => {
     expect(snapshotIpSecret({ SESSION_SECRET: 's', INTEGRATION_ENCRYPTION_KEY: 'k' })).toBe('s');
     expect(snapshotIpSecret({ SESSION_SECRET: ' ', INTEGRATION_ENCRYPTION_KEY: 'k' })).toBe('k');

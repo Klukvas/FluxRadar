@@ -3,7 +3,7 @@
 // A spend limit ends the snapshot with what it has: it is never deferred. The
 // handler writes the snapshot and its claims, and no monitoring table.
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 
 import { describeError } from '../../http/logger.ts';
 import type { HandlerOutcome, JobContext } from '../queue/handler-types.ts';
@@ -33,8 +33,12 @@ interface SnapshotWrite {
 }
 
 /** False when the snapshot is gone or already finished: nothing more is to be done. */
-async function save(prisma: PrismaClient, id: string, write: SnapshotWrite): Promise<boolean> {
-  const { count } = await prisma.visibilitySnapshot.updateMany({
+export async function saveProgress(
+  db: Prisma.TransactionClient,
+  id: string,
+  write: SnapshotWrite,
+): Promise<boolean> {
+  const { count } = await db.visibilitySnapshot.updateMany({
     where: { id, status: { in: [...OPEN_SNAPSHOT_STATUSES] } },
     data: {
       status: 'running',
@@ -63,7 +67,7 @@ async function withQuestions(context: JobContext, progress: Progress): Promise<P
   );
   const envelope = { ...call.envelope, questions: [...generation.questions] };
   const next = { ...results, budgetStopped: generation.budgetStopped };
-  const isSaved = await save(context.prisma, call.snapshotId, {
+  const isSaved = await saveProgress(context.prisma, call.snapshotId, {
     results: next,
     envelope,
     addedCostMicroUsd: generation.costMicroUsd,
@@ -80,14 +84,14 @@ async function askNext(
 ): Promise<Progress | null> {
   const { call, results } = progress;
   const marked = { ...results, inFlight: index };
-  if (!(await save(context.prisma, call.snapshotId, { results: marked }))) return null;
+  if (!(await saveProgress(context.prisma, call.snapshotId, { results: marked }))) return null;
   const watch: SpendWatch = { possiblyBilled: false };
   let asked;
   try {
     asked = await askSnapshotQuestion(context.engines, call, index, watch);
   } catch (error) {
     // Nothing was billed, so the mark goes: it would keep the claims for no money.
-    if (!watch.possiblyBilled) await save(context.prisma, call.snapshotId, { results });
+    if (!watch.possiblyBilled) await saveProgress(context.prisma, call.snapshotId, { results });
     throw error;
   }
   const next: SnapshotResults = {
@@ -99,7 +103,7 @@ async function askNext(
       { index, answerCostMicroUsd: asked.costMicroUsd, answers: asked.answers },
     ],
   };
-  const isSaved = await save(context.prisma, call.snapshotId, {
+  const isSaved = await saveProgress(context.prisma, call.snapshotId, {
     results: next,
     addedCostMicroUsd: asked.costMicroUsd,
   });
@@ -152,7 +156,7 @@ export async function handle(job: ClaimedJob, context: JobContext): Promise<Hand
     signal: context.signal,
   };
   try {
-    if (!(await save(context.prisma, row.id, { results }))) return { outcome: 'done' };
+    if (!(await saveProgress(context.prisma, row.id, { results }))) return { outcome: 'done' };
     await runSnapshot(context, { call, results });
   } catch (error) {
     // The last attempt leaves no open snapshot behind; an aborted one is someone else's.

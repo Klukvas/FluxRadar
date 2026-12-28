@@ -19,8 +19,8 @@ import {
   type SnapshotResults,
 } from './snapshot-record.ts';
 
-/** `job-died`: the queue gave up. `paused`: the snapshot was switched off. */
-export type SnapshotEnding = 'run' | 'job-died' | 'paused';
+/** `paused`: the snapshot was switched off. `run`: it ends with whatever it got. */
+export type SnapshotEnding = 'run' | 'paused';
 
 export interface FinishDeps {
   readonly prisma: PrismaClient;
@@ -44,7 +44,8 @@ function finalState(envelope: SnapshotEnvelope, results: SnapshotResults, ending
       ? 'generation'
       : 'providers';
   return {
-    status: answered === 0 || ending === 'job-died' ? 'failed' : 'partial',
+    // `failed` always means no answer at all: what was paid for is shown.
+    status: answered === 0 ? 'failed' : 'partial',
     statusReason: ending === 'paused' ? 'paused' : shortfall,
   } as const;
 }
@@ -56,6 +57,9 @@ export async function finishSnapshot(
   ending: SnapshotEnding = 'run',
 ): Promise<void> {
   await deps.prisma.$transaction(async (tx) => {
+    // A worker whose lease was failed may still be saving. Its write either lands before
+    // this lock and is read below, or waits and no longer finds the snapshot open.
+    await tx.$queryRaw`SELECT 1 FROM "VisibilitySnapshot" WHERE "id" = ${id} FOR UPDATE`;
     const row = await tx.visibilitySnapshot.findUnique({ where: { id } });
     if (row === null || !isOpenSnapshot(row.status)) return;
     const results = settledResults(readResults(row.resultsJson));
@@ -71,8 +75,9 @@ export async function finishSnapshot(
         }),
       },
     });
-    const isFree = answerCostMicroUsd(results) === 0 && !results.unsettled;
-    if (count === 1 && status === 'failed' && isFree) await releaseSnapshotClaims(tx, row);
+    const isFree =
+      answeredCount(results) === 0 && answerCostMicroUsd(results) === 0 && !results.unsettled;
+    if (count === 1 && isFree) await releaseSnapshotClaims(tx, row);
   });
 }
 
@@ -105,7 +110,7 @@ export async function finishDeadSnapshots(
     });
     for (const { refId } of dead) {
       if (refId === null) continue;
-      await finishSnapshot(deps, refId, 'job-died').catch((error: unknown) => warn(error, refId));
+      await finishSnapshot(deps, refId).catch((error: unknown) => warn(error, refId));
     }
   } catch (error) {
     warn(error, null);

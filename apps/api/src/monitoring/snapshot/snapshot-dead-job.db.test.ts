@@ -9,8 +9,9 @@ import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { MONITORING_JOB_LEASE_MS, recoverExpiredJobs } from '../queue/job-store.ts';
 import { ScriptedEngines, answer } from '../runs/visibility-job-harness.ts';
 import { buildMonitoringRuntime, type MonitoringRuntime } from '../scheduler/timers.ts';
-import { handle } from './snapshot-job.ts';
-import { EMPTY_RESULTS } from './snapshot-record.ts';
+import { finishSnapshot } from './snapshot-finish.ts';
+import { handle, saveProgress } from './snapshot-job.ts';
+import { EMPTY_RESULTS, readResults } from './snapshot-record.ts';
 import {
   claimCounts,
   claimed,
@@ -58,6 +59,46 @@ function runtimeWith(
   return runtime;
 }
 
+/** Runs the job, answers the first `answered` questions, and kills the worker on the next. */
+async function killedAfter(snapshotId: string, answered: number): Promise<void> {
+  const lease = new AbortController();
+  const engines = new ScriptedEngines((call) => {
+    if (Number(call.questionId.split(':').at(-1)) < answered) return answer(call.engine);
+    lease.abort();
+    return new Error('the worker was killed');
+  });
+  const job = await claimed();
+  const run = recorded({ engines, signal: lease.signal });
+  await expect(handle(job, run.context)).rejects.toThrow('the worker was killed');
+  await loseForGood(snapshotId);
+}
+
+/** One answered question as the row stores it. */
+const answeredQuestion = (answerCostMicroUsd: number) => ({
+  index: 0,
+  answerCostMicroUsd,
+  answers: [
+    {
+      engine: 'chatgpt',
+      modelId: 'model-chatgpt',
+      outcome: 'mentioned',
+      position: 1,
+      businesses: [],
+      domains: [],
+    },
+  ],
+});
+
+/** Holds until another connection waits for a row lock of this database. */
+async function untilSomeoneWaits(): Promise<void> {
+  await vi.waitFor(async () => {
+    const [row] = await db.prisma.$queryRaw<Array<{ waiting: number }>>`
+      SELECT count(*)::int AS "waiting" FROM pg_stat_activity
+      WHERE "datname" = current_database() AND "wait_event_type" = 'Lock'`;
+    expect(row?.waiting).toBeGreaterThan(0);
+  });
+}
+
 describeDb('the free snapshot whose job died', () => {
   useSnapshotDb();
 
@@ -71,23 +112,98 @@ describeDb('the free snapshot whose job died', () => {
     expect(await claimCounts()).toEqual(BOTH_CLAIMS);
   });
 
-  it('is failed on read, keeping the claims that paid for its answers', async () => {
+  it('is partial on read, keeping the claims that paid for its answers', async () => {
     const { who, id } = await queued();
-    const lease = new AbortController();
-    const engines = new ScriptedEngines((call) => {
-      if (call.questionId.endsWith(':0')) return answer(call.engine);
-      lease.abort();
-      return new Error('the worker was killed');
+    await killedAfter(id, 1);
+
+    const view = await service().view(who.accountId, id);
+
+    expect(view).toMatchObject({ status: 'partial', finishedAt: clock.now().toISOString() });
+    expect((await storedSnapshot(id)).status).toBe('partial');
+    expect(await claimCounts()).toEqual(BOTH_CLAIMS);
+  });
+
+  it('keeps the claims of an answer even if no cost was recorded for it', async () => {
+    const { who, id } = await queued();
+    await claimed();
+    await putResults(id, JSON.stringify({ ...EMPTY_RESULTS, questions: [answeredQuestion(0)] }));
+    await loseForGood(id);
+
+    expect(await service().view(who.accountId, id)).toMatchObject({ status: 'partial' });
+    expect(await claimCounts()).toEqual(BOTH_CLAIMS);
+  });
+
+  it('is completed when every answer had been stored', async () => {
+    const { who, id } = await queued();
+    const run = recorded({ engines: new ScriptedEngines((call) => answer(call.engine)) });
+    // Every question is asked and saved; only the finishing write fails.
+    const unfinishable = new Proxy(db.prisma, {
+      get: (target, key) =>
+        key === '$transaction'
+          ? () => Promise.reject(new Error('the database is gone'))
+          : Reflect.get(target, key),
     });
     const job = await claimed();
-    const run = recorded({ engines, signal: lease.signal });
-    await expect(handle(job, run.context)).rejects.toThrow('the worker was killed');
+    await expect(handle(job, { ...run.context, prisma: unfinishable })).rejects.toThrow(
+      'the database is gone',
+    );
     await loseForGood(id);
 
     const view = await service().view(who.accountId, id);
 
-    expect(view).toMatchObject({ status: 'failed', finishedAt: clock.now().toISOString() });
-    expect((await storedSnapshot(id)).status).toBe('failed');
+    expect(view).toMatchObject({ status: 'completed', statusReason: null });
+    expect(await claimCounts()).toEqual(BOTH_CLAIMS);
+  });
+
+  it('is not dead while a worker holds its job', async () => {
+    const { who, id } = await queued();
+    await claimed();
+
+    expect(await service().view(who.accountId, id)).toMatchObject({ status: 'queued' });
+    expect(await service().state(who.accountId)).toMatchObject({
+      accountClaimed: true,
+      snapshot: { status: 'queued' },
+    });
+
+    expect((await storedSnapshot(id)).status).toBe('queued');
+    expect(await claimCounts()).toEqual(BOTH_CLAIMS);
+  });
+
+  it('waits for a save already under way and keeps the claims of its question', async () => {
+    const { id } = await queued();
+    await claimed();
+    await db.prisma.visibilitySnapshot.update({ where: { id }, data: { status: 'running' } });
+    await loseForGood(id);
+    let finishing: Promise<void> = Promise.resolve();
+
+    // The stale worker marks its question and has not committed when the finisher starts.
+    await db.prisma.$transaction(async (worker) => {
+      await saveProgress(worker, id, { results: { ...EMPTY_RESULTS, inFlight: 0 } });
+      finishing = finishSnapshot({ prisma: db.prisma, now: clock.now }, id);
+      await untilSomeoneWaits();
+    });
+    await finishing;
+
+    const row = await storedSnapshot(id);
+    expect(row.status).toBe('failed');
+    expect(readResults(row.resultsJson).unsettled).toBe(true);
+    expect(await claimCounts()).toEqual(BOTH_CLAIMS);
+  });
+
+  it('is left as it ended when it is finished a second time', async () => {
+    const { id } = await queued();
+    await db.prisma.visibilitySnapshot.update({
+      where: { id },
+      data: {
+        status: 'partial',
+        resultsJson: JSON.stringify({ ...EMPTY_RESULTS, finishedAt: '2027-01-19T10:00:00.000Z' }),
+      },
+    });
+    const before = await storedSnapshot(id);
+
+    await finishSnapshot({ prisma: db.prisma, now: clock.now }, id);
+
+    expect(await storedSnapshot(id)).toEqual(before);
     expect(await claimCounts()).toEqual(BOTH_CLAIMS);
   });
 
@@ -122,6 +238,23 @@ describeDb('the free snapshot whose job died', () => {
 
     expect((await storedSnapshot(id)).status).toBe('failed');
     expect(await claimCounts()).toEqual(NO_CLAIMS);
+  });
+
+  it('keeps what the sweep finds answered, as a partial result', async () => {
+    const { id } = await queued();
+    await killedAfter(id, 3);
+
+    await runtimeWith().sweeps.run();
+
+    const row = await storedSnapshot(id);
+    const results = readResults(row.resultsJson);
+    expect(row.status).toBe('partial');
+    expect(results).toMatchObject({
+      statusReason: 'providers',
+      finishedAt: clock.now().toISOString(),
+    });
+    expect(results.questions).toHaveLength(3);
+    expect(await claimCounts()).toEqual(BOTH_CLAIMS);
   });
 
   it('does not let one unreadable row hold back the others', async () => {
