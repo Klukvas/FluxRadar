@@ -39,3 +39,5 @@ Status notes (2026-12-23):
 - Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
 
 Next step: INT-1 (API core) merged after 2 fix rounds (D-C79 ledger race fixed, history trimmed by age, vendor scripts never decide a challenge). INT-2 (web, reports, copy) in fix round 1. Then INT-3 (Telegram wiring, 6d and INT-1 carry-overs, cross-package QA of §6.3), package 9, QA-REPORT, PR description.
+
+- 2026-12-28: CI on a459bfe9 red in Test backend: queue/job-store.db.test.ts "never releases a crashed worker's reservation" got job status done instead of pending. The rerun could not start (workspace-dist artifact expired), so the next commit triggers a fresh run; the test is being reproduced locally.
