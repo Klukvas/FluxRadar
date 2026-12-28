@@ -71,6 +71,35 @@ describe('alert email', () => {
     },
   );
 
+  // The web, the bot and the digest say "попередження / предупреждения"; "сповіщення /
+  // уведомления" is left for the notification settings only.
+  it.each([
+    {
+      language: 'uk',
+      subject: 'FluxRadar: нові попередження для clinic.example',
+      heading: 'Нові попередження про ваш сайт',
+      unsubscribe: 'Відписатися від листів-попереджень',
+      settings: 'Налаштування сповіщень',
+    },
+    {
+      language: 'ru',
+      subject: 'FluxRadar: новые предупреждения для clinic.example',
+      heading: 'Новые предупреждения о вашем сайте',
+      unsubscribe: 'Отписаться от писем-предупреждений',
+      settings: 'Настройки уведомлений',
+    },
+  ] as const)('calls an alert by one word ($language)', (expected) => {
+    const email = renderMonitoringAlertEmail(input({ language: expected.language }));
+    expect(email.subject).toBe(expected.subject);
+    expect(email.text.split('\n')[0]).toBe(expected.heading);
+    expect(email.html).toContain(expected.heading);
+    for (const body of [email.text, email.html]) {
+      expect(body).toContain(expected.unsubscribe);
+      expect(body).toContain(expected.settings);
+      expect(body.replaceAll(expected.settings, '')).not.toMatch(/сповіщен|уведомлен/i);
+    }
+  });
+
   it('lists several alerts of one run in one email', () => {
     const email = renderMonitoringAlertEmail(
       input({

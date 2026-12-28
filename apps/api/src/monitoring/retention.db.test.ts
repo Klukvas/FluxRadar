@@ -268,6 +268,35 @@ describe('monitoring retention', () => {
       ).toEqual(['m-failed-recent', 'm-pending-old', 'o-failed-old', 'o-old']);
     });
 
+    it('deletes failed and skipped Telegram rows 90 days after they were written', async () => {
+      const { account } = await subscriber();
+      const link = await db.prisma.telegramLink.create({ data: { accountId: account.accountId } });
+      const row = (eventKey: string, status: string, ageDays: number) => ({
+        accountId: account.accountId,
+        telegramLinkId: link.id,
+        eventKey,
+        kind: 'telegram-digest',
+        status,
+        createdAt: daysAgo(ageDays),
+      });
+      await db.prisma.telegramNotification.createMany({
+        data: [
+          { ...row('skipped-old', 'skipped', 91), lastError: 'disabled' },
+          { ...row('failed-old', 'failed', 91), lastError: 'attempts-exhausted' },
+          row('skipped-recent', 'skipped', 89),
+          row('failed-recent', 'failed', 89),
+          row('pending-old', 'pending', 91),
+        ],
+      });
+
+      const result = await purgeMonitoringData(db.prisma, NOW);
+
+      expect(result.deletedNotificationCount).toBe(2);
+      expect(
+        (await db.prisma.telegramNotification.findMany()).map((left) => left.eventKey).sort(),
+      ).toEqual(['failed-recent', 'pending-old', 'skipped-recent']);
+    });
+
     it('never deletes the site of an active subscriber, however old', async () => {
       const { account, site } = await subscriber();
       await db.prisma.monitoredSite.update({

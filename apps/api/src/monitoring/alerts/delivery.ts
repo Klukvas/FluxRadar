@@ -70,8 +70,12 @@ export const NO_OP_ALERT_NOTIFIER: AlertNotifier = {
 const DEFAULT_GRACE_DAYS = 7;
 /** Alerts older than this are never mailed by a sweep: a day-old problem is the digest's to tell. */
 const MISSED_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
-/** A digest is weekly, so an account with a Telegram digest row this recent has had this week's. */
-const TELEGRAM_DIGEST_SPACING_MS = 6 * 24 * 60 * 60 * 1000;
+/**
+ * A digest is weekly, so an account with a Telegram digest row this recent has had this week's. Two
+ * days outlast the time one digest stays offered (the 24-hour window plus up to 8 hours of email
+ * retries), and are short enough that a weekly job which ran days late does not hide the next one.
+ */
+const TELEGRAM_DIGEST_SPACING_MS = 2 * 24 * 60 * 60 * 1000;
 const MISSED_ALERTS_READ = 500;
 /** How `JSON.stringify` writes a payload that may be sent; the payload read still decides. */
 const NOTIFY_TRUE_MARKER = '"notify":true';
@@ -294,7 +298,7 @@ function alertOffer({ healthRunId, accountId }: NotifiedRun): TelegramOffer {
  * database clock, not the process clock the window is measured with).
  *
  * At most one batch is read, and so sent, per tick. An account with a Telegram digest row from the
- * last six days is left out by the query itself, so the next tick reaches the accounts behind this
+ * last two days is left out by the query itself, so the next tick reaches the accounts behind this
  * batch. The two rows' times are not compared: a retried email moves hours past its Telegram row.
  */
 async function recentDigestOffers(deps: NotificationDeps): Promise<TelegramOffer[]> {

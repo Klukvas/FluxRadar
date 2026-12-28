@@ -100,7 +100,7 @@ function useAnnouncer(): readonly [string, (message: string) => void] {
 function statusDate(item: ActionItemView): string | null {
   if (item.status === 'open') return item.openSince;
   if (item.status === 'done') return item.doneAt;
-  if (item.status === 'dismissed') return item.dismissedAt ?? null;
+  if (item.status === 'dismissed') return item.dismissedAt;
   if (item.status === 'resolved') return item.resolvedAt;
   return null;
 }

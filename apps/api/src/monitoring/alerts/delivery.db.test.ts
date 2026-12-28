@@ -365,7 +365,7 @@ describe('alert delivery', () => {
     const mailer = new ScriptedMailer();
     await runNotificationSweeps(deliveryDeps(db.prisma, { mailer, clock }));
     const text = mailer.messages[0]?.text ?? '';
-    expect(text).toContain('Нові сповіщення');
+    expect(text).toContain('Нові попередження');
     expect(text.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(2);
   });
 
@@ -704,6 +704,34 @@ describe('alert delivery', () => {
       await sweepAt(hoursLater(26));
 
       expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH + 1);
+    });
+
+    it.each([
+      { name: 'last week’s digest', ageMs: 7 * 24 * HOUR_MS - 5 * MINUTE_MS },
+      { name: 'a late weekly job’s digest, 3 days ago', ageMs: 3 * 24 * HOUR_MS },
+    ])('offers this week’s digest on the first sweep after $name', async ({ ageMs }) => {
+      await seedSentDigest(0);
+      const link = await db.prisma.telegramLink.findFirstOrThrow();
+      const offeredAt = new Date(TEST_NOW.getTime() - ageMs);
+      await db.prisma.telegramNotification.create({
+        data: {
+          accountId: link.accountId,
+          telegramLinkId: link.id,
+          eventKey: telegramDigestEventKey(link.accountId, '2027-W01'),
+          kind: TELEGRAM_DIGEST_KIND,
+          status: 'sent',
+          createdAt: offeredAt,
+          nextAttemptAt: offeredAt,
+          sentAt: offeredAt,
+        },
+      });
+      const telegram = recordingTelegram();
+
+      await runNotificationSweeps(
+        deliveryDeps(db.prisma, { telegram, mailer: new ScriptedMailer() }),
+      );
+
+      expect(telegram.digests).toEqual([{ accountId: link.accountId, isoWeek: '2027-W02' }]);
     });
 
     it('never lets a failing sender stop the email or throw out of the notifier', async () => {
