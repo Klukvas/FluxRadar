@@ -138,6 +138,8 @@ Stage: **prod** (folder `Прод +`). CI runs only on GitHub. A developer runs 
 - **D-C104 (council review): the first client render equals the prerender.** Hydrated components keep their data in state set inside an effect, so the first client render returns `null` even when the page-load prices read has already resolved. A `hydrateRoot` test over the prerendered `/pricing` and `/checks` HTML fails on any hydration mismatch. *Reason:* `readPageLoadPrices` is shared and can resolve before hydration, and a synchronous read would render the block during hydration.
 - **D-C105 (orchestrator, 2026-12-28): 9b merged after its third and last fix round.** The final check passed every claimed change (6647 web tests, prerender byte-identical, browser measurements). Two items had no further round: the en /pricing description is not pinned literally, and on landing Retry focus briefly lands on the stale failure alert before the new read. *Reason:* neither affects money, access or what a customer is told; both go to INT-8 (precedent D-C82, D-C85).
 - **D-C106 (orchestrator, 2026-12-28): how a snapshot ends when its job dies or snapshots are switched off.** A snapshot whose job died ends `completed` if every answer is stored, `partial` if any answer is stored, otherwise `failed`. Claims are released only with zero answers, zero answer and extraction cost and nothing in flight (D-C102). `MONITORING_SNAPSHOT_ENABLED=false` stops queued snapshot jobs before any paid call; they end with `statusReason: 'paused'` stored (status `failed` or `partial`), which amends §3.2. Every worker write and finish holds the current job claim (`snapshot/job-fence.ts`), so a worker whose lease was handed over writes nothing. *Reason:* the independent verify and review of 9a showed a released claim after a billed ask was possible through a dead or stale worker; failed must mean no answers so customers see what they got.
+- **D-C107 (orchestrator, 2026-12-28): legal basis in the privacy draft.** Sending questions and business details to AI providers is performance of the contract for a subscription and consent for the free snapshot (the snapshot checkbox names OpenAI and Perplexity). Amends §6.1, which said consent for both. A lawyer confirms it before publishing (PRIVACY "Before publishing" 2). *Reason:* asking the assistants is the service itself, so consent withdrawn while the subscription keeps billing would not work; the review and the terms draft ("you instruct us") agree.
+- **D-C108 (orchestrator, 2026-12-28): 9c merged after its third and last fix round.** The final check failed one sentence (the directory marks in TERMS T5). The orchestrator applied that check's own exact en/uk/ru text verbatim (f5c45905) and merged. *Reason:* the correction was written by the independent checker against the code and changes nothing else; the drafts stay DRAFT and the owner reviews them before publishing (precedent D-C82, D-C85).
 
 ---
 
@@ -260,11 +262,11 @@ Envelope: `{ ok, data, error }` as every monitoring route. The sample is validat
 POST, in this order (the first refusal wins; nothing is written or spent before step 10):
 
 1. no session → 401
-2. body invalid (zod, `.strict()`, unknown notice version, providers not exactly openai+perplexity) → 400 `VALIDATION_ERROR`
+2. body invalid (zod, `.strict()`, unknown notice version, providers not exactly openai+perplexity) → 400 `VALIDATION`
 3. limiter (`accountAndIpRules('monitoring-snapshot', …)`: 3 per account and 10 per IP per hour) → 429 `RATE_LIMITED`
 4. `emailVerifiedAt === null` → 403 `EMAIL_NOT_VERIFIED`
 5. profile not owned by the account → 404 `NOT_FOUND`
-6. `marketLanguage: 'pl'` on a domain that is not `.pl` → 400 `VALIDATION_ERROR` (`resolveMarketLanguage`)
+6. `marketLanguage: 'pl'` on a domain that is not `.pl` → 400 `VALIDATION` (`resolveMarketLanguage`)
 7. domain claim exists for the profile's claim key → 409 `SNAPSHOT_DOMAIN_USED` with `{ claimedAt }` only (D-C93)
 8. account claim exists → 409 `SNAPSHOT_USED`
 9. profile has none of `industry`, `offerings`, `businessDescription` → 422 `PROFILE_INCOMPLETE`
@@ -378,7 +380,7 @@ Add the purge of `VisibilitySnapshotClaim` with `claimedAt < now − 730 days`, 
   - no `ExtractionCache` row;
   - a lost lease resumes without a second generation or a second ask of a finished question;
   - the snapshot cap is reached after 4 questions → `partial` / `budget`, the rest `no-answer`;
-  - all providers fail pre-billing → `failed`, both claims deleted, a new POST the next day succeeds (D-C102);
+  - all providers fail pre-billing → `failed`, both claims deleted, a new POST succeeds at once (INT-8) (D-C102);
   - every ask times out and is settled at its bound → `failed` / `providers`, claims kept (D-C102);
   - **service cap reached during generation** → `failed` / `budget`, job `done` (not `deferred`, `notBefore` unchanged), claims released (D-C89, D-C102);
   - service cap reached during asks → `partial` / `budget`, job `done`, not deferred;
@@ -548,7 +550,7 @@ States, each with copy in en/uk/ru:
 - queued/running: poll `GET /monitoring/snapshot/:id` every 5 s, stop after 15 min with a "still working, come back later" line; `role="status"`; `paused` shows "paused for maintenance, it will continue";
 - completed and partial (reason line: budget → "our daily limit for free snapshots was reached; N of 10 questions were asked", providers → "some assistants did not answer");
 - failed:
-  - claims released (the state read shows `accountClaimed:false`) → "nothing was asked; you can try again tomorrow";
+  - claims released (the state read shows `accountClaimed:false`) → "nothing was asked; you can ask for a new one at once (the daily, address and registrable-domain limits still apply; INT-8)";
   - claims kept → "the assistants did not answer; this snapshot is used";
 - used (`SNAPSHOT_USED`): shows the own snapshot if kept;
 - domain used (`SNAPSHOT_DOMAIN_USED`): "this domain already had a free snapshot on <date>", with no content and a subscribe CTA;
@@ -645,7 +647,7 @@ When `snapshotAvailable` is false, or GET answers 404, the page says the free sn
 
 Each point is true of the code at `43d15b66`. A sentence that cannot be checked against code or FACTS is not written.
 
-1. **How we ask.** Your questions go to the assistants' official APIs, never their consumer apps, with web search for ChatGPT, Perplexity and Claude. Each question is one request per assistant. ChatGPT and Claude run at most one web search per answer. Perplexity uses its fast search mode (D-C98, an explicit deviation from PLAN.md §8 "1 search per question").
+1. **How we ask.** Your questions go to the assistants' official APIs, never their consumer apps, with web search for ChatGPT, Perplexity and Claude. Each question is one request per assistant. ChatGPT and Claude run we ask for a single web search (a provider can run more; OWNER-QUEUE 25) per answer. Perplexity uses its fast search mode (D-C98, an explicit deviation from PLAN.md §8 "1 search per question").
 2. **No personalisation.** No account, history or location is attached beyond what your question says. Requests are sent from our servers in the EU.
 3. **Trend and share, not a copy of one person's screen.** Answers vary between runs and between people. We show the share of answers that mention you over the last 4 ISO weeks (UTC), share of voice against competitors, position and trend, each with its assistant and dates.
 4. **Stability.** A weekly answer that flips compared with last week is asked once more and the majority counts; a flip that could not be rechecked is marked "unconfirmed". Monthly results and the free snapshot are single observations and are labelled so. A change of the assistant's model is marked on the chart.
