@@ -73,10 +73,11 @@ export function endingSentence(date: string): string {
   return date.endsWith('.') ? date : `${date}.`;
 }
 
-// The point of the pattern is to match control characters.
+// The point of the pattern is to match control characters. The two joiners (U+200C, U+200D)
+// stay: an emoji made of several, and some scripts, need them.
 const CONTROL_AND_BIDI_CHARACTERS =
   // eslint-disable-next-line no-control-regex
-  /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
+  /[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /**
  * Text that came from outside, made safe to print on one line: control and bidi

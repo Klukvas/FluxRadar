@@ -392,6 +392,14 @@ describe('buildLocalDirectories', () => {
       expect(domains).toEqual(['guide.example']);
     });
 
+    it('leaves out a tracked competitor by its full generic name, not one only an answer named', () => {
+      const urls = ['https://guide.example', 'https://dentalkyiv.test'];
+      expect(suggestionsFor(urls, { trackedCompetitors: ['Dental Kyiv'] })).toEqual([
+        'guide.example',
+      ]);
+      expect(suggestionsFor(urls, {})).toEqual(['dentalkyiv.test', 'guide.example']);
+    });
+
     it('keeps the parent of a competitor that lives on a subdomain: rival.zocdoc.com does not hide zocdoc.com', () => {
       const urls = ['https://guide.example', 'https://rival.zocdoc.com', 'https://zocdoc.com'];
       expect(suggestionsFor(urls, { competitorHosts: new Set(['rival.zocdoc.com']) })).toEqual([

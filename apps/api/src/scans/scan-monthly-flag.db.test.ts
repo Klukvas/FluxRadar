@@ -13,6 +13,7 @@ import {
   AFTER_FINAL,
   seedMonthGrantScan,
   seedSignedInOwner,
+  type ReportWorld,
 } from '../monitoring/reports/test-support.ts';
 
 describeDb('the monthly scan flag on the scan dashboard', () => {
@@ -52,8 +53,7 @@ describeDb('the monthly scan flag on the scan dashboard', () => {
     expect(await planRefusal(user, scanId)).toBe('ACTION_PLAN_NOT_INCLUDED');
   });
 
-  it('is false for a one-time scan of the same plan, which is not refused as excluded', async () => {
-    const { user, world } = await seedSignedInOwner(app, db.prisma, 'owner@example.com');
+  async function seedPurchasedScan(world: ReportWorld): Promise<string> {
     const { scan, purchase } = await seedScan(db.prisma, {
       account: {
         accountId: world.accountId,
@@ -68,9 +68,39 @@ describeDb('the monthly scan flag on the scan dashboard', () => {
     await db.prisma.entitlement.create({
       data: { purchaseId: purchase.id, expiresAt: new Date('2099-01-01T00:00:00Z') },
     });
+    return scan.id;
+  }
 
-    expect(await monthlyFlag(user, scan.id)).toBe(false);
-    // Refused for some other reason here (no open issue, no provider key), never for the plan.
-    expect(await planRefusal(user, scan.id)).not.toBe('ACTION_PLAN_NOT_INCLUDED');
+  it('is false for a one-time scan of the same plan, which is not refused as excluded', async () => {
+    const { user, world } = await seedSignedInOwner(app, db.prisma, 'owner@example.com');
+    const scanId = await seedPurchasedScan(world);
+
+    expect(await monthlyFlag(user, scanId)).toBe(false);
+    // Refused for another reason: the seed leaves no finished job behind the scan.
+    expect(await planRefusal(user, scanId)).toBe('ACTION_PLAN_NOT_READY');
+  });
+
+  // Either half of the predicate is enough on its own.
+  it('is true for a scan with a grant row and no marker', async () => {
+    const { user, world } = await seedSignedInOwner(app, db.prisma, 'owner@example.com');
+    const { scanId } = await seedMonthGrantScan(db.prisma, world);
+    await db.prisma.scan.update({ where: { id: scanId }, data: { monitoringGrantKey: null } });
+
+    expect(await monthlyFlag(user, scanId)).toBe(true);
+    expect(await planRefusal(user, scanId)).toBe('ACTION_PLAN_NOT_INCLUDED');
+  });
+
+  // No flow writes a marker on a purchased scan. It is the one way a marker without a grant row
+  // stays readable: without a purchase such a scan reads as a voided grant and answers 403.
+  it('is true for a scan with the marker and no grant row', async () => {
+    const { user, world } = await seedSignedInOwner(app, db.prisma, 'owner@example.com');
+    const scanId = await seedPurchasedScan(world);
+    await db.prisma.scan.update({
+      where: { id: scanId },
+      data: { monitoringGrantKey: 'grant-row-gone' },
+    });
+
+    expect(await monthlyFlag(user, scanId)).toBe(true);
+    expect(await planRefusal(user, scanId)).toBe('ACTION_PLAN_NOT_INCLUDED');
   });
 });

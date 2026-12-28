@@ -477,9 +477,8 @@ describe('the Action Plan block on a report that checked nothing', () => {
       onPlanReadyChange: (value) => ready.push(value),
     });
 
-    await act(async () => {
-      await Promise.all(fetchMock.mock.results.map((result) => result.value));
-    });
+    await act(async () => {});
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(view.container).toBeEmptyDOMElement();
     expect(ready).not.toContain(true);
   });
@@ -492,7 +491,7 @@ describe('the Action Plan block on a report that checked nothing', () => {
   });
 
   it('keeps the PDF hint quiet on a monthly scan when the page language changes', async () => {
-    stubFetch({ state: stateOf() });
+    const fetchMock = stubFetch({ state: stateOf() });
     const reported: string[] = [];
     const props = {
       scan: { ...SCAN, monthlyScan: true },
@@ -505,5 +504,6 @@ describe('the Action Plan block on a report that checked nothing', () => {
     view.rerender(<ActionPlan {...props} language="uk" />);
 
     await waitFor(() => expect(reported.at(-1)).toBe('uk'));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

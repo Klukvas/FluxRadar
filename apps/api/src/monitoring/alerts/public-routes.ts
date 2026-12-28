@@ -19,7 +19,6 @@ import { sendOk } from '../../http/envelope.ts';
 import type { ApiLogger } from '../../http/logger.ts';
 import { parseInput } from '../../http/validate.ts';
 import { unsubscribeByToken } from './settings.ts';
-import { bodyError, UNSUBSCRIBE_PATH } from './unsubscribe-body.ts';
 
 export interface MonitoringPublicRouterDeps {
   readonly prisma: PrismaClient;
@@ -28,6 +27,7 @@ export interface MonitoringPublicRouterDeps {
   readonly logger: ApiLogger;
 }
 
+export const UNSUBSCRIBE_PATH = '/monitoring/unsubscribe';
 /** Per IP, for the POST and the GET together. */
 export const UNSUBSCRIBE_LIMIT = { requests: 30, windowMs: 10 * 60 * 1000 } as const;
 /** The form body of a one-click POST is one short pair; a bigger one is refused. */
@@ -62,13 +62,7 @@ export function monitoringPublicRouter(deps: MonitoringPublicRouterDeps): Router
     );
     next();
   };
-  const parseForm = express.urlencoded({ extended: false, limit: FORM_BODY_LIMIT });
-  const formBody: RequestHandler = (req, res, next) => {
-    parseForm(req, res, (error?: unknown) => {
-      if (error === undefined) return next();
-      return next(bodyError(error));
-    });
-  };
+  const formBody = express.urlencoded({ extended: false, limit: FORM_BODY_LIMIT });
 
   router.post(UNSUBSCRIBE_PATH, limitByIp, formBody, async (req, res) => {
     const { token, kind } = parseInput(

@@ -267,7 +267,7 @@ describe('the dates on an item', () => {
 
   it.each([
     { sent: 'a null date', dismissedAt: null },
-    // The API of the previous release, still serving during a deploy.
+    // A response without the field must not crash the panel.
     { sent: 'no date field', dismissedAt: undefined as unknown as null },
   ])('says just "Dismissed" for $sent, and in uk and ru reads the date too', async (old) => {
     const bare = withItem('act_robots', {

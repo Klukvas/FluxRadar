@@ -274,10 +274,10 @@ export function buildLocalDirectories(input: {
   });
 
   // Most answers name a competitor without its address, so the names count as much as the hosts.
-  const isNamedCompetitor = competitorMatcher([
-    ...(input.trackedCompetitors ?? []),
-    ...competitorNamesOf(input.results),
-  ]);
+  const isNamedCompetitor = competitorMatcher(
+    competitorNamesOf(input.results),
+    input.trackedCompetitors,
+  );
   const isCompetitor = (host: string): boolean =>
     [...input.competitorHosts].some((competitor) => isWithinDomain(host, competitor)) ||
     isNamedCompetitor(host);

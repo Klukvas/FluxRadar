@@ -279,4 +279,88 @@ describe('isNamedCompetitorHost', () => {
   ])('finds %s under the name %s', (host, name) => {
     expect(isNamedCompetitorHost(host, [name])).toBe(true);
   });
+
+  it.each([
+    ['dentalkyiv.test', 'Dental Kyiv'],
+    ['dental-kyiv.test', 'Dental Kyiv'],
+    ['stomatologiyakiev.test', 'Стоматология Киев'],
+    ['clinic.test', 'Clinic'],
+    ['zuby.test', 'Zuby'],
+  ])(
+    'takes %s for a competitor the customer entered as %s, not for an answer name',
+    (host, name) => {
+      expect(isNamedCompetitorHost(host, [], [name])).toBe(true);
+      expect(isNamedCompetitorHost(host, [name], [name])).toBe(true);
+      expect(isNamedCompetitorHost(host, [name])).toBe(false);
+    },
+  );
+
+  it('asks the whole name of a tracked competitor, not a generic part of it', () => {
+    expect(isNamedCompetitorHost('dentalkyiv.test', [], ['Dental Kyiv Plus'])).toBe(false);
+    expect(isNamedCompetitorHost('dental.test', [], ['Dental Kyiv'])).toBe(false);
+    expect(isNamedCompetitorHost('kyiv.15510.ua', [], ['Kyiv'])).toBe(false);
+  });
+
+  it.each([
+    ['dentalux.test', 'Стоматологія DentaLux Київ'],
+    ['dentalux.test', 'Clinic DentaLux Kyiv'],
+    ['dentalux.test', 'Clinic DentaLux (Podil) Kyiv'],
+    ['dentalux.test', 'Стоматологія DentaLux, м. Київ'],
+  ])('finds %s behind the kind word and the city of %s', (host, name) => {
+    expect(isNamedCompetitorHost(host, [name])).toBe(true);
+  });
+
+  it.each([
+    ['rival.test', 'Rival Clinic'],
+    ['rival.test', 'Rival Clinic Kyiv'],
+    ['dentalux.test', 'Clinic DentaLux'],
+    ['zuby.test', 'Clinic Zuby Kyiv'],
+    ['clinic.test', 'Dental Clinic Kyiv'],
+  ])('does not take %s for %s', (host, name) => {
+    expect(isNamedCompetitorHost(host, [name])).toBe(false);
+  });
+
+  it.each([
+    'DentaLux w Warszawie',
+    'DentaLux w. Krakowie',
+    'DentaLux we Wrocławiu',
+    'DentaLux w Gdańsku',
+    'DentaLux w Poznaniu',
+    'DentaLux w Łodzi',
+    'DentaLux м. Київ',
+    'DentaLux м Київ',
+    'DentaLux в м. Києві',
+    'DentaLux г. Киев',
+    'DentaLux г Киев',
+    'DentaLux Szczecin',
+    'DentaLux Brovary',
+  ])('leaves the place off %s', (name) => {
+    expect(isNamedCompetitorHost('dentalux.test', [name])).toBe(true);
+  });
+
+  it.each([
+    ['szczecin.test', 'Szczecin'],
+    ['brovary.test', 'Brovary'],
+    ['warszawie.test', 'Warszawie'],
+  ])('never takes %s for a business called %s', (host, name) => {
+    expect(isNamedCompetitorHost(host, [name])).toBe(false);
+  });
+});
+
+describe('buildSources with a tracked competitor of a generic name', () => {
+  const flagged = (source: 'tracked' | 'extracted') =>
+    buildSources({
+      results: [
+        answer(['https://dentalkyiv.test/a'], {
+          competitors: [{ name: 'Dental Kyiv', source, domain: null }],
+        }),
+      ],
+      weeks: WEEKS,
+      ownHost: 'smile.example',
+    })[0]?.competitor;
+
+  it('marks its site only when the customer entered the name', () => {
+    expect(flagged('tracked')).toBe(true);
+    expect(flagged('extracted')).toBe(false);
+  });
 });
