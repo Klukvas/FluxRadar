@@ -7,7 +7,9 @@ A change list against `apps/web/src/legal/TermsOfService.tsx` (Russian from line
 <!--
 Code references: paths are relative to apps/api/src/ unless they start with apps/, packages/ or docs/.
 The uk and ru blocks state the same facts as the en block above them, so references are given once.
-"PLANNED" marks a fact that comes from docs/monitoring/PLAN-9.md and is not in the code yet.
+Line numbers are those of the code that will ship together with this text: snapshot and retention at
+commit 9286010a (package 9a); web pages at 6cffefc8 (package 9b); everything else at db4a245d (the
+monitoring branch). snapshot-job.ts and snapshot-finish.ts are cited by function name.
 -->
 
 | # | Section (id) | Change |
@@ -75,7 +77,7 @@ The current paragraph "FluxRadar offers no voluntary refunds except..." would co
 
 On Agency you can add sites for $15 per month or $150 per year each, with the same billing period as your plan. Each monthly full scan uses up to 100 assistant requests. <!-- apps/api/config/monitoring/tiers.json:81-86, :9-11; subscriptions/checkout.ts (extra sites only with an active Agency plan); subscriptions/addon.ts:66-68; monitoring/scheduler/monthly-work.ts:175-182 -->
 
-**Price and currency.** Prices are set in US dollars. Your bank or the payment page may show the amount in your currency. Paying yearly costs ten monthly prices: two months free. Creem is the merchant of record and calculates taxes. <!-- apps/api/config/monitoring/tiers.json:21-22, :41-42, :61-62, :82-83; docs/monitoring/FACTS.md:102-106 -->
+**Price and currency.** Prices are set in US dollars. Your bank or the payment page may show the amount in your currency. Hryvnia and złoty amounts shown next to a price are approximate and for information only. Paying yearly costs ten monthly prices: two months free. Creem is the merchant of record and calculates taxes. <!-- apps/api/config/monitoring/tiers.json:3, :21-22, :41-42, :61-62, :82-83; subscriptions/checkout.ts:169-170; apps/web/src/monitoring-price-format.ts:1-2, :62-76; apps/web/src/monitoring/subscription-money.ts:34-39; docs/monitoring/FACTS.md:102-105 -->
 
 **Renewal.** The subscription renews automatically for the same period until you cancel. For yearly plans we email a reminder 15 to 45 days before renewal. <!-- subscriptions/renewal-reminder.ts:17-18, :58-69 -->
 
@@ -93,9 +95,13 @@ Rights that cannot be waived under applicable law continue to apply.
 
 **Failed payment.** You have 7 days of grace. After that monitoring pauses; your data is kept, and monitoring resumes when the payment succeeds. Monthly work waits until the overdue payment succeeds. <!-- subscriptions/creem-subscription-config.ts:47, :111; subscriptions/access.ts:61-102; subscriptions/enforce-limits.ts:187-209 -->
 
-**Starting right away.** Before payment you ask us to start monitoring at once. If you are a consumer in the EU, you give this express consent and acknowledge its effect on your right of withdrawal as far as the law provides. This does not remove any right that cannot be waived. <!-- apps/web/src/monitoring/subscription-copy-en.ts:83-84; packages/contracts/src/subscription.ts:111-124; subscriptions/checkout.ts records the time -->
+**Starting right away.** Before payment you ask us to start monitoring at once. If you are a consumer in the EU, you give this express consent and acknowledge its effect on your right of withdrawal as far as the law provides. This does not remove any right that cannot be waived. <!-- apps/web/src/monitoring/subscription-copy-en.ts:83-84; packages/contracts/src/subscription.ts:111-124; subscriptions/checkout.ts:146 -->
 
-**No trial.** There is no free trial of the subscription. The free visibility snapshot is a separate, one-time check.
+**AI services.** The payment screen names the AI services your questions and business details are sent to; by continuing to payment you instruct us to send them. See the Privacy Policy. <!-- apps/web/src/monitoring/SubscriptionPlanPicker.tsx:61-79, :186; apps/web/src/monitoring/subscription-copy-en.ts:85-88 -->
+
+**Maintenance pauses.** We may pause paid monitoring work for maintenance. While monthly scans are paused, no new monthly scan is made. A monthly scan that is already queued or running is kept: the month's scan is not used up, and it runs after the pause, even if its service month or your subscription has ended meanwhile (unless the payment was refunded or disputed). Retrying a partly completed monthly scan may be refused during the pause; the refusal does not use up the retry, and a retry is possible only while the service month is running. A scan not yet queued when the pause began is made afterwards only while its service month is still running. <!-- monitoring/monthly/grant-scan-wiring.ts grantScanHoldReason, grantScanWorkerDeps; orchestrator/claim.ts:23-34; scans/routes.ts:89-101, :356, :376; subscriptions/payment-refund.ts:22-35; monitoring/monthly/monthly-scan-job.ts:142-152; monitoring/grants/grant-access.ts:99-119; docs/monitoring/OWNER-QUEUE.md item 27 (monitoring branch) -->
+
+**No trial.** There is no free trial of the subscription. The free visibility snapshot is a separate, one-time check. <!-- apps/web/src/monitoring-pricing-copy.ts:77-78 -->
 
 **Deleting your account** cancels the subscription at once. The paid time that remains is forfeited. <!-- subscriptions/account-deletion-guard.ts:49-77 -->
 
@@ -118,7 +124,7 @@ Rights that cannot be waived under applicable law continue to apply.
 
 На Agency можна додавати сайти по $15 на місяць або $150 на рік кожен, з тим самим періодом оплати, що й план. Кожне щомісячне повне сканування використовує до 100 запитів до асистентів.
 
-**Ціна та валюта.** Ціни встановлено в доларах США. Ваш банк або платіжна сторінка можуть показувати суму у вашій валюті. Річна оплата дорівнює десяти місячним: два місяці безкоштовно. Creem є merchant of record і нараховує податки.
+**Ціна та валюта.** Ціни встановлено в доларах США. Ваш банк або платіжна сторінка можуть показувати суму у вашій валюті. Суми в гривнях і злотих поруч із ціною орієнтовні й наведені лише для довідки. Річна оплата дорівнює десяти місячним: два місяці безкоштовно. Creem є merchant of record і нараховує податки.
 
 **Продовження.** Підписка автоматично продовжується на такий самий період, доки ви її не скасуєте. Для річних планів ми надсилаємо лист-нагадування за 15–45 днів до продовження.
 
@@ -138,7 +144,11 @@ Rights that cannot be waived under applicable law continue to apply.
 
 **Початок одразу.** Перед оплатою ви просите почати моніторинг негайно. Якщо ви споживач у ЄС, ви надаєте на це пряму згоду й визнаєте її вплив на право відмови від договору тією мірою, якою це передбачає закон. Це не скасовує прав, від яких не можна відмовитися.
 
-**Без пробного періоду.** Безкоштовного пробного періоду підписки немає. Безкоштовний знімок видимості — окрема разова перевірка.
+**AI-сервіси.** Екран оплати називає AI-сервіси, яким надсилаються ваші запитання й дані про бізнес; переходячи до оплати, ви доручаєте нам їх надсилати. Див. Політику приватності.
+
+**Паузи на обслуговування.** Ми можемо призупинити платну роботу моніторингу на обслуговування. Поки щомісячні сканування призупинено, нові щомісячні сканування не створюються. Щомісячне сканування, яке вже в черзі чи виконується, зберігається: сканування місяця не вважається використаним і виконується після паузи, навіть якщо місяць послуги чи ваша підписка на той час закінчилися (крім випадків, коли платіж повернуто чи оскаржено). Повторний запуск частково виконаного щомісячного сканування під час паузи може бути відхилений; відмова не витрачає спробу, а повторний запуск можливий лише поки триває місяць послуги. Сканування, яке на початку паузи ще не стояло в черзі, створюється після неї лише тоді, коли його місяць послуги ще триває.
+
+**Без пробного періоду.** Безкоштовного пробного періоду підписки немає. Безкоштовний зріз видимості — окрема разова перевірка.
 
 **Видалення акаунта** одразу скасовує підписку. Оплачений залишок часу втрачається.
 
@@ -161,7 +171,7 @@ Rights that cannot be waived under applicable law continue to apply.
 
 На Agency можно добавлять сайты по $15 в месяц или $150 в год каждый, с тем же периодом оплаты, что и план. Каждое ежемесячное полное сканирование использует до 100 запросов к ассистентам.
 
-**Цена и валюта.** Цены установлены в долларах США. Ваш банк или платёжная страница могут показывать сумму в вашей валюте. Годовая оплата равна десяти месячным: два месяца бесплатно. Creem является merchant of record и начисляет налоги.
+**Цена и валюта.** Цены установлены в долларах США. Ваш банк или платёжная страница могут показывать сумму в вашей валюте. Суммы в гривнах и злотых рядом с ценой ориентировочные и приведены только для справки. Годовая оплата равна десяти месячным: два месяца бесплатно. Creem является merchant of record и начисляет налоги.
 
 **Продление.** Подписка автоматически продлевается на такой же период, пока вы её не отмените. Для годовых планов мы присылаем письмо-напоминание за 15–45 дней до продления.
 
@@ -181,7 +191,11 @@ Rights that cannot be waived under applicable law continue to apply.
 
 **Начало сразу.** Перед оплатой вы просите начать мониторинг немедленно. Если вы потребитель в ЕС, вы даёте на это прямое согласие и признаёте его влияние на право отказа от договора в той мере, в какой это предусмотрено законом. Это не отменяет прав, от которых нельзя отказаться.
 
-**Без пробного периода.** Бесплатного пробного периода подписки нет. Бесплатный снимок видимости — отдельная разовая проверка.
+**AI-сервисы.** Экран оплаты называет AI-сервисы, которым отправляются ваши вопросы и данные о бизнесе; переходя к оплате, вы поручаете нам их отправлять. См. Политику конфиденциальности.
+
+**Паузы на обслуживание.** Мы можем приостановить платную работу мониторинга на обслуживание. Пока ежемесячные сканирования приостановлены, новые ежемесячные сканирования не создаются. Ежемесячное сканирование, которое уже в очереди или выполняется, сохраняется: сканирование месяца не считается использованным и выполняется после паузы, даже если месяц услуги или ваша подписка к тому времени закончились (кроме случаев, когда платёж возвращён или оспорен). Повторный запуск частично выполненного ежемесячного сканирования во время паузы может быть отклонён; отказ не расходует попытку, а повторный запуск возможен только пока идёт месяц услуги. Сканирование, которое к началу паузы ещё не стояло в очереди, создаётся после неё только тогда, когда его месяц услуги ещё идёт.
+
+**Без пробного периода.** Бесплатного пробного периода подписки нет. Бесплатный срез видимости — отдельная разовая проверка.
 
 **Удаление аккаунта** сразу отменяет подписку. Оставшееся оплаченное время сгорает.
 
@@ -189,36 +203,49 @@ Rights that cannot be waived under applicable law continue to apply.
 
 ## T4. New section `terms-snapshot` — "Free visibility snapshot"
 
-All facts in this section are PLANNED: the snapshot is not built yet.
-
-<!-- docs/monitoring/PLAN-9.md D-C91 (line 70), D-C92 (line 71), D-C93 (line 79), D-C94 (line 85), §3.2 (lines 248-285), D-C102 (line 127); limits in code already: monitoring/config.ts:480-485 -->
+<!--
+en bullets, in order:
+ intro: packages/contracts/src/monitoring-snapshot.ts:10-16; monitoring/snapshot/snapshot-ask.ts:59-108, :258-276; monitoring/snapshot/snapshot-view.ts:90-156; apps/web/src/monitoring/visibility-snapshot-copy.ts:70-71
+ who: monitoring/snapshot/service.ts:58-62, :125-152
+ one per account and domain: monitoring/snapshot/claim.ts:128-143; monitoring/snapshot/domain-key.ts:12-24; monitoring/retention.ts:35, :150-154; apps/api/prisma/schema.prisma:1882-1894
+ limits: monitoring/snapshot/claim.ts:20-23, :68-126; monitoring/config.ts:480-485
+ used or not: monitoring/snapshot/snapshot-finish.ts finishSnapshot; monitoring/snapshot/claim.ts releaseSnapshotClaims
+ who sees it: monitoring/snapshot/service.ts:138-141, :179-195; monitoring/snapshot/claim.ts:25-34, :167-168
+ pause: monitoring/snapshot/service.ts:153; monitoring/snapshot/snapshot-view.ts:131; monitoring/snapshot/snapshot-job.ts handle; monitoring/snapshot/routes.ts:38; monitoring/runtime-plan.ts:54
+-->
 
 ### en
 
-The free snapshot asks ten questions about your market to ChatGPT and Perplexity, once, and shows aggregated results. It is a single observation, not a trend.
+The free snapshot writes up to ten questions about your market from your site profile, asks each of them once of ChatGPT and Perplexity with web search, and shows aggregated results: whether and where you were mentioned, which other businesses were named and which sites were cited. It does not show the answer texts. It is a single observation, not a trend.
 
-- You need an account with a confirmed email address and a site profile.
-- One free snapshot per account and one per domain. After a domain has had its snapshot, it cannot have another for 24 months.
-- There are also limits per IP address and per registrable domain, and a daily limit for the whole service. When the daily limit is reached, try again later.
-- The result is shown only to the account that made it, for 30 days. Another account learns only that the domain already had a snapshot, and its date.
+- You need an account with a confirmed email address and a site profile with the industry, services or a business description filled in.
+- One free snapshot per account and one per domain (the address in your profile, without a leading "www." or "m."). After a domain has used its snapshot, it cannot have another for 24 months.
+- In any 30 days there are at most three snapshots from one network address and three for one registrable domain with its subdomains. There is also a daily limit for the whole service; when it is reached, try again the next day. A snapshot may end with only part of the answers.
+- If no answer came back and nothing was spent on answers, the snapshot does not count as used. Otherwise it counts, also when it is incomplete or fails.
+- The result is shown only to the account that made it, for 30 days from the request. Another account learns only that the domain already had a snapshot, and its date.
+- We may pause or switch off free snapshots. While they are paused, new ones are not accepted and one already requested continues after the pause. If they are switched off, an unfinished snapshot may end without all its answers and earlier results may not be available.
 
 ### uk
 
-Безкоштовний знімок один раз ставить ChatGPT і Perplexity десять запитань про ваш ринок і показує зведені результати. Це одне спостереження, а не тренд.
+Безкоштовний зріз складає з профілю вашого сайту до десяти запитань про ваш ринок, один раз ставить кожне з них ChatGPT і Perplexity з вебпошуком і показує зведені результати: чи й на якій позиції вас згадано, які інші бізнеси названо та на які сайти є посилання. Тексти відповідей не показуються. Це одне спостереження, а не тренд.
 
-- Потрібні акаунт із підтвердженим email і профіль сайту.
-- Один безкоштовний знімок на акаунт і один на домен. Якщо домен уже мав знімок, інший можливий не раніше ніж через 24 місяці.
-- Є також ліміти за IP-адресою та реєстрованим доменом і добовий ліміт на весь сервіс. Коли добовий ліміт вичерпано, спробуйте пізніше.
-- Результат бачить лише акаунт, який зробив знімок, протягом 30 днів. Інший акаунт дізнається тільки, що для домену вже був знімок, і його дату.
+- Потрібні акаунт із підтвердженим email і профіль сайту, у якому заповнено галузь, послуги або опис бізнесу.
+- Один безкоштовний зріз на акаунт і один на домен (адреса з вашого профілю без «www.» чи «m.» на початку). Якщо домен уже використав зріз, інший можливий не раніше ніж через 24 місяці.
+- За будь-які 30 днів — не більше трьох зрізів з однієї мережевої адреси і трьох на реєстрований домен разом із піддоменами. Є також добовий ліміт на весь сервіс; коли його вичерпано, спробуйте наступного дня. Зріз може завершитися лише з частиною відповідей.
+- Якщо жодної відповіді не отримано й на відповіді нічого не витрачено, зріз не вважається використаним. Інакше він вважається використаним, навіть якщо неповний чи невдалий.
+- Результат бачить лише акаунт, який зробив зріз, протягом 30 днів від замовлення. Інший акаунт дізнається тільки, що для домену вже був зріз, і його дату.
+- Ми можемо призупинити або вимкнути безкоштовні зрізи. Під час паузи нові не приймаються, а вже замовлений продовжиться після неї. Якщо зрізи вимкнено, незавершений може закінчитися не з усіма відповідями, а попередні результати можуть бути недоступні.
 
 ### ru
 
-Бесплатный снимок один раз задаёт ChatGPT и Perplexity десять вопросов о вашем рынке и показывает сводные результаты. Это одно наблюдение, а не тренд.
+Бесплатный срез составляет по профилю вашего сайта до десяти вопросов о вашем рынке, один раз задаёт каждый из них ChatGPT и Perplexity с веб-поиском и показывает сводные результаты: упомянули ли вас и на какой позиции, какие другие бизнесы названы и на какие сайты есть ссылки. Тексты ответов не показываются. Это одно наблюдение, а не тренд.
 
-- Нужны аккаунт с подтверждённым email и профиль сайта.
-- Один бесплатный снимок на аккаунт и один на домен. Если у домена уже был снимок, следующий возможен не раньше чем через 24 месяца.
-- Есть также лимиты по IP-адресу и регистрируемому домену и суточный лимит на весь сервис. Когда суточный лимит исчерпан, попробуйте позже.
-- Результат видит только аккаунт, сделавший снимок, в течение 30 дней. Другой аккаунт узнаёт только, что у домена уже был снимок, и его дату.
+- Нужны аккаунт с подтверждённым email и профиль сайта, в котором заполнены отрасль, услуги или описание бизнеса.
+- Один бесплатный срез на аккаунт и один на домен (адрес из вашего профиля без «www.» или «m.» в начале). Если домен уже использовал срез, следующий возможен не раньше чем через 24 месяца.
+- За любые 30 дней — не более трёх срезов с одного сетевого адреса и трёх на регистрируемый домен вместе с поддоменами. Есть также суточный лимит на весь сервис; когда он исчерпан, попробуйте на следующий день. Срез может завершиться лишь с частью ответов.
+- Если не получено ни одного ответа и на ответы ничего не потрачено, срез не считается использованным. Иначе он считается использованным, даже если неполный или неудачный.
+- Результат видит только аккаунт, сделавший срез, в течение 30 дней с заказа. Другой аккаунт узнаёт только, что у домена уже был срез, и его дату.
+- Мы можем приостановить или выключить бесплатные срезы. Во время паузы новые не принимаются, а уже заказанный продолжится после неё. Если срезы выключены, незавершённый может закончиться не со всеми ответами, а прежние результаты могут быть недоступны.
 
 ---
 
@@ -226,37 +253,37 @@ The free snapshot asks ten questions about your market to ChatGPT and Perplexity
 
 ### en
 
-- We ask the assistants' official APIs, never their consumer apps, with web search for ChatGPT, Perplexity and Claude. Each question is one request per assistant; ChatGPT and Claude run at most one web search per answer; Perplexity uses its fast search mode. <!-- monitoring/runs/engine-requests.ts:68-101, :221-238; packages/ai/src/perplexity-agent-provider.ts:209-210 -->
-- No account, history or location is attached beyond what your question says. Requests are sent from our servers in the EU. <!-- monitoring/runs/engine-requests.ts:221-238; location: PLAN-9.md §5.2, Hetzner Germany in PrivacyPolicy.tsx privacy-providers -->
-- Answers vary between runs and between people. We show shares and trends over the last four ISO weeks (UTC), each with the assistant and dates, not a copy of one person's screen. <!-- PLAN-9.md §5.3 -->
-- A weekly result that changes against the previous one is asked once more. The earlier or the new result counts, whichever the second answer supports; a change that could not be rechecked is marked "unconfirmed". Monthly results and the free snapshot are single observations. A change of the assistant's model is marked. <!-- monitoring/runs/settle.ts:64-95 -->
-- Gemini answers from model knowledge without web search, has its own panel and is not in the headline figure. "AI visibility" means ChatGPT and Perplexity. <!-- monitoring/runs/engine-requests.ts:45-47; PLAN-9.md §5.5, §5.7 (D-C14) -->
-- The weekly health check reads public pages only: the home page and up to 10 key pages, at most 25 requests. Response time is measured from our location. If our check is blocked we say so; that does not mean your site is down. <!-- monitoring/health/summary.ts:32-37 -->
-- Drafts are suggestions to check before publishing. llms.txt is a proposed convention that no assistant has confirmed using. FAQ markup promises no rich result. Before and after numbers are dated, show the number of answers and claim no cause. A directory is "not seen in answers", which does not mean you are not listed. <!-- PLAN-9.md §5.10, §5.11 -->
-- Google AI Overviews and AI Mode are not measured. <!-- PLAN-9.md §5.13; monitoring/runs/engine-requests.ts:27-32 lists the only engines -->
+- We ask the assistants' official APIs, never their consumer apps, with web search for ChatGPT, Perplexity and Claude. Each question is one request per assistant (a failed or changed answer may be asked again); each request to ChatGPT or Claude is limited to one web search; Perplexity uses its fast search mode. <!-- monitoring/runs/engine-requests.ts:68-101, :221-238; packages/ai/src/perplexity-agent-provider.ts:209-210; apps/web/src/monitoring-methodology-copy.ts:39-41 -->
+- No account, history or location is attached beyond what your question says. Requests are sent from our servers in the EU. <!-- monitoring/runs/engine-requests.ts:221-238; apps/web/src/monitoring-methodology-copy.ts:43-45; Hetzner Germany in PrivacyPolicy.tsx privacy-providers -->
+- Answers vary between runs and between people. We show shares and trends over the last four ISO weeks (UTC), each with the assistant and dates, not a copy of one person's screen. <!-- apps/web/src/monitoring-methodology-copy.ts:35, :60-63 -->
+- A weekly result that changes against the previous one is asked once more. The earlier or the new result counts, whichever the second answer supports; a change that could not be rechecked is marked "not re-checked". Monthly results and the free snapshot are single observations. A change of the assistant's model is marked. <!-- monitoring/runs/settle.ts:62-95; apps/web/src/monitoring-methodology-copy.ts:64-67; apps/web/src/monitoring/dashboard-copy.ts:369 -->
+- Gemini answers from model knowledge without web search, has its own panel and is not in the headline figure. "AI visibility" means ChatGPT and Perplexity. <!-- monitoring/runs/engine-requests.ts:45-47; apps/web/src/monitoring-methodology-copy.ts:47-49, :68 -->
+- The weekly health check reads public pages only: the home page and up to 10 key pages, at most 25 requests. Response time is measured from our location. If our check is blocked we say so; that does not mean your site is down. <!-- monitoring/health/summary.ts:32-37; apps/web/src/monitoring-methodology-copy.ts:78-81 -->
+- Drafts are suggestions to check before publishing. llms.txt is a proposed convention that no assistant has confirmed using. FAQ markup promises no rich result. Before and after numbers are dated, show the number of answers and claim no cause. A directory marked "not found in answers" was not seen in answers naming you, which does not mean you are not listed. <!-- apps/web/src/monitoring-methodology-copy.ts:69-72, :87-89 -->
+- Google AI Overviews and AI Mode are not measured. <!-- apps/web/src/monitoring-methodology-copy.ts:53-56; monitoring/runs/engine-requests.ts:27-32 lists the only engines -->
 - We do not guarantee a ranking, a recommendation or a mention by any assistant.
 
 ### uk
 
-- Ми звертаємося до офіційних API асистентів, а не до їхніх споживчих застосунків, з вебпошуком для ChatGPT, Perplexity і Claude. Кожне запитання — один запит на асистента; ChatGPT і Claude роблять не більше одного вебпошуку на відповідь; Perplexity використовує швидкий режим пошуку.
+- Ми звертаємося до офіційних API асистентів, а не до їхніх споживчих застосунків, з вебпошуком для ChatGPT, Perplexity і Claude. Кожне запитання — один запит на асистента (невдалу чи змінену відповідь можемо запитати повторно); кожен запит до ChatGPT чи Claude обмежено одним вебпошуком; Perplexity використовує швидкий режим пошуку.
 - До запиту не додаються акаунт, історія чи місцезнаходження понад те, що сказано в запитанні. Запити йдуть з наших серверів у ЄС.
 - Відповіді різняться між запусками та між людьми. Ми показуємо частки й тренди за останні чотири ISO-тижні (UTC) з назвою асистента та датами, а не копію чийогось екрана.
-- Якщо щотижневий результат змінився проти попереднього, ми питаємо ще раз. Зараховується той результат, який підтверджує друга відповідь; зміна, яку не вдалося перевірити, позначається як непідтверджена. Щомісячні результати та безкоштовний знімок — одиничні спостереження. Зміну моделі асистента позначаємо.
+- Якщо щотижневий результат змінився проти попереднього, ми питаємо ще раз. Зараховується той результат, який підтверджує друга відповідь; зміна, яку не вдалося перевірити, позначається «без повторної перевірки». Щомісячні результати та безкоштовний зріз — одиничні спостереження. Зміну моделі асистента позначаємо.
 - Gemini відповідає зі знань моделі без вебпошуку, має окрему панель і не входить у головний показник. «AI-видимість» — це ChatGPT і Perplexity.
 - Щотижнева перевірка стану читає лише публічні сторінки: головну й до 10 ключових, не більше 25 запитів. Час відповіді вимірюється з нашої локації. Якщо нашу перевірку заблоковано, ми так і пишемо; це не означає, що сайт не працює.
-- Чернетки — це пропозиції, які треба перевірити перед публікацією. llms.txt — запропонована домовленість, використання якої не підтвердив жоден асистент. Розмітка FAQ не гарантує розширеного результату. Цифри «до і після» мають дати й кількість відповідей і не стверджують причину. Каталог «не помічено у відповідях» — це не означає, що вас там немає.
+- Чернетки — це пропозиції, які треба перевірити перед публікацією. llms.txt — запропонована домовленість, використання якої не підтвердив жоден асистент. Розмітка FAQ не гарантує розширеного результату. Цифри «до і після» мають дати й кількість відповідей і не стверджують причину. Позначка «не знайдено у відповідях» означає, що каталог не траплявся у відповідях, які називають вас, а не те, що вас там немає.
 - Google AI Overviews та AI Mode не вимірюються.
 - Ми не гарантуємо позицію, рекомендацію чи згадку жодним асистентом.
 
 ### ru
 
-- Мы обращаемся к официальным API ассистентов, а не к их потребительским приложениям, с веб-поиском для ChatGPT, Perplexity и Claude. Каждый вопрос — один запрос на ассистента; ChatGPT и Claude делают не более одного веб-поиска на ответ; Perplexity использует быстрый режим поиска.
+- Мы обращаемся к официальным API ассистентов, а не к их потребительским приложениям, с веб-поиском для ChatGPT, Perplexity и Claude. Каждый вопрос — один запрос на ассистента (неудачный или изменившийся ответ можем запросить повторно); каждый запрос к ChatGPT или Claude ограничен одним веб-поиском; Perplexity использует быстрый режим поиска.
 - К запросу не добавляются аккаунт, история или местоположение сверх того, что сказано в вопросе. Запросы идут с наших серверов в ЕС.
 - Ответы различаются между запусками и между людьми. Мы показываем доли и тренды за последние четыре ISO-недели (UTC) с названием ассистента и датами, а не копию чьего-то экрана.
-- Если еженедельный результат изменился по сравнению с предыдущим, мы спрашиваем ещё раз. Засчитывается тот результат, который подтверждает второй ответ; изменение, которое не удалось проверить, помечается как неподтверждённое. Ежемесячные результаты и бесплатный снимок — единичные наблюдения. Смену модели ассистента отмечаем.
+- Если еженедельный результат изменился по сравнению с предыдущим, мы спрашиваем ещё раз. Засчитывается тот результат, который подтверждает второй ответ; изменение, которое не удалось проверить, помечается «без повторной проверки». Ежемесячные результаты и бесплатный срез — единичные наблюдения. Смену модели ассистента отмечаем.
 - Gemini отвечает из знаний модели без веб-поиска, имеет отдельную панель и не входит в главный показатель. «AI-видимость» — это ChatGPT и Perplexity.
 - Еженедельная проверка состояния читает только публичные страницы: главную и до 10 ключевых, не более 25 запросов. Время ответа измеряется из нашей локации. Если нашу проверку заблокировали, мы так и пишем; это не значит, что сайт не работает.
-- Черновики — это предложения, которые нужно проверить перед публикацией. llms.txt — предложенная договорённость, использование которой не подтвердил ни один ассистент. Разметка FAQ не гарантирует расширенного результата. Цифры «до и после» имеют даты и число ответов и не утверждают причину. Каталог «не замечен в ответах» — это не значит, что вас там нет.
+- Черновики — это предложения, которые нужно проверить перед публикацией. llms.txt — предложенная договорённость, использование которой не подтвердил ни один ассистент. Разметка FAQ не гарантирует расширенного результата. Цифры «до и после» имеют даты и число ответов и не утверждают причину. Пометка «не найдено в ответах» означает, что каталог не встречался в ответах, называющих вас, а не то, что вас там нет.
 - Google AI Overviews и AI Mode не измеряются.
 - Мы не гарантируем позицию, рекомендацию или упоминание ни одним ассистентом.
 
@@ -264,11 +291,12 @@ The free snapshot asks ten questions about your market to ChatGPT and Perplexity
 
 ## Before publishing (notes for the owner, not Terms text)
 
-1. **Liability (`terms-liability`) does not cover a subscription.** It limits liability to "the amount paid for the specific affected audit". A limit for subscriptions is a legal choice; no wording is proposed here.
-2. **Right of withdrawal.** The checkout box says the right "no longer applies" once monitoring has started, while `terms-paid` says the Terms do not claim it is automatically lost when an audit starts, and the refund rules above are narrower than a statutory withdrawal. A lawyer should align the box, `terms-paid` and T3. <!-- apps/web/src/monitoring/subscription-copy-en.ts:83-84 -->
-3. **AI notice at checkout.** The checkout records consent to the AI providers without showing a notice that names them (see PRIVACY-DRAFT, "Before publishing", item 1).
-4. The checkout refund text ("Yearly plans: a refund for the unused time on request") matches T3. The code estimates the yearly refund by days; PLAN-9 §6.2 speaks of unused months. T3 says "unused part of the year". <!-- subscriptions/refunds.ts:185-191 -->
-5. A partial refund of a plan payment ends access, including one issued by hand in Creem. Take this into account before making a goodwill partial refund. <!-- subscriptions/payment-refund.ts:138-190 -->
-6. The grace period is configurable (`MONITORING_GRACE_DAYS`, 0 to 60). The text says 7; keep them equal. <!-- subscriptions/creem-subscription-config.ts:111 -->
-7. Prices and limits must match `tiers.json` on the day of publishing.
-8. The snapshot (T4) must be checked against the code once built, and published only if it is enabled (OWNER-QUEUE 36). Anyone with a verified account can use up a domain's free snapshot by adding it to a profile (OWNER-QUEUE 41).
+1. **OPEN. Liability (`terms-liability`) does not cover a subscription.** It limits liability to "the amount paid for the specific affected audit". A limit for subscriptions is a legal choice; no wording is proposed here.
+2. **OPEN. Right of withdrawal.** The checkout box says the right "no longer applies" once monitoring has started, while `terms-paid` says the Terms do not claim it is automatically lost when an audit starts, and the refund rules above are narrower than a statutory withdrawal. A lawyer should align the box, `terms-paid` and T3. <!-- apps/web/src/monitoring/subscription-copy-en.ts:83-84; subscription-copy-uk.ts:84-85; subscription-copy-ru.ts:89-90 -->
+3. **OPEN. Yearly refund wording differs between screens.** The pricing page says "unused months", the payment screen says "unused time", the code estimates by days and the owner decides the figure. T3 says "unused part of the year". PLAN-9 §6.2 speaks of unused months. <!-- apps/web/src/monitoring-pricing-copy.ts:72, :114, :157; apps/web/src/monitoring/subscription-copy-en.ts:79; subscriptions/refunds.ts:185-191 -->
+4. A partial refund of a plan payment ends access, including one issued by hand in Creem. Take this into account before making a goodwill partial refund. <!-- subscriptions/payment-refund.ts:138-190 -->
+5. The grace period is configurable (`MONITORING_GRACE_DAYS`, 0 to 60). The text says 7; keep them equal. <!-- subscriptions/creem-subscription-config.ts:111 -->
+6. Prices and limits must match `tiers.json` on the day of publishing.
+7. Publish the snapshot section (T4) only if the snapshot is enabled (OWNER-QUEUE 36). Anyone with a verified account can use up a domain's free snapshot by adding it to a profile (OWNER-QUEUE 41).
+8. **OPEN. Pauses.** T3 promises no extension or compensation for a pause; decide whether it should. Weekly checks and assistant runs missed during a pause are not described. A long pause can leave a month without a monthly scan when that scan was not yet queued. <!-- monitoring/scheduler/monthly-work.ts:56-70; monitoring/monthly/monthly-scan-job.ts:142-152 -->
+9. **OPEN. Provider search limit.** "Limited to one web search" is what we ask for. A provider can exceed it (OWNER-QUEUE 25), while the methodology page says ChatGPT and Claude run "at most one". <!-- apps/web/src/monitoring-methodology-copy.ts:41; docs/monitoring/OWNER-QUEUE.md item 25 -->
