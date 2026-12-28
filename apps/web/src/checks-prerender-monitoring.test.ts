@@ -17,7 +17,9 @@ const files = staticPublicFiles(template);
 /** Every sentence of the block, as the copy states it. */
 function methodStrings(language: 'en' | 'uk' | 'ru'): readonly string[] {
   const copy = monitoringMethodologyCopy[language];
-  const points = [...copy.beforeClaude, ...copy.afterClaude, copy.data];
+  const points = [copy.asking, copy.reading, copy.acting, copy.data].flatMap(
+    (group) => group.points,
+  );
   return [
     copy.heading,
     copy.evidence,

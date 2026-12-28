@@ -43,6 +43,8 @@ export interface VisibilitySnapshotPageProps {
   /** Opens the sites screen, where a site is added and its details edited. */
   readonly onManageSites: () => void;
   readonly onResendVerification: () => void;
+  /** The workspace already offers to resend the confirmation, above this screen. */
+  readonly hasVerifyBanner?: boolean;
 }
 
 type Load =
@@ -88,13 +90,14 @@ function useSnapshotState() {
   return { load, reload, retry, show };
 }
 
-/** Follows an unfinished snapshot, for a quarter of an hour at most. */
+/** Follows an unfinished snapshot, for a quarter of an hour at a time. */
 function usePolling(
   openId: string | null,
   show: (snapshot: SnapshotView) => void,
   reload: () => void,
-): boolean {
+) {
   const [timedOutId, setTimedOutId] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   useEffect(() => {
     if (openId === null) return undefined;
     const deadline = Date.now() + SNAPSHOT_POLL_LIMIT_MS;
@@ -123,8 +126,13 @@ function usePolling(
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [openId, show, reload]);
-  return openId !== null && timedOutId === openId;
+  }, [openId, show, reload, round]);
+  const checkAgain = useCallback(() => {
+    setTimedOutId(null);
+    setRound((count) => count + 1);
+    reload();
+  }, [reload]);
+  return { hasTimedOut: openId !== null && timedOutId === openId, checkAgain };
 }
 
 function SubscribeLink({ copy }: { readonly copy: VisibilitySnapshotCopy }) {
@@ -145,7 +153,7 @@ function QuestionTable(props: {
   if (snapshot.questions.length === 0) return null;
   return (
     <div className="snapshot-section">
-      <h3>{copy.questionsTitle}</h3>
+      <h4>{copy.questionsTitle}</h4>
       <table className="data-table snapshot-table">
         <thead>
           <tr>
@@ -160,7 +168,7 @@ function QuestionTable(props: {
         <tbody>
           {snapshot.questions.map((question) => (
             <tr key={question.text}>
-              <td data-label={copy.questionColumn}>{question.text}</td>
+              <th scope="row">{question.text}</th>
               {question.results.map((cell) => (
                 <td key={cell.engine} data-label={SNAPSHOT_ENGINE_NAMES[cell.engine]}>
                   {cellText(copy, cell)}
@@ -182,7 +190,7 @@ function CountedList(props: {
 }) {
   return (
     <div className="snapshot-section">
-      <h3>{props.title}</h3>
+      <h4>{props.title}</h4>
       {props.items.length === 0 ? (
         <p>{props.empty}</p>
       ) : (
@@ -267,23 +275,62 @@ function statusLines(
   return generation.length > 0 ? generation : [copy.partialProviders];
 }
 
+/**
+ * What the page's live region says. A finished result is announced only when it finished
+ * while the visitor was here; one that was already there when the page opened is just read.
+ */
+function announcementLines(
+  copy: VisibilitySnapshotCopy,
+  load: Load,
+  followedId: string | null,
+  hasTimedOut: boolean,
+): readonly string[] {
+  if (load.kind === 'loading') return [copy.loading];
+  if (load.kind !== 'ready' || load.state.snapshot === null) return [];
+  const { snapshot, accountClaimed } = load.state;
+  const lines = statusLines(copy, snapshot, accountClaimed, hasTimedOut);
+  if (isOpen(snapshot)) return lines;
+  if (snapshot.id !== followedId) return [];
+  return snapshot.status === 'failed' ? lines : [copy.ready, ...lines];
+}
+
 function SnapshotReport(props: {
   readonly language: Language;
   readonly snapshot: SnapshotView;
   readonly isClaimKept: boolean;
   readonly hasTimedOut: boolean;
+  /** The visitor has just asked for this one: keyboard focus goes to its heading. */
+  readonly takesFocus: boolean;
+  readonly onCheckAgain: () => void;
 }) {
-  const { language, snapshot } = props;
+  const { language, snapshot, takesFocus } = props;
   const copy = visibilitySnapshotCopy[language];
   const lines = statusLines(copy, snapshot, props.isClaimKept, props.hasTimedOut);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (takesFocus) heading.current?.focus();
+  }, [takesFocus, snapshot.id]);
+  function checkAgain() {
+    // The button goes away with the click, so focus moves to what it was about.
+    heading.current?.focus();
+    props.onCheckAgain();
+  }
   return (
     <>
-      <h3 className="monitoring-title">{copy.resultTitle(snapshot.brandName, snapshot.domain)}</h3>
-      <div role="status">
-        {lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </div>
+      <h3 ref={heading} tabIndex={-1} className="monitoring-title">
+        {copy.resultTitle(snapshot.brandName, snapshot.domain)}
+      </h3>
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {isOpen(snapshot) && props.hasTimedOut ? (
+        <SubscriptionButton onClick={checkAgain}>{copy.checkAgain}</SubscriptionButton>
+      ) : null}
+      {snapshot.status === 'failed' && props.isClaimKept ? (
+        <a className="snapshot-link" href={publicPagePath('pricing', language)}>
+          {copy.pricingLink}
+        </a>
+      ) : null}
       {isOpen(snapshot) ? <QuestionTable copy={copy} snapshot={snapshot} /> : null}
       {snapshot.status === 'completed' || snapshot.status === 'partial' ? (
         <ResultDetails language={language} snapshot={snapshot} />
@@ -344,7 +391,11 @@ function RefusalNotice(props: {
 }) {
   const { language, refusal } = props;
   const copy = visibilitySnapshotCopy[language];
-  const code = refusal.code === 'VALIDATION_ERROR' ? 'VALIDATION' : refusal.code;
+  const { code } = refusal;
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    alert.current?.focus();
+  }, [refusal]);
   const isDomainUsed = code === 'SNAPSHOT_DOMAIN_USED' && refusal.claimedAt !== null;
   let message = copy.refusals[code ?? ''] ?? copy.genericRefusal;
   if (isDomainUsed) {
@@ -354,7 +405,9 @@ function RefusalNotice(props: {
   }
   return (
     <>
-      <p role="alert">{message}</p>
+      <p ref={alert} role="alert" tabIndex={-1} className="snapshot-refusal">
+        {message}
+      </p>
       {isDomainUsed ? <SubscribeLink copy={copy} /> : null}
       {code === 'PROFILE_INCOMPLETE' ? (
         <SubscriptionButton onClick={props.onManageSites}>{copy.editSite}</SubscriptionButton>
@@ -432,6 +485,8 @@ function SnapshotForm(props: FormProps) {
   const [isAgreed, setAgreed] = useState(false);
   const site = profiles.find((profile) => profile.id === siteId) ?? profiles[0];
   if (site === undefined) return <NoSites {...props} />;
+  // Nothing more can be sent for a used domain until another site is chosen.
+  const isDomainUsed = request.refusal?.code === 'SNAPSHOT_DOMAIN_USED';
   const choices = languageChoices(language, site.domain);
   const wanted = chosenLanguage ?? defaultMarketLanguage(site);
   const marketLanguage = choices.some((choice) => choice.value === wanted) ? wanted : 'en';
@@ -469,7 +524,7 @@ function SnapshotForm(props: FormProps) {
       </a>
       {notice.hasFailed ? (
         <>
-          <p role="alert">{copy.loadFailed}</p>
+          <p role="alert">{copy.noticeFailed}</p>
           <SubscriptionButton onClick={notice.retry}>{copy.retry}</SubscriptionButton>
         </>
       ) : null}
@@ -480,13 +535,17 @@ function SnapshotForm(props: FormProps) {
           onManageSites={props.onManageSites}
         />
       )}
-      <SubscriptionButton
-        type="submit"
-        variant="primary"
-        disabled={!isAgreed || notice.version === null || request.isSending}
-      >
-        {request.isSending ? copy.submitting : copy.submit}
-      </SubscriptionButton>
+      {isDomainUsed ? null : (
+        // Not `disabled` while sending: that would drop keyboard focus to the page.
+        <button
+          type="submit"
+          className="button button--primary"
+          disabled={!isAgreed || notice.version === null}
+          aria-disabled={request.isSending || undefined}
+        >
+          {request.isSending ? copy.submitting : copy.submit}
+        </button>
+      )}
     </form>
   );
 }
@@ -499,7 +558,12 @@ function mayTryAgain(state: SnapshotState): boolean {
 }
 
 function ReadySnapshot(
-  props: FormProps & { readonly state: SnapshotState; readonly hasTimedOut: boolean },
+  props: FormProps & {
+    readonly state: SnapshotState;
+    readonly hasTimedOut: boolean;
+    readonly createdId: string | null;
+    readonly onCheckAgain: () => void;
+  },
 ) {
   const { language, state } = props;
   const copy = visibilitySnapshotCopy[language];
@@ -512,6 +576,8 @@ function ReadySnapshot(
           snapshot={state.snapshot}
           isClaimKept={state.accountClaimed}
           hasTimedOut={props.hasTimedOut}
+          takesFocus={state.snapshot.id === props.createdId}
+          onCheckAgain={props.onCheckAgain}
         />
         {mayTryAgain(state) && state.emailVerified ? form : null}
       </>
@@ -522,7 +588,11 @@ function ReadySnapshot(
       <>
         <h3 className="monitoring-title">{copy.verifyTitle}</h3>
         <p>{copy.verifyBody}</p>
-        <SubscriptionButton onClick={props.onResendVerification}>{copy.resend}</SubscriptionButton>
+        {props.hasVerifyBanner === true ? null : (
+          <SubscriptionButton onClick={props.onResendVerification}>
+            {copy.resend}
+          </SubscriptionButton>
+        )}
       </>
     );
   }
@@ -545,7 +615,21 @@ export function VisibilitySnapshotPage(props: VisibilitySnapshotPageProps) {
   const isOffered = offers.kind !== 'ready' || offers.offers.snapshotAvailable === true;
   const snapshot = load.kind === 'ready' ? load.state.snapshot : null;
   const openId = snapshot !== null && isOpen(snapshot) ? snapshot.id : null;
-  const hasTimedOut = usePolling(openId, show, reload);
+  const { hasTimedOut, checkAgain } = usePolling(openId, show, reload);
+  const [followedId, setFollowedId] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  if (openId !== null && openId !== followedId) setFollowedId(openId);
+  const heading = useRef<HTMLHeadingElement>(null);
+  function handleCreated(created: SnapshotView) {
+    setCreatedId(created.id);
+    setFollowedId(created.id);
+    show(created);
+  }
+  function handleStale() {
+    // The form is about to be replaced; the page heading is what stays.
+    heading.current?.focus();
+    reload();
+  }
   let body: ReactNode;
   // A snapshot already taken stays readable when new ones are no longer offered.
   if (load.kind === 'unavailable' || (!isOffered && snapshot === null)) {
@@ -558,11 +642,7 @@ export function VisibilitySnapshotPage(props: VisibilitySnapshotPageProps) {
       </>
     );
   } else if (load.kind === 'loading') {
-    body = (
-      <div role="status" aria-label={copy.loading}>
-        <LoadingState />
-      </div>
-    );
+    body = <LoadingState />;
   } else if (load.kind === 'failed') {
     body = (
       <>
@@ -576,17 +656,25 @@ export function VisibilitySnapshotPage(props: VisibilitySnapshotPageProps) {
         {...props}
         state={load.state}
         hasTimedOut={hasTimedOut}
-        onCreated={show}
-        onStale={reload}
+        createdId={createdId}
+        onCheckAgain={checkAgain}
+        onCreated={handleCreated}
+        onStale={handleStale}
       />
     );
   }
   return (
     <Window title={copy.windowTitle} className="monitoring-window snapshot-screen">
-      <h2 tabIndex={-1} className="monitoring-title">
+      <h2 ref={heading} tabIndex={-1} className="monitoring-title">
         {copy.pageTitle}
       </h2>
       <p>{copy.intro}</p>
+      {/* Mounted from the first render, so that what appears in it is read out. */}
+      <div role="status" className="sr-only">
+        {announcementLines(copy, load, followedId, hasTimedOut).map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
       {body}
     </Window>
   );

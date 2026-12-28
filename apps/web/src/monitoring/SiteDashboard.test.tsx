@@ -10,6 +10,7 @@ import {
   type VisibilityShareView,
 } from './dashboard-api';
 import { dashboardCopy, periodText } from './dashboard-copy';
+import { methodNoteCopy } from './method-note-copy';
 import { SiteDashboard } from './SiteDashboard';
 
 // 5c's sample is the payload the real API sends; the screen is tested against it.
@@ -775,5 +776,14 @@ describe.each(['uk', 'ru'] as const)('the dashboard in %s', (language) => {
     const headline = document.querySelector('[data-metric="headline"]') as HTMLElement;
     expect(headline.textContent).not.toContain('Dec');
     expect(screen.queryByText(en.emptyTitle)).toBeNull();
+  });
+});
+
+describe('the method line on the dashboard', () => {
+  it.each(['en', 'uk', 'ru'] as const)('sits under the heading in %s', async (language) => {
+    await renderSample(sample, language);
+    const link = screen.getByRole('link', { name: methodNoteCopy[language].link });
+    expect(link).toHaveAttribute('href', `/monitoring/ai-visibility?lang=${language}#method`);
+    expect(link.parentElement).toHaveTextContent(methodNoteCopy[language].statement);
   });
 });

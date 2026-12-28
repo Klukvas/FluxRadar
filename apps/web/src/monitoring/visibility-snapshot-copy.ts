@@ -2,6 +2,7 @@
 // every state and refusal has its own sentence here.
 
 import type { Language } from '../i18n';
+import { endSentence } from './subscription-plural';
 
 export interface VisibilitySnapshotCopy {
   readonly windowTitle: string;
@@ -20,6 +21,7 @@ export interface VisibilitySnapshotCopy {
   readonly languageHint: string;
   readonly consent: string;
   readonly noticeLink: string;
+  readonly noticeFailed: string;
   readonly submit: string;
   readonly submitting: string;
   readonly addSite: string;
@@ -36,6 +38,8 @@ export interface VisibilitySnapshotCopy {
   readonly running: string;
   readonly paused: string;
   readonly stillWorking: string;
+  readonly checkAgain: string;
+  readonly ready: string;
   readonly partialBudget: (asked: number, total: number) => string;
   readonly partialProviders: string;
   readonly generationFailed: string;
@@ -78,7 +82,8 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     languageHint: 'The language your customers ask in.',
     consent:
       'I agree that my site’s business details and the questions built from them are sent to OpenAI and Perplexity to prepare this snapshot.',
-    noticeLink: 'How this data is processed',
+    noticeLink: 'How this data is processed (opens in a new tab)',
+    noticeFailed: 'The processing notice could not be loaded, so the consent cannot be sent yet.',
     submit: 'Get the snapshot',
     submitting: 'Sending…',
     addSite: 'Add a site',
@@ -87,7 +92,7 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     editSite: 'Edit the site details',
     subscribe: 'Subscribe to monitoring',
     used: 'Your account has already had its free snapshot. Results are kept for 30 days.',
-    domainUsed: (date) => `This domain already had a free snapshot on ${date}.`,
+    domainUsed: (date) => endSentence(`This domain already had a free snapshot on ${date}`),
     refusals: {
       PROFILE_INCOMPLETE:
         'Add the industry, services or a description to this site first, so the questions fit your business.',
@@ -106,11 +111,14 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     running: 'The assistants are being asked. This page updates by itself.',
     paused: 'Paused for maintenance. It will continue.',
     stillWorking: 'Still working. Come back later: the result will be here.',
+    checkAgain: 'Check again',
+    ready: 'Your snapshot is ready.',
     partialBudget: (asked, total) =>
-      `Our daily limit for free snapshots was reached; ${asked} of ${total} questions were asked.`,
+      `Our daily limit for free snapshots was reached; answers came back for ${asked} of ${total} questions.`,
     partialProviders: 'Some assistants did not answer.',
     generationFailed: 'We could not prepare the questions for this site.',
-    failedReleased: 'Nothing was asked. You can try again tomorrow.',
+    failedReleased:
+      'No answers came back, so this snapshot was not used. You can try again tomorrow (from 00:00 UTC).',
     failedKept: 'The assistants did not answer. This snapshot is used.',
     resultTitle: (brand, domain) => `${brand} (${domain})`,
     perEngine: (engine, mentioned, answered) =>
@@ -127,9 +135,9 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     citedNone: 'No sites were cited.',
     answersCount: (count) => `answers: ${count}`,
     observation: (date) =>
-      `One answer per question and assistant on ${date}. Answers vary; a subscription asks every week and shows the trend.`,
+      `${endSentence(`One answer per question and assistant on ${date}`)} Answers vary; a subscription asks every week and shows the trend.`,
     models: (list) => `Models: ${list}. With web search.`,
-    keptUntil: (date) => `This result is kept until ${date}.`,
+    keptUntil: (date) => endSentence(`This result is kept until ${date}`),
   },
   uk: {
     windowTitle: 'Моніторинг',
@@ -149,16 +157,18 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     languageHint: 'Мова, якою запитують ваші клієнти.',
     consent:
       'Я погоджуюся, що дані мого сайту про бізнес і побудовані з них запитання буде надіслано OpenAI та Perplexity для підготовки цього зрізу.',
-    noticeLink: 'Як обробляються ці дані',
+    noticeLink: 'Як обробляються ці дані (відкриється в новій вкладці)',
+    noticeFailed:
+      'Не вдалося завантажити повідомлення про обробку даних, тому згоду поки не можна надіслати.',
     submit: 'Отримати зріз',
     submitting: 'Надсилаємо…',
     addSite: 'Додати сайт',
-    noSites: 'Спершу додайте свій сайт, а потім поверніться по зріз.',
+    noSites: 'Спершу додайте свій сайт, а потім поверніться, щоб отримати зріз.',
     sitesFailed: 'Не вдалося завантажити ваші сайти.',
     editSite: 'Редагувати дані сайту',
     subscribe: 'Підписатися на моніторинг',
     used: 'Ваш обліковий запис уже отримав безкоштовний зріз. Результати зберігаються 30 днів.',
-    domainUsed: (date) => `Для цього домену безкоштовний зріз уже був ${date}.`,
+    domainUsed: (date) => endSentence(`Для цього домену безкоштовний зріз уже був ${date}`),
     refusals: {
       PROFILE_INCOMPLETE:
         'Спершу додайте для цього сайту галузь, послуги або опис, щоб запитання відповідали вашому бізнесу.',
@@ -177,11 +187,14 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     running: 'Запитуємо асистентів. Сторінка оновиться сама.',
     paused: 'Призупинено на обслуговування. Роботу буде продовжено.',
     stillWorking: 'Ще працюємо. Поверніться пізніше: результат буде тут.',
+    checkAgain: 'Перевірити ще раз',
+    ready: 'Ваш зріз готовий.',
     partialBudget: (asked, total) =>
-      `Досягнуто нашого денного ліміту безкоштовних зрізів; поставлено запитань: ${asked} із ${total}.`,
+      `Досягнуто нашого денного ліміту безкоштовних зрізів; відповіді отримано на ${asked} із ${total} запитань.`,
     partialProviders: 'Деякі асистенти не відповіли.',
     generationFailed: 'Не вдалося підготувати запитання для цього сайту.',
-    failedReleased: 'Нічого не запитували. Можна спробувати ще раз завтра.',
+    failedReleased:
+      'Відповідей не отримано, тож зріз не використано. Спробувати знову можна завтра (з 00:00 UTC).',
     failedKept: 'Асистенти не відповіли. Цей зріз використано.',
     resultTitle: (brand, domain) => `${brand} (${domain})`,
     perEngine: (engine, mentioned, answered) =>
@@ -198,9 +211,9 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     citedNone: 'Посилань на сайти не було.',
     answersCount: (count) => `відповідей: ${count}`,
     observation: (date) =>
-      `По одній відповіді на запитання від кожного асистента, ${date}. Відповіді змінюються; за підпискою ми запитуємо щотижня й показуємо тренд.`,
+      `${endSentence(`По одній відповіді на запитання від кожного асистента, ${date}`)} Відповіді змінюються; за підпискою ми запитуємо щотижня й показуємо тренд.`,
     models: (list) => `Моделі: ${list}. З пошуком в інтернеті.`,
-    keptUntil: (date) => `Результат зберігається до ${date}.`,
+    keptUntil: (date) => endSentence(`Результат зберігається до ${date}`),
   },
   ru: {
     windowTitle: 'Мониторинг',
@@ -219,8 +232,10 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     languageLabel: 'Язык вопросов',
     languageHint: 'Язык, на котором спрашивают ваши клиенты.',
     consent:
-      'Я согласен, что данные моего сайта о бизнесе и построенные из них вопросы будут отправлены OpenAI и Perplexity для подготовки этого среза.',
-    noticeLink: 'Как обрабатываются эти данные',
+      'Я соглашаюсь, что данные моего сайта о бизнесе и построенные из них вопросы будут отправлены OpenAI и Perplexity для подготовки этого среза.',
+    noticeLink: 'Как обрабатываются эти данные (откроется в новой вкладке)',
+    noticeFailed:
+      'Не удалось загрузить уведомление об обработке данных, поэтому согласие пока нельзя отправить.',
     submit: 'Получить срез',
     submitting: 'Отправляем…',
     addSite: 'Добавить сайт',
@@ -229,7 +244,7 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     editSite: 'Изменить данные сайта',
     subscribe: 'Подписаться на мониторинг',
     used: 'Ваш аккаунт уже получил бесплатный срез. Результаты хранятся 30 дней.',
-    domainUsed: (date) => `Для этого домена бесплатный срез уже был ${date}.`,
+    domainUsed: (date) => endSentence(`Для этого домена бесплатный срез уже был ${date}`),
     refusals: {
       PROFILE_INCOMPLETE:
         'Сначала добавьте для этого сайта отрасль, услуги или описание, чтобы вопросы подходили вашему бизнесу.',
@@ -248,19 +263,22 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     running: 'Спрашиваем ассистентов. Страница обновится сама.',
     paused: 'Приостановлено на обслуживание. Работа будет продолжена.',
     stillWorking: 'Ещё работаем. Вернитесь позже: результат будет здесь.',
+    checkAgain: 'Проверить снова',
+    ready: 'Ваш срез готов.',
     partialBudget: (asked, total) =>
-      `Достигнут наш дневной лимит бесплатных срезов; задано вопросов: ${asked} из ${total}.`,
+      `Достигнут наш дневной лимит бесплатных срезов; ответы получены на ${asked} из ${total} вопросов.`,
     partialProviders: 'Некоторые ассистенты не ответили.',
     generationFailed: 'Не удалось подготовить вопросы для этого сайта.',
-    failedReleased: 'Ничего не спрашивали. Можно попробовать снова завтра.',
+    failedReleased:
+      'Ответов не получено, поэтому срез не использован. Попробовать снова можно завтра (с 00:00 UTC).',
     failedKept: 'Ассистенты не ответили. Этот срез использован.',
     resultTitle: (brand, domain) => `${brand} (${domain})`,
     perEngine: (engine, mentioned, answered) =>
-      `Упомянуты в ${mentioned} из ${answered} ответов ${engine}.`,
+      `Вас упомянули в ${mentioned} из ${answered} ответов ${engine}.`,
     questionsTitle: 'По вопросам',
     questionColumn: 'Вопрос',
-    mentioned: (position) => (position === null ? 'Упомянуты' : `Упомянуты, позиция ${position}`),
-    notMentioned: 'Не упомянуты',
+    mentioned: (position) => (position === null ? 'Упомянули' : `Упомянули, позиция ${position}`),
+    notMentioned: 'Не упомянули',
     noAnswer: 'Нет ответа',
     pending: 'Ожидает',
     namedTitle: 'Кого называют вместо вас',
@@ -269,8 +287,8 @@ export const visibilitySnapshotCopy: Readonly<Record<Language, VisibilitySnapsho
     citedNone: 'Ссылок на сайты не было.',
     answersCount: (count) => `ответов: ${count}`,
     observation: (date) =>
-      `По одному ответу на вопрос от каждого ассистента, ${date}. Ответы меняются; по подписке мы спрашиваем каждую неделю и показываем тренд.`,
+      `${endSentence(`По одному ответу на вопрос от каждого ассистента, ${date}`)} Ответы меняются; по подписке мы спрашиваем каждую неделю и показываем тренд.`,
     models: (list) => `Модели: ${list}. С поиском в интернете.`,
-    keptUntil: (date) => `Результат хранится до ${date}.`,
+    keptUntil: (date) => endSentence(`Результат хранится до ${date}`),
   },
 };

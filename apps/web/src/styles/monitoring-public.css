@@ -54,6 +54,9 @@
 .monitoring-offer__card h3 {
   margin-top: 0;
 }
+.monitoring-offer .monitoring-offer__price {
+  color: var(--plat-900);
+}
 .monitoring-offer__price .home__price {
   font-size: 34px;
 }
@@ -87,7 +90,7 @@
   gap: var(--sp-1);
   margin: 0;
   padding-left: var(--sp-5);
-  color: #b3d1bc;
+  color: var(--plat-200);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -98,6 +101,14 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+}
+
+/* The dated hryvnia estimate stays on one line, in a line box of the undated height, so the
+   date that arrives after the offer is read does not push the card down. */
+.price-estimate.is-dated {
+  font-size: 11px;
+  line-height: 21px;
+  white-space: nowrap;
 }
 
 /* The landing reuses the public document panels (.legal-section) inside .buyer-page. */
@@ -132,8 +143,57 @@
 .monitoring-landing__grid p {
   margin: 0;
 }
+/* `.buyer-page` owns the panel rules, so the two-class selector is what outranks them. */
+.monitoring-landing .monitoring-landing__grid--chain {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 1023px) {
+  .monitoring-landing .monitoring-landing__grid--chain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599px) {
+  .monitoring-landing .monitoring-landing__grid--chain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.monitoring-landing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin: var(--sp-4) 0 0;
+}
 .monitoring-method li {
   overflow-wrap: anywhere;
+}
+.monitoring-method__group h3 {
+  margin: var(--sp-4) 0 var(--sp-2);
+  font-size: 15px;
+}
+.monitoring-method li > strong {
+  display: block;
+}
+.monitoring-method__privacy a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* The public pages draw a green focus ring for their dark desktop, which cannot be seen on
+   the light panels: those take the selection colour. */
+.legal-shell .monitoring-offer__card a:focus-visible,
+.legal-shell .monitoring-landing .legal-section a:focus-visible,
+.legal-shell .monitoring-method a:focus-visible {
+  outline-color: var(--selection);
+}
+/* On the desktop colour itself neither green nor the selection colour reads; white does. */
+.legal-shell .monitoring-landing__actions a:focus-visible,
+.monitoring-landing .legal-header h1:focus {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.monitoring-landing .window--terminal .button:focus-visible {
+  outline-color: var(--term-green);
 }
 
 /* The one-line method note under the cabinet's dashboard heading. */
@@ -144,8 +204,9 @@
   line-height: 1.5;
 }
 .method-note a {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  width: fit-content;
   min-height: 44px;
   color: var(--selection);
   font-weight: 700;
@@ -167,6 +228,25 @@
 .snapshot-form .button {
   justify-self: start;
 }
+.snapshot-form .button[aria-disabled='true'] {
+  color: var(--plat-600);
+  cursor: default;
+}
+.snapshot-refusal {
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid #9b1c12;
+  border-left-width: 4px;
+  background: var(--plat-50);
+  color: #9b1c12;
+  font-weight: 700;
+}
+.snapshot-screen a:focus-visible,
+.snapshot-refusal:focus,
+.method-note a:focus-visible {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
 .snapshot-screen .snapshot-link {
   display: inline-flex;
   align-items: center;
@@ -180,6 +260,17 @@
   padding-left: var(--sp-5);
   overflow-wrap: anywhere;
 }
+/* The counts are the answer the visitor came for. */
+.snapshot-summary {
+  margin: var(--sp-3) 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-900);
+  background: var(--plat-50);
+  list-style: none;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+}
 .snapshot-table {
   table-layout: auto;
 }
@@ -190,7 +281,28 @@
 .snapshot-section {
   margin-top: var(--sp-4);
 }
-.snapshot-section h3 {
+.snapshot-section h4 {
   margin: 0 0 var(--sp-2);
-  font-size: 13px;
+  padding-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--plat-400);
+  font: bold 13px/1.4 var(--mono-font);
+}
+/* The question is each row's header, but it reads as text, not as a column label. */
+.data-table.snapshot-table tbody th {
+  height: auto;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--plat-200);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-transform: none;
+  vertical-align: top;
+}
+@media (max-width: 699px) {
+  .data-table.snapshot-table tbody th {
+    display: block;
+    padding: 3px 0;
+    border: 0;
+  }
 }

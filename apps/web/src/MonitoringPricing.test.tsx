@@ -4,8 +4,9 @@ import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Language } from './i18n';
+import { copy, type Language } from './i18n';
 import { PricingPage } from './PricingPage';
+import { pricingPageCopy } from './pricing-page-copy';
 import { resetPublicPrices } from './public-prices';
 import type { MonitoringOffers, MonitoringTierOffer } from './use-monitoring-offers';
 
@@ -72,16 +73,18 @@ describe('the monitoring block on the pricing page', () => {
     for (const name of ['Monitor', 'Pro', 'Agency']) {
       expect(view.getByRole('heading', { level: 3, name })).toBeInTheDocument();
     }
-    for (const price of ['$29', '$79', '$249']) {
+    for (const price of ['$29 USD', '$79 USD', '$249 USD']) {
       expect(view.getByText(price)).toBeInTheDocument();
     }
     expect(offerText()).toContain('Sites: 10');
     expect(offerText()).toContain('Tracked questions: 300');
     expect(offerText()).toContain('Claude with web search, priority questions: 25');
     expect(offerText()).toContain('the remaining questions (50)');
-    expect(offerText()).toContain('A full Basic scan');
+    expect(offerText()).toContain(
+      'A monthly Basic scan of each site, with a reduced request limit',
+    );
     expect(offerText()).toContain('Monthly PDF report with your branding');
-    expect(offerText()).toContain('Extra site: $15 per month');
+    expect(offerText()).toContain('Extra site: $15 USD per month');
     expect(view.getByRole('link', { name: 'Choose Pro' })).toHaveAttribute(
       'href',
       '/monitoring/subscription?lang=en',
@@ -97,10 +100,10 @@ describe('the monitoring block on the pricing page', () => {
     const view = await findBlock();
     expect(view.queryByText('2 months free')).toBeNull();
     fireEvent.click(view.getByRole('radio', { name: 'Yearly' }));
-    expect(view.getByText('$290')).toBeInTheDocument();
-    expect(view.getByText('about $24.17 per month')).toBeInTheDocument();
+    expect(view.getByText('$290 USD')).toBeInTheDocument();
+    expect(view.getByText('about $24.17 USD per month')).toBeInTheDocument();
     expect(view.getAllByText('2 months free')).toHaveLength(3);
-    expect(offerText()).toContain('Extra site: $150 per year');
+    expect(offerText()).toContain('Extra site: $150 USD per year');
   });
 
   it('says nothing about free months when the yearly price is not ten months', async () => {
@@ -128,19 +131,19 @@ describe('the monitoring block on the pricing page', () => {
   it('gives both approximate currencies with their source and date', async () => {
     await showPricing(offers);
     await findBlock();
-    expect(offerText()).toContain('≈ ₴1,220 (NBU, 28 Dec 2026) · ≈ zł105 (NBP, 24 Dec 2026)');
+    expect(offerText()).toContain('≈ ₴1,220 (NBU, 28 Dec 2026) · ≈ PLN 105 (NBP, 24 Dec 2026)');
   });
 
   it('writes the approximations the Ukrainian way', async () => {
     await showPricing(offers, 'uk');
     await findBlock();
-    expect(offerText()).toContain('≈ 1 220 грн (NBU, 28.12.2026) · ≈ 105 zł (NBP, 24.12.2026)');
+    expect(offerText()).toContain('≈ 1 220 грн (НБУ, 28.12.2026) · ≈ 105 zł (НБП, 24.12.2026)');
   });
 
   it('keeps only the zloty figure when there is no hryvnia rate', async () => {
     await showPricing({ ...offers, fx: { uah: null, pln: offers.fx!.pln } });
     await findBlock();
-    expect(offerText()).toContain('≈ zł105 (NBP, 24 Dec 2026)');
+    expect(offerText()).toContain('≈ PLN 105 (NBP, 24 Dec 2026)');
     expect(offerText()).not.toContain('NBU');
   });
 
@@ -148,14 +151,14 @@ describe('the monitoring block on the pricing page', () => {
     await showPricing({ ...offers, fx });
     await findBlock();
     expect(offerText()).not.toContain('≈ ₴');
-    expect(offerText()).not.toContain('zł');
+    expect(offerText()).not.toContain('PLN');
     expect(offerText()).toContain('Prices are set in USD.');
   });
 
   it('dates the one-time hryvnia estimates while the offer is shown', async () => {
     await showPricing(offers, 'uk');
     await findBlock();
-    expect(screen.getByText('орієнтовно ≈1 760 грн (NBU, 23.12.2026)')).toBeInTheDocument();
+    expect(screen.getByText('орієнтовно ≈1 760 грн (НБУ, 23.12.2026)')).toBeInTheDocument();
   });
 
   it('never promises a charge currency or a trial', async () => {
@@ -181,6 +184,172 @@ describe('the monitoring block on the pricing page', () => {
   it('takes the Agency extra-site price from the offer', async () => {
     await showPricing({ ...offers, extraSite: { ...offers.extraSite, priceMonthlyCents: 1700 } });
     await findBlock();
-    expect(offerText()).toContain('Extra site: $17 per month');
+    expect(offerText()).toContain('Extra site: $17 USD per month');
+  });
+
+  // Figures no configuration of ours has: a price or a limit written into the component
+  // instead of read from the offer shows up here.
+  it('takes every figure on every card from the offer', async () => {
+    const figures = {
+      Monitor: [3_300, 33_100, 4, 27, 17, 0, 0, 7],
+      Pro: [8_800, 88_300, 6, 140, 60, 80, 13, 8],
+      Agency: [26_100, 261_700, 14, 420, 130, 290, 45, 9],
+    } as const;
+    const odd = withTiers((tier) => {
+      const [month, year, sites, questions, weekly, rotation, claude, competitors] =
+        figures[tier.tier];
+      return {
+        priceMonthlyCents: month,
+        priceAnnualCents: year,
+        siteLimit: sites,
+        questionLimit: questions,
+        weeklyQuestions: weekly,
+        monthlyRotationQuestions: rotation,
+        claudeQuestions: claude,
+        competitorLimit: competitors,
+      };
+    });
+    await showPricing({
+      ...odd,
+      fx: null,
+      extraSite: { ...odd.extraSite, priceMonthlyCents: 1_700, priceAnnualCents: 17_100 },
+    });
+    await findBlock();
+    const cards = [...document.querySelectorAll('.monitoring-offer__card')].map((card) =>
+      [...card.querySelectorAll('h3, .monitoring-offer__price, li, .home__plan-limits, a')].map(
+        (line) => (line.textContent ?? '').replaceAll('\u00a0', ' '),
+      ),
+    );
+    const weekly = (count: number) =>
+      `Every week: ChatGPT and Perplexity with web search, Gemini from model knowledge with no search. Questions each week: ${count}`;
+    const scan = (plan: string) =>
+      `A monthly ${plan} scan of each site, with a reduced request limit`;
+    expect(cards).toEqual([
+      [
+        'Monitor',
+        '$33 USD per month',
+        'Sites: 4',
+        'Tracked questions: 27',
+        weekly(17),
+        'Competitors per site: up to 7',
+        scan('Basic'),
+        'No PDF report',
+        'Choose Monitor',
+      ],
+      [
+        'Pro',
+        '$88 USD per month',
+        'Sites: 6',
+        'Tracked questions: 140',
+        weekly(60),
+        'Every month: the remaining questions (80)',
+        'Every month: Claude with web search, priority questions: 13',
+        'Competitors per site: up to 8',
+        scan('Complete'),
+        'Monthly PDF report',
+        'Choose Pro',
+      ],
+      [
+        'Agency',
+        '$261 USD per month',
+        'Sites: 14',
+        'Tracked questions: 420',
+        weekly(130),
+        'Every month: the remaining questions (290)',
+        'Every month: Claude with web search, priority questions: 45',
+        'Competitors per site: up to 9',
+        scan('Complete'),
+        'Monthly PDF report with your branding',
+        'Extra site: $17 USD per month',
+        'Choose Agency',
+      ],
+    ]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Yearly' }));
+    expect(offerText()).toContain('$331 USD per year');
+    expect(offerText()).toContain('about $27.58 USD per month');
+    expect(offerText()).toContain('$2,617 USD per year');
+    expect(offerText()).toContain('Extra site: $171 USD per year');
+  });
+
+  it('draws no hryvnia line or bare zloty date when only the zloty rate is missing', async () => {
+    await showPricing({ ...offers, fx: { uah: offers.fx!.uah, pln: null } });
+    await findBlock();
+    expect(offerText()).toContain('≈ ₴1,220 (NBU, 28 Dec 2026)');
+    expect(offerText()).not.toContain('PLN');
+    expect(offerText()).not.toContain('NBP');
+    expect(offerText()).not.toContain(' · ≈');
+  });
+
+  it('offers no switch when there is only one period to choose', async () => {
+    await showPricing(withTiers(() => ({ availableAnnual: false })));
+    const view = await findBlock();
+    expect(view.queryByRole('radiogroup')).toBeNull();
+    expect(view.getByText('$29 USD')).toBeInTheDocument();
+  });
+
+  it('puts the yearly approximation directly under the price', async () => {
+    await showPricing(offers);
+    const view = await findBlock();
+    fireEvent.click(view.getByRole('radio', { name: 'Yearly' }));
+    for (const price of document.querySelectorAll('.monitoring-offer__price')) {
+      expect(price.nextElementSibling).toHaveClass('monitoring-offer__approx');
+    }
+  });
+
+  it.each([
+    ['while the offer is shown', offers, 'орієнтовно ≈1 760 грн (НБУ, 23.12.2026)'],
+    ['with monitoring off', null, 'орієнтовно ≈1 760 грн'],
+  ])('writes the estimate in the Basic dialog %s', async (_when, subscriptions, estimate) => {
+    stubPrices(subscriptions);
+    render(
+      <PricingPage
+        language="uk"
+        signedIn={false}
+        onLanguageChange={vi.fn()}
+        planActions={{ onChoosePlan: vi.fn(), onGuestAccount: vi.fn() }}
+      />,
+    );
+    await waitFor(() => expect(block() === null).toBe(subscriptions === null));
+    await new Promise((done) => setTimeout(done, 0));
+    fireEvent.click(screen.getByRole('button', { name: copy.uk.pricing.chooseBasic }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByText(estimate)).toBeInTheDocument();
+  });
+
+  it.each(['uk', 'ru'] as const)('never speaks of a trial in %s', async (language) => {
+    await showPricing(offers, language);
+    await findBlock();
+    expect(offerText()).not.toMatch(/пробн|trial/i);
+  });
+});
+
+describe.each(['en', 'uk', 'ru'] as const)('the pricing page wording in %s', (language) => {
+  const { faq } = copy[language];
+  const oneTime = faq.sections
+    .find((section) => section.id === 'buying')!
+    .entries.find((entry) => entry.question === faq.monitoringSubscription.question)!;
+  const answerText = () => screen.getByText(faq.monitoringSubscription.question).parentElement!;
+
+  it('keeps the one-time heading and answer while monitoring is off', async () => {
+    await showPricing(null, language);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      pricingPageCopy[language].title,
+    );
+    for (const paragraph of oneTime.answer) expect(answerText()).toHaveTextContent(paragraph);
+  });
+
+  it('covers the subscription in the heading and the answer once it is offered', async () => {
+    await showPricing(offers, language);
+    await findBlock();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      pricingPageCopy[language].monitoringTitle,
+    );
+    expect(screen.getAllByText(faq.monitoringSubscription.question)).toHaveLength(1);
+    for (const paragraph of faq.monitoringSubscription.answer) {
+      expect(answerText()).toHaveTextContent(paragraph);
+    }
+    for (const paragraph of oneTime.answer) {
+      expect(answerText().textContent).not.toContain(paragraph);
+    }
   });
 });

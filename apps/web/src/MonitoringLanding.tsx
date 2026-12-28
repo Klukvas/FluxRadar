@@ -1,7 +1,7 @@
 // The public monitoring landing, /monitoring/ai-visibility. It is drawn only on the client
 // and needs no session. While monitoring is off it is the ordinary "page not found" screen.
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import type { AppModel } from './app-model';
 import { Button, LoadingState, MenuBar, Window } from './components';
@@ -20,6 +20,8 @@ import './styles/buyer-pages.css';
 import './styles/monitoring-public.css';
 
 const METHOD_ID = 'method';
+/** The heading of the pricing block on this page. */
+const PLANS_ID = 'monitoring-offer-title';
 const SNAPSHOT_PATH = '/monitoring/snapshot';
 
 /**
@@ -67,11 +69,22 @@ function LandingShell({ app, children }: { readonly app: AppModel; readonly chil
   );
 }
 
-function ItemSection(props: { readonly title: string; readonly items: readonly LandingItem[] }) {
+function ItemSection(props: {
+  readonly title: string;
+  readonly items: readonly LandingItem[];
+  /** Four steps in order read as one row or two pairs, never three and one. */
+  readonly isChain?: boolean;
+}) {
   return (
     <section className="legal-section">
       <h2>{props.title}</h2>
-      <ul className="monitoring-landing__grid">
+      <ul
+        className={
+          props.isChain === true
+            ? 'monitoring-landing__grid monitoring-landing__grid--chain'
+            : 'monitoring-landing__grid'
+        }
+      >
         {props.items.map((item) => (
           <li key={item.title}>
             <h3>{item.title}</h3>
@@ -83,7 +96,35 @@ function ItemSection(props: { readonly title: string; readonly items: readonly L
   );
 }
 
-function LandingContent(props: { readonly language: Language; readonly offers: MonitoringOffers }) {
+function HeaderActions(props: { readonly language: Language; readonly offers: MonitoringOffers }) {
+  const text = monitoringLandingCopy[props.language];
+  const hasSnapshot = props.offers.snapshotAvailable === true;
+  const hasPlans = hasPurchasableTier(props.offers);
+  if (!hasSnapshot && !hasPlans) return null;
+  return (
+    <p className="monitoring-landing__actions">
+      {hasSnapshot ? (
+        <a
+          className="button button--default monitoring-offer__cta"
+          href={`${SNAPSHOT_PATH}?lang=${props.language}`}
+        >
+          {text.snapshotLink}
+        </a>
+      ) : null}
+      {hasPlans ? (
+        <a className="button button--default monitoring-offer__cta" href={`#${PLANS_ID}`}>
+          {text.seePlans}
+        </a>
+      ) : null}
+    </p>
+  );
+}
+
+function LandingContent(props: {
+  readonly language: Language;
+  readonly offers: MonitoringOffers;
+  readonly headingRef: Ref<HTMLHeadingElement>;
+}) {
   const { language, offers } = props;
   const text = monitoringLandingCopy[language];
   const reportTiers = offers.tiers.filter((tier) => tier.report !== 'none').map((t) => t.tier);
@@ -98,11 +139,14 @@ function LandingContent(props: { readonly language: Language; readonly offers: M
     <>
       <header className="legal-header">
         <div>
-          <h1>{text.title}</h1>
+          <h1 ref={props.headingRef} tabIndex={-1}>
+            {text.title}
+          </h1>
           <p className="legal-lede">{text.lede}</p>
+          <HeaderActions language={language} offers={offers} />
         </div>
       </header>
-      <ItemSection title={text.chainTitle} items={text.chain} />
+      <ItemSection title={text.chainTitle} items={text.chain} isChain />
       <ItemSection title={text.featuresTitle} items={features} />
       <ItemSection title={text.audienceTitle} items={text.audience} />
       {hasPurchasableTier(offers) ? (
@@ -133,6 +177,11 @@ export function MonitoringLanding({ app }: { readonly app: AppModel }) {
   const isShown = reading.kind === 'ready';
   useLandingTitle(text.documentTitle, isShown);
   useMethodAnchor(isShown);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The Retry button is gone once it worked, so focus moves to what it brought up.
+  useEffect(() => {
+    if (attempt > 0 && isShown) heading.current?.focus();
+  }, [attempt, isShown]);
   if (reading.kind === 'off') return <NotFoundScreen app={app} />;
   return (
     <LandingShell app={app}>
@@ -150,7 +199,7 @@ export function MonitoringLanding({ app }: { readonly app: AppModel }) {
         </Window>
       ) : null}
       {reading.kind === 'ready' ? (
-        <LandingContent language={language} offers={reading.offers} />
+        <LandingContent language={language} offers={reading.offers} headingRef={heading} />
       ) : null}
     </LandingShell>
   );

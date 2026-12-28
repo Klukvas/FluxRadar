@@ -10,6 +10,7 @@ export interface LandingItem {
 
 export interface MonitoringLandingCopy {
   readonly documentTitle: string;
+  readonly seePlans: string;
   readonly title: string;
   readonly lede: string;
   readonly chainTitle: string;
@@ -31,11 +32,15 @@ export interface MonitoringLandingCopy {
 export const monitoringLandingCopy: Readonly<Record<Language, MonitoringLandingCopy>> = {
   en: {
     documentTitle: 'AI visibility monitoring | FluxRadar',
+    seePlans: 'See plans',
     title: 'Why ChatGPT does not recommend your business, and what to fix',
     lede: 'Monitoring asks AI assistants the questions your customers ask, shows whether they name you and whom they name instead, and turns what it finds into a list of things to fix.',
     chainTitle: 'From a question to a visible change',
     chain: [
-      { title: 'Monitoring', body: 'Your questions are asked every week.' },
+      {
+        title: 'Monitoring',
+        body: 'Your questions are asked every week; on larger plans, some of them once a month.',
+      },
       { title: 'Diagnosis', body: 'See what on your site and around it gets in the way.' },
       { title: 'Actions', body: 'A concrete list of what to fix, tied to what was found.' },
       {
@@ -52,7 +57,7 @@ export const monitoringLandingCopy: Readonly<Record<Language, MonitoringLandingC
       { title: 'Competitors', body: 'Which businesses are named instead of you.' },
       {
         title: 'Sources and local directories',
-        body: 'Which pages the assistants cite, and the directories where they look.',
+        body: 'Which pages the assistants cite, and which local directories appear in their answers.',
       },
       {
         title: 'Weekly site health check',
@@ -87,11 +92,15 @@ export const monitoringLandingCopy: Readonly<Record<Language, MonitoringLandingC
   },
   uk: {
     documentTitle: 'Моніторинг видимості в ШІ | FluxRadar',
+    seePlans: 'Переглянути тарифи',
     title: 'Чому ChatGPT не рекомендує ваш бізнес і що виправити',
     lede: 'Моніторинг ставить асистентам ШІ запитання ваших клієнтів, показує, чи називають вас і кого називають замість вас, і перетворює знайдене на список того, що виправити.',
     chainTitle: 'Від запитання до помітних змін',
     chain: [
-      { title: 'Моніторинг', body: 'Ваші запитання ставляться щотижня.' },
+      {
+        title: 'Моніторинг',
+        body: 'Ваші запитання ставимо щотижня; на більших тарифах частину з них — раз на місяць.',
+      },
       { title: 'Діагностика', body: 'Видно, що на сайті й навколо нього заважає.' },
       { title: 'Дії', body: 'Конкретний список виправлень, прив’язаний до знайденого.' },
       {
@@ -108,7 +117,7 @@ export const monitoringLandingCopy: Readonly<Record<Language, MonitoringLandingC
       { title: 'Конкуренти', body: 'Які компанії називають замість вас.' },
       {
         title: 'Джерела й місцеві каталоги',
-        body: 'На які сторінки посилаються асистенти і в яких каталогах вони шукають.',
+        body: 'На які сторінки посилаються асистенти і які місцеві каталоги трапляються в їхніх відповідях.',
       },
       {
         title: 'Щотижнева перевірка стану сайту',
@@ -116,8 +125,8 @@ export const monitoringLandingCopy: Readonly<Record<Language, MonitoringLandingC
       },
       { title: 'Що виправити', body: 'Дії з чернетками, які ви перевіряєте перед публікацією.' },
       {
-        title: 'Дайджест і сповіщення',
-        body: 'Щотижневий дайджест і сповіщення про проблеми поштою, а в Telegram — після підключення чату.',
+        title: 'Дайджест і попередження',
+        body: 'Щотижневий дайджест і попередження про проблеми поштою, а в Telegram — після підключення чату.',
       },
     ],
     reportTitle: 'Щомісячний звіт',
@@ -143,11 +152,15 @@ export const monitoringLandingCopy: Readonly<Record<Language, MonitoringLandingC
   },
   ru: {
     documentTitle: 'Мониторинг видимости в ИИ | FluxRadar',
+    seePlans: 'Посмотреть тарифы',
     title: 'Почему ChatGPT не рекомендует ваш бизнес и что исправить',
     lede: 'Мониторинг задаёт ИИ-ассистентам вопросы ваших клиентов, показывает, называют ли вас и кого называют вместо вас, и превращает найденное в список того, что исправить.',
     chainTitle: 'От вопроса к заметным изменениям',
     chain: [
-      { title: 'Мониторинг', body: 'Ваши вопросы задаются каждую неделю.' },
+      {
+        title: 'Мониторинг',
+        body: 'Ваши вопросы задаём каждую неделю; на больших тарифах часть из них — раз в месяц.',
+      },
       { title: 'Диагностика', body: 'Видно, что на сайте и вокруг него мешает.' },
       { title: 'Действия', body: 'Конкретный список исправлений, привязанный к найденному.' },
       {
@@ -164,7 +177,7 @@ export const monitoringLandingCopy: Readonly<Record<Language, MonitoringLandingC
       { title: 'Конкуренты', body: 'Какие компании называют вместо вас.' },
       {
         title: 'Источники и местные каталоги',
-        body: 'На какие страницы ссылаются ассистенты и в каких каталогах они ищут.',
+        body: 'На какие страницы ссылаются ассистенты и какие местные каталоги встречаются в их ответах.',
       },
       {
         title: 'Еженедельная проверка состояния сайта',
@@ -175,8 +188,8 @@ export const monitoringLandingCopy: Readonly<Record<Language, MonitoringLandingC
         body: 'Действия с черновиками, которые вы проверяете перед публикацией.',
       },
       {
-        title: 'Дайджест и оповещения',
-        body: 'Еженедельный дайджест и оповещения о проблемах по почте, а в Telegram — после подключения чата.',
+        title: 'Дайджест и предупреждения',
+        body: 'Еженедельный дайджест и предупреждения о проблемах по почте, а в Telegram — после подключения чата.',
       },
     ],
     reportTitle: 'Ежемесячный отчёт',

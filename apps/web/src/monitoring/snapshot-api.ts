@@ -3,7 +3,7 @@
 // The web app does not depend on the contracts package, so these shapes mirror
 // monitoring-snapshot.ts there by hand.
 
-import { apiRequest, ApiRequestError, type ApiResult } from '../api';
+import { apiRequest, ApiRequestError, reportNetworkStatus, type ApiResult } from '../api';
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3310';
 const PATH = '/monitoring/snapshot';
@@ -123,8 +123,10 @@ export async function requestSnapshot(request: SnapshotRequest): Promise<Snapsho
       body: JSON.stringify(request),
     });
   } catch {
+    reportNetworkStatus(true);
     throw new SnapshotRefusal({ code: null, claimedAt: null, retryAt: null });
   }
+  reportNetworkStatus(false);
   let envelope: ApiResult<{ snapshot?: SnapshotView }> | null = null;
   try {
     envelope = (await response.json()) as ApiResult<{ snapshot?: SnapshotView }>;

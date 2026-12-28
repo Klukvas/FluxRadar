@@ -192,7 +192,9 @@ for (const width of [360, 1440]) {
 
     await expect(page).toHaveURL(/\/monitoring\/snapshot/);
     await askForSnapshot(page);
-    await expect(page.getByText('Your snapshot is in the queue.', { exact: false })).toBeVisible();
+    await expect(page.locator('.snapshot-screen').getByRole('status')).toContainText(
+      'Your snapshot is in the queue.',
+    );
     // The next read, a few seconds later, finds it finished.
     await expect(page.getByText('Mentioned in 4 of 10 ChatGPT answers.')).toBeVisible({
       timeout: 15_000,

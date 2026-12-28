@@ -7,10 +7,10 @@ import { useId, useState } from 'react';
 import type { Language } from './i18n';
 import { isOffered, offerPrice } from './monitoring/SubscriptionPlanPicker';
 import type { SubscriptionBillingPeriod } from './monitoring/subscription-api';
-import { formatUsd } from './monitoring/subscription-money';
 import {
   approximateLine,
   hasTwoMonthsFree,
+  listPrice,
   monthlyEquivalentCents,
 } from './monitoring-price-format';
 import { monitoringPricingCopy, type MonitoringPricingCopy } from './monitoring-pricing-copy';
@@ -70,7 +70,7 @@ function ExtraSiteLine({ language, copy, offers, tier, period }: CardProps) {
   const approximate = approximateLine(cents, offers.fx, language);
   return (
     <p className="home__plan-limits">
-      {copy.extraSite(formatUsd(cents, language), period)}
+      {copy.extraSite(listPrice(cents, language), period)}
       {approximate === null ? null : (
         <span className="monitoring-offer__approx">{approximate}</span>
       )}
@@ -86,16 +86,16 @@ function TierCard(props: CardProps) {
     <li className="home__plan monitoring-offer__card">
       <h3>{tier.tier}</h3>
       <p className="monitoring-offer__price">
-        <span className="home__price">{formatUsd(cents, language)}</span>{' '}
+        <span className="home__price">{listPrice(cents, language)}</span>{' '}
         <span>{copy.periodUnit[period]}</span>
       </p>
+      {approximate === null ? null : <p className="monitoring-offer__approx">{approximate}</p>}
       {period === 'year' ? (
-        <p>{copy.monthlyEquivalent(formatUsd(monthlyEquivalentCents(cents), language))}</p>
+        <p>{copy.monthlyEquivalent(listPrice(monthlyEquivalentCents(cents), language))}</p>
       ) : null}
       {period === 'year' && hasTwoMonthsFree(tier) ? (
         <span className="home__plan-badge">{copy.twoMonthsFree}</span>
       ) : null}
-      {approximate === null ? null : <p className="monitoring-offer__approx">{approximate}</p>}
       <ul className="home__plan-checks">
         {featureLines(copy, tier).map((line) => (
           <li key={line}>{line}</li>
@@ -194,7 +194,9 @@ export function MonitoringPricingBlock(
       <div className="monitoring-offer__head">
         <h2 id="monitoring-offer-title">{copy.heading}</h2>
         <p>{copy.lead}</p>
-        <PeriodSwitch copy={copy} periods={periods} period={period} onChoose={setChosen} />
+        {periods.length < 2 ? null : (
+          <PeriodSwitch copy={copy} periods={periods} period={period} onChoose={setChosen} />
+        )}
       </div>
       <ul className="home__pricing-grid monitoring-offer__cards">
         {offers.tiers

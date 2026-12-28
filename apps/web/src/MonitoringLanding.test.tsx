@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './App';
@@ -61,12 +61,19 @@ describe('the monitoring landing', () => {
     expect(document.getElementById('method')).toHaveTextContent(
       monitoringMethodologyCopy.en.heading,
     );
-    // The pricing block and the closing section both lead to the snapshot.
+    // The header, the pricing block and the closing section all lead to the snapshot.
     const snapshotLinks = screen.getAllByRole('link', { name: copy.snapshotLink });
-    expect(snapshotLinks.map((link) => link.getAttribute('href'))).toEqual([
-      '/monitoring/snapshot?lang=en',
-      '/monitoring/snapshot?lang=en',
-    ]);
+    expect(snapshotLinks.map((link) => link.getAttribute('href'))).toEqual(
+      Array.from({ length: 3 }, () => '/monitoring/snapshot?lang=en'),
+    );
+    expect(snapshotLinks[0]?.closest('header')).not.toBeNull();
+    const plans = screen.getByRole('link', { name: copy.seePlans });
+    expect(plans.closest('header')).not.toBeNull();
+    const target = document.querySelector(plans.getAttribute('href') ?? '');
+    expect(target).toHaveTextContent(monitoringPricingCopy.en.heading);
+    expect(screen.getByRole('heading', { name: copy.chainTitle }).nextElementSibling).toHaveClass(
+      'monitoring-landing__grid--chain',
+    );
     expect(screen.getByRole('link', { name: 'Choose Agency' })).toHaveAttribute(
       'href',
       '/monitoring/subscription?lang=en',
@@ -84,6 +91,19 @@ describe('the monitoring landing', () => {
     expect(await heading(monitoringLandingCopy.uk.title)).toBeInTheDocument();
   });
 
+  // The shell writes its own title again when the language changes; the landing's must win.
+  it('keeps its own title after the language is changed', async () => {
+    stubApi(sample.subscriptions);
+    visit('/monitoring/ai-visibility?lang=en');
+    await heading(monitoringLandingCopy.en.title);
+    await waitFor(() => expect(document.title).toBe(monitoringLandingCopy.en.documentTitle));
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Українська' }));
+    await heading(monitoringLandingCopy.uk.title);
+    await act(() => new Promise((done) => setTimeout(done, 0)));
+    expect(document.title).toBe(monitoringLandingCopy.uk.documentTitle);
+  });
+
   it('is the not-found screen while monitoring is off', async () => {
     stubApi(null);
     visit('/monitoring/ai-visibility?lang=en');
@@ -98,6 +118,59 @@ describe('the monitoring landing', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(monitoringLandingCopy.en.loadFailed);
     stubApi(sample.subscriptions);
     screen.getByRole('button', { name: monitoringLandingCopy.en.retry }).click();
-    expect(await heading(monitoringLandingCopy.en.title)).toBeInTheDocument();
+    const title = await heading(monitoringLandingCopy.en.title);
+    await waitFor(() => expect(document.activeElement).toBe(title));
+  });
+
+  it('leaves focus alone when the first read works', async () => {
+    stubApi(sample.subscriptions);
+    visit('/monitoring/ai-visibility?lang=en');
+    await heading(monitoringLandingCopy.en.title);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('offers no snapshot when the server does not', async () => {
+    stubApi({ ...sample.subscriptions, snapshotAvailable: false });
+    visit('/monitoring/ai-visibility?lang=en');
+    const copy = monitoringLandingCopy.en;
+    await heading(copy.title);
+    expect(screen.queryByRole('link', { name: copy.snapshotLink })).toBeNull();
+    expect(screen.queryByRole('heading', { name: copy.snapshotTitle })).toBeNull();
+    expect(screen.getByRole('link', { name: copy.seePlans })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['there is no session', 401],
+    ['the visitor is signed in', 200],
+  ])('keeps its title when, after the prices, it turns out that %s', async (_case, status) => {
+    let answerSession: () => void = () => undefined;
+    const session = new Promise<void>((resolve) => (answerSession = resolve));
+    const account = { id: 'a1', email: 'owner@clinic.example', emailVerified: true };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const { pathname } = new URL(input);
+        if (pathname === '/billing/prices') {
+          return Response.json({ success: true, data: sample, error: null });
+        }
+        await session;
+        const signedIn = status === 200 && pathname === '/auth/me';
+        return Response.json(
+          {
+            success: signedIn,
+            data: signedIn ? account : null,
+            error: signedIn ? null : { code: 'UNAUTHORIZED', message: 'No session' },
+          },
+          { status: signedIn ? 200 : 401 },
+        );
+      }),
+    );
+    visit('/monitoring/ai-visibility?lang=en');
+    const { documentTitle, title } = monitoringLandingCopy.en;
+    await heading(title);
+    await waitFor(() => expect(document.title).toBe(documentTitle));
+    await act(async () => answerSession());
+    await act(() => new Promise((done) => setTimeout(done, 0)));
+    expect(document.title).toBe(documentTitle);
   });
 });

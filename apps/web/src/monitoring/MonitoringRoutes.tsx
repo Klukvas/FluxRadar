@@ -142,6 +142,7 @@ function EnabledMonitoringRoutes({ app }: { readonly app: AppModel }) {
           onReloadProfiles={() => void app.reloadProfiles()}
           onManageSites={() => app.navigate('desktop')}
           onResendVerification={() => void app.resendFromBanner()}
+          hasVerifyBanner={app.account?.emailVerified === false && !app.verifyBannerHidden}
         />
       );
     case 'site':

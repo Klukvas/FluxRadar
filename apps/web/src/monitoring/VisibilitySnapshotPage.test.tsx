@@ -14,6 +14,7 @@ import {
   type VisibilitySnapshotPageProps,
 } from './VisibilitySnapshotPage';
 import { visibilitySnapshotCopy } from './visibility-snapshot-copy';
+import { formatDate } from '../format-date';
 
 const SAMPLE_PATH = '../api/src/monitoring/snapshot/fixtures/snapshot.sample.json';
 const { snapshot: completed } = JSON.parse(
@@ -84,6 +85,9 @@ function show(change: Partial<VisibilitySnapshotPageProps> = {}) {
 
 const text = () => document.body.textContent ?? '';
 const submitButton = () => screen.getByRole('button', { name: copy.submit });
+/** The one live region of the page. */
+const announced = () => screen.getByRole('status');
+const resultHeading = () => screen.getByRole('heading', { level: 3 });
 
 /** Fills the form and sends it, once the notice version has arrived. */
 async function sendForm() {
@@ -184,7 +188,7 @@ describe('the request form', () => {
     show();
     await sendForm();
     fireEvent.submit(document.querySelector('form')!);
-    expect(await screen.findByText(copy.queued)).toBeInTheDocument();
+    await waitFor(() => expect(announced()).toHaveTextContent(copy.queued));
     const posts = api.requests('/monitoring/snapshot', 'POST');
     expect(posts).toHaveLength(1);
     expect(JSON.parse(String(posts[0]?.[1]?.body))).toEqual({
@@ -297,11 +301,32 @@ describe('an unfinished snapshot', () => {
 
   it('stops after fifteen minutes and says to come back', async () => {
     const { polls } = await startPolling(() => ok({ snapshot: viewWith({ status: 'running' }) }));
+    expect(screen.queryByRole('button', { name: copy.checkAgain })).toBeNull();
     await pass(SNAPSHOT_POLL_LIMIT_MS);
     expect(screen.getByRole('status')).toHaveTextContent(copy.stillWorking);
     const atStop = polls();
     await pass(SNAPSHOT_POLL_MS * 4);
     expect(polls()).toBe(atStop);
+  });
+
+  it('asks again from the Check again button and keeps focus on the result', async () => {
+    const { polls } = await startPolling(() => ok({ snapshot: viewWith({ status: 'running' }) }));
+    await pass(SNAPSHOT_POLL_LIMIT_MS);
+    const atStop = polls();
+    fireEvent.click(screen.getByRole('button', { name: copy.checkAgain }));
+    await pass(SNAPSHOT_POLL_MS * 2);
+    expect(polls()).toBe(atStop + 2);
+    expect(screen.queryByRole('button', { name: copy.checkAgain })).toBeNull();
+    expect(document.activeElement).toBe(resultHeading());
+  });
+
+  it('announces that the snapshot is ready once it finishes', async () => {
+    const { finish } = await startPolling(() => ok({ snapshot: completed }));
+    expect(announced()).not.toHaveTextContent(copy.ready);
+    finish();
+    await pass(SNAPSHOT_POLL_MS);
+    expect(announced()).toHaveTextContent(copy.ready);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
   it('says a paused one will continue', async () => {
@@ -310,7 +335,7 @@ describe('an unfinished snapshot', () => {
         ok({ ...running, snapshot: viewWith({ status: 'queued', statusReason: 'paused' }) }),
     });
     show();
-    expect(await screen.findByText(copy.paused)).toBeInTheDocument();
+    await waitFor(() => expect(announced()).toHaveTextContent(copy.paused));
   });
 });
 
@@ -348,17 +373,39 @@ describe('a finished snapshot', () => {
           },
     );
     await showState(viewWith({ status: 'partial', statusReason: 'budget', questions }));
-    expect(screen.getByRole('status')).toHaveTextContent(copy.partialBudget(6, 10));
+    expect(text()).toContain(copy.partialBudget(6, 10));
   });
 
-  it('says some assistants did not answer', async () => {
+  it('says some assistants did not answer, and still shows what was found', async () => {
     await showState(viewWith({ status: 'partial', statusReason: 'providers' }));
-    expect(screen.getByRole('status')).toHaveTextContent(copy.partialProviders);
+    expect(text()).toContain(copy.partialProviders);
+    expect(text()).toContain('Mentioned in 4 of 10 ChatGPT answers.');
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('heads each row with its question and each section below the result title', async () => {
+    await showState(completed);
+    for (const { text: question } of completed.questions) {
+      expect(screen.getByRole('rowheader', { name: question })).toHaveAttribute('scope', 'row');
+    }
+    const sections = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+    expect(sections).toEqual([copy.questionsTitle, copy.namedTitle, copy.citedTitle]);
+  });
+
+  // Nothing changed while the visitor was here, so there is nothing to announce.
+  it('announces nothing for a result that was already there', async () => {
+    await showState(completed);
+    expect(announced()).toBeEmptyDOMElement();
+    expect(document.activeElement).not.toBe(resultHeading());
   });
 
   it('says a failed snapshot that was kept is used', async () => {
     await showState(viewWith({ status: 'failed', statusReason: 'providers' }));
-    expect(screen.getByRole('status')).toHaveTextContent(copy.failedKept);
+    expect(text()).toContain(copy.failedKept);
+    expect(screen.getByRole('link', { name: copy.pricingLink })).toHaveAttribute(
+      'href',
+      '/pricing',
+    );
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
@@ -367,7 +414,8 @@ describe('a finished snapshot', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2027-01-21T08:00:00.000Z'));
     await showState(viewWith({ status: 'failed', statusReason: 'generation' }), false);
-    expect(screen.getByRole('status')).toHaveTextContent(copy.failedReleased);
+    expect(text()).toContain(copy.failedReleased);
+    expect(screen.queryByRole('link', { name: copy.pricingLink })).toBeNull();
     expect(screen.getByRole('checkbox', { name: copy.consent })).toBeInTheDocument();
   });
 
@@ -375,7 +423,161 @@ describe('a finished snapshot', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2027-01-20T18:00:00.000Z'));
     await showState(viewWith({ status: 'failed', statusReason: 'providers' }), false);
-    expect(screen.getByRole('status')).toHaveTextContent(copy.failedReleased);
+    expect(text()).toContain(copy.failedReleased);
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+});
+
+describe('keyboard focus around the request', () => {
+  it('moves to the result heading once the snapshot is created', async () => {
+    let state = FRESH;
+    stubApi({
+      state: () => ok(state),
+      create: () => {
+        state = { ...FRESH, accountClaimed: true, snapshot: completed };
+        return ok({ snapshot: completed }, 202);
+      },
+    });
+    show();
+    await sendForm();
+    await waitFor(() => expect(document.activeElement).toBe(resultHeading()));
+    expect(announced()).toHaveTextContent(copy.ready);
+  });
+
+  // A disabled button drops focus to the page, so while sending it is only marked as such.
+  it('leaves the button focusable while the request is on its way', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const api = stubApi({ create: () => new Promise((resolve) => (answer = resolve)) });
+    show();
+    fireEvent.click(await screen.findByRole('checkbox', { name: copy.consent }));
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    const button = submitButton();
+    button.focus();
+    fireEvent.click(button);
+    expect(button).toHaveTextContent(copy.submitting);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).not.toBeDisabled();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    expect(api.requests('/monitoring/snapshot', 'POST')).toHaveLength(1);
+    await act(async () => answer(refused(429, 'RATE_LIMITED')));
+    expect(document.activeElement).toBe(screen.getByRole('alert'));
+  });
+
+  it('moves to the page heading when the form is replaced', async () => {
+    let state = FRESH;
+    stubApi({
+      state: () => ok(state),
+      create: () => {
+        state = { ...FRESH, emailVerified: false };
+        return refused(403, 'EMAIL_NOT_VERIFIED');
+      },
+    });
+    const props = show();
+    await sendForm();
+    fireEvent.click(await screen.findByRole('button', { name: copy.resend }));
+    expect(props.onResendVerification).toHaveBeenCalledOnce();
+    expect(screen.getByRole('heading', { name: copy.verifyTitle })).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: copy.pageTitle }));
+  });
+
+  it('offers no second resend button while the workspace banner offers one', async () => {
+    stubApi({ state: () => ok({ ...FRESH, emailVerified: false }) });
+    show({ hasVerifyBanner: true });
+    expect(await screen.findByText(copy.verifyBody)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: copy.resend })).toBeNull();
+  });
+});
+
+describe('what a refusal says', () => {
+  it('explains a request the server did not accept', async () => {
+    stubApi({ create: () => refused(400, 'VALIDATION') });
+    show();
+    await sendForm();
+    expect((await screen.findByRole('alert')).textContent).toBe(copy.refusals.VALIDATION);
+  });
+
+  it('reads the sites again when the chosen one is gone', async () => {
+    stubApi({ create: () => refused(404, 'NOT_FOUND') });
+    const props = show();
+    await sendForm();
+    expect((await screen.findByRole('alert')).textContent).toBe(copy.refusals.NOT_FOUND);
+    expect(props.onReloadProfiles).toHaveBeenCalledOnce();
+  });
+
+  it('says only the date for a used domain and takes the send button away', async () => {
+    stubApi({
+      create: () => refused(409, 'SNAPSHOT_DOMAIN_USED', { claimedAt: '2027-01-05T09:00:00.000Z' }),
+    });
+    show();
+    await sendForm();
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('This domain already had a free snapshot on 5 January 2027.');
+    expect(document.activeElement).toBe(alert);
+    expect(screen.queryByRole('button', { name: copy.submit })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: copy.siteLabel }), {
+      target: { value: 'shop' },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(submitButton()).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the Retry-After header', { 'Retry-After': '3600' }, '2027-03-10T11:30:00.000Z'],
+    ['the next UTC midnight without it', undefined, '2027-03-11T00:00:00.000Z'],
+  ])('gives the daily limit time from %s', async (_source, headers, retryAt) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-03-10T10:30:00.000Z'));
+    const error = { code: 'SNAPSHOT_DAILY_LIMIT', message: 'raw server text' };
+    stubApi({
+      create: () => Response.json({ success: false, data: null, error }, { status: 503, headers }),
+    });
+    show();
+    await sendForm();
+    const time = new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }).format(new Date(retryAt));
+    expect((await screen.findByRole('alert')).textContent).toBe(copy.dailyLimit(time));
+  });
+
+  it('says that it is the processing notice that failed to load', async () => {
+    const api = stubApi();
+    const answer = api.fetchMock.getMockImplementation()!;
+    api.fetchMock.mockImplementation(async (input, init) =>
+      new URL(input).pathname === '/monitoring/subscription'
+        ? refused(500, 'INTERNAL')
+        : answer(input, init),
+    );
+    show();
+    expect((await screen.findByRole('alert')).textContent).toBe(copy.noticeFailed);
+    expect(screen.getByRole('button', { name: copy.retry })).toBeInTheDocument();
+  });
+
+  it('says the notice link opens in a new tab', async () => {
+    stubApi();
+    show();
+    const link = await screen.findByRole('link', { name: /opens in a new tab/ });
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+});
+
+describe.each(['en', 'uk', 'ru'] as const)('sentences with a date in %s', (language) => {
+  // Ukrainian and Russian long dates end in «р.» / «г.», which already closes the sentence.
+  it('end with one period', () => {
+    const wording = visibilitySnapshotCopy[language];
+    const date = formatDate('2027-01-05T09:00:00.000Z', language, 'long', 'UTC');
+    for (const sentence of [
+      wording.domainUsed(date),
+      wording.keptUntil(date),
+      wording.observation(date),
+    ]) {
+      expect(sentence).toContain(date);
+      expect(sentence).not.toContain('..');
+      expect(sentence.endsWith('.')).toBe(true);
+    }
   });
 });

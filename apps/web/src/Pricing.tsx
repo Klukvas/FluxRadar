@@ -40,7 +40,7 @@ function PlanCard(props: {
       <h3>{props.card.title}</h3>
       <div className="home__price">{props.card.price}</div>
       {estimate && (
-        <span className="price-estimate">
+        <span className={estimateDate === null ? 'price-estimate' : 'price-estimate is-dated'}>
           {estimate}
           {estimateDateSuffix(estimateDate, props.language)}
         </span>

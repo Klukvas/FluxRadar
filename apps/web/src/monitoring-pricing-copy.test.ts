@@ -68,6 +68,11 @@ describe('monitoring copy', () => {
     expect(PRICED.exec(text)?.[0]).toBeUndefined();
   });
 
+  // There is no trial period: the free snapshot is one check, not a taste of the plan.
+  it.each(sources)('offers no trial in $file', ({ text }) => {
+    expect(/trial|пробн|випробувальн/iu.exec(text)?.[0]).toBeUndefined();
+  });
+
   it('catches the amounts it is meant to catch', () => {
     expect(BESIDE_CURRENCY.test('from $29')).toBe(true);
     expect(BESIDE_CURRENCY.test('1220 грн')).toBe(true);

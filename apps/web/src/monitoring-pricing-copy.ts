@@ -49,11 +49,11 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     sites: (count) => `Sites: ${count}`,
     questions: (count) => `Tracked questions: ${count}`,
     weekly: (count) =>
-      `Every week: ChatGPT and Perplexity with web search, Gemini from model knowledge with no search. Questions asked: ${count}`,
+      `Every week: ChatGPT and Perplexity with web search, Gemini from model knowledge with no search. Questions each week: ${count}`,
     monthlyRotation: (count) => `Every month: the remaining questions (${count})`,
     claude: (count) => `Every month: Claude with web search, priority questions: ${count}`,
     competitors: (count) => `Competitors per site: up to ${count}`,
-    scan: (plan) => `A full ${plan} scan of each site every month`,
+    scan: (plan) => `A monthly ${plan} scan of each site, with a reduced request limit`,
     report: {
       none: 'No PDF report',
       pdf: 'Monthly PDF report',
@@ -83,7 +83,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     heading: 'Моніторинг видимості в ШІ',
     lead: 'Чому ChatGPT не рекомендує ваш бізнес і що виправити.',
     periodLabel: 'Період оплати',
-    periodNames: { month: 'Щомісяця', year: 'Щороку' },
+    periodNames: { month: 'Помісячна оплата', year: 'Річна оплата' },
     periodUnit: { month: 'на місяць', year: 'на рік' },
     monthlyEquivalent: (amount) => `це приблизно ${amount} на місяць`,
     twoMonthsFree: '2 місяці безкоштовно',
@@ -94,7 +94,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     monthlyRotation: (count) => `Щомісяця: решта запитань (${count})`,
     claude: (count) => `Щомісяця: Claude з пошуком в інтернеті, пріоритетних запитань: ${count}`,
     competitors: (count) => `Конкурентів на сайт: до ${count}`,
-    scan: (plan) => `Щомісяця повна перевірка ${plan} кожного сайту`,
+    scan: (plan) => `Щомісяця перевірка ${plan} кожного сайту зі зменшеним лімітом запитів`,
     report: {
       none: 'Без PDF-звіту',
       pdf: 'Щомісячний PDF-звіт',
@@ -124,7 +124,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     heading: 'Мониторинг видимости в ИИ',
     lead: 'Почему ChatGPT не рекомендует ваш бизнес и что исправить.',
     periodLabel: 'Период оплаты',
-    periodNames: { month: 'Ежемесячно', year: 'Ежегодно' },
+    periodNames: { month: 'Помесячно', year: 'За год' },
     periodUnit: { month: 'в месяц', year: 'в год' },
     monthlyEquivalent: (amount) => `это примерно ${amount} в месяц`,
     twoMonthsFree: '2 месяца бесплатно',
@@ -136,7 +136,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     claude: (count) =>
       `Каждый месяц: Claude с поиском в интернете, приоритетных вопросов: ${count}`,
     competitors: (count) => `Конкурентов на сайт: до ${count}`,
-    scan: (plan) => `Каждый месяц полная проверка ${plan} каждого сайта`,
+    scan: (plan) => `Каждый месяц проверка ${plan} каждого сайта с уменьшенным лимитом запросов`,
     report: {
       none: 'Без PDF-отчёта',
       pdf: 'Ежемесячный PDF-отчёт',

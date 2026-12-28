@@ -93,7 +93,7 @@ export function subscribeNetworkStatus(listener: (offline: boolean) => void): ()
   };
 }
 
-function reportNetworkStatus(offline: boolean): void {
+export function reportNetworkStatus(offline: boolean): void {
   for (const listener of networkStatusListeners) listener(offline);
 }
 

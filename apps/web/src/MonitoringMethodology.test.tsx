@@ -15,36 +15,85 @@ const sample = JSON.parse(readFileSync(resolve(process.cwd(), SAMPLE_PATH), 'utf
   readonly subscriptions: MonitoringOffers;
 };
 
-const REQUIRED: Readonly<Record<Language, readonly string[]>> = {
+// PLAN-9 §5, one entry per point and in its order, each with words only that point says.
+const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
   en: [
-    'web search',
-    'Without personalisation',
-    'servers in the EU',
-    'trend and the share of mentions',
-    'Gemini without search',
-    'Claude monthly',
-    'fast search mode',
-    'in Telegram',
+    [
+      'official APIs of the assistants, never to their consumer apps',
+      'at most one web search per answer',
+      'Perplexity uses its fast search mode',
+      'one more if a weekly answer flips',
+    ],
+    ['No account, chat history or location is attached', 'servers in the EU'],
+    ['share of answers that name you over the last 4 ISO weeks (UTC)', 'position and trend'],
+    ['we ask once more and the majority counts', 'single observations'],
+    ['Gemini answers from model knowledge without web search', 'not part of the headline'],
+    ['Claude with web search answers your priority questions once a month'],
+    ['“AI visibility” is ChatGPT and Perplexity together'],
+    ['the home page and up to 10 key pages, at most 25 requests', 'our check was blocked'],
+    [
+      'on Monday at 12:00 UTC',
+      'when a chat is linked and Telegram alerts are on',
+      'Telegram messages carry less',
+      'Neither includes answer text, names of other businesses',
+    ],
+    ['check every fact before publishing', 'no rich-result promise', 'never claim a cause'],
+    ['a directory was not seen in answers naming you'],
+    ['its own limit of assistant requests, with 1 search each'],
+    ['Google AI Overviews and AI Mode: there is no official API'],
+    ['Answer text is kept 12 months', 'Deleting your account deletes your monitoring data'],
   ],
   uk: [
-    'пошуком в інтернеті',
-    'без персоналізації',
-    'у ЄС',
-    'тренд і частку згадок',
-    'Gemini без пошуку',
-    'Claude щомісяця',
-    'швидкому режимі пошуку',
-    'у Telegram',
+    [
+      'офіційні API асистентів, а не в їхні застосунки',
+      'не більше одного пошуку на відповідь',
+      'Perplexity працює у своєму швидкому режимі пошуку',
+      'ще один, якщо щотижнева відповідь змінилася',
+    ],
+    ['Жодного облікового запису, історії чи місця розташування', 'з наших серверів у ЄС'],
+    ['частку відповідей, що називають вас, за останні 4 ISO-тижні (UTC)', 'позицію й тренд'],
+    ['ми запитуємо ще раз і рахуємо більшість', 'одноразові спостереження'],
+    ['Gemini відповідає зі знань моделі без пошуку', 'не входить у головний показник'],
+    ['Claude з пошуком в інтернеті раз на місяць відповідає'],
+    ['«Видимість у ШІ» — це ChatGPT і Perplexity разом'],
+    ['головна й до 10 ключових сторінок, не більше 25 запитів', 'заблоковано нашу перевірку'],
+    [
+      'у понеділок о 12:00 UTC',
+      'коли чат підключено і ввімкнено попередження в Telegram',
+      'повідомлення в Telegram містять менше',
+      'немає тексту відповідей, назв інших компаній',
+    ],
+    ['перевірте кожен факт', 'не обіцяє розширеного результату', 'не стверджують причину'],
+    ['каталог не траплявся у відповідях, які називають вас'],
+    ['власний ліміт запитів до асистентів, по 1 пошуку на кожен'],
+    ['Google AI Overviews і AI Mode: офіційного API немає'],
+    ['Текст відповідей зберігаємо 12 місяців', 'Видалення облікового запису видаляє ваші дані'],
   ],
   ru: [
-    'поиском в интернете',
-    'без персонализации',
-    'в ЕС',
-    'тренд и долю упоминаний',
-    'Gemini без поиска',
-    'Claude ежемесячно',
-    'быстром режиме поиска',
-    'в Telegram',
+    [
+      'официальные API ассистентов, а не в их приложения',
+      'не больше одного поиска на ответ',
+      'Perplexity работает в своём быстром режиме поиска',
+      'ещё один, если еженедельный ответ изменился',
+    ],
+    ['Никакого аккаунта, истории или местоположения', 'с наших серверов в ЕС'],
+    ['долю ответов, называющих вас, за последние 4 ISO-недели (UTC)', 'позицию и тренд'],
+    ['мы спрашиваем ещё раз и считаем большинство', 'однократные наблюдения'],
+    ['Gemini отвечает из знаний модели без поиска', 'не входит в главный показатель'],
+    ['Claude с поиском в интернете раз в месяц отвечает'],
+    ['«Видимость в ИИ» — это ChatGPT и Perplexity вместе'],
+    ['главная и до 10 ключевых страниц, не больше 25 запросов', 'заблокирована наша проверка'],
+    [
+      'в понедельник в 12:00 UTC',
+      'когда чат подключён и включены предупреждения в Telegram',
+      'сообщения в Telegram содержат меньше',
+      'нет текста ответов, названий других компаний',
+    ],
+    ['проверьте каждый факт', 'не обещает расширенного результата', 'не утверждают причину'],
+    ['каталог не встречался в ответах, которые называют вас'],
+    ['свой лимит запросов к ассистентам, по 1 поиску на каждый'],
+    ['Google AI Overviews и AI Mode: официального API нет'],
+    ['Текст ответов храним 12 месяцев', 'Удаление аккаунта удаляет ваши данные'],
   ],
 };
 
@@ -55,6 +104,14 @@ const FORBIDDEN = [
   /вас немає в каталозі|вас нет в каталоге/i,
   /one search per question/i,
   /trial|пробн/i,
+  // Gemini is asked without search; no sentence may say otherwise.
+  /Gemini[^.]*(?<!without )web search/i,
+  /Gemini[^.]*(?<!без )пошук(ом|у) в інтернеті/i,
+  /Gemini[^.]*(?<!без )поиск(ом|а) в интернете/i,
+  // Perplexity's fast mode may search more than once, so no sentence limits it to one.
+  /Perplexity[^.]*\b(one|1|a single)( web)? search/i,
+  /Perplexity[^.]*(один|одного|1) пошук/i,
+  /Perplexity[^.]*(один|одного|1) поиск/i,
 ];
 
 afterEach(() => {
@@ -71,10 +128,20 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
     return page.container.textContent ?? '';
   };
 
-  it('states how it measures', () => {
-    const text = show().toLowerCase();
-    for (const phrase of REQUIRED[language]) {
-      expect(text).toContain(phrase.toLowerCase());
+  it('states every point of how it measures', () => {
+    const text = show();
+    expect(REQUIRED[language]).toHaveLength(14);
+    for (const phrase of REQUIRED[language].flat()) expect(text).toContain(phrase);
+  });
+
+  it('groups the points under headings of their own', () => {
+    show();
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    const { asking, reading, acting, data } = monitoringMethodologyCopy[language];
+    expect(headings).toEqual([asking.title, reading.title, acting.title, data.title]);
+    for (const item of screen.getAllByRole('listitem')) {
+      expect(item.firstElementChild?.tagName).toBe('STRONG');
+      expect(item.lastElementChild?.tagName).toBe('SPAN');
     }
   });
 

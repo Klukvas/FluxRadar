@@ -70,6 +70,11 @@ export interface FaqCopy {
   readonly noticeLabel: string;
   readonly notice: string;
   readonly noticeTag: string;
+  /**
+   * The answer to "is this a subscription?" on /pricing once monitoring is sold beside the
+   * reports. `question` must match the one in the `buying` section exactly.
+   */
+  readonly monitoringSubscription: FaqEntry;
   readonly sections: readonly FaqSection[];
   readonly contact: string;
   readonly contactEmail: string;
@@ -103,6 +108,13 @@ export const faqCopyEn: FaqCopy = {
   footerCoverage: 'Audit coverage',
   footerPrivacy: 'Privacy policy',
   footerTerms: 'Terms of service',
+  monitoringSubscription: {
+    question: 'Is this a subscription?',
+    answer: [
+      'The Basic and Complete reports are not: each purchase is one scan of one website, nothing renews, and the scan starts only after the payment provider confirms the payment to our server.',
+      'Monitoring is a subscription: it renews automatically until you cancel, and you can cancel any time.',
+    ],
+  },
   sections: faqSections({
     basics: {
       nav: 'Start here',
@@ -429,6 +441,13 @@ export const faqCopyUk: FaqCopy = {
   footerCoverage: 'Покриття аудиту',
   footerPrivacy: 'Політика приватності',
   footerTerms: 'Умови використання',
+  monitoringSubscription: {
+    question: 'Це підписка?',
+    answer: [
+      'Звіти Basic і Complete — ні: кожна покупка — це одна перевірка одного сайту, нічого не поновлюється, а перевірка стартує лише після підтвердження оплати платіжним провайдером на нашому сервері.',
+      'Моніторинг — це підписка: вона поновлюється автоматично, доки ви її не скасуєте, а скасувати можна будь-коли.',
+    ],
+  },
   sections: faqSections({
     basics: {
       nav: 'Почніть звідси',

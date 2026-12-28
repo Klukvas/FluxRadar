@@ -29,10 +29,13 @@ export function MonitoringMethodologyBlock(props: {
   const { language, offers, id } = props;
   const copy = monitoringMethodologyCopy[language];
   const claude = claudePoint(language, offers);
-  const points = [
-    ...copy.beforeClaude,
-    ...(claude === null ? [] : [claude]),
-    ...copy.afterClaude,
+  const groups = [
+    {
+      ...copy.asking,
+      points: claude === null ? copy.asking.points : [...copy.asking.points, claude],
+    },
+    copy.reading,
+    copy.acting,
     copy.data,
   ];
   return (
@@ -40,14 +43,19 @@ export function MonitoringMethodologyBlock(props: {
       <h2>{copy.heading}</h2>
       <p>{methodNoteCopy[language].statement}</p>
       <p>{copy.evidence}</p>
-      <ul>
-        {points.map((point) => (
-          <li key={point.term}>
-            <strong>{point.term}</strong> {point.body}
-          </li>
-        ))}
-      </ul>
-      <p>
+      {groups.map((group) => (
+        <div key={group.title} className="monitoring-method__group">
+          <h3>{group.title}</h3>
+          <ul>
+            {group.points.map((point) => (
+              <li key={point.term}>
+                <strong>{point.term}</strong> <span>{point.body}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="monitoring-method__privacy">
         <a href={publicPagePath('privacy', language)}>{copy.privacyLink}</a>
       </p>
     </section>
