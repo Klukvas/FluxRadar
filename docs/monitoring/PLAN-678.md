@@ -1986,3 +1986,13 @@ A competitor name made only of business-kind words and cities ("Dental Kyiv", "�
 - ActionsPanel.test.tsx is 790 lines and actions-copy.ts 777; split before the next addition.
 - QA "also noticed": saved FAQ drafts cannot be reopened once the 10 monthly slots are used; a mail outage longer than 5 attempts (~4 h) drops those emails.
 
+### INT-6a carry-overs (merged after 1 fix round: verify PASS, review approve)
+
+Done: the `!homeRead.retried` test; held www seeds ranked in an odd bare-home week with a sitemap change; `URL.canParse` guard; a key page whose redirects end at the home (saved or served address, home read as a page, site answered) counts as failed, is replaced and its findings close as retired (web, digest, PDF, alerts checked by probe); the served home is never a fill candidate.
+
+- Home matched exactly: a redirect to `/?from=about`, to `http://…/` or to the www twin of a bare-served home is still judged as the page with the home HTML (base behaviour).
+- A week where the home redirects to a key page (`/` → `/implants`) retires that key page until the set changes for another reason; a retired page that stops redirecting is not re-added until the sitemap changes or another key page fails (same policy as 404).
+- A maintenance week (every page 302 to a 200 home) retires every key page; the next healthy week rebuilds the set as a first run and findings reopen as returned; the home is judged on the maintenance HTML that week. One bad week can lower the quality of the set if the sitemap was readable (same as a week of site-wide 404s). Follow-up idea: when every previous key page failed in one run, keep the set and mark the run partial.
+- Two stale addresses redirecting home can swap one key slot every week (pre-existing with 404 links).
+- Docs: summary.ts EpisodeClosure/pageRetired docstrings and derive.ts:238 still say a page is dropped only for 404/410 or an unread seed; add "another 4xx, non-HTML, or a redirect ending at the home". Keep one 4xx variant test for a key page whose redirect ends at a non-page home.
+
