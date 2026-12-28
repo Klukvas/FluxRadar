@@ -276,9 +276,8 @@ function readByCrawl(
 
 /** Whether the home page was read as a page, and served by the saved host itself. */
 function isServedByOrigin(home: PageSnapshot | null, origin: string): boolean {
-  return (
-    home !== null && isOkHtml(home) && new URL(home.finalUrl).hostname === new URL(origin).hostname
-  );
+  if (home === null || !isOkHtml(home) || !URL.canParse(home.finalUrl)) return false;
+  return new URL(home.finalUrl).hostname === new URL(origin).hostname;
 }
 
 /** The key pages after this run, the pages it retired, and the sitemap it saw. */
@@ -295,7 +294,8 @@ export function keyPageState(
   // Only a home page the crawl got from the saved host proves that: after a re-try, an error page
   // or a redirect elsewhere, a later crawl may well read it.
   const isProvenUnread = !homeRead.retried && isServedByOrigin(home, input.origin);
-  const neverRead = isProvenUnread ? result.rejectedSeeds.map((seed) => seed.url) : [];
+  const rejected = result.rejectedSeeds.map((seed) => seed.url);
+  const neverRead = isProvenUnread ? rejected : [];
   const homeUrl = normalizeUrl(input.origin);
   const seen = sitemapPathsOf(result.sitemapUrls, input.origin);
   // A sitemap that could not be read this week is not a sitemap that changed.
@@ -313,7 +313,9 @@ export function keyPageState(
   );
   const selection = selectKeyPages({
     previous: input.previousKeyPages,
-    ranked,
+    // A refused seed stays listed, so that only `failed` can drop it: a changed sitemap must not,
+    // when the host filter above hid the address this week.
+    ranked: [...ranked, ...rejected],
     failed,
     sitemapChanged:
       siteAnswered &&

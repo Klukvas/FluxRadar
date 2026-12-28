@@ -121,6 +121,39 @@ describe('runHealthChecks: a healthy site', () => {
   });
 });
 
+describe('runHealthChecks: a key page that redirects to the home page', () => {
+  const previousKeyPages = [`${SITE}/implants`, `${SITE}/about`];
+  const WWW = 'https://www.smile.example';
+  const toHome = (finalUrl: string) => ({ ...html(HOME_HTML), finalUrl, redirectHops: 1 });
+
+  it.each([
+    ['the home address', {}, HOME],
+    ['where the home page is served', { [HOME]: toHome(`${WWW}/`) }, `${WWW}/`],
+  ])('is not listed as a second home page: %s', async (_name, routes, finalUrl) => {
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages }),
+      fakeProbes(healthySite({ ...routes, [`${SITE}/about`]: toHome(finalUrl) })),
+    );
+
+    expect(outcome.summary.pages.map((page) => page.url)).toEqual([HOME, `${SITE}/implants`]);
+    expect(outcome.summary.keyPages).toEqual(previousKeyPages);
+  });
+
+  it('is replaced as failed when the home page it leads to is no page', async () => {
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages }),
+      fakeProbes(
+        healthySite({
+          [HOME]: text(404, 'not found'),
+          [`${SITE}/about`]: { status: 404, finalUrl: HOME, redirectHops: 1 },
+        }),
+      ),
+    );
+
+    expect(outcome.summary.keyPages).not.toContain(`${SITE}/about`);
+  });
+});
+
 describe('runHealthChecks: unavailability needs two failed attempts 30 s apart (P6)', () => {
   it('reports a 5xx twice as site-unavailable, with an unreachable run that asked nothing else', async () => {
     const probes = fakeProbes(healthySite({ [HOME]: text(503, 'down') }));
@@ -452,6 +485,17 @@ describe('runHealthChecks: key pages saved on the www host', () => {
     expect(outcome.summary.retiredPages).not.toContain(seeds[0]);
   });
 
+  it('keeps them when the crawl lost the home page and the re-try served it on the bare host', async () => {
+    const flaky = [new Error('connect ECONNRESET'), html(HOME_HTML)];
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: seeds }),
+      fakeProbes(healthySite({ [HOME]: flaky })),
+    );
+
+    expect(outcome.summary.keyPages).toEqual(seeds);
+    expect(outcome.summary.retiredPages).not.toContain(seeds[0]);
+  });
+
   it('is partial when the home page stays on the bare host and they are never read', async () => {
     const probes = fakeProbes(healthySite(wwwPages));
     const outcome = await runHealthChecks(checkInput({ previousKeyPages: seeds }), probes);
@@ -492,6 +536,55 @@ describe('runHealthChecks: key pages saved on the www host', () => {
 
     expect(outcome.summary.keyPages).toEqual(seeds);
     expect(outcome.summary.retiredPages).toEqual([]);
+  });
+
+  const locations = seeds.map((url) => `<url><loc>${url}</loc></url>`).join('');
+  const wwwSitemap = text(200, `<urlset>${locations}</urlset>`, 'application/xml');
+  const earlierPaths = ['/about', '/implants', '/prices'];
+  const notFound = { ...html('<html><body><h1>Not found</h1></body></html>'), status: 404 };
+  const down = text(503, 'down');
+
+  it.each([
+    ['answers 404', notFound],
+    [
+      'redirects to a parked domain',
+      { ...html(HOME_HTML), finalUrl: 'https://parked.example/', redirectHops: 1 },
+    ],
+    [
+      'redirects to another subdomain',
+      { ...html(HOME_HTML), finalUrl: 'https://shop.smile.example/', redirectHops: 1 },
+    ],
+    ['fails with a 5xx and then answers a bare 404', [down, notFound]],
+    ['fails with a 5xx and then answers a maintenance page', [down, html('<h1>Back soon</h1>')]],
+  ])('keeps them in a week the sitemap changes and the bare home page %s', async (_name, home) => {
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: seeds, previousSitemapPaths: earlierPaths }),
+      fakeProbes(healthySite({ [HOME]: home, [`${SITE}/sitemap.xml`]: wwwSitemap })),
+    );
+
+    expect(outcome.summary.sitemapPaths).toEqual(['/about', '/implants']);
+    expect(outcome.summary.keyPages).toEqual(seeds);
+    expect(outcome.summary.keyPagesChanged).toBeNull();
+    expect(outcome.summary.retiredPages).toEqual([]);
+  });
+
+  it('retires them when the site moved off www and its sitemap changed with it', async () => {
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: seeds, previousSitemapPaths: earlierPaths }),
+      fakeProbes(healthySite()),
+    );
+
+    expect(outcome.summary.keyPages).toEqual(bareKeyPages);
+    expect(outcome.summary.retiredPages).toEqual(expect.arrayContaining(seeds));
+  });
+
+  it('does not throw on a home page whose final address cannot be parsed', async () => {
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: seeds }),
+      fakeProbes(healthySite({ [HOME]: { ...html(HOME_HTML), finalUrl: 'https://' } })),
+    );
+
+    expect(outcome.summary.keyPages).toEqual(seeds);
   });
 
   it('picks a www link on a first run when only the re-try saw the redirect', async () => {
