@@ -687,7 +687,12 @@ describe('alert delivery', () => {
       );
     });
 
-    it('keeps offered digests out of the batch when their email is retried hours later', async () => {
+    // The second case sits past a day and a quarter: the latest retry keeps the email rows offered
+    // about 32 hours after they were queued, and the Telegram rows must be left out all that time.
+    it.each([
+      { retriedAfter: 5, sweptAfter: 26 },
+      { retriedAfter: 7, sweptAfter: 30 },
+    ])('keeps digests offered $sweptAfter hours ago out of the batch', async (hours) => {
       const hoursLater = (hours: number) => new Date(TEST_NOW.getTime() + hours * HOUR_MS);
       for (let n = 0; n < EMAIL_SWEEP_BATCH; n += 1) await seedSentDigest(n);
       const telegram = recordingTelegram();
@@ -698,10 +703,13 @@ describe('alert delivery', () => {
       await sweepAt(TEST_NOW);
       expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH);
 
-      // Each email row moves past its Telegram row; one more account's digest is queued after them.
-      await db.prisma.emailNotification.updateMany({ data: { nextAttemptAt: hoursLater(5) } });
+      // Each email row is retried past its Telegram row and stays inside the 24-hour offer window;
+      // one more account's digest is queued after them.
+      await db.prisma.emailNotification.updateMany({
+        data: { nextAttemptAt: hoursLater(hours.retriedAfter) },
+      });
       await seedSentDigest(EMAIL_SWEEP_BATCH, hoursLater(20));
-      await sweepAt(hoursLater(26));
+      await sweepAt(hoursLater(hours.sweptAfter));
 
       expect(telegram.digests).toHaveLength(EMAIL_SWEEP_BATCH + 1);
     });

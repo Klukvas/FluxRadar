@@ -100,7 +100,8 @@ function useAnnouncer(): readonly [string, (message: string) => void] {
 function statusDate(item: ActionItemView): string | null {
   if (item.status === 'open') return item.openSince;
   if (item.status === 'done') return item.doneAt;
-  if (item.status === 'dismissed') return item.dismissedAt;
+  // An older API still serving during a deploy leaves the field out, and `day` takes null only.
+  if (item.status === 'dismissed') return item.dismissedAt ?? null;
   if (item.status === 'resolved') return item.resolvedAt;
   return null;
 }

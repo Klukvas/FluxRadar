@@ -15,7 +15,7 @@
 // Nothing here is allowed to touch an active subscriber's data: every rule below
 // is about age, and a site that is still `active` is never deleted.
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { TERMINAL_SUBSCRIPTION_STATUSES } from '@fluxradar/contracts';
 
@@ -70,11 +70,16 @@ async function clearOldAnswerText(prisma: PrismaClient, now: Date) {
   return { answers: answers.count, extractions: extractions.count };
 }
 
+type SpentRowColumn = 'status' | 'sentAt' | 'createdAt';
+/** Only the columns both outboxes have: a filter on any other one does not compile. */
+type SpentRowFilter = Pick<Prisma.TelegramNotificationWhereInput, SpentRowColumn> &
+  Pick<Prisma.EmailNotificationWhereInput, SpentRowColumn>;
+
 /**
  * The outbox rows of either channel that are old enough to go. A failed or skipped row has no
  * `sentAt`; its age is its creation, far past any retry by then. A pending row is never matched.
  */
-function spentNotificationRows(cutoff: Date) {
+function spentNotificationRows(cutoff: Date): SpentRowFilter[] {
   return [
     { status: 'sent', sentAt: { lt: cutoff } },
     { status: { in: ['failed', 'skipped'] }, createdAt: { lt: cutoff } },
