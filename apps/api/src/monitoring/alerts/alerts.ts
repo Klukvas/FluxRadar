@@ -20,6 +20,7 @@ import {
 } from '../health/finding-kinds.ts';
 import {
   episodeClosure,
+  readHealthSummary,
   type EpisodeClosure,
   type HealthRunStatus,
   type HealthSummary,
@@ -42,6 +43,8 @@ export interface AlertPayload {
   readonly returned: boolean;
   readonly openedPeriodKey: string;
   readonly appPath: string;
+  /** Where a slow-response episode's opening time was measured from, as the health run says it. */
+  readonly egressLocation?: string;
   /**
    * Set when the episode closed without a passing re-check: its page left the key-page set, or
    * retention removed every finding it could be judged against. Not fixed.
@@ -181,6 +184,7 @@ export async function openOrKeepAlert(
     return stored.fingerprint === input.fingerprint && stored.retired !== true;
   });
   const notify = await claimDailyAlertSlot(tx, input.accountId, input.now);
+  const egressLocation = await measuredFrom(tx, input.kind, input.healthRunId);
   const payload: AlertPayload = {
     domain: input.payload.domain,
     fingerprint: input.fingerprint,
@@ -190,6 +194,7 @@ export async function openOrKeepAlert(
     returned,
     openedPeriodKey: input.payload.openedPeriodKey,
     appPath: input.payload.appPath,
+    ...(egressLocation === undefined ? {} : { egressLocation }),
   };
   const created = await tx.alert.create({
     data: {
@@ -204,6 +209,20 @@ export async function openOrKeepAlert(
     select: { id: true },
   });
   return { alertId: created.id, isNew: true, notify };
+}
+
+/** Where the run measured response times from; only a slow-response alert names it. */
+async function measuredFrom(
+  tx: Tx,
+  kind: AlertKind,
+  healthRunId: string,
+): Promise<string | undefined> {
+  if (kind !== 'ttfb-regressed') return undefined;
+  const run = await tx.healthRun.findUnique({
+    where: { id: healthRunId },
+    select: { summaryJson: true },
+  });
+  return run === null ? undefined : readHealthSummary(run.summaryJson)?.egressLocation;
 }
 
 /** The detail each open alert opened with: its opening run's finding, else the latest one. */

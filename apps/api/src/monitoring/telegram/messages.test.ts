@@ -53,6 +53,26 @@ describe('the alert message', () => {
     expect(ru).toContain('Отправьте /stop');
   });
 
+  it.each([
+    ['uk', '20 січня 2027 р. Наша щотижнева перевірка знайшла:'],
+    ['ru', '20 января 2027 г. Наша еженедельная проверка нашла:'],
+  ] as const)('ends the date sentence with one full stop (%s)', (language, intro) => {
+    const text = renderAlertMessage(input({ language }));
+    expect(text.split('\n')[1]).toBe(intro);
+    expect(text).not.toContain('..');
+  });
+
+  it('names where a slow response was measured from', () => {
+    const slow = {
+      kind: 'ttfb-regressed',
+      metric: [{ name: 'egressLocation', value: 'Ukraine, Kyiv' }],
+      returned: false,
+    };
+    expect(renderAlertMessage(input({ alerts: [slow] }))).toContain(
+      'measured weekly from Ukraine, Kyiv.',
+    );
+  });
+
   it('is plain text: markup characters are not escaped or interpreted, and no other URL appears', () => {
     const text = renderAlertMessage(
       input({

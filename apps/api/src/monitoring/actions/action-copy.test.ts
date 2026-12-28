@@ -208,21 +208,18 @@ describe('action copy', () => {
       }
     });
 
-    it('never puts a host the answers chose in a title, only in the description (D-C63)', () => {
+    it('names the host of a directory found in the answers, so two items never read alike', () => {
       for (const language of LANGUAGES) {
         const found = directory({
           origin: 'found-in-answers',
           domain: 'host-from-answers.example',
         });
-        expect(actionTitle(found, language)).not.toContain('host-from-answers');
-        expect(actionTitle(found, language)).not.toMatch(/example|\.com|\.ua/);
-        expect(actionTitle(found, language).length).toBeGreaterThan(10);
+        expect(actionTitle(found, language)).toContain('host-from-answers.example');
         expect(actionDescription(found, language)).toContain('host-from-answers.example');
       }
-      expect(actionTitle(directory({ origin: 'found-in-answers' }), 'en')).toBe(
-        'Appear on a site the answers often cite',
-      );
-      // a catalog directory is our own list, so its name may be shown
+      expect(
+        actionTitle(directory({ origin: 'found-in-answers', domain: 'a.example' }), 'en'),
+      ).toBe('Appear on a.example, which the answers often cite');
       expect(
         actionTitle(directory({ origin: 'catalog', directoryName: 'Doc.ua' }), 'en'),
       ).toContain('Doc.ua');
@@ -239,5 +236,84 @@ describe('action copy', () => {
         }
       }
     });
+  });
+});
+
+describe('a health finding about one page', () => {
+  const rule = (url: string) =>
+    ({
+      kind: 'fix-health',
+      params: { findingKind: 'page-rule', ruleId: 'SEO-TECH-015', url },
+    }) as const;
+
+  it('ends its title with the path, in every language', () => {
+    for (const language of ['en', 'uk', 'ru'] as const) {
+      expect(actionTitle(rule('https://smile.example/services'), language)).toMatch(
+        / \(\/services\)$/,
+      );
+      expect(actionTitle(rule('https://smile.example/a'), language)).not.toBe(
+        actionTitle(rule('https://smile.example/b'), language),
+      );
+    }
+  });
+
+  it('never carries a query string, which the digest and the PDF would send on', () => {
+    const url = 'https://smile.example/p?token=SECRET-VALUE#frag';
+    const actions: readonly Parameters<typeof actionTitle>[0][] = [
+      rule(url),
+      { kind: 'fix-scan-issue', params: { ruleId: 'SEO-TECH-015', targetUrl: url } },
+      { kind: 'fix-health', params: { findingKind: 'page-rule', url: '/p?token=SECRET-VALUE' } },
+    ];
+    for (const action of actions) {
+      for (const language of ['en', 'uk', 'ru'] as const) {
+        const text = `${actionTitle(action, language)} ${actionDescription({ ...action, status: 'open' }, language)}`;
+        expect(text).not.toMatch(/token|SECRET-VALUE|frag/);
+        expect(actionTitle(action, language)).toMatch(/\(\/p\)$/);
+      }
+    }
+  });
+
+  it('tells two pages of one scan rule apart', () => {
+    const scan = (path: string) =>
+      actionTitle(
+        {
+          kind: 'fix-scan-issue',
+          params: { ruleId: 'SEO-TECH-015', targetUrl: `https://smile.example${path}` },
+        },
+        'en',
+      );
+    expect(scan('/services')).toMatch(/ \(\/services\)$/);
+    expect(scan('/services')).not.toBe(scan('/prices'));
+  });
+
+  it('cuts between characters, never inside an emoji', () => {
+    // The head of a cut path is 40 characters and the tail 79: an emoji sits on each edge.
+    const path = `/${'a'.repeat(38)}\u{1F9B7}${'b'.repeat(80)}\u{1F9B7}${'c'.repeat(78)}`;
+    const title = actionTitle(rule(`https://smile.example${path}`), 'en');
+    expect(title).not.toMatch(/\p{Cs}/u);
+    expect(title.match(/\u{1F9B7}/gu)).toHaveLength(2);
+  });
+
+  it('keeps an emoji made of several whole, and drops bidi controls', () => {
+    const family = '\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}';
+    const title = (path: string) => actionTitle(rule(`https://smile.example/${path}`), 'en');
+    expect(title(encodeURIComponent(family))).toContain(`(/${family})`);
+    expect(title('a%E2%80%AEb%E2%81%A6c')).toContain('(/a b c)');
+    expect(title('a%E2%80%8Cb')).toContain('(/a\u{200C}b)');
+  });
+
+  it('reads an encoded path as words and cuts a long one in the middle', () => {
+    expect(actionTitle(rule('https://smile.example/%D1%86%D1%96%D0%BD%D0%B8'), 'uk')).toContain(
+      '(/ціни)',
+    );
+    const long = actionTitle(rule(`https://smile.example/blog/${'x'.repeat(200)}/the-end`), 'en');
+    expect(long).toMatch(/\(\/blog\/x+…x+\/the-end\)$/);
+    expect(long.slice(long.indexOf('(') + 1, -1)).toHaveLength(120);
+  });
+
+  it('adds nothing to a finding about the whole site', () => {
+    expect(
+      actionTitle({ kind: 'fix-health', params: { findingKind: 'robots-blocks-ai' } }, 'en'),
+    ).toBe('Your robots.txt blocks assistant crawlers');
   });
 });

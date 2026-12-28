@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { settingsCopy, unsubscribeCopy } from './alerts-copy';
+import type { AlertView } from './alerts-api';
+import { alertDetail, settingsCopy, unsubscribeCopy } from './alerts-copy';
 
 describe('the Telegram words of the notification copy', () => {
   it.each([
@@ -34,5 +35,37 @@ describe('the Telegram words of the notification copy', () => {
     expect(unsubscribeCopy[language].done.digest).toBe(doneDigest);
     expect(unsubscribeCopy[language].done.all).toBe(doneAll);
     expect(unsubscribeCopy[language].explanations.all).toBe(explainAll);
+  });
+});
+
+describe('the slow-response words', () => {
+  const slow = (egressLocation?: string): AlertView => ({
+    id: 'alert-1',
+    siteId: 'site-1',
+    domain: 'smile.example',
+    kind: 'ttfb-regressed',
+    severity: 'warning',
+    metric: [
+      { name: 'ttfbMs', value: 1500 },
+      { name: 'medianMs', value: 300 },
+      ...(egressLocation === undefined ? [] : [{ name: 'egressLocation', value: egressLocation }]),
+    ],
+    returned: false,
+    openedAt: '2027-01-12T10:00:00.000Z',
+    resolvedAt: null,
+  });
+
+  it.each([
+    ['en', ' Measured weekly from Ukraine, Kyiv.'],
+    ['uk', ' Вимірюється щотижня, точка вимірювання: Україна, Київ.'],
+    ['ru', ' Измеряется еженедельно, точка измерения: Украина, Киев.'],
+  ] as const)('name where the time was measured from (%s)', (language, ending) => {
+    expect(alertDetail(slow('Ukraine, Kyiv'), language)).toBe(
+      `${alertDetail(slow(), language)}${ending}`,
+    );
+  });
+
+  it('name no place that is not a known location', () => {
+    expect(alertDetail(slow('https://evil.example'), 'en')).toBe(alertDetail(slow(), 'en'));
   });
 });

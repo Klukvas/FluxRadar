@@ -4,16 +4,17 @@
 // competitors stored with each answer are enough.
 
 import type { SourceDomainView } from '@fluxradar/contracts';
-import { parse as parseHost } from 'tldts';
 
 import {
-  foldName,
   hostOf,
   isAnswered,
   weeklyResultsIn,
   WEEKLY_ENGINES,
   type SettledResult,
 } from '../metrics/visibility-metrics.ts';
+import { competitorMatcher, isWithinDomain } from './competitor-matcher.ts';
+
+export { isNamedCompetitorHost, isWithinDomain } from './competitor-matcher.ts';
 
 export const SOURCES_LIMIT = 20;
 
@@ -27,38 +28,12 @@ export function sameSite(domain: string, ownHost: string): boolean {
   return domain === ownHost || domain.endsWith(`.${ownHost}`) || ownHost.endsWith(`.${domain}`);
 }
 
-/**
- * `host` is `domain` or one of its subdomains, never its parent: a competitor at
- * `rival.zocdoc.com` says nothing about `zocdoc.com`, which stays a place to appear.
- */
-export function isWithinDomain(host: string, domain: string): boolean {
-  return host === domain || host.endsWith(`.${domain}`);
-}
-
-const MIN_TRACKED_NAME_LENGTH = 3;
-const HOST_SHAPE = /^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
-
-function squashed(text: string): string {
-  return foldName(text).replace(/[^\p{L}\p{N}]+/gu, '');
-}
-
-/**
- * Whether a host is one of the competitors the customer tracks. The profile keeps
- * brand names, not addresses, so a name is read as an address when it is one
- * (`rival.example`: that host and its subdomains, not its parent) and otherwise
- * matches a host whose registrable label is spelled as the name does (`Smile Clinic`
- * and `smile-clinic.example`). Only that label counts: neither the public suffix
- * (`com`, `co.uk`, `com.ua`) nor a subdomain in front of it can make a match, so a
- * competitor called "Com" or "Kyiv" hides neither `x.com.ua` nor `kyiv.1551.ua`.
- */
-export function isTrackedCompetitorHost(host: string, trackedNames: readonly string[]): boolean {
-  const registrableLabel = squashed(parseHost(host).domainWithoutSuffix ?? '');
-  return trackedNames.some((name) => {
-    const asHost = hostOf(name);
-    if (HOST_SHAPE.test(asHost)) return isWithinDomain(host, asHost);
-    const wanted = squashed(name);
-    return wanted.length >= MIN_TRACKED_NAME_LENGTH && registrableLabel === wanted;
-  });
+/** Every business the answers named as a competitor, with or without an address. */
+export function competitorNamesOf(results: readonly SettledResult[]): string[] {
+  const names = results.flatMap((result) =>
+    result.competitors.map((competitor) => competitor.name),
+  );
+  return [...new Set(names)];
 }
 
 /** The hosts of the businesses the answers named as competitors, www-stripped. */
@@ -80,7 +55,8 @@ export function buildSources(input: {
   readonly ownHost: string;
 }): SourceDomainView[] {
   const answered = weeklyResultsIn(input.results, WEEKLY_ENGINES, input.weeks).filter(isAnswered);
-  const competitorHosts = competitorHostsOf(answered);
+  const competitorHosts = [...competitorHostsOf(answered)];
+  const isNamedCompetitor = competitorMatcher(competitorNamesOf(answered));
   const tallies = new Map<string, Tally>();
   for (const result of answered) {
     const domains = new Set<string>(result.sourceDomains.map(hostOf));
@@ -104,11 +80,17 @@ export function buildSources(input: {
         b.answers - a.answers || b.urls.size - a.urls.size || domainA.localeCompare(domainB),
     )
     .slice(0, SOURCES_LIMIT)
-    .map(([domain, tally]) => ({
-      domain,
-      answers: tally.answers,
-      citations: tally.urls.size,
-      ownSite: sameSite(domain, input.ownHost),
-      competitor: [...competitorHosts].some((host) => isWithinDomain(domain, host)),
-    }));
+    .map(([domain, tally]) => {
+      const ownSite = sameSite(domain, input.ownHost);
+      return {
+        domain,
+        answers: tally.answers,
+        citations: tally.urls.size,
+        ownSite,
+        competitor:
+          !ownSite &&
+          (competitorHosts.some((host) => isWithinDomain(domain, host)) ||
+            isNamedCompetitor(domain)),
+      };
+    });
 }

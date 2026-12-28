@@ -9,6 +9,7 @@ import { seedQuestion, seedResult, seedRun } from '../dashboard/test-support.ts'
 import { EMAIL_RETRY_BASE_MS, digestEventKey } from './email-outbox.ts';
 import { handle, scheduled } from './digest-job.ts';
 import { runNotificationSweeps } from './delivery.ts';
+import { DIGEST_ACTIONS_READ } from './digest-content.ts';
 import {
   ScriptedMailer,
   TEST_ORIGIN,
@@ -331,6 +332,29 @@ describe('weekly digest job', () => {
     expect(text.indexOf(oldTitle)).toBeGreaterThan(-1);
     expect(text.indexOf(newTitle)).toBeLessThan(text.indexOf(oldTitle));
     expect(text).toContain('January 5, 2027');
+  });
+
+  it('reads every open action, so repeated directory lines are counted and name no host', async () => {
+    const owner = await seedAccountWithSite(db.prisma);
+    await withFinishedWeek(owner, '2027-W03');
+    const hosts = ['dentker.test', 'brightteeth.test', 'dentalux.test', 'dentcare.test'];
+    topActions.mockResolvedValue(
+      hosts.map((domain) =>
+        action({
+          id: domain,
+          kind: 'appear-in-directory',
+          params: { origin: 'found-in-answers', domain },
+        }),
+      ),
+    );
+    const mailer = new ScriptedMailer();
+
+    await handle(jobFor(owner.account.accountId, '2027-W03'), contextOf(mailer));
+
+    const text = mailer.messages[0]?.text ?? '';
+    expect(text).toContain('Appear on 4 sites the answers often cite');
+    for (const host of hosts) expect(text).not.toContain(host);
+    expect(topActions.mock.calls.map((call) => call[2])).toContain(DIGEST_ACTIONS_READ);
   });
 
   it('re-renders a retry from the stored week, as of that week end, not as of the retry', async () => {

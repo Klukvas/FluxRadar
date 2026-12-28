@@ -29,6 +29,7 @@ import { refreshWhenAllowed } from './service.ts';
 export {
   actionDescription,
   actionTitle,
+  citedSitesTitle,
   type ActionCopyLanguage as ActionLanguage,
 } from './action-copy.ts';
 export type { ActionKind } from '@fluxradar/contracts';

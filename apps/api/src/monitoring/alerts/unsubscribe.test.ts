@@ -126,6 +126,24 @@ describe('one-click unsubscribe', () => {
         ]).toEqual(before);
       });
 
+      it('answers 400, never 500, for a body labelled JSON that is not JSON', async () => {
+        const app = build();
+        for (const body of ['List-Unsubscribe=One-Click', '{"token":', '"text"']) {
+          const response = await request(app)
+            .post(`/monitoring/unsubscribe?token=${TOKEN}&kind=digest`)
+            .set('Content-Type', 'application/json')
+            .send(body);
+          expect(response.status, body).toBe(400);
+          expect(response.body).toMatchObject({ error: { code: 'VALIDATION' } });
+        }
+        const unknownCharset = await request(app)
+          .post(`/monitoring/unsubscribe?token=${TOKEN}&kind=digest`)
+          .set('Content-Type', 'application/json; charset=latin9')
+          .send('{}');
+        expect(unknownCharset.status).toBe(415);
+        expect(await settings()).toMatchObject({ digestEnabled: true, emailAlertsEnabled: true });
+      });
+
       it('refuses a token or kind that is not well-formed', async () => {
         const app = build();
         for (const query of [

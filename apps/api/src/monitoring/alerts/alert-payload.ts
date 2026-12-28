@@ -26,6 +26,7 @@ const payloadSchema = z.object({
   appPath: z.string().optional(),
   retired: z.boolean().optional(),
   metric: z.array(z.unknown()).optional(),
+  egressLocation: z.string().optional().catch(undefined),
 });
 
 export interface ReadAlertPayload {
@@ -71,6 +72,8 @@ export function readAlertPayload(json: string): ReadAlertPayload {
       name,
       value: typeof value === 'string' ? plainText(value, MAX_METRIC_TEXT) : value,
     }));
+  // Stored beside the metrics, read with them: every surface words an alert from its metrics.
+  const measuredFrom = plainText(data.egressLocation ?? '', MAX_METRIC_TEXT);
   return {
     domain: plainText(data.domain ?? '', MAX_DOMAIN),
     healthRunId: data.healthRunId ?? null,
@@ -78,6 +81,7 @@ export function readAlertPayload(json: string): ReadAlertPayload {
     returned: data.returned === true,
     retired: data.retired === true,
     appPath: data.appPath ?? null,
-    metric,
+    metric:
+      measuredFrom === '' ? metric : [...metric, { name: 'egressLocation', value: measuredFrom }],
   };
 }

@@ -21,6 +21,7 @@ interface WebItem {
 interface WebCopyModule {
   readonly actionTitle: (item: Omit<WebItem, 'status'>, language: ActionCopyLanguage) => string;
   readonly actionDescription: (item: WebItem, language: ActionCopyLanguage) => string;
+  readonly actionName: (item: Omit<WebItem, 'status'>, language: ActionCopyLanguage) => string;
   readonly actionsCopy: Readonly<
     Record<ActionCopyLanguage, { readonly evidence: (citations: number) => string }>
   >;
@@ -95,6 +96,41 @@ describe('the API action copy and the web action copy', () => {
           ).toBe(web.actionDescription({ kind: 'fix-health', params, status }, language));
         }
       }
+    }
+  });
+
+  it('name the page of a finding and the host of a found directory alike', async () => {
+    const web = await loadWebCopy();
+    const items = [
+      {
+        kind: 'fix-health',
+        params: {
+          findingKind: 'structured-data-missing',
+          url: `https://smile.example/%D1%86/${'long-'.repeat(30)}end?q=1`,
+        },
+      },
+      {
+        kind: 'appear-in-directory',
+        params: { origin: 'found-in-answers', domain: 'guide.example', directoryName: 'x' },
+      },
+    ] as const;
+    for (const language of LANGUAGES) {
+      for (const item of items) {
+        expect(actionTitle(item, language)).toBe(web.actionName(item, language));
+      }
+    }
+  });
+
+  it('end a scan issue with the same page', async () => {
+    const web = await loadWebCopy();
+    const item = {
+      kind: 'fix-scan-issue',
+      params: { ruleId: 'SEO-TECH-015', targetUrl: 'https://smile.example/a?token=x' },
+    } as const;
+    // Russian is left out: the API's rule titles are the report's, which has none.
+    for (const language of ['en', 'uk'] as const) {
+      expect(actionTitle(item, language)).toBe(web.actionName(item, language));
+      expect(actionTitle(item, language)).toMatch(/ \(\/a\)$/);
     }
   });
 

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DigestContent, DigestSiteContent } from '../alerts/digest-content.ts';
+import {
+  buildDigestContent,
+  type DigestContent,
+  type DigestSiteContent,
+} from '../alerts/digest-content.ts';
 import { MAX_SITES_IN_DIGEST, renderDigestMessage } from './digest-message.ts';
 
 const LINK = 'https://app.example.com/monitoring';
@@ -90,5 +94,39 @@ describe('the digest message', () => {
     const text = renderDigestMessage('ru', content(many), LINK);
     expect(text).toContain('…и ещё сайтов в FluxRadar: 2.');
     expect(text.length).toBeLessThan(4096);
+  });
+});
+
+describe('directories the answers cited, in Telegram', () => {
+  it.each(['en', 'uk', 'ru'] as const)('never reach the message (%s)', (language) => {
+    const hosts = ['dentker.test', 'brightteeth.test'];
+    const built = buildDigestContent({
+      language,
+      timeZone: 'UTC',
+      week: '2027-W03',
+      weekStart: new Date('2027-01-18T00:00:00Z'),
+      weekEnd: new Date('2027-01-25T00:00:00Z'),
+      frontendOrigin: 'https://app.example.com',
+      sites: [],
+      actions: hosts.map((domain) => ({
+        id: domain,
+        siteId: 'site-1',
+        domain: 'smile.example',
+        kind: 'appear-in-directory',
+        severity: 'warning',
+        status: 'open',
+        params: { origin: 'found-in-answers', domain, directoryName: domain },
+        appPath: '/monitoring/sites/site-1',
+        createdAt: '2027-01-01T00:00:00Z',
+        doneAt: null,
+        resolvedAt: null,
+        isNewOrChanged: true,
+        openSince: null,
+      })),
+    });
+
+    const text = renderDigestMessage(language, { ...built, sites: [site()] }, LINK);
+
+    for (const host of hosts) expect(text).not.toContain(host);
   });
 });

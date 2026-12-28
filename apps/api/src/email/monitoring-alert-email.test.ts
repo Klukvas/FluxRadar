@@ -212,5 +212,55 @@ describe('alert email', () => {
     expect(email.subject).not.toMatch(/[\r\n]/);
     expect(email.html).not.toContain('<b>');
     expect(plainText('a\u202eb\u0000c   d', 20)).toBe('a b c d');
+    // Counted and cut in code points: never half of a character.
+    expect(plainText('ab\u{1F9B7}cd', 4)).toBe('ab\u{1F9B7}\u2026');
+    expect(plainText('ab\u{1F9B7}c', 4)).toBe('ab\u{1F9B7}c');
+  });
+});
+
+describe('the date that ends the opening sentence', () => {
+  it.each([
+    ['en', 'clinic.example, January 12, 2027. Our weekly health check found:'],
+    ['uk', 'clinic.example, 12 січня 2027 р. Наша щотижнева перевірка знайшла:'],
+    ['ru', 'clinic.example, 12 января 2027 г. Наша еженедельная проверка нашла:'],
+  ] as const)('carries one full stop (%s)', (language, intro) => {
+    const email = renderMonitoringAlertEmail(input({ language }));
+    expect(email.text.split('\n')[2]).toBe(intro);
+    expect(email.text).not.toContain('..');
+    expect(email.html).not.toMatch(/[рг]\.\./);
+  });
+});
+
+describe('the slow-response alert', () => {
+  const slow = (egressLocation?: string) => ({
+    kind: 'ttfb-regressed',
+    metric: [
+      { name: 'ttfbMs', value: 1450 },
+      { name: 'medianMs', value: 620 },
+      ...(egressLocation === undefined ? [] : [{ name: 'egressLocation', value: egressLocation }]),
+    ],
+    returned: false,
+  });
+
+  it.each([
+    ['en', 'measured weekly from Ukraine, Kyiv.'],
+    ['uk', 'вимірюється щотижня (точка вимірювання: Україна, Київ).'],
+    ['ru', 'измеряется еженедельно (точка измерения: Украина, Киев).'],
+  ] as const)('names where the time was measured from (%s)', (language, ending) => {
+    expect(describeAlert(slow('Ukraine, Kyiv'), language).endsWith(ending)).toBe(true);
+  });
+
+  it('names the FluxRadar server when no location is configured', () => {
+    expect(describeAlert(slow('FluxRadar server'), 'en')).toMatch(
+      /measured weekly from the FluxRadar server\.$/,
+    );
+  });
+
+  it('names no place when none, or one it does not know, was recorded', () => {
+    for (const alert of [slow(), slow('https://evil.example')]) {
+      expect(describeAlert(alert, 'en')).toMatch(/measured weekly\.$/);
+      expect(describeAlert(alert, 'uk')).toMatch(/вимірюється щотижня\.$/);
+      expect(describeAlert(alert, 'ru')).toMatch(/измеряется еженедельно\.$/);
+    }
   });
 });

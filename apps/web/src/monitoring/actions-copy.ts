@@ -7,8 +7,8 @@
 // seen in answers" and never "you are not listed", drafts are suggestions to review, and
 // before/after numbers are dated, show n and are never causal.
 //
-// D-C63: a host the answers chose never appears in a title. Its name stays in the app,
-// in the item's description.
+// D-C84: a directory the answers cited is named by its host here and in the PDF; the digest
+// and other messages never carry that host (D-C63).
 
 import { INTL_LOCALES, type Language } from '../i18n';
 import { interfaceRuleTitle } from '../rule-titles';
@@ -20,6 +20,7 @@ import type {
   ActionStatus,
 } from './actions-api';
 import { formatShare, formatWindowRange, type WeekRange } from './dashboard-api';
+import { LINE_PATH_LENGTH, pageOf, type PagePathOptions } from './page-path';
 import { counted, type PluralForms } from './subscription-plural';
 import { keepYearMark } from './year-mark';
 
@@ -204,11 +205,17 @@ const SCAN_ISSUE_DESCRIPTION: Localized = {
   ru: 'Найдено месячным сканированием. Откройте проблемы сканирования в вашем кабинете, чтобы увидеть, где это и как исправить.',
 };
 
-const ANSWER_FOUND_DIRECTORY_TITLE: Localized = {
-  en: 'Appear on a site the answers often cite',
-  uk: 'З’явіться на сайті, який відповіді часто цитують',
-  ru: 'Появитесь на сайте, который ответы часто цитируют',
-};
+/** A directory found in the answers has no name but its host. */
+function answerFoundDirectoryTitle(language: Language, host: string): string {
+  switch (language) {
+    case 'en':
+      return `Appear on ${host}, which the answers often cite`;
+    case 'uk':
+      return `З’явіться на ${host}, який відповіді часто цитують`;
+    case 'ru':
+      return `Появитесь на ${host}, который ответы часто цитируют`;
+  }
+}
 
 const QUESTION_DESCRIPTION: Localized = {
   en: 'Your business was not mentioned for this question in the last 4 weeks, and no page of your site seems to address it.',
@@ -272,7 +279,7 @@ function directoryDescription(language: Language, name: string, isClosed: boolea
 type TitledItem = Pick<ActionItemView, 'kind' | 'params'>;
 type DescribedItem = TitledItem & Pick<ActionItemView, 'status'>;
 
-/** The item's title. Never names a host the answers chose (D-C63). */
+/** The item's title. A card shows its page on the detail line; see `actionName`. */
 export function actionTitle(item: TitledItem, language: Language): string {
   const { params } = item;
   switch (item.kind) {
@@ -289,11 +296,25 @@ export function actionTitle(item: TitledItem, language: Language): string {
       return interfaceRuleTitle(String(params.ruleId ?? ''), language);
     case 'appear-in-directory':
       return params.origin === 'found-in-answers'
-        ? ANSWER_FOUND_DIRECTORY_TITLE[language]
+        ? answerFoundDirectoryTitle(language, shorten(params.domain, '?'))
         : directoryTitle(language, directoryName(params));
     case 'page-for-question':
       return questionTitle(language, shorten(params.question, '?'));
   }
+}
+
+/**
+ * The title with the page it is about: what tells two cards of one kind apart where no detail
+ * line is beside it (button names, announcements, the draft dialog).
+ */
+export function actionName(
+  item: TitledItem,
+  language: Language,
+  options?: PagePathOptions,
+): string {
+  const title = actionTitle(item, language);
+  const page = pageOf(item, options);
+  return page === null ? title : `${title} (${page})`;
 }
 
 /**
@@ -386,7 +407,7 @@ export interface ActionsCopy {
   readonly status: (status: ActionStatus, date: string | null) => string;
   readonly notSeenSince: (date: string) => string;
   readonly evidence: (citations: number) => string;
-  readonly detail: (item: ActionItemView) => string | null;
+  readonly detail: (item: ActionItemView, queryPaths?: ReadonlySet<string>) => string | null;
   readonly impactTitle: string;
   readonly impactBaseline: (impact: ImpactNumbers) => string;
   readonly impactAfter: (impact: ImpactNumbers & { readonly weeks: number }) => string;
@@ -489,6 +510,7 @@ function detailOf(
     readonly daysLeft: (days: number) => string;
     readonly page: string;
   },
+  queryPaths: ReadonlySet<string> | undefined,
 ): string | null {
   const { params } = item;
   if (item.kind === 'fix-health' && params.findingKind === 'robots-blocks-ai') {
@@ -497,10 +519,8 @@ function detailOf(
   if (item.kind === 'fix-health' && params.findingKind === 'certificate-expiring') {
     return typeof params.daysLeft === 'number' ? labels.daysLeft(params.daysLeft) : null;
   }
-  if (item.kind === 'fix-scan-issue' && typeof params.targetUrl === 'string') {
-    return `${labels.page}: ${shorten(params.targetUrl, '')}`;
-  }
-  return null;
+  const page = pageOf(item, { maxLength: LINE_PATH_LENGTH, queryPaths });
+  return page === null ? null : `${labels.page}: ${page}`;
 }
 
 const EN: ActionsCopy = {
@@ -539,12 +559,16 @@ const EN: ActionsCopy = {
   },
   notSeenSince: (date) => `Not yet seen in answers since ${date}`,
   evidence: (citations) => citedPhrase('en', citations),
-  detail: (item) =>
-    detailOf(item, {
-      crawlers: 'Crawlers',
-      daysLeft: (days) => `${days} ${days === 1 ? 'day' : 'days'} left`,
-      page: 'Page',
-    }),
+  detail: (item, queryPaths) =>
+    detailOf(
+      item,
+      {
+        crawlers: 'Crawlers',
+        daysLeft: (days) => `${days} ${days === 1 ? 'day' : 'days'} left`,
+        page: 'Page',
+      },
+      queryPaths,
+    ),
   impactTitle: 'Visibility since you marked this done',
   impactBaseline: (numbers) => impactLine('Before', numbers, EN_IMPACT),
   impactAfter: (numbers) =>
@@ -611,12 +635,16 @@ const UK: ActionsCopy = {
   },
   notSeenSince: (date) => `Поки не видно у відповідях з ${date}`,
   evidence: (citations) => citedPhrase('uk', citations),
-  detail: (item) =>
-    detailOf(item, {
-      crawlers: 'Краулери',
-      daysLeft: (days) => daysLeftPhrase('uk', days),
-      page: 'Сторінка',
-    }),
+  detail: (item, queryPaths) =>
+    detailOf(
+      item,
+      {
+        crawlers: 'Краулери',
+        daysLeft: (days) => daysLeftPhrase('uk', days),
+        page: 'Сторінка',
+      },
+      queryPaths,
+    ),
   impactTitle: 'Видимість відтоді, як ви позначили це виконаним',
   impactBaseline: (numbers) => impactLine('До', numbers, UK_IMPACT),
   impactAfter: (numbers) =>
@@ -694,12 +722,16 @@ const RU: ActionsCopy = {
   },
   notSeenSince: (date) => `Пока не видно в ответах с ${date}`,
   evidence: (citations) => citedPhrase('ru', citations),
-  detail: (item) =>
-    detailOf(item, {
-      crawlers: 'Краулеры',
-      daysLeft: (days) => daysLeftPhrase('ru', days),
-      page: 'Страница',
-    }),
+  detail: (item, queryPaths) =>
+    detailOf(
+      item,
+      {
+        crawlers: 'Краулеры',
+        daysLeft: (days) => daysLeftPhrase('ru', days),
+        page: 'Страница',
+      },
+      queryPaths,
+    ),
   impactTitle: 'Видимость с тех пор, как вы отметили это выполненным',
   impactBaseline: (numbers) => impactLine('До', numbers, RU_IMPACT),
   impactAfter: (numbers) =>

@@ -8,6 +8,7 @@
 
 import type { Language } from '../i18n';
 import { metricOf, type AlertSeverity, type AlertView } from './alerts-api';
+import { EGRESS_LOCATION_NAMES } from './egress-location-names';
 import { counted, type PluralForms } from './subscription-plural';
 
 type Localized = Readonly<Record<Language, string>>;
@@ -88,6 +89,19 @@ function textOf(value: number | string | null): string | null {
 
 type DetailBuilder = (alert: AlertView, language: Language) => string;
 
+const MEASURED_FROM: Readonly<Record<Language, (location: string) => string>> = {
+  en: (location) => ` Measured weekly from ${location}.`,
+  uk: (location) => ` Вимірюється щотижня, точка вимірювання: ${location}.`,
+  ru: (location) => ` Измеряется еженедельно, точка измерения: ${location}.`,
+};
+
+/** Where a response time was measured from; empty when the alert names no known location. */
+function measuredFrom(alert: AlertView, language: Language): string {
+  const recorded = textOf(metricOf(alert, 'egressLocation'));
+  const name = recorded === null ? undefined : EGRESS_LOCATION_NAMES[recorded]?.[language];
+  return name === undefined ? '' : MEASURED_FROM[language](name);
+}
+
 /** The words after the title, from the alert's kind and its metrics. Metrics and links only. */
 const DETAILS: Readonly<Record<string, DetailBuilder>> = {
   'site-unavailable': (alert, language) => {
@@ -144,7 +158,7 @@ const DETAILS: Readonly<Record<string, DetailBuilder>> = {
     const now = asNumber(metricOf(alert, 'ttfbMs'));
     const usual = asNumber(metricOf(alert, 'medianMs'));
     const numbers = now !== null && usual !== null;
-    return {
+    const sentence = {
       en: numbers
         ? `The first byte of your home page took ${now} ms in the latest check; it usually takes about ${usual} ms.`
         : 'The first byte of your home page now takes noticeably longer than before.',
@@ -155,6 +169,7 @@ const DETAILS: Readonly<Record<string, DetailBuilder>> = {
         ? `Первый байт главной страницы пришёл за ${now} мс в последней проверке; обычно это около ${usual} мс.`
         : 'Первый байт главной страницы теперь приходит заметно дольше, чем раньше.',
     }[language];
+    return `${sentence}${measuredFrom(alert, language)}`;
   },
   'structured-data-missing': (_alert, language) =>
     ({

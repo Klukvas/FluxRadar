@@ -13,6 +13,8 @@ afterEach(() => {
 
 const en = actionsCopy.en;
 const SCAN_TITLE = 'Search engines blocked by robots.txt';
+/** A button names the page of the issue too: the sample's is the home page. */
+const SCAN_NAME = `${SCAN_TITLE} (/)`;
 
 describe('opening the scan of a scan issue from the list', () => {
   it('turns the pointer into a button that opens the scan inside the app', async () => {
@@ -23,7 +25,7 @@ describe('opening the scan of a scan issue from the list', () => {
     // The API's own address is JSON, so nothing may be an <a> to it; the way in is a button.
     expect(row.querySelector('a')).toBeNull();
     expect(within(row).queryByText(en.scanPointer(dashboardCopy.en.reportsLink))).toBeNull();
-    fireEvent.click(within(row).getByRole('button', { name: en.openScanFor(SCAN_TITLE) }));
+    fireEvent.click(within(row).getByRole('button', { name: en.openScanFor(SCAN_NAME) }));
     expect(onOpenScan).toHaveBeenCalledWith('scan_jan');
   });
 
@@ -32,7 +34,7 @@ describe('opening the scan of a scan issue from the list', () => {
     const onOpenScan = vi.fn();
     render(<ActionsPanel language="en" siteId="site_1" onOpenScan={onOpenScan} />);
     const row = (await screen.findByText(SCAN_TITLE)).closest('li') as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: en.openScanFor(SCAN_TITLE) }));
+    fireEvent.click(within(row).getByRole('button', { name: en.openScanFor(SCAN_NAME) }));
     expect(onOpenScan).toHaveBeenCalledWith('scan_jan');
   });
 
