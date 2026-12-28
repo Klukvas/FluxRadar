@@ -20,6 +20,29 @@ function providersOfTheAiPackage(): string[] {
   return [...(declared ?? '').matchAll(/'([a-z]+)'/g)].map((match) => match[1]!);
 }
 
+// What the customer agrees to, sentence by sentence, so that a dropped clause fails here. An
+// edit of this wording is a new notice version (packages/ai monitoring-consent.ts).
+const NOTICE_SENTENCES: Readonly<Record<Language, readonly string[]>> = {
+  en: [
+    'By continuing to payment, you instruct FluxRadar to send questions about your business and market to these AI services: OpenAI (ChatGPT), Perplexity, Google (Gemini, without web search), and Anthropic (Claude).',
+    'OpenAI also receives details from your business profile and the titles and addresses of your pages, to suggest questions and write drafts.',
+    "It also receives every assistant's answer, to list the businesses and sites it names.",
+    'For the monthly audit, Anthropic also receives your profile and text from your public pages, and checks the Claude and ChatGPT answers against them, including the tone in which they describe your business.',
+  ],
+  uk: [
+    'Переходячи до оплати, ви доручаєте FluxRadar надсилати запитання про ваш бізнес і ринок цим ШІ-сервісам: OpenAI (ChatGPT), Perplexity, Google (Gemini, без вебпошуку) і Anthropic (Claude).',
+    'OpenAI також отримує дані з профілю вашого бізнесу, назви й адреси ваших сторінок, щоб пропонувати запитання й писати чернетки.',
+    'Також він отримує відповіді всіх асистентів, щоб виписати названі в них компанії та сайти.',
+    'Для щомісячного аудиту Anthropic також отримує ваш профіль і текст ваших публічних сторінок і перевіряє за ними відповіді Claude і ChatGPT, зокрема тон, яким вони описують ваш бізнес.',
+  ],
+  ru: [
+    'Переходя к оплате, вы поручаете FluxRadar отправлять вопросы о вашем бизнесе и рынке этим ИИ-сервисам: OpenAI (ChatGPT), Perplexity, Google (Gemini, без веб-поиска) и Anthropic (Claude).',
+    'OpenAI также получает данные из профиля вашего бизнеса, названия и адреса ваших страниц, чтобы предлагать вопросы и писать черновики.',
+    'Также он получает ответы всех ассистентов, чтобы выписать названные в них компании и сайты.',
+    'Для ежемесячного аудита Anthropic также получает ваш профиль и текст ваших публичных страниц и проверяет по ним ответы Claude и ChatGPT, в том числе тон, которым они описывают ваш бизнес.',
+  ],
+};
+
 function chooseAPlan(language: Language) {
   const copy = subscriptionCopy[language];
   render(
@@ -55,25 +78,20 @@ describe('the AI processing notice at checkout', () => {
   });
 
   it.each([
-    ['en', 'without web search', '/privacy', 'questions about your business and market'],
-    ['uk', 'без вебпошуку', '/uk/privacy', 'запитання про ваш бізнес і ринок'],
-    ['ru', 'без веб-поиска', '/ru/privacy', 'вопросы о вашем бизнесе и рынке'],
-  ] as const)('names all four next to the button (%s)', (language, noSearch, privacy, what) => {
+    ['en', '/privacy'],
+    ['uk', '/uk/privacy'],
+    ['ru', '/ru/privacy'],
+  ] as const)('says the whole notice next to the button (%s)', (language, privacy) => {
     chooseAPlan(language);
     const copy = subscriptionCopy[language];
+    const linkText = `${copy.aiPrivacyLink} (${copy.aiPrivacyNewTab})`;
 
-    const notice = screen.getByText(what, { exact: false });
-    for (const name of ['OpenAI (ChatGPT)', 'Perplexity', 'Anthropic (Claude)']) {
-      expect(notice.textContent).toContain(name);
-    }
-    expect(notice.textContent).toContain(`Google (Gemini, ${noSearch})`);
-    expect(notice.textContent).toContain(copy.aiNoticeSiteData);
+    const link = screen.getByRole('link', { name: linkText });
+    const notice = link.closest('p')!;
+    expect(notice.textContent).toBe([...NOTICE_SENTENCES[language], linkText].join(' '));
     expect(notice.closest('form')).toBe(
       screen.getByRole('button', { name: copy.subscribe }).closest('form'),
     );
-    const link = screen.getByRole('link', {
-      name: `${copy.aiPrivacyLink} (${copy.aiPrivacyNewTab})`,
-    });
     expect(link.getAttribute('href')).toBe(privacy);
     // A new tab keeps the chosen plan and the tick; only screen readers are told in words.
     expect(link.getAttribute('target')).toBe('_blank');
