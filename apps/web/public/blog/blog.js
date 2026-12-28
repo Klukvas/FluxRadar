@@ -74,6 +74,16 @@
   var PLAUSIBLE_EVENT_PATH = '/js/event';
   var PLAUSIBLE_SCRIPT_ID = 'fluxradar-plausible';
 
+  // Metrilark, as in src/metrilark-config.ts; metrilark-blog.test.ts keeps the
+  // copies equal. The project id stays empty here, which means off: the build
+  // writes VITE_METRILARK_PROJECT_ID into the served copy (vite.config.ts).
+  var METRILARK_PROJECT_ID = '';
+  var METRILARK_SCRIPT_URL = 'https://in.metrilark.com/js/v0.2.0/script.js';
+  var METRILARK_SCRIPT_INTEGRITY =
+    'sha384-Xbdm0QSKmP+HpNeh0h6m7EgSl+O6nGuaBn9MExl+2ncNlQfhpCgp7fUwLNbIGBm7';
+  var METRILARK_ENDPOINT = 'https://in.metrilark.com/v1/events';
+  var METRILARK_SCRIPT_ID = 'fluxradar-metrilark';
+
   var TEXT = {
     'nav.navigate': { en: 'Navigate', uk: 'Навігація' },
     'nav.system': { en: 'System', uk: 'Система' },
@@ -884,6 +894,7 @@
   }
 
   function syncAnalytics() {
+    syncMetrilark();
     var onProduction = window.location.hostname === ANALYTICS_HOSTNAME;
     if (!onProduction || !analyticsAllowed()) {
       // A withdrawal ends the visit as GA sees it, and takes gtag's cookies
@@ -916,6 +927,41 @@
     analyticsActive = true;
     loadAnalytics();
     sendPageView();
+  }
+
+  // ── Metrilark ───────────────────────────────────────────────────────────
+  // The blog's half of src/metrilark.ts: the same permission as GA4, one page
+  // view per page load. Manual mode, because the language filter rewrites the
+  // query string and the SDK would count each rewrite as another page.
+  var metrilarkCounted = false;
+
+  function syncMetrilark() {
+    if (METRILARK_PROJECT_ID === '' || window.location.hostname !== ANALYTICS_HOSTNAME) return;
+    var script = document.getElementById(METRILARK_SCRIPT_ID);
+    if (!analyticsAllowed()) {
+      metrilarkCounted = false;
+      window.metrilark?.destroy();
+      delete window.metrilark;
+      script?.remove();
+      return;
+    }
+    if (script === null) {
+      script = document.createElement('script');
+      script.id = METRILARK_SCRIPT_ID;
+      script.async = true;
+      script.src = METRILARK_SCRIPT_URL;
+      script.integrity = METRILARK_SCRIPT_INTEGRITY;
+      script.crossOrigin = 'anonymous';
+      script.dataset.project = METRILARK_PROJECT_ID;
+      script.dataset.endpoint = METRILARK_ENDPOINT;
+      script.dataset.mode = 'manual';
+      script.addEventListener('load', syncMetrilark);
+      document.head.appendChild(script);
+      return;
+    }
+    if (window.metrilark === undefined || metrilarkCounted) return;
+    metrilarkCounted = true;
+    window.metrilark.pageview();
   }
 
   // ── Plausible ───────────────────────────────────────────────────────────

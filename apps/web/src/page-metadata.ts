@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { trackPageView } from './analytics';
+import { trackMetrilarkPageView } from './metrilark';
 import { trackPlausiblePageView } from './plausible';
 import { seoPageForScreen, type Screen } from './app-routes';
 import type { Language } from './i18n';
@@ -33,9 +34,11 @@ export function usePageMetadata(
   // One page view per screen the visitor lands on, sent after the metadata above
   // so it carries this screen's title. Until the visitor allows analytics the
   // GA4 call does nothing at all; the Plausible one needs no consent and is
-  // sent on the production host whatever the visitor answered.
+  // sent on the production host whatever the visitor answered. Metrilark waits
+  // for the same permission as GA4 and counts public pages only.
   useEffect(() => {
     trackPageView();
     trackPlausiblePageView();
+    trackMetrilarkPageView();
   }, [screen, selectedScanId]);
 }

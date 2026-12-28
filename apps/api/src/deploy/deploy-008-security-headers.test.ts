@@ -108,6 +108,8 @@ const GA_COLLECTION_SOURCES = [
  * bundled with the site's own scripts and needs no script source.
  */
 const SENTRY_INGEST_SOURCE = 'https://*.ingest.de.sentry.io';
+/** Metrilark's one host: the SDK script and the events it posts (apps/web/src/metrilark.ts). */
+const METRILARK_SOURCE = 'https://in.metrilark.com';
 const policyText = caddyHeader(CSP_FIELD) ?? '';
 const policy = parsePolicy(policyText);
 
@@ -178,6 +180,7 @@ describe('the Content-Security-Policy', () => {
       "'self'",
       ...GA_COLLECTION_SOURCES,
       SENTRY_INGEST_SOURCE,
+      METRILARK_SOURCE,
     ]);
     for (const [, sources] of policy) {
       for (const source of sources) {
@@ -247,6 +250,19 @@ describe('the Sentry ingest source', () => {
     expect((policy.get('connect-src') ?? []).filter((source) => source.includes('sentry'))).toEqual(
       [SENTRY_INGEST_SOURCE],
     );
+  });
+});
+
+describe('the Metrilark source', () => {
+  it('is one exact host, for the script and its events only', () => {
+    const withMetrilark = [...policy]
+      .map(([directive, sources]) => [directive, sources.filter((s) => s.includes('metrilark'))])
+      .filter(([, sources]) => sources?.length !== 0);
+
+    expect(withMetrilark).toEqual([
+      ['script-src', [METRILARK_SOURCE]],
+      ['connect-src', [METRILARK_SOURCE]],
+    ]);
   });
 });
 

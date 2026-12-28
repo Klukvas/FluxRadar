@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import react from '@vitejs/plugin-react';
@@ -10,6 +10,11 @@ import { defineConfig, runnerImport } from 'vite';
 import { legacyPublicRedirect, publicRequestRewrite } from './src/public-page-routing.js';
 import { blogIndexUrl } from './src/blog-routing.js';
 import { sentryDsnProblem } from './src/sentry-dsn.js';
+import {
+  blogScriptWithMetrilark,
+  metrilarkProjectId,
+  metrilarkProjectIdProblem,
+} from './src/metrilark-config.js';
 import { PLAUSIBLE_SITE_SCRIPT, plausibleSiteScriptProblem } from './src/plausible-config.js';
 
 /**
@@ -189,6 +194,37 @@ function plausibleSiteScriptCheckPlugin(): Plugin {
   };
 }
 
+/**
+ * Metrilark's project id, for the one page script Vite does not build:
+ * public/blog/blog.js is copied as it is, so the id is written into the copy.
+ * An id that is set but malformed fails the build, because the SDK ignores it
+ * without a word; an empty one builds a site that never requests the script.
+ */
+function metrilarkPlugin(): Plugin {
+  let projectId: string | null = null;
+  return {
+    name: 'metrilark-project-id',
+    apply: 'build',
+    configResolved(config) {
+      const value = String(config.env.VITE_METRILARK_PROJECT_ID ?? '');
+      const problem = metrilarkProjectIdProblem(value);
+      if (problem !== null) {
+        throw new Error(
+          `VITE_METRILARK_PROJECT_ID is set but unusable: ${problem}. Fix the ` +
+            'PRODUCTION_METRILARK_PROJECT_ID variable, or leave it empty to build without Metrilark.',
+        );
+      }
+      projectId = metrilarkProjectId(value);
+    },
+    async writeBundle(options) {
+      if (projectId === null) return;
+      if (options.dir === undefined) throw new Error('metrilark-project-id: no output directory');
+      const target = join(options.dir, 'blog', 'blog.js');
+      await writeFile(target, blogScriptWithMetrilark(await readFile(target, 'utf8'), projectId));
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -196,5 +232,6 @@ export default defineConfig({
     staticPageHeadsPlugin(),
     sentryDsnCheckPlugin(),
     plausibleSiteScriptCheckPlugin(),
+    metrilarkPlugin(),
   ],
 });
