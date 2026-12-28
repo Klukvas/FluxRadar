@@ -27,7 +27,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   'SEO-TECH-016': {
     en: 'Broken stylesheet, script or font',
     uk: 'Биті таблиця стилів, скрипт або шрифт',
-    ru: 'Битые таблица стилей, скрипт или шрифт',
+    ru: 'Битая таблица стилей, скрипт или шрифт',
   },
   'SEO-ONPAGE-007': {
     en: 'Page is not configured for mobile screens',
@@ -198,7 +198,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   'SEC-PASSIVE-003': {
     en: 'HTTPS is not enforced (HSTS)',
     uk: 'HTTPS не закріплено (HSTS)',
-    ru: 'HTTPS не закреплён (HSTS)',
+    ru: 'HTTPS не обязателен (нет HSTS)',
   },
   'SEC-PASSIVE-005': {
     en: 'Cookies without secure attributes',
@@ -283,7 +283,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   'A11Y-008': {
     en: 'Buttons or links without an accessible name',
     uk: 'Кнопки чи посилання без доступної назви',
-    ru: 'Кнопки или ссылки без доступного названия',
+    ru: 'Кнопки или ссылки без доступного имени',
   },
   'A11Y-009': {
     en: 'Form errors are not announced',
@@ -293,7 +293,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   'A11Y-010': {
     en: 'Page structure is unclear to screen readers',
     uk: 'Структура сторінки незрозуміла екранним читачам',
-    ru: 'Структура страницы непонятна экранным дикторам',
+    ru: 'Структура страницы непонятна программам чтения с экрана',
   },
   'A11Y-011': {
     en: 'Needs a manual accessibility review',
@@ -343,7 +343,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   'UX-CONV-STATIC-001': {
     en: 'Entry page has no clear main heading',
     uk: 'Вхідна сторінка без чіткого головного заголовка',
-    ru: 'У входной страницы нет чёткого главного заголовка',
+    ru: 'На входной странице нет чёткого главного заголовка',
   },
   'UX-CONV-STATIC-002': {
     en: 'Entry page has no clear next action',
@@ -368,7 +368,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   'UX-CONV-AI-003': {
     en: 'Friction or missing trust signals',
     uk: 'Тертя або бракує сигналів довіри',
-    ru: 'Трение или не хватает сигналов доверия',
+    ru: 'Трение или нехватка сигналов доверия',
   },
   // Informational GEO rules (D-109) that reach the report's AI summary and,
   // for GEO-VIS-009, the Action Plan. The wording is "differs from your site",

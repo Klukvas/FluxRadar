@@ -12,6 +12,7 @@ import type { Language } from '../i18n';
 import { useModalDialogBehavior } from '../use-modal-dialog';
 import { createDraft, type ActionDraftKind, type ActionDraftView } from './actions-api';
 import { formatActionDay } from './actions-copy';
+import { endingSentence } from './year-mark';
 
 export interface DraftCopy {
   readonly dialogTitle: (kind: ActionDraftKind) => string;
@@ -51,7 +52,7 @@ const EN: DraftCopy = {
       'A draft llms.txt file. llms.txt is a proposed convention that no answer engine has confirmed using, so adding it is optional and may change nothing.',
   },
   faqLeft: (left) => `${left} of 10 FAQ drafts left this month`,
-  faqNextSlot: (date) => `The next FAQ draft is available from ${date}.`,
+  faqNextSlot: (date) => `The next FAQ draft is available from ${endingSentence(date)}.`,
   freeNote: 'This draft does not use one of your FAQ drafts.',
   generate: 'Generate draft',
   generateAgain: 'Generate again',
@@ -98,7 +99,7 @@ const UK: DraftCopy = {
       'Чернетка файлу llms.txt. llms.txt — запропонована конвенція, використання якої жоден рушій відповідей не підтвердив, тож додавати його необов’язково, і він може нічого не змінити.',
   },
   faqLeft: (left) => `Залишилось ${left} з 10 чернеток FAQ цього місяця`,
-  faqNextSlot: (date) => `Наступна чернетка FAQ буде доступна з ${date}.`,
+  faqNextSlot: (date) => `Наступна чернетка FAQ буде доступна з ${endingSentence(date)}.`,
   freeNote: 'Ця чернетка не витрачає чернеток FAQ.',
   generate: 'Створити чернетку',
   generateAgain: 'Створити ще раз',
@@ -114,7 +115,7 @@ const UK: DraftCopy = {
     BUDGET_BLOCKED:
       'Чернетки призупинено для вашого облікового запису, бо витрати на ньому зупинено. Очікування цього не змінить, і нічого не зараховано. Зверніться до підтримки.',
     DRAFT_STORE_FAILED:
-      'Чернетку створено, але не вдалося зберегти, тож вона втрачена. Ця чернетка FAQ усе одно зарахована в 10 цього місяця. Зверніться до підтримки.',
+      'Чернетку створено, але не вдалося зберегти, тож вона втрачена. Ця чернетка FAQ усе одно зараховується до 10 чернеток цього місяця. Зверніться до підтримки.',
     CONSENT_REQUIRED: 'Для чернеток потрібна ваша згода на обробку даних сайту, її зараз немає.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такий вид чернетки не підходить до цього пункту.',
     MONITORING_NOT_AVAILABLE: 'Для чернеток потрібна активна підписка.',
@@ -123,7 +124,7 @@ const UK: DraftCopy = {
     RATE_LIMITED: 'Досягнуто ліміт: 20 чернеток на годину. Спробуйте трохи згодом.',
   },
   draftFailedCounted:
-    'Чернетку FAQ не вдалося створити. Вона все одно зарахована в 10 цього місяця.',
+    'Чернетку FAQ не вдалося створити. Вона все одно зараховується до 10 чернеток цього місяця.',
   draftFailedNotCounted: 'Чернетку не вдалося створити з даних вашого сайту; нічого не зараховано.',
   genericError: 'Не вдалося створити чернетку. Спробуйте ще раз.',
   dismissError: 'Закрити це повідомлення',
@@ -146,7 +147,7 @@ const RU: DraftCopy = {
       'Черновик файла llms.txt. llms.txt — предложенная конвенция, использование которой ни один движок ответов не подтвердил, поэтому добавлять его необязательно, и он может ничего не изменить.',
   },
   faqLeft: (left) => `Осталось ${left} из 10 черновиков FAQ в этом месяце`,
-  faqNextSlot: (date) => `Следующий черновик FAQ будет доступен с ${date}.`,
+  faqNextSlot: (date) => `Следующий черновик FAQ будет доступен с ${endingSentence(date)}.`,
   freeNote: 'Этот черновик не расходует черновики FAQ.',
   generate: 'Создать черновик',
   generateAgain: 'Создать ещё раз',
@@ -162,7 +163,7 @@ const RU: DraftCopy = {
     BUDGET_BLOCKED:
       'Черновики приостановлены для вашей учётной записи, потому что расходы по ней остановлены. Ожидание этого не изменит, и ничего не засчитано. Обратитесь в поддержку.',
     DRAFT_STORE_FAILED:
-      'Черновик создан, но его не удалось сохранить, поэтому он потерян. Этот черновик FAQ всё равно засчитан в 10 этого месяца. Обратитесь в поддержку.',
+      'Черновик создан, но его не удалось сохранить, поэтому он потерян. Этот черновик FAQ всё равно засчитывается в счёт 10 черновиков этого месяца. Обратитесь в поддержку.',
     CONSENT_REQUIRED:
       'Для черновиков нужно ваше согласие на обработку данных сайта, сейчас его нет.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такой вид черновика не подходит к этому пункту.',
@@ -171,7 +172,8 @@ const RU: DraftCopy = {
       'Этого пункта больше нет в списке, поэтому черновик для него не создать. Закройте это окно и обновите список.',
     RATE_LIMITED: 'Достигнут лимит: 20 черновиков в час. Попробуйте чуть позже.',
   },
-  draftFailedCounted: 'Черновик FAQ не удалось создать. Он всё равно засчитан в 10 этого месяца.',
+  draftFailedCounted:
+    'Черновик FAQ не удалось создать. Он всё равно засчитывается в счёт 10 черновиков этого месяца.',
   draftFailedNotCounted: 'Черновик не удалось создать из данных вашего сайта; ничего не засчитано.',
   genericError: 'Не удалось создать черновик. Попробуйте ещё раз.',
   dismissError: 'Закрыть это сообщение',
@@ -228,6 +230,9 @@ export function DraftDialog(props: {
   } | null>(null);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [faqLeft, setFaqLeft] = useState(props.draftsLeftThisMonth);
+  // Spending on the account is stopped: pressing the button again can only meet the same refusal,
+  // so it stays off for the life of the dialog, whether or not the message is still shown.
+  const [isSpendBlocked, setIsSpendBlocked] = useState(false);
 
   useEffect(() => {
     // Set here, not only at first render: React StrictMode runs the cleanup once in
@@ -250,8 +255,6 @@ export function DraftDialog(props: {
 
   const isFaq = kind === 'faq';
   const hasNoSlot = isFaq && faqLeft <= 0;
-  // Spending on the account is stopped: pressing the button again can only meet the same refusal.
-  const isBlocked = problem?.code === 'BUDGET_BLOCKED';
 
   async function generate() {
     // The button stays focusable while busy (so Tab cannot leave the dialog), so it guards itself.
@@ -274,6 +277,7 @@ export function DraftDialog(props: {
       if (isCounted) props.onSlotUsed();
       if (!isOpenRef.current) return;
       if (code === 'DRAFT_LIMIT') setFaqLeft(0);
+      if (code === 'BUDGET_BLOCKED') setIsSpendBlocked(true);
       if (isCounted) setFaqLeft((left) => Math.max(0, left - 1));
       setProblem({ code, text: refusalText(code) });
     } finally {
@@ -382,7 +386,7 @@ export function DraftDialog(props: {
               ref={generateRef}
               className="button button--primary"
               type="button"
-              disabled={hasNoSlot || isBlocked}
+              disabled={hasNoSlot || isSpendBlocked}
               aria-disabled={isBusy}
               aria-busy={isBusy}
               onClick={() => void generate()}

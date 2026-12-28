@@ -3,21 +3,34 @@ import type { Language } from './i18n';
 import { reportsCopy } from './monitoring/reports-copy';
 
 /**
- * "This monthly scan used up to N assistant requests, fewer than a one-time scan." (D-C66). A
- * subscription's monthly scan asks fewer assistant requests than the one-time scan of the same
- * plan, so the report says so right under its plan line; the PDFs and the reports list carry the
- * limit in their own words. Nothing is drawn for a one-time scan.
+ * What a one-time scan of each monthly plan may ask the assistants. `apps/web` has no dependency
+ * on `@fluxradar/contracts`, so this mirrors `TARIFFS[plan].aiRequestLimit`; the test reads that
+ * table and fails when the two disagree.
+ */
+export const ONE_TIME_REQUEST_LIMITS: Readonly<Partial<Record<Scan['plan'], number>>> = {
+  Basic: 50,
+  Complete: 500,
+};
+
+/**
+ * "Subscription monthly scan: up to N assistant requests, 1 search each" (D-C66), in the words
+ * of the reports list and the PDF, right under the plan line it qualifies. Where the limit is
+ * below the one-time scan's of the same plan it adds that; a Monitor (Basic) scan usually runs
+ * with the one-time limit, so it says nothing about a difference. Nothing is drawn for a
+ * one-time scan.
  */
 export function GrantScanLimitNote(props: {
-  readonly scan: Pick<Scan, 'grantRequestLimit'>;
+  readonly scan: Pick<Scan, 'grantRequestLimit' | 'plan'>;
   readonly language: Language;
   readonly className?: string;
 }) {
   const limit = props.scan.grantRequestLimit;
   if (typeof limit !== 'number') return null;
+  const oneTimeLimit = ONE_TIME_REQUEST_LIMITS[props.scan.plan];
+  const isBelowOneTime = oneTimeLimit !== undefined && limit < oneTimeLimit;
   return (
     <p className={props.className ?? 'muted'} data-grant-scan-limit>
-      {reportsCopy[props.language].reportLimitNote(limit)}
+      {reportsCopy[props.language].reportLimitNote(limit, isBelowOneTime)}
     </p>
   );
 }

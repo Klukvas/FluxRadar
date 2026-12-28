@@ -5,7 +5,7 @@
 
 import type { ScanRuntimeStatus } from '@fluxradar/contracts';
 import { isPlan, parsePlan } from '@fluxradar/contracts';
-import type { PrismaClient, Scan } from '@prisma/client';
+import { Prisma, type PrismaClient, type Scan } from '@prisma/client';
 
 import { InvalidTransitionError } from '../billing/errors.ts';
 import { requestRefund } from '../billing/refund.ts';
@@ -278,6 +278,7 @@ async function processClaimedJob(
           logger.warn('grant request limit not recorded', {
             scanId,
             error: error instanceof Error ? error.name : 'UnknownError',
+            ...(error instanceof Prisma.PrismaClientKnownRequestError ? { code: error.code } : {}),
           });
         }
         const outcome = await resolveScanOutcome(prisma, scanId);

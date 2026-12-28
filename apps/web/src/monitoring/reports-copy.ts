@@ -6,15 +6,7 @@
 
 import type { Language } from '../i18n';
 import type { ReportLanguage } from './reports-api';
-import { keepYearMark } from './year-mark';
-
-/**
- * A date that ends a sentence: the Ukrainian and Russian year abbreviation ("2027 р.", "2027 г.")
- * already ends in a full stop, and a second one after it reads as a typo.
- */
-function endingSentence(date: string): string {
-  return date.endsWith('.') ? date.slice(0, -1) : date;
-}
+import { endingSentence, keepYearMark } from './year-mark';
 
 export interface ReportsCopy {
   readonly windowTitle: string;
@@ -28,6 +20,9 @@ export interface ReportsCopy {
   readonly retry: string;
   readonly emptyTitle: string;
   readonly emptyBody: string;
+  /** The empty list of a paused site. */
+  readonly pausedTitle: string;
+  readonly pausedBody: string;
   readonly firstReport: (date: string) => string;
   readonly upsellText: string;
   readonly upsellLink: string;
@@ -48,8 +43,11 @@ export interface ReportsCopy {
   readonly scanLinkOpen: string;
   readonly scanLinkFor: (label: string, range: string) => string;
   readonly requestLimit: (limit: number) => string;
-  /** The web report's own sentence for the same fact: it also says how it differs from a one-time scan. */
-  readonly reportLimitNote: (limit: number) => string;
+  /**
+   * The same label on the web report and its printed cover. It adds that the limit is a lower
+   * ceiling only where it is below the one-time scan's of the same plan.
+   */
+  readonly reportLimitNote: (limit: number, isBelowOneTime: boolean) => string;
   readonly languageNames: Readonly<Record<ReportLanguage, string>>;
   readonly downloadPdf: (language: string) => string;
   readonly downloadPdfFor: (language: string, range: string) => string;
@@ -89,6 +87,9 @@ const EN: ReportsCopy = {
   retry: 'Try again',
   emptyTitle: 'No finished month yet',
   emptyBody: 'A month appears here once it has ended.',
+  pausedTitle: 'Monitoring is paused',
+  pausedBody:
+    'This site is not scanned while monitoring is paused, so there is no monthly report to show.',
   firstReport: (date) => `Your first report will be ready on ${endingSentence(date)}.`,
   upsellText: 'Monthly PDF reports are part of Pro and Agency.',
   upsellLink: 'See your subscription',
@@ -113,8 +114,8 @@ const EN: ReportsCopy = {
   scanLinkFor: (label, range) => `${label}: ${range}`,
   requestLimit: (limit) =>
     `Subscription monthly scan: up to ${limit} assistant requests, 1 search each`,
-  reportLimitNote: (limit) =>
-    `This monthly scan used up to ${limit} assistant requests, fewer than a one-time scan.`,
+  reportLimitNote: (limit, isBelowOneTime) =>
+    `${EN.requestLimit(limit)}${isBelowOneTime ? ', a lower ceiling than a one-time scan' : ''}`,
   languageNames: { en: 'English', uk: 'Ukrainian', ru: 'Russian' },
   downloadPdf: (language) => `Download PDF (${language})`,
   downloadPdfFor: (language, range) => `Download PDF (${language}) for ${range}`,
@@ -152,6 +153,8 @@ const UK: ReportsCopy = {
   loadRateLimited: 'Забагато запитів за короткий час. Спробуйте за кілька хвилин.',
   retry: 'Спробувати знову',
   emptyTitle: 'Завершених місяців ще немає',
+  pausedTitle: 'Моніторинг призупинено',
+  pausedBody: 'Поки моніторинг призупинено, цей сайт не сканується, тому місячного звіту немає.',
   emptyBody: 'Місяць з’являється тут, щойно закінчується.',
   firstReport: (date) => `Ваш перший звіт буде готовий ${endingSentence(date)}.`,
   upsellText: 'Місячні PDF-звіти входять у тарифи Pro та Agency.',
@@ -177,8 +180,8 @@ const UK: ReportsCopy = {
   scanLinkFor: (label, range) => `${label}: ${range}`,
   requestLimit: (limit) =>
     `Місячне сканування за підпискою: до ${limit} запитів до асистентів, по 1 пошуку на кожен`,
-  reportLimitNote: (limit) =>
-    `Це щомісячне сканування використало до ${limit} запитів до асистентів, менше, ніж разове сканування.`,
+  reportLimitNote: (limit, isBelowOneTime) =>
+    `${UK.requestLimit(limit)}${isBelowOneTime ? ', це нижча межа, ніж у разового сканування' : ''}`,
   languageNames: { en: 'англійською', uk: 'українською', ru: 'російською' },
   downloadPdf: (language) => `Завантажити PDF (${language})`,
   downloadPdfFor: (language, range) => `Завантажити PDF (${language}) за ${range}`,
@@ -216,6 +219,9 @@ const RU: ReportsCopy = {
   loadRateLimited: 'Слишком много запросов за короткое время. Попробуйте через несколько минут.',
   retry: 'Попробовать снова',
   emptyTitle: 'Завершённых месяцев пока нет',
+  pausedTitle: 'Мониторинг приостановлен',
+  pausedBody:
+    'Пока мониторинг приостановлен, этот сайт не сканируется, поэтому месячного отчёта нет.',
   emptyBody: 'Месяц появляется здесь, как только заканчивается.',
   firstReport: (date) => `Ваш первый отчёт будет готов ${endingSentence(date)}.`,
   upsellText: 'Месячные PDF-отчёты входят в тарифы Pro и Agency.',
@@ -242,8 +248,8 @@ const RU: ReportsCopy = {
   scanLinkFor: (label, range) => `${label}: ${range}`,
   requestLimit: (limit) =>
     `Месячное сканирование по подписке: до ${limit} запросов к ассистентам, по 1 поиску на каждый`,
-  reportLimitNote: (limit) =>
-    `Это ежемесячное сканирование использовало до ${limit} запросов к ассистентам, меньше, чем разовое сканирование.`,
+  reportLimitNote: (limit, isBelowOneTime) =>
+    `${RU.requestLimit(limit)}${isBelowOneTime ? ', это более низкий предел, чем у разового сканирования' : ''}`,
   languageNames: { en: 'на английском', uk: 'на украинском', ru: 'на русском' },
   downloadPdf: (language) => `Скачать PDF (${language})`,
   downloadPdfFor: (language, range) => `Скачать PDF (${language}) за ${range}`,

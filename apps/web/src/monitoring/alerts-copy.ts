@@ -404,6 +404,8 @@ export interface UnsubscribeCopy {
   readonly invalidBody: string;
   /** The page opened with no token at all: a reload after unsubscribing, or a typed address. */
   readonly bareTitle: string;
+  /** A link that lost its token on the way: it goes with `incompleteBody`. */
+  readonly incompleteTitle: string;
   readonly bareBody: string;
   /** A bare address that still carries `kind`: its token was lost, so nothing is "done". */
   readonly incompleteBody: string;
@@ -439,6 +441,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     invalidBody:
       'Open the link from the email again. Or sign in to change your notification settings.',
     bareTitle: 'There is nothing to unsubscribe here.',
+    incompleteTitle: 'This link is incomplete.',
     bareBody:
       'This page opens from the link in one of our emails. If you have just unsubscribed, you are done. To change what we send you, sign in and open the notification settings.',
     incompleteBody:
@@ -473,6 +476,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     invalidBody:
       'Відкрийте посилання з листа ще раз. Або увійдіть, щоб змінити налаштування сповіщень.',
     bareTitle: 'Тут нема від чого відписуватися.',
+    incompleteTitle: 'Це посилання неповне.',
     bareBody:
       'Ця сторінка відкривається за посиланням з нашого листа. Якщо ви щойно відписалися, усе готово. Щоб змінити, що ми вам надсилаємо, увійдіть і відкрийте налаштування сповіщень.',
     incompleteBody:
@@ -507,6 +511,7 @@ export const unsubscribeCopy: Readonly<Record<Language, UnsubscribeCopy>> = {
     invalidBody:
       'Откройте ссылку из письма ещё раз. Или войдите, чтобы изменить настройки уведомлений.',
     bareTitle: 'Здесь не от чего отписываться.',
+    incompleteTitle: 'Эта ссылка неполная.',
     bareBody:
       'Эта страница открывается по ссылке из нашего письма. Если вы только что отписались, всё готово. Чтобы изменить, что мы вам отправляем, войдите и откройте настройки уведомлений.',
     incompleteBody:

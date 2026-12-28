@@ -1,18 +1,24 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Dashboard, Scan } from './api';
-import { GrantScanLimitNote } from './GrantScanLimitNote';
+import { GrantScanLimitNote, ONE_TIME_REQUEST_LIMITS } from './GrantScanLimitNote';
 import type { Language } from './i18n';
 import { PrintReport } from './PrintReport';
 import { reportsCopy } from './monitoring/reports-copy';
 import { ResultsScreen } from './Report';
 
-function dashboardOf(grantRequestLimit?: number | null): Dashboard {
+function dashboardOf(
+  grantRequestLimit?: number | null,
+  plan: 'Basic' | 'Complete' = 'Complete',
+): Dashboard {
   const scan = {
     id: 'scan-grant',
     profileId: 'profile-1',
-    plan: 'Complete',
+    plan,
     domain: 'https://example.com',
     status: 'Completed',
     statusReason: null,
@@ -81,22 +87,46 @@ afterEach(() => {
 });
 
 describe('the reduced-limit label of a subscription scan on the web report (D-C66)', () => {
-  it('draws the report’s own sentence about the limit, in every language', () => {
+  it('says the words of the reports list, and nothing about a difference at the one-time limit', () => {
     for (const language of ['en', 'uk', 'ru'] as const) {
       const { container, unmount } = render(
-        <GrantScanLimitNote scan={{ grantRequestLimit: 50 }} language={language} />,
+        <GrantScanLimitNote scan={{ plan: 'Basic', grantRequestLimit: 50 }} language={language} />,
       );
-      expect(container.textContent).toBe(reportsCopy[language].reportLimitNote(50));
+      expect(container.textContent).toBe(reportsCopy[language].requestLimit(50));
       unmount();
     }
-    expect(reportsCopy.en.reportLimitNote(50)).toBe(
-      'This monthly scan used up to 50 assistant requests, fewer than a one-time scan.',
+    expect(reportsCopy.en.reportLimitNote(50, false)).toBe(
+      'Subscription monthly scan: up to 50 assistant requests, 1 search each',
     );
+  });
+
+  it.each([
+    ['en', 'a lower ceiling than a one-time scan'],
+    ['uk', 'нижча межа, ніж у разового сканування'],
+    ['ru', 'более низкий предел, чем у разового сканирования'],
+  ] as const)('adds that a lower limit is a lower ceiling (%s)', (language, comparison) => {
+    const { container } = render(
+      <GrantScanLimitNote scan={{ plan: 'Basic', grantRequestLimit: 49 }} language={language} />,
+    );
+    expect(container.textContent).toContain(reportsCopy[language].requestLimit(49));
+    expect(container.textContent).toContain(comparison);
+  });
+
+  it('compares with the one-time limits of the tariff table', () => {
+    const tariffs = readFileSync(
+      resolve(process.cwd(), '../../packages/contracts/src/tariffs.ts'),
+      'utf8',
+    );
+    for (const [plan, limit] of Object.entries(ONE_TIME_REQUEST_LIMITS)) {
+      const row = new RegExp(`\\n  ${plan}: \\{[\\s\\S]*?aiRequestLimit: (\\d+),`).exec(tariffs);
+      expect(Number(row?.[1])).toBe(limit);
+    }
+    expect(Object.keys(ONE_TIME_REQUEST_LIMITS)).toEqual(['Basic', 'Complete']);
   });
 
   it.each([[null], [undefined]])('draws nothing for a one-time scan (%s)', (limit) => {
     const { container } = render(
-      <GrantScanLimitNote scan={{ grantRequestLimit: limit }} language="en" />,
+      <GrantScanLimitNote scan={{ plan: 'Complete', grantRequestLimit: limit }} language="en" />,
     );
     expect(container.textContent).toBe('');
   });
@@ -115,7 +145,7 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
         onError={() => {}}
       />,
     );
-    const note = await screen.findByText(reportsCopy.en.reportLimitNote(100));
+    const note = await screen.findByText(reportsCopy.en.reportLimitNote(100, true));
     // Under the plan line, in the header group, not pages below it among the section cards.
     expect(note.closest('[role="group"]')?.textContent).toContain('Plan');
     expect(note.closest('.report-meta')).toBeNull();
@@ -138,20 +168,27 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
     expect(screen.queryByText(/assistant requests/)).toBeNull();
   });
 
-  it('shows on the printed cover too, in the document language', async () => {
-    stubApi(dashboardOf(50));
-    render(
-      <PrintReport
-        scanId="scan-grant"
-        language="uk"
-        onBack={() => {}}
-        onError={(value) => {
-          throw new Error(value);
-        }}
-      />,
-    );
-    await waitFor(() => expect(document.querySelector('.print-document')).not.toBeNull());
-    const cover = document.querySelector('.print-cover') as HTMLElement;
-    expect(cover.textContent).toContain(reportsCopy.uk.reportLimitNote(50));
-  });
+  it.each([
+    ['Basic', 50, false],
+    ['Basic', 40, true],
+    ['Complete', 100, true],
+  ] as const)(
+    'shows the same words on the printed cover, in the document language (%s, %i)',
+    async (plan, limit, isBelowOneTime) => {
+      stubApi(dashboardOf(limit, plan));
+      render(
+        <PrintReport
+          scanId="scan-grant"
+          language="uk"
+          onBack={() => {}}
+          onError={(value) => {
+            throw new Error(value);
+          }}
+        />,
+      );
+      await waitFor(() => expect(document.querySelector('.print-document')).not.toBeNull());
+      const note = document.querySelector('.print-cover [data-grant-scan-limit]');
+      expect(note?.textContent).toBe(reportsCopy.uk.reportLimitNote(limit, isBelowOneTime));
+    },
+  );
 });

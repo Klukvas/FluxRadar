@@ -101,6 +101,7 @@ describeDb('monthly report routes', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.items).toEqual([]);
     expect(response.body.data.firstReportDate).toBe('2027-02-17T11:59:59.999Z');
+    expect(response.body.data.site).not.toHaveProperty('paused');
   });
 
   it('promises no first report for a paused site, whose months are outside what is kept', async () => {
@@ -114,6 +115,7 @@ describeDb('monthly report routes', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.items).toEqual([]);
     expect(response.body.data.firstReportDate).toBeNull();
+    expect(response.body.data.site.paused).toBe(true);
   });
 
   it('downloads a final month as a PDF that is never stored', async () => {

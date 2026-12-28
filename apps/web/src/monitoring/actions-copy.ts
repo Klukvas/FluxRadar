@@ -199,9 +199,9 @@ const LLMS_DESCRIPTION: Localized = {
 };
 
 const SCAN_ISSUE_DESCRIPTION: Localized = {
-  en: 'Found by your monthly scan. Open the scan report for where it is and how to fix it.',
+  en: 'Found by your monthly scan. Open the scan’s issues for where it is and how to fix it.',
   uk: 'Знайдено місячним сканом. У звіті сканування — де це і як виправити.',
-  ru: 'Найдено ежемесячным сканом. В отчёте сканирования — где это и как исправить.',
+  ru: 'Найдено ежемесячным сканированием. В отчёте сканирования — где это и как исправить.',
 };
 
 const ANSWER_FOUND_DIRECTORY_TITLE: Localized = {
@@ -476,7 +476,7 @@ const UK_SOURCES: Readonly<Record<ActionSourceType, string>> = {
 };
 const RU_SOURCES: Readonly<Record<ActionSourceType, string>> = {
   health: 'Еженедельная проверка состояния',
-  'grant-scan': 'Ежемесячный скан',
+  'grant-scan': 'Ежемесячное сканирование',
   answers: 'Ответы ИИ',
   questions: 'Ваши вопросы',
 };
@@ -662,7 +662,7 @@ const RU: ActionsCopy = {
   windowTitle: 'Мониторинг',
   title: 'Что исправить',
   intro:
-    'Предложения по еженедельным проверкам, ежемесячному скану и ответам ИИ. Каждое — предложение для просмотра, а не обещание результата.',
+    'Предложения по еженедельным проверкам, ежемесячному сканированию и ответам ИИ. Каждое — предложение для просмотра, а не обещание результата.',
   loading: 'Загружаем, что исправить…',
   loadFailed: 'Не удалось загрузить список исправлений.',
   retry: 'Попробовать ещё раз',
@@ -714,9 +714,9 @@ const RU: ActionsCopy = {
   announce: (command, title) =>
     `${{ done: 'Отмечено выполненным', dismiss: 'Отклонено', reopen: 'Открыто снова' }[command]}: ${title}`,
   scanPointer: (reportsLabel) =>
-    `Эта проблема описана в отчёте о скане. Откройте «${reportsLabel}» вверху страницы.`,
-  openScan: 'Открыть проблемы скана',
-  openScanFor: (title) => `Открыть проблемы скана: ${title}`,
+    `Эта проблема описана в отчёте сканирования. Откройте «${reportsLabel}» вверху страницы.`,
+  openScan: 'Открыть проблемы сканирования',
+  openScanFor: (title) => `Открыть проблемы сканирования: ${title}`,
   draftButton: {
     faq: 'Черновик FAQ',
     schema: 'Черновик разметки schema',

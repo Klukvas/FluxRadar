@@ -199,6 +199,16 @@ describe('every scan status', () => {
     expect(view.getByText(en.scanRunning)).toBeTruthy();
   });
 
+  it.each(['running', 'failed'] as const)(
+    '%s: links "Open the scan", since there is no finished report to name',
+    async (status) => {
+      const view = within(await show(month({ grantScan: scan({ status }) })));
+      const link = view.getByRole('link');
+      expect(link.textContent).toBe('Open the scan');
+      expect(link.getAttribute('aria-label')).toMatch(/^Open the scan: /);
+    },
+  );
+
   it('none, or no grant at all: says no scan was run, with no limit label and no link', async () => {
     for (const grantScan of [
       scan({ status: 'none', plan: null, scanId: null, reportPath: null, requestLimit: null }),

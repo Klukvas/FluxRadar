@@ -24,10 +24,11 @@
 // same tokens in both languages and are what a reader would search the
 // provider's own console for.
 
-import type { LegacyPlan } from '@fluxradar/contracts';
+import { TARIFFS, type LegacyPlan } from '@fluxradar/contracts';
 import type { FindingLanguage } from '@fluxradar/rules';
 
 import type { IncomparableCode } from '../../integrations/performance/index.ts';
+import { isGrantScanPlan } from '../../monitoring/monthly/grant-capabilities.ts';
 import { ukAfterCount, ukPlural, ukStillOpen } from './plural.ts';
 
 /**
@@ -702,7 +703,27 @@ export const GRANT_SCAN_REQUEST_LABEL: Readonly<
 > = {
   en: (limit) => `Subscription monthly scan: up to ${limit} assistant requests, 1 search each`,
   uk: (limit) =>
-    `Щомісячне сканування за підпискою: до ${limit} запитів до асистентів, 1 пошук у кожному`,
+    `Місячне сканування за підпискою: до ${limit} запитів до асистентів, по 1 пошуку на кожен`,
   ru: (limit) =>
-    `Ежемесячное сканирование по подписке: до ${limit} запросов к ассистентам, 1 поиск в каждом`,
+    `Месячное сканирование по подписке: до ${limit} запросов к ассистентам, по 1 поиску на каждый`,
 };
+
+const LOWER_CEILING_THAN_ONE_TIME: Readonly<Record<'en' | 'uk' | 'ru', string>> = {
+  en: ', a lower ceiling than a one-time scan',
+  uk: ', це нижча межа, ніж у разового сканування',
+  ru: ', это более низкий предел, чем у разового сканирования',
+};
+
+/**
+ * The label on the scan report's own PDF, as the web report draws it: it adds that the limit is a
+ * lower ceiling only where it is below the one-time scan's of the same plan.
+ */
+export function grantScanReportLabel(
+  language: 'en' | 'uk' | 'ru',
+  requestLimit: number,
+  plan: string,
+): string {
+  const label = GRANT_SCAN_REQUEST_LABEL[language](requestLimit);
+  if (!isGrantScanPlan(plan) || requestLimit >= TARIFFS[plan].aiRequestLimit) return label;
+  return `${label}${LOWER_CEILING_THAN_ONE_TIME[language]}`;
+}

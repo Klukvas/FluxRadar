@@ -122,7 +122,12 @@ export const monthlyReportListItemSchema = z
 export type MonthlyReportListItem = z.infer<typeof monthlyReportListItemSchema>;
 
 export const monthlyReportsResponseSchema = z.strictObject({
-  site: z.strictObject({ id: z.string().min(1), domain: z.string().min(1) }),
+  site: z.strictObject({
+    id: z.string().min(1),
+    domain: z.string().min(1),
+    /** Monitoring of the site is paused; left out for an active site. */
+    paused: z.boolean().optional(),
+  }),
   /** What the current tier includes; the upsell covers the PDF only. */
   report: z.enum(MONITORING_REPORT_KINDS),
   /** While no month has finished: when the first report will be final (the current month's `finalAt`). */

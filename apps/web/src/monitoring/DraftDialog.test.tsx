@@ -171,6 +171,15 @@ describe('the FAQ counter', () => {
   });
 });
 
+describe('the next FAQ slot date', () => {
+  it.each(['en', 'uk', 'ru'] as const)('ends the sentence with one full stop (%s)', (language) => {
+    render(<Dialog kind="faq" left={0} nextSlot="2027-02-01T00:00:00.000Z" language={language} />);
+    const counter = document.querySelector('[data-draft-counter="faq"]');
+    expect(counter?.textContent).toMatch(/2027[^.]*(\s[рг])?\.$/);
+    expect(counter?.textContent).not.toContain('..');
+  });
+});
+
 describe('a refusal', () => {
   it('stays inside the dialog as an alert and puts focus back on Generate to try again', async () => {
     let answer = refusal(502, 'BUDGET_STOPPED');
@@ -246,7 +255,7 @@ describe('refusals that need their own honest sentence', () => {
     expect(alert.textContent).not.toContain(en.genericError);
   });
 
-  it('disables Generate while the stopped-budget refusal is shown and puts focus on Close', async () => {
+  it('keeps Generate off after the stopped-budget refusal is dismissed, with focus on Close first', async () => {
     stubDraftApi(() => refusal(409, 'BUDGET_BLOCKED'));
     render(<Dialog kind="faq" />);
     const generate = screen.getByRole('button', { name: en.generate }) as HTMLButtonElement;
@@ -257,7 +266,8 @@ describe('refusals that need their own honest sentence', () => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: en.close })),
     );
     fireEvent.click(screen.getByRole('button', { name: en.dismissError }));
-    expect(generate.disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(generate.disabled).toBe(true);
   });
 
   it('tells a stopped budget from a plan limit that waiting would lift, in every language', () => {

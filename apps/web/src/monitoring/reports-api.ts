@@ -44,7 +44,12 @@ export interface ReportMonthView {
 }
 
 export interface ReportsResponse {
-  readonly site: { readonly id: string; readonly domain: string };
+  readonly site: {
+    readonly id: string;
+    readonly domain: string;
+    /** Monitoring of the site is paused; absent for an active site and from an older API. */
+    readonly paused?: boolean;
+  };
   readonly report: ReportKind;
   readonly firstReportDate: string | null;
   /** The account's notification time zone: moments (final on, first report) read in it. */
@@ -53,14 +58,14 @@ export interface ReportsResponse {
 }
 
 /** A list that passed the shape check; an older server leaves the time zone out. */
-export type UncheckedReportsResponse = Omit<ReportsResponse, 'displayTimeZone'> & {
+export type ReportsListAnswer = Omit<ReportsResponse, 'displayTimeZone'> & {
   readonly displayTimeZone?: string;
 };
 
 /** The zone the dates read in when the server named none. */
 const DEFAULT_DISPLAY_TIME_ZONE = 'UTC';
 
-export function withDisplayTimeZone(list: UncheckedReportsResponse): ReportsResponse {
+export function withDisplayTimeZone(list: ReportsListAnswer): ReportsResponse {
   return { ...list, displayTimeZone: list.displayTimeZone ?? DEFAULT_DISPLAY_TIME_ZONE };
 }
 
@@ -155,9 +160,9 @@ function isMonthView(value: unknown): value is ReportMonthView {
 }
 
 /** The answer of another endpoint (or a half-written one) is not a list the screen can draw. */
-export function isReportsResponse(value: unknown): value is UncheckedReportsResponse {
+export function isReportsResponse(value: unknown): value is ReportsListAnswer {
   if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<UncheckedReportsResponse>;
+  const candidate = value as Partial<ReportsListAnswer>;
   return (
     Array.isArray(candidate.items) &&
     candidate.items.every(isMonthView) &&

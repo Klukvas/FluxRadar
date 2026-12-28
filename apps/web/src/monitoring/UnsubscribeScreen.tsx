@@ -198,9 +198,10 @@ export function UnsubscribeScreen(props: {
   useMeta('referrer', 'no-referrer');
   useMeta('robots', 'noindex, nofollow');
 
-  function bareBodyOf(): string {
-    if (!isBare) return copy.invalidBody;
-    return isMissingToken ? copy.incompleteBody : copy.bareBody;
+  function refusalWords(): { readonly title: string; readonly body: string } {
+    if (!isBare) return { title: copy.invalidTitle, body: copy.invalidBody };
+    if (isMissingToken) return { title: copy.incompleteTitle, body: copy.incompleteBody };
+    return { title: copy.bareTitle, body: copy.bareBody };
   }
 
   return (
@@ -209,9 +210,9 @@ export function UnsubscribeScreen(props: {
         {request === null ? (
           <div>
             <h2 id={UNSUBSCRIBE_TITLE_ID} tabIndex={-1} className="monitoring-title">
-              {isBare ? copy.bareTitle : copy.invalidTitle}
+              {refusalWords().title}
             </h2>
-            <p>{bareBodyOf()}</p>
+            <p>{refusalWords().body}</p>
             <SettingsLink copy={copy} />
           </div>
         ) : (

@@ -20,10 +20,10 @@ import {
   downloadReport,
   fallbackFilename,
   isReportsResponse,
-  withDisplayTimeZone,
   loadReports,
   reportFailureOf,
   saveBlob,
+  withDisplayTimeZone,
   type ReportFailure,
   type ReportLanguage,
   type ReportMonthView,
@@ -120,6 +120,22 @@ function hostOf(domain: string): string {
   }
 }
 
+/** Why the list is empty: a paused site is not scanned, so no month is promised for it. */
+function emptyListWords(
+  copy: ReportsCopy,
+  language: Language,
+  data: ReportsResponse,
+): { readonly title: string; readonly description: string } {
+  if (data.site.paused === true) {
+    return { title: copy.pausedTitle, description: copy.pausedBody };
+  }
+  const description =
+    data.firstReportDate === null
+      ? copy.emptyBody
+      : copy.firstReport(formatDate(data.firstReportDate, language, 'long', data.displayTimeZone));
+  return { title: copy.emptyTitle, description };
+}
+
 function ReportsList(props: {
   readonly copy: ReportsCopy;
   readonly language: Language;
@@ -141,16 +157,7 @@ function ReportsList(props: {
         </Panel>
       ) : null}
       {data.items.length === 0 ? (
-        <EmptyState
-          title={copy.emptyTitle}
-          description={
-            data.firstReportDate === null
-              ? copy.emptyBody
-              : copy.firstReport(
-                  formatDate(data.firstReportDate, language, 'long', data.displayTimeZone),
-                )
-          }
-        />
+        <EmptyState {...emptyListWords(copy, language, data)} />
       ) : (
         <>
           <h3 className="reports__list-title">{copy.listTitle}</h3>

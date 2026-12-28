@@ -102,22 +102,30 @@ describe('recording the limit never costs a finished scan', () => {
     const update = db.prisma.scanModule.update.bind(db.prisma.scanModule) as (
       args: unknown,
     ) => unknown;
-    let refusedWrites = 0;
+    let recordWrites = 0;
     const failing = vi.spyOn(db.prisma.scanModule, 'update').mockImplementation(((args: {
       readonly data: { readonly metadataJson?: unknown };
     }) => {
       const metadata = args.data.metadataJson;
       if (typeof metadata === 'string' && metadata.includes('grantRequestLimit')) {
-        refusedWrites += 1;
-        throw new Error('record write failed');
+        recordWrites += 1;
+        // The first row is written for real and every later one is refused by the database, so
+        // anything but one transaction would leave the scan with some rows carrying the limit.
+        if (recordWrites >= 2) return update({ ...args, where: { id: 'no-such-row' } });
       }
       return update(args);
     }) as never);
+    const warn = vi.fn();
+    const deps = depsWithOperatorLimit(20);
 
-    const result = await processScan(depsWithOperatorLimit(20), scanId);
+    const result = await processScan({ ...deps, logger: { ...deps.logger, warn } }, scanId);
     failing.mockRestore();
 
-    expect(refusedWrites).toBeGreaterThan(0);
+    expect(recordWrites).toBeGreaterThanOrEqual(2);
+    expect(warn).toHaveBeenCalledWith(
+      'grant request limit not recorded',
+      expect.objectContaining({ scanId, code: 'P2025' }),
+    );
     expect(result.outcome).not.toBe('Failed');
     const scan = await db.prisma.scan.findUniqueOrThrow({
       where: { id: scanId },

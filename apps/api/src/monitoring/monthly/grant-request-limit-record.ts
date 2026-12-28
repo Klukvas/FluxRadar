@@ -76,11 +76,15 @@ export async function recordGrantRequestLimit(
     grant.aiRequestLimit,
     operatorAiRequestLimit,
   );
+  // Read outside the transaction: once the attempt has ended nothing else writes these rows'
+  // `metadataJson`, so what is read here cannot change before the writes below.
   const rows = await prisma.scanModule.findMany({
     where: { scanId: scan.id },
     select: { id: true, metadataJson: true },
   });
   const earlier = recordedGrantRequestLimit(rows.map((row) => row.metadataJson));
+  // A retry never raises the recorded ceiling: the report must not claim more than the scan had
+  // in its narrowest attempt.
   const limit = earlier === null ? appliedNow : Math.min(earlier, appliedNow);
   await prisma.$transaction(
     rows.map((row) =>

@@ -146,7 +146,7 @@ describe('the data state (sample payload)', () => {
     // Only the quoted header label names the reports; the sentence itself does not say "monthly".
     expect(actionsCopy.ru.scanPointer('X')).not.toMatch(/месячн/);
     expect(actionsCopy.ru.scanPointer('X')).toBe(
-      'Эта проблема описана в отчёте о скане. Откройте «X» вверху страницы.',
+      'Эта проблема описана в отчёте сканирования. Откройте «X» вверху страницы.',
     );
     expect(actionsCopy.en.scanPointer('X')).not.toMatch(/monthly/i);
   });
