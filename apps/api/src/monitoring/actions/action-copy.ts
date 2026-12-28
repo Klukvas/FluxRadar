@@ -9,6 +9,7 @@
 
 import { ruleTitle, type FindingLanguage } from '@fluxradar/rules';
 import type { ActionKind } from '@fluxradar/contracts';
+import { pagePathOf } from './page-path.ts';
 
 export type ActionCopyLanguage = 'en' | 'uk' | 'ru';
 export type ActionCopyParams = Readonly<Record<string, string | number>>;
@@ -24,38 +25,6 @@ function shorten(value: string | number | undefined, fallback: string): string {
     .trim();
   if (text === '') return fallback;
   return text.length > MAX_PARAM_TEXT ? `${text.slice(0, MAX_PARAM_TEXT - 1)}…` : text;
-}
-
-const MAX_PAGE_TEXT = 60;
-const PAGE_TEXT_HEAD = 20;
-
-function decodedPath(url: string): string {
-  let path = url;
-  try {
-    const parsed = new URL(url);
-    path = `${parsed.pathname}${parsed.search}`;
-  } catch {
-    // Not an absolute address: it is shown as it is.
-  }
-  try {
-    return decodeURI(path);
-  } catch {
-    return path;
-  }
-}
-
-/**
- * The page of the customer's own site a finding is about, as a readable path. A long one is cut
- * in the middle, so two pages that differ only at the end still read differently.
- */
-export function pagePathOf(url: string | number | undefined): string | null {
-  if (typeof url !== 'string') return null;
-  const path = decodedPath(url)
-    .replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ')
-    .trim();
-  if (path === '') return null;
-  if (path.length <= MAX_PAGE_TEXT) return path;
-  return `${path.slice(0, PAGE_TEXT_HEAD)}…${path.slice(PAGE_TEXT_HEAD + 1 - MAX_PAGE_TEXT)}`;
 }
 
 /** The scan report has no Russian rule titles; it reads the Ukrainian ones. */
@@ -352,22 +321,25 @@ function healthTitle(params: ActionCopyParams, language: ActionCopyLanguage): st
   return (HEALTH_TITLES[findingKind] ?? GENERIC_HEALTH_TITLE)[language];
 }
 
-/**
- * Title in the account's language. Scan issues use the rule catalogue. A health finding about
- * one page ends with its path: the digest and the PDF have no detail line to tell pages apart.
- */
+/** The digest and the PDF have no detail line, so a title about one page ends with its path. */
+function withPage(title: string, url: string | number | undefined): string {
+  const page = pagePathOf(url);
+  return page === null ? title : `${title} (${page})`;
+}
+
+/** Title in the account's language. Scan issues use the rule catalogue. */
 export function actionTitle(action: TitledAction, language: ActionCopyLanguage): string {
   const { params } = action;
   switch (action.kind) {
-    case 'fix-health': {
-      const page = pagePathOf(params.url);
-      const title = healthTitle(params, language);
-      return page === null ? title : `${title} (${page})`;
-    }
+    case 'fix-health':
+      return withPage(healthTitle(params, language), params.url);
     case 'add-llms-txt':
       return LLMS_TITLE[language];
     case 'fix-scan-issue':
-      return ruleTitle(String(params.ruleId ?? ''), reportLanguage(language));
+      return withPage(
+        ruleTitle(String(params.ruleId ?? ''), reportLanguage(language)),
+        params.targetUrl,
+      );
     case 'appear-in-directory': {
       const host = shorten(params.domain, '?');
       return params.origin === 'found-in-answers'

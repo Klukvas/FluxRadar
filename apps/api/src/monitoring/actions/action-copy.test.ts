@@ -248,8 +248,8 @@ describe('a health finding about one page', () => {
 
   it('ends its title with the path, in every language', () => {
     for (const language of ['en', 'uk', 'ru'] as const) {
-      expect(actionTitle(rule('https://smile.example/services?lang=uk'), language)).toMatch(
-        / \(\/services\?lang=uk\)$/,
+      expect(actionTitle(rule('https://smile.example/services'), language)).toMatch(
+        / \(\/services\)$/,
       );
       expect(actionTitle(rule('https://smile.example/a'), language)).not.toBe(
         actionTitle(rule('https://smile.example/b'), language),
@@ -257,13 +257,50 @@ describe('a health finding about one page', () => {
     }
   });
 
+  it('never carries a query string, which the digest and the PDF would send on', () => {
+    const url = 'https://smile.example/p?token=SECRET-VALUE#frag';
+    const actions: readonly Parameters<typeof actionTitle>[0][] = [
+      rule(url),
+      { kind: 'fix-scan-issue', params: { ruleId: 'SEO-TECH-015', targetUrl: url } },
+      { kind: 'fix-health', params: { findingKind: 'page-rule', url: '/p?token=SECRET-VALUE' } },
+    ];
+    for (const action of actions) {
+      for (const language of ['en', 'uk', 'ru'] as const) {
+        const text = `${actionTitle(action, language)} ${actionDescription({ ...action, status: 'open' }, language)}`;
+        expect(text).not.toMatch(/token|SECRET-VALUE|frag/);
+        expect(actionTitle(action, language)).toMatch(/\(\/p\)$/);
+      }
+    }
+  });
+
+  it('tells two pages of one scan rule apart', () => {
+    const scan = (path: string) =>
+      actionTitle(
+        {
+          kind: 'fix-scan-issue',
+          params: { ruleId: 'SEO-TECH-015', targetUrl: `https://smile.example${path}` },
+        },
+        'en',
+      );
+    expect(scan('/services')).toMatch(/ \(\/services\)$/);
+    expect(scan('/services')).not.toBe(scan('/prices'));
+  });
+
+  it('cuts between characters, never inside an emoji', () => {
+    // The head of a cut path is 40 characters and the tail 79: an emoji sits on each edge.
+    const path = `/${'a'.repeat(38)}\u{1F9B7}${'b'.repeat(80)}\u{1F9B7}${'c'.repeat(78)}`;
+    const title = actionTitle(rule(`https://smile.example${path}`), 'en');
+    expect(title).not.toMatch(/\p{Cs}/u);
+    expect(title.match(/\u{1F9B7}/gu)).toHaveLength(2);
+  });
+
   it('reads an encoded path as words and cuts a long one in the middle', () => {
     expect(actionTitle(rule('https://smile.example/%D1%86%D1%96%D0%BD%D0%B8'), 'uk')).toContain(
       '(/ціни)',
     );
-    const long = actionTitle(rule(`https://smile.example/blog/${'x'.repeat(100)}/the-end`), 'en');
+    const long = actionTitle(rule(`https://smile.example/blog/${'x'.repeat(200)}/the-end`), 'en');
     expect(long).toMatch(/\(\/blog\/x+…x+\/the-end\)$/);
-    expect(long.slice(long.indexOf('(') + 1, -1)).toHaveLength(60);
+    expect(long.slice(long.indexOf('(') + 1, -1)).toHaveLength(120);
   });
 
   it('adds nothing to a finding about the whole site', () => {

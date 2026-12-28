@@ -43,6 +43,7 @@ import {
 } from './actions-copy';
 import { dashboardCopy } from './dashboard-copy';
 import { DraftDialog } from './DraftDialog';
+import { LINE_PATH_LENGTH, pageOf, pathsNeedingQuery } from './page-path';
 import '../styles/monitoring-actions.css';
 
 /** The heading that the dashboard's "see what to fix" links jump to. */
@@ -74,6 +75,7 @@ interface PendingRefresh {
 }
 
 const statusLineId = (itemId: string) => `action-status-${itemId}`;
+const pageLineId = (itemId: string) => `action-page-${itemId}`;
 const commandButtonId = (itemId: string, command: ActionCommand) => `action-${command}-${itemId}`;
 const draftButtonId = (itemId: string, kind: ActionDraftKind) => `action-draft-${itemId}-${kind}`;
 
@@ -142,6 +144,8 @@ interface ItemViewContext {
   readonly language: Language;
   readonly copy: ActionsCopy;
   readonly list: ActionsListResponse;
+  /** The paths this list shows with their query, so that two of its pages do not read alike. */
+  readonly queryPaths: ReadonlySet<string>;
   readonly busyId: string | null;
   readonly problems: Readonly<Record<string, string>>;
   readonly onCommand: (item: ActionItemView, command: ActionCommand) => void;
@@ -151,10 +155,19 @@ interface ItemViewContext {
   readonly onOpenScan: ((scanId: string) => void) | undefined;
 }
 
+/**
+ * A button's name may cut a long path short; the card's line has all of it, and describes the
+ * button. Undefined for an item about no page.
+ */
+function describingLineOf(item: ActionItemView): string | undefined {
+  return pageOf(item) === null ? undefined : pageLineId(item.id);
+}
+
 function ItemButtons(props: { readonly item: ActionItemView; readonly view: ItemViewContext }) {
   const { item, view } = props;
   const { copy } = view;
-  const name = actionName(item, view.language);
+  const name = actionName(item, view.language, { queryPaths: view.queryPaths });
+  const describedBy = describingLineOf(item);
   const isBusy = view.busyId === item.id;
   const commands: readonly ActionCommand[] = !view.list.writable
     ? []
@@ -175,6 +188,7 @@ function ItemButtons(props: { readonly item: ActionItemView; readonly view: Item
           type="button"
           disabled={isBusy}
           aria-label={copy.commandFor(command, name)}
+          aria-describedby={describedBy}
           onClick={() => view.onCommand(item, command)}
         >
           {copy[command]}
@@ -188,6 +202,7 @@ function ItemButtons(props: { readonly item: ActionItemView; readonly view: Item
           type="button"
           aria-haspopup="dialog"
           aria-label={copy.draftButtonFor(kind, name)}
+          aria-describedby={describedBy}
           onClick={() => view.onDraft(item, kind)}
         >
           {copy.draftButton[kind]}
@@ -202,7 +217,8 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
   const { copy, language, list } = view;
   const day = (iso: string | null) =>
     iso === null ? null : formatActionDay(iso, list.displayTimeZone, language);
-  const detail = copy.detail(item);
+  const detail = copy.detail(item, view.queryPaths);
+  const describedBy = describingLineOf(item);
   const problem = view.problems[item.id];
   // The count is of the last four weeks, so it says nothing true about a closed item.
   const hasCitations =
@@ -214,7 +230,11 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
         <strong>{actionTitle(item, language)}</strong>
       </p>
       <p>{actionDescription(item, language)}</p>
-      {detail === null ? null : <p className="muted">{detail}</p>}
+      {detail === null ? null : (
+        <p id={describedBy} className="muted">
+          {detail}
+        </p>
+      )}
       {hasCitations ? (
         <p className="technical">{copy.evidence(item.evidence?.citations ?? 0)}</p>
       ) : null}
@@ -230,7 +250,10 @@ function ActionItem(props: { readonly item: ActionItemView; readonly view: ItemV
             className="button"
             type="button"
             data-scan-id={scanId}
-            aria-label={copy.openScanFor(actionName(item, language))}
+            aria-label={copy.openScanFor(
+              actionName(item, language, { queryPaths: view.queryPaths }),
+            )}
+            aria-describedby={describedBy}
             onClick={() => view.onOpenScan?.(scanId)}
           >
             {copy.openScan}
@@ -425,6 +448,7 @@ export function ActionsPanel(props: {
   }, [focusTargets, isClosedOpen, isMoreOpen]);
 
   const current = loaded?.siteId === siteId ? loaded : null;
+  const queryPaths = pathsNeedingQuery(current?.kind === 'ready' ? current.list.items : []);
   const isStale = current?.kind === 'ready' && current.isStale;
 
   useEffect(() => {
@@ -443,7 +467,7 @@ export function ActionsPanel(props: {
     try {
       const changed = await changeAction(siteId, item.id, command);
       updateList((list) => ({ ...list, items: withChangedItem(list.items, changed) }));
-      announce(copy.announce(command, actionName(item, language)));
+      announce(copy.announce(command, actionName(item, language, { queryPaths })));
       setFocusTargets([statusLineId(item.id)]);
     } catch (caught) {
       const refusal = caught instanceof ApiRequestError ? caught : null;
@@ -486,6 +510,7 @@ export function ActionsPanel(props: {
           language,
           copy,
           list: current.list,
+          queryPaths,
           busyId,
           problems,
           onCommand: (item, command) => void runCommand(item, command),
@@ -541,7 +566,10 @@ export function ActionsPanel(props: {
           language={language}
           siteId={siteId}
           actionId={draftRequest.item.id}
-          itemTitle={actionName(draftRequest.item, language)}
+          itemTitle={actionName(draftRequest.item, language, {
+            maxLength: LINE_PATH_LENGTH,
+            queryPaths,
+          })}
           kind={draftRequest.kind}
           draftsLeftThisMonth={view.list.draftsLeftThisMonth}
           nextDraftSlotDate={view.list.nextDraftSlotDate}

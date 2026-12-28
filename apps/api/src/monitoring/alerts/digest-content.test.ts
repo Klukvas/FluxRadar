@@ -243,6 +243,27 @@ describe('digest content', () => {
       for (const host of HOSTS) expect(JSON.stringify(lines)).not.toContain(host);
     });
 
+    it('names no host of a directory that does not say where it came from', () => {
+      const lines = contentOf([
+        action('a', { kind: 'appear-in-directory', params: { domain: 'dentker.test' } }),
+      ]);
+      expect(lines.map((line) => line.title)).toEqual(['Appear on a site the answers often cite']);
+      expect(JSON.stringify(lines)).not.toContain('dentker.test');
+    });
+
+    it('keeps two long page paths that differ in the middle of a title apart', () => {
+      const lost = (id: string, district: string) =>
+        action(id, {
+          params: {
+            findingKind: 'structured-data-missing',
+            url: `https://smile.example/services/dental-implants/kyiv-${district}-district/full-arch-restoration-in-one-day`,
+          },
+        });
+      const titles = contentOf([lost('a', 'obolon'), lost('b', 'podil')]).map((l) => l.title);
+      expect(titles[0]).toContain('kyiv-obolon-district/full-arch-restoration-in-one-day)');
+      expect(titles[1]).toContain('kyiv-podil-district/full-arch-restoration-in-one-day)');
+    });
+
     it.each([
       [1, 'en', 'Appear on a site the answers often cite'],
       [2, 'en', 'Appear on 2 sites the answers often cite'],

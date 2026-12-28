@@ -106,7 +106,7 @@ describe('the API action copy and the web action copy', () => {
         kind: 'fix-health',
         params: {
           findingKind: 'structured-data-missing',
-          url: `https://smile.example/%D1%86/${'long-'.repeat(20)}end?q=1`,
+          url: `https://smile.example/%D1%86/${'long-'.repeat(30)}end?q=1`,
         },
       },
       {
@@ -118,6 +118,19 @@ describe('the API action copy and the web action copy', () => {
       for (const item of items) {
         expect(actionTitle(item, language)).toBe(web.actionName(item, language));
       }
+    }
+  });
+
+  it('end a scan issue with the same page', async () => {
+    const web = await loadWebCopy();
+    const item = {
+      kind: 'fix-scan-issue',
+      params: { ruleId: 'SEO-TECH-015', targetUrl: 'https://smile.example/a?token=x' },
+    } as const;
+    // Russian is left out: the API's rule titles are the report's, which has none.
+    for (const language of ['en', 'uk'] as const) {
+      expect(actionTitle(item, language)).toBe(web.actionName(item, language));
+      expect(actionTitle(item, language)).toMatch(/ \(\/a\)$/);
     }
   });
 

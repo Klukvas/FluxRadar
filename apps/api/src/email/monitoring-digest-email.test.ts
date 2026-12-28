@@ -267,3 +267,48 @@ describe('directories the answers cited, in the email', () => {
     }
   });
 });
+
+describe('a page address with a query, in the email', () => {
+  it('reaches it as a path only', () => {
+    const url = 'https://smile.example/prices?token=SECRET-VALUE';
+    const action = {
+      siteId: 'site_sample_1',
+      domain: 'smile.example',
+      severity: 'warning' as const,
+      status: 'open' as const,
+      appPath: '/monitoring/sites/site_sample_1',
+      createdAt: '2027-01-01T00:00:00Z',
+      doneAt: null,
+      resolvedAt: null,
+      isNewOrChanged: true,
+      openSince: null,
+    };
+    const input = source({
+      actions: [
+        {
+          ...action,
+          id: 'health',
+          kind: 'fix-health',
+          params: { findingKind: 'structured-data-missing', url },
+        },
+        {
+          ...action,
+          id: 'scan',
+          kind: 'fix-scan-issue',
+          params: { scanId: 's1', ruleId: 'SEO-TECH-015', targetUrl: url },
+        },
+      ],
+    });
+    const email = renderMonitoringDigestEmail({
+      language: 'en',
+      timeZone: input.timeZone,
+      content: buildDigestContent(input),
+      links: LINKS,
+    });
+    expect(email.text.match(/\(\/prices\)/g)).toHaveLength(2);
+    for (const part of [email.subject, email.text, email.html]) {
+      expect(part).not.toContain('SECRET-VALUE');
+      expect(part).not.toContain('?token=SECRET');
+    }
+  });
+});

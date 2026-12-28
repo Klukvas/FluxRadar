@@ -20,6 +20,7 @@ import type {
   ActionStatus,
 } from './actions-api';
 import { formatShare, formatWindowRange, type WeekRange } from './dashboard-api';
+import { LINE_PATH_LENGTH, pageOf, type PagePathOptions } from './page-path';
 import { counted, type PluralForms } from './subscription-plural';
 import { keepYearMark } from './year-mark';
 
@@ -54,38 +55,6 @@ function shorten(value: string | number | undefined, fallback: string): string {
     .trim();
   if (text === '') return fallback;
   return text.length > MAX_PARAM_TEXT ? `${text.slice(0, MAX_PARAM_TEXT - 1)}…` : text;
-}
-
-const MAX_PAGE_TEXT = 60;
-const PAGE_TEXT_HEAD = 20;
-
-function decodedPath(url: string): string {
-  let path = url;
-  try {
-    const parsed = new URL(url);
-    path = `${parsed.pathname}${parsed.search}`;
-  } catch {
-    // Not an absolute address: it is shown as it is.
-  }
-  try {
-    return decodeURI(path);
-  } catch {
-    return path;
-  }
-}
-
-/**
- * The page of the customer's own site a finding is about, as a readable path. A long one is cut
- * in the middle, so two pages that differ only at the end still read differently.
- */
-export function pagePathOf(url: string | number | undefined): string | null {
-  if (typeof url !== 'string') return null;
-  const path = decodedPath(url)
-    .replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ')
-    .trim();
-  if (path === '') return null;
-  if (path.length <= MAX_PAGE_TEXT) return path;
-  return `${path.slice(0, PAGE_TEXT_HEAD)}…${path.slice(PAGE_TEXT_HEAD + 1 - MAX_PAGE_TEXT)}`;
 }
 
 const HEALTH_TITLES: Readonly<Record<string, Localized>> = {
@@ -310,7 +279,7 @@ function directoryDescription(language: Language, name: string, isClosed: boolea
 type TitledItem = Pick<ActionItemView, 'kind' | 'params'>;
 type DescribedItem = TitledItem & Pick<ActionItemView, 'status'>;
 
-/** The item's title. A health card shows its page on the detail line; see `actionName`. */
+/** The item's title. A card shows its page on the detail line; see `actionName`. */
 export function actionTitle(item: TitledItem, language: Language): string {
   const { params } = item;
   switch (item.kind) {
@@ -335,12 +304,16 @@ export function actionTitle(item: TitledItem, language: Language): string {
 }
 
 /**
- * The title with the page a health finding is about: what tells two cards of one kind apart
- * where no detail line is beside it (button names, announcements, the draft dialog).
+ * The title with the page it is about: what tells two cards of one kind apart where no detail
+ * line is beside it (button names, announcements, the draft dialog).
  */
-export function actionName(item: TitledItem, language: Language): string {
+export function actionName(
+  item: TitledItem,
+  language: Language,
+  options?: PagePathOptions,
+): string {
   const title = actionTitle(item, language);
-  const page = item.kind === 'fix-health' ? pagePathOf(item.params.url) : null;
+  const page = pageOf(item, options);
   return page === null ? title : `${title} (${page})`;
 }
 
@@ -434,7 +407,7 @@ export interface ActionsCopy {
   readonly status: (status: ActionStatus, date: string | null) => string;
   readonly notSeenSince: (date: string) => string;
   readonly evidence: (citations: number) => string;
-  readonly detail: (item: ActionItemView) => string | null;
+  readonly detail: (item: ActionItemView, queryPaths?: ReadonlySet<string>) => string | null;
   readonly impactTitle: string;
   readonly impactBaseline: (impact: ImpactNumbers) => string;
   readonly impactAfter: (impact: ImpactNumbers & { readonly weeks: number }) => string;
@@ -537,6 +510,7 @@ function detailOf(
     readonly daysLeft: (days: number) => string;
     readonly page: string;
   },
+  queryPaths: ReadonlySet<string> | undefined,
 ): string | null {
   const { params } = item;
   if (item.kind === 'fix-health' && params.findingKind === 'robots-blocks-ai') {
@@ -545,10 +519,7 @@ function detailOf(
   if (item.kind === 'fix-health' && params.findingKind === 'certificate-expiring') {
     return typeof params.daysLeft === 'number' ? labels.daysLeft(params.daysLeft) : null;
   }
-  if (item.kind === 'fix-scan-issue' && typeof params.targetUrl === 'string') {
-    return `${labels.page}: ${shorten(params.targetUrl, '')}`;
-  }
-  const page = item.kind === 'fix-health' ? pagePathOf(params.url) : null;
+  const page = pageOf(item, { maxLength: LINE_PATH_LENGTH, queryPaths });
   return page === null ? null : `${labels.page}: ${page}`;
 }
 
@@ -588,12 +559,16 @@ const EN: ActionsCopy = {
   },
   notSeenSince: (date) => `Not yet seen in answers since ${date}`,
   evidence: (citations) => citedPhrase('en', citations),
-  detail: (item) =>
-    detailOf(item, {
-      crawlers: 'Crawlers',
-      daysLeft: (days) => `${days} ${days === 1 ? 'day' : 'days'} left`,
-      page: 'Page',
-    }),
+  detail: (item, queryPaths) =>
+    detailOf(
+      item,
+      {
+        crawlers: 'Crawlers',
+        daysLeft: (days) => `${days} ${days === 1 ? 'day' : 'days'} left`,
+        page: 'Page',
+      },
+      queryPaths,
+    ),
   impactTitle: 'Visibility since you marked this done',
   impactBaseline: (numbers) => impactLine('Before', numbers, EN_IMPACT),
   impactAfter: (numbers) =>
@@ -660,12 +635,16 @@ const UK: ActionsCopy = {
   },
   notSeenSince: (date) => `Поки не видно у відповідях з ${date}`,
   evidence: (citations) => citedPhrase('uk', citations),
-  detail: (item) =>
-    detailOf(item, {
-      crawlers: 'Краулери',
-      daysLeft: (days) => daysLeftPhrase('uk', days),
-      page: 'Сторінка',
-    }),
+  detail: (item, queryPaths) =>
+    detailOf(
+      item,
+      {
+        crawlers: 'Краулери',
+        daysLeft: (days) => daysLeftPhrase('uk', days),
+        page: 'Сторінка',
+      },
+      queryPaths,
+    ),
   impactTitle: 'Видимість відтоді, як ви позначили це виконаним',
   impactBaseline: (numbers) => impactLine('До', numbers, UK_IMPACT),
   impactAfter: (numbers) =>
@@ -743,12 +722,16 @@ const RU: ActionsCopy = {
   },
   notSeenSince: (date) => `Пока не видно в ответах с ${date}`,
   evidence: (citations) => citedPhrase('ru', citations),
-  detail: (item) =>
-    detailOf(item, {
-      crawlers: 'Краулеры',
-      daysLeft: (days) => daysLeftPhrase('ru', days),
-      page: 'Страница',
-    }),
+  detail: (item, queryPaths) =>
+    detailOf(
+      item,
+      {
+        crawlers: 'Краулеры',
+        daysLeft: (days) => daysLeftPhrase('ru', days),
+        page: 'Страница',
+      },
+      queryPaths,
+    ),
   impactTitle: 'Видимость с тех пор, как вы отметили это выполненным',
   impactBaseline: (numbers) => impactLine('До', numbers, RU_IMPACT),
   impactAfter: (numbers) =>

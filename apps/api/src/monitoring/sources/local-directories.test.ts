@@ -460,6 +460,24 @@ describe('buildLocalDirectories', () => {
       expect(fromAnswers.map((view) => view.domain)).toEqual(['reviews.lviv-guide.test']);
     });
 
+    it('still lists a real directory spelled like a generic word of a competitor’s name', () => {
+      const listed = buildLocalDirectories({
+        catalog: [],
+        results: results.map((result) => ({
+          ...answer(
+            ['https://doctor.test/kyiv', 'https://klinika.test/kyiv', 'https://dentalux.test'].map(
+              (url) => ({ url }),
+            ),
+          ),
+          competitors: ['Doctor Clinic', 'Клініка', 'DentaLux Kyiv'].map(named),
+          questionId: result.questionId,
+        })),
+        brand: BRAND,
+        competitorHosts: new Set(),
+      }).map((view) => view.domain);
+      expect(listed.sort()).toEqual(['doctor.test', 'klinika.test']);
+    });
+
     it('still lists the catalogue directories', () => {
       const fromCatalog = views.filter((view) => view.origin === 'catalog');
       expect(fromCatalog.map((view) => view.domain)).toEqual(CATALOG.map((entry) => entry.domain));

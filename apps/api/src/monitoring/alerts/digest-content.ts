@@ -27,6 +27,8 @@ export const DIGEST_ACTIONS_READ = 500;
 /** Question texts listed under "what changed", per direction and site. */
 export const DIGEST_CHANGED_TEXTS = 5;
 const QUESTION_TEXT_LIMIT = 160;
+/** Above the longest rule title plus its page path, so a path is never cut off at the end. */
+const ACTION_TITLE_LIMIT = 200;
 /** Open alerts listed per site; the rest are counted. */
 const DIGEST_ALERTS_PER_SITE = 6;
 const HEADLINE_ENGINES: readonly MonitoringEngine[] = ['chatgpt', 'perplexity'];
@@ -242,8 +244,9 @@ function siteContent(source: DigestSiteSource, input: DigestSource): DigestSiteC
   };
 }
 
+/** Every directory that is not one of our own catalogue: only those have a name we may print. */
 function isCitedSite(action: ActionSummary): boolean {
-  return action.kind === 'appear-in-directory' && action.params.origin === 'found-in-answers';
+  return action.kind === 'appear-in-directory' && action.params.origin !== 'catalog';
 }
 
 function actionLine(
@@ -253,7 +256,7 @@ function actionLine(
   appPath: string,
 ): DigestActionContent {
   return {
-    title: plainText(title, 160),
+    title: plainText(title, ACTION_TITLE_LIMIT),
     url: appUrl(input.frontendOrigin, appPath),
     severity: action.severity,
     isNewOrChanged: action.isNewOrChanged,

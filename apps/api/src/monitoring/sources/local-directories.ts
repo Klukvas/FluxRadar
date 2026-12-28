@@ -15,7 +15,8 @@ import {
 import { z } from 'zod';
 
 import { foldName, hostOf, type SettledResult } from '../metrics/visibility-metrics.ts';
-import { competitorNamesOf, isNamedCompetitorHost, isWithinDomain, sameSite } from './sources.ts';
+import { competitorMatcher } from './competitor-matcher.ts';
+import { competitorNamesOf, isWithinDomain, sameSite } from './sources.ts';
 
 const DIRECTORY_FILE = new URL(
   '../../../config/monitoring/local-directories.json',
@@ -273,13 +274,13 @@ export function buildLocalDirectories(input: {
   });
 
   // Most answers name a competitor without its address, so the names count as much as the hosts.
-  const competitorNames = [
+  const isNamedCompetitor = competitorMatcher([
     ...(input.trackedCompetitors ?? []),
     ...competitorNamesOf(input.results),
-  ];
+  ]);
   const isCompetitor = (host: string): boolean =>
     [...input.competitorHosts].some((competitor) => isWithinDomain(host, competitor)) ||
-    isNamedCompetitorHost(host, competitorNames);
+    isNamedCompetitor(host);
   const known = (host: string): boolean =>
     sameSite(host, input.brand.host) ||
     isCompetitor(host) ||

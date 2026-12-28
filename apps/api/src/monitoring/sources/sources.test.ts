@@ -142,6 +142,25 @@ describe('buildSources with competitors named without an address', () => {
     expect(byDomain['dentcare.test']).toMatchObject({ competitor: true });
     expect(byDomain['guide.example']).toMatchObject({ competitor: false });
   });
+
+  it('never calls the customer’s own site a competitor, whatever an answer named it', () => {
+    const sources = buildSources({
+      results: [
+        answer(['https://smile.example/a', 'https://blog.smile.example/b'], {
+          competitors: [
+            { name: 'Smile', source: 'extracted', domain: null },
+            { name: 'Smile Dentists', source: 'extracted', domain: 'smile.example' },
+          ],
+        }),
+      ],
+      weeks: WEEKS,
+      ownHost: 'smile.example',
+    });
+    for (const source of sources) {
+      expect(source).toMatchObject({ ownSite: true, competitor: false });
+    }
+    expect(sources).toHaveLength(2);
+  });
 });
 
 describe('isNamedCompetitorHost', () => {
@@ -166,8 +185,10 @@ describe('isNamedCompetitorHost', () => {
     expect(isNamedCompetitorHost('kyiv.1551.ua', ['Kyiv'])).toBe(false);
     expect(isNamedCompetitorHost('clinic.kyiv.ua', ['Kyiv'])).toBe(false);
     expect(isNamedCompetitorHost('rival.shop.example', ['Rival'])).toBe(false);
-    expect(isNamedCompetitorHost('kyiv.1551.ua', ['1551'])).toBe(true);
-    expect(isNamedCompetitorHost('clinic.kyiv.ua', ['Clinic'])).toBe(true);
+    expect(isNamedCompetitorHost('x.odesa.ua', ['Odesa'])).toBe(false);
+    expect(isNamedCompetitorHost('rivals.1551.ua', ['Rivals'])).toBe(false);
+    expect(isNamedCompetitorHost('kyiv.15510.ua', ['15510'])).toBe(true);
+    expect(isNamedCompetitorHost('rivals.kyiv.ua', ['Rivals'])).toBe(true);
   });
 
   it('never matches a part of a label, the extension, or a name too short to mean anything', () => {
@@ -185,7 +206,48 @@ describe('isNamedCompetitorHost', () => {
   it('lets an address leave off the kind of business only when two words remain', () => {
     expect(isNamedCompetitorHost('brightteeth.test', ['Bright Teeth Clinic'])).toBe(true);
     expect(isNamedCompetitorHost('bilyi-zub.test', ['Клініка Білий Зуб'])).toBe(true);
-    expect(isNamedCompetitorHost('kyiv.ua', ['Kyiv Clinic'])).toBe(false);
+    expect(isNamedCompetitorHost('kyiv.test', ['Kyiv Clinic'])).toBe(false);
+    expect(isNamedCompetitorHost('rival.test', ['Rival Clinic'])).toBe(false);
     expect(isNamedCompetitorHost('bright.test', ['Bright Teeth Clinic'])).toBe(false);
+    expect(isNamedCompetitorHost('brightteeth.test', ['Bright Teeth Express'])).toBe(false);
+  });
+
+  it('never takes a name made only of words for the kind of business', () => {
+    expect(isNamedCompetitorHost('klinika.test', ['Клініка'])).toBe(false);
+    expect(isNamedCompetitorHost('likarni.com.ua', ['Лікарні'])).toBe(false);
+    expect(isNamedCompetitorHost('clinic.test', ['Clinic'])).toBe(false);
+    expect(isNamedCompetitorHost('doctor.test', ['Doctor Clinic'])).toBe(false);
+    expect(isNamedCompetitorHost('doctor.test', ['Doctor Kyiv'])).toBe(false);
+    for (const [host, name] of [
+      ['stomatolohiia.test', 'Стоматологія'],
+      ['stomatologiya.test', 'Стоматология'],
+      ['dental.test', 'Dental'],
+      ['dentistry.test', 'Dentistry'],
+      ['medical.test', 'Medical Center'],
+      ['medichnyi.test', 'Медичний'],
+      ['meditsinskii.test', 'Медицинский'],
+      ['med.test', 'Med'],
+    ] as const) {
+      expect(isNamedCompetitorHost(host, [name])).toBe(false);
+    }
+  });
+
+  it('asks five letters of a one-word name, and three of a longer one', () => {
+    expect(isNamedCompetitorHost('zuby.test', ['Zuby'])).toBe(false);
+    expect(isNamedCompetitorHost('helsi.test', ['Helsi'])).toBe(true);
+    expect(isNamedCompetitorHost('ab-c.test', ['AB C'])).toBe(true);
+    expect(isNamedCompetitorHost('rival.example', ['rival.example'])).toBe(true);
+  });
+
+  it.each([
+    ['dentalux.test', 'DentaLux Kyiv'],
+    ['dentcare.test', 'Dent Care (Kyiv)'],
+    ['dentcare.test', 'Dent Care (Podil)'],
+    ['dentker.test', 'ДентКер Київ'],
+    ['brightteeth.test', 'Bright Teeth Clinic Lviv'],
+    ['bilyi-zub.test', 'Стоматологія Білий Зуб, Одеса'],
+    ['dentalux.test', 'DentaLux Варшава'],
+  ])('finds %s under the name %s', (host, name) => {
+    expect(isNamedCompetitorHost(host, [name])).toBe(true);
   });
 });

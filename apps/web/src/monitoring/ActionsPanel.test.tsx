@@ -133,7 +133,7 @@ describe('the data state (sample payload)', () => {
     expect(screen.queryByRole('link')).toBeNull();
     const pointer = within(row).getByText(en.scanPointer(dashboardCopy.en.reportsLink));
     expect(pointer.getAttribute('data-scan-id')).toBe('scan_jan');
-    expect(within(row).getByText(/Page: https:\/\/example\.com\//)).toBeTruthy();
+    expect(within(row).getByText('Page: /')).toBeTruthy();
   });
 
   it('names the "Monthly reports" control of the page in words, in every language (L3)', () => {
@@ -250,7 +250,7 @@ describe('the data state (sample payload)', () => {
   });
 });
 
-describe('what the panel never shows in a title (D-C63)', () => {
+describe('what the panel may show in a title (D-C84)', () => {
   it('names the host the answers chose in the title and in the description', async () => {
     stubApi(
       withList({
@@ -312,6 +312,92 @@ describe('health items about one page', () => {
     stubApi(withList({ items: [about('act_a', '/%D1%86%D1%96%D0%BD%D0%B8')] }));
     render(<ActionsPanel language={language} siteId="site_1" />);
     expect(await screen.findByText(line)).toBeTruthy();
+  });
+});
+
+describe('pages that read alike', () => {
+  const item = (id: string, overrides: Partial<ActionItemView>): ActionItemView => ({
+    ...withItem('act_directory', {}),
+    id,
+    evidence: null,
+    draftKinds: [],
+    ...overrides,
+  });
+  const lost = (id: string, path: string) =>
+    item(id, {
+      kind: 'fix-health',
+      params: { findingKind: 'structured-data-missing', url: `https://smile.example${path}` },
+    });
+  const scanned = (id: string, path: string) =>
+    item(id, {
+      kind: 'fix-scan-issue',
+      params: { scanId: 's1', ruleId: 'SEO-TECH-015', targetUrl: `https://smile.example${path}` },
+    });
+
+  function show(items: readonly ActionItemView[]) {
+    stubApi(withList({ items: [...items], writable: true }));
+    render(<ActionsPanel language="en" siteId="site_1" />);
+  }
+
+  /** What a screen reader adds to each "done" button's name. */
+  function buttonDescriptions(): readonly (string | null | undefined)[] {
+    return screen
+      .getAllByRole('button', { name: /^Done: / })
+      .map(
+        (button) =>
+          document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent,
+      );
+  }
+
+  const inDistrict = (district: string) =>
+    `/services/dental-implants/kyiv-${district}-district/full-arch-restoration-in-one-day`;
+
+  it('shows the whole path on each card and describes its buttons with it', async () => {
+    show([lost('a', inDistrict('obolon')), lost('b', inDistrict('podil'))]);
+    const lines = [`Page: ${inDistrict('obolon')}`, `Page: ${inDistrict('podil')}`];
+    for (const line of lines) expect(await screen.findByText(line)).toBeTruthy();
+    expect(buttonDescriptions()).toEqual(lines);
+  });
+
+  it('keeps the description whole where the button names are cut alike', async () => {
+    const long = (district: string) => `/${'a'.repeat(90)}/${district}/${'b'.repeat(90)}`;
+    show([lost('a', long('obolon')), lost('b', long('podil'))]);
+    await screen.findByText(`Page: ${long('obolon')}`);
+    const names = screen
+      .getAllByRole('button', { name: /^Done: / })
+      .map((button) => button.getAttribute('aria-label'));
+    expect(names[0]).toBe(names[1]);
+    expect(buttonDescriptions()).toEqual([`Page: ${long('obolon')}`, `Page: ${long('podil')}`]);
+  });
+
+  it('tells two pages of one scan rule apart, by path and not by full address', async () => {
+    show([scanned('a', '/services'), scanned('b', '/prices')]);
+    await screen.findByText('Page: /services');
+    expect(screen.getByText('Page: /prices')).toBeTruthy();
+    const names = screen
+      .getAllByRole('button', { name: /^Done: / })
+      .map((button) => button.getAttribute('aria-label') ?? '');
+    expect(names[0]).toContain('(/services)');
+    expect(names[1]).toContain('(/prices)');
+  });
+
+  it('leaves the query string out', async () => {
+    show([lost('a', '/p?token=SECRET-VALUE')]);
+    await screen.findByText('Page: /p');
+    expect(document.body.innerHTML).not.toContain('SECRET-VALUE');
+  });
+
+  it('shows the query when two items share a path and only it tells them apart', async () => {
+    show([scanned('a', '/list?page=1'), scanned('b', '/list?page=2'), scanned('c', '/x?y=1')]);
+    await screen.findByText('Page: /list?page=1');
+    expect(screen.getByText('Page: /list?page=2')).toBeTruthy();
+    expect(screen.getByText('Page: /x')).toBeTruthy();
+  });
+
+  it('describes no button of an item that is about no page', async () => {
+    show([item('a', { kind: 'add-llms-txt', params: {} })]);
+    const button = await screen.findByRole('button', { name: /^Done: / });
+    expect(button.hasAttribute('aria-describedby')).toBe(false);
   });
 });
 
