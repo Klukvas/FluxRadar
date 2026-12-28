@@ -30,6 +30,8 @@ export interface DraftCopy {
   readonly copied: string;
   readonly copyFailed: string;
   readonly close: string;
+  /** Stays beside the disabled button once the message that said why is dismissed. */
+  readonly spendBlockedNote: string;
   readonly errors: Readonly<Record<string, string>>;
   /** The draft could not be made, and it used one of the month's FAQ drafts. */
   readonly draftFailedCounted: string;
@@ -62,6 +64,7 @@ const EN: DraftCopy = {
   copied: 'Copied.',
   copyFailed: 'Copying did not work. Select the text and copy it yourself.',
   close: 'Close',
+  spendBlockedNote: 'Drafts stay off because spending on your account is stopped. Contact support.',
   errors: {
     DRAFT_LIMIT: 'All 10 FAQ drafts of this month are used.',
     BUDGET_STOPPED: 'Drafts are paused for now because of your plan’s cost limit.',
@@ -109,13 +112,15 @@ const UK: DraftCopy = {
   copied: 'Скопійовано.',
   copyFailed: 'Не вдалося скопіювати. Виділіть текст і скопіюйте самі.',
   close: 'Закрити',
+  spendBlockedNote:
+    'Чернетки вимкнено, бо витрати на вашому обліковому записі зупинено. Зверніться до підтримки.',
   errors: {
     DRAFT_LIMIT: 'Усі 10 чернеток FAQ цього місяця використано.',
     BUDGET_STOPPED: 'Чернетки поки призупинено через ліміт вартості вашого тарифу.',
     BUDGET_BLOCKED:
       'Чернетки призупинено для вашого облікового запису, бо витрати на ньому зупинено. Очікування цього не змінить, і нічого не зараховано. Зверніться до підтримки.',
     DRAFT_STORE_FAILED:
-      'Чернетку створено, але не вдалося зберегти, тож вона втрачена. Ця чернетка FAQ усе одно зараховується до 10 чернеток цього місяця. Зверніться до підтримки.',
+      'Чернетку створено, але не вдалося зберегти, тож вона втрачена. Ця чернетка FAQ усе одно входить у 10 чернеток цього місяця. Зверніться до підтримки.',
     CONSENT_REQUIRED: 'Для чернеток потрібна ваша згода на обробку даних сайту, її зараз немає.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такий вид чернетки не підходить до цього пункту.',
     MONITORING_NOT_AVAILABLE: 'Для чернеток потрібна активна підписка.',
@@ -124,7 +129,7 @@ const UK: DraftCopy = {
     RATE_LIMITED: 'Досягнуто ліміт: 20 чернеток на годину. Спробуйте трохи згодом.',
   },
   draftFailedCounted:
-    'Чернетку FAQ не вдалося створити. Вона все одно зараховується до 10 чернеток цього місяця.',
+    'Чернетку FAQ не вдалося створити. Вона все одно входить у 10 чернеток цього місяця.',
   draftFailedNotCounted: 'Чернетку не вдалося створити з даних вашого сайту; нічого не зараховано.',
   genericError: 'Не вдалося створити чернетку. Спробуйте ще раз.',
   dismissError: 'Закрити це повідомлення',
@@ -157,13 +162,15 @@ const RU: DraftCopy = {
   copied: 'Скопировано.',
   copyFailed: 'Скопировать не получилось. Выделите текст и скопируйте сами.',
   close: 'Закрыть',
+  spendBlockedNote:
+    'Черновики отключены, потому что расходы по вашей учётной записи остановлены. Обратитесь в поддержку.',
   errors: {
     DRAFT_LIMIT: 'Все 10 черновиков FAQ этого месяца использованы.',
     BUDGET_STOPPED: 'Черновики пока приостановлены из-за лимита стоимости вашего тарифа.',
     BUDGET_BLOCKED:
       'Черновики приостановлены для вашей учётной записи, потому что расходы по ней остановлены. Ожидание этого не изменит, и ничего не засчитано. Обратитесь в поддержку.',
     DRAFT_STORE_FAILED:
-      'Черновик создан, но его не удалось сохранить, поэтому он потерян. Этот черновик FAQ всё равно засчитывается в счёт 10 черновиков этого месяца. Обратитесь в поддержку.',
+      'Черновик создан, но его не удалось сохранить, поэтому он потерян. Этот черновик FAQ всё равно входит в 10 черновиков этого месяца. Обратитесь в поддержку.',
     CONSENT_REQUIRED:
       'Для черновиков нужно ваше согласие на обработку данных сайта, сейчас его нет.',
     DRAFT_KIND_NOT_APPLICABLE: 'Такой вид черновика не подходит к этому пункту.',
@@ -173,7 +180,7 @@ const RU: DraftCopy = {
     RATE_LIMITED: 'Достигнут лимит: 20 черновиков в час. Попробуйте чуть позже.',
   },
   draftFailedCounted:
-    'Черновик FAQ не удалось создать. Он всё равно засчитывается в счёт 10 черновиков этого месяца.',
+    'Черновик FAQ не удалось создать. Он всё равно входит в 10 черновиков этого месяца.',
   draftFailedNotCounted: 'Черновик не удалось создать из данных вашего сайта; ничего не засчитано.',
   genericError: 'Не удалось создать черновик. Попробуйте ещё раз.',
   dismissError: 'Закрыть это сообщение',
@@ -247,14 +254,23 @@ export function DraftDialog(props: {
     if (draft !== null) resultRef.current?.focus();
   }, [draft]);
   useEffect(() => {
-    if (problem === null) return;
-    // With no FAQ slot left Generate is off, so the way out is the one thing left to reach.
-    const target = generateRef.current?.disabled === true ? closeRef.current : generateRef.current;
-    target?.focus();
+    if (problem !== null) focusNextStep();
   }, [problem]);
 
   const isFaq = kind === 'faq';
   const hasNoSlot = isFaq && faqLeft <= 0;
+
+  /** Generate to try again; when it is off, the way out is the one thing left to reach. */
+  function focusNextStep() {
+    const target = generateRef.current?.disabled === true ? closeRef.current : generateRef.current;
+    target?.focus();
+  }
+
+  function dismissProblem() {
+    setProblem(null);
+    // The dismiss button leaves with its message, and focus must not fall out of the dialog.
+    focusNextStep();
+  }
 
   async function generate() {
     // The button stays focusable while busy (so Tab cannot leave the dialog), so it guards itself.
@@ -349,11 +365,12 @@ export function DraftDialog(props: {
             {problem === null ? null : (
               <div className="alert actions__error" role="alert">
                 <p>{problem.text}</p>
-                <button className="button" type="button" onClick={() => setProblem(null)}>
+                <button className="button" type="button" onClick={dismissProblem}>
                   {copy.dismissError}
                 </button>
               </div>
             )}
+            {isSpendBlocked ? <p className="muted">{copy.spendBlockedNote}</p> : null}
             {draft === null ? null : (
               <div className="actions-draft__result">
                 <label htmlFor="actions-draft-text">{copy.resultLabel}</label>

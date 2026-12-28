@@ -61,14 +61,22 @@ function envelope(data: unknown, extra: object = {}): Response {
   });
 }
 
-function stubApi(dashboard: Dashboard): void {
+const BRANDING = {
+  enabled: true,
+  displayName: 'Studio Blue',
+  accentColor: null,
+  contactLine: null,
+  logo: null,
+  updatedAt: '2027-01-01T00:00:00Z',
+};
+
+function stubApi(dashboard: Dashboard, branding: typeof BRANDING | null = null): void {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown) => {
       const path = String(input);
-      if (path.includes('/account/branding') || path.includes('/action-plan')) {
-        return Promise.resolve(envelope(null));
-      }
+      if (path.includes('/account/branding')) return Promise.resolve(envelope(branding));
+      if (path.includes('/action-plan')) return Promise.resolve(envelope(null));
       if (path.includes('/comparison')) return Promise.resolve(envelope(null));
       if (path.includes('/issues/summary')) {
         return Promise.resolve(envelope({ total: 0, open: 0, bySeverity: {}, groups: [] }));
@@ -100,10 +108,19 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
     );
   });
 
+  it('keeps "1 search each" in the Ukrainian and Russian label', () => {
+    expect(reportsCopy.uk.requestLimit(50)).toBe(
+      'Місячне сканування за підпискою: до 50 запитів до асистентів, по 1 пошуку на кожен',
+    );
+    expect(reportsCopy.ru.requestLimit(50)).toBe(
+      'Месячное сканирование по подписке: до 50 запросов к ассистентам, по 1 поиску на каждый',
+    );
+  });
+
   it.each([
     ['en', 'a lower ceiling than a one-time scan'],
-    ['uk', 'нижча межа, ніж у разового сканування'],
-    ['ru', 'более низкий предел, чем у разового сканирования'],
+    ['uk', ' — це нижча межа, ніж у разового сканування'],
+    ['ru', ' — это меньший предел, чем у разового сканирования'],
   ] as const)('adds that a lower limit is a lower ceiling (%s)', (language, comparison) => {
     const { container } = render(
       <GrantScanLimitNote scan={{ plan: 'Basic', grantRequestLimit: 49 }} language={language} />,
@@ -191,4 +208,21 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
       expect(note?.textContent).toBe(reportsCopy.uk.reportLimitNote(limit, isBelowOneTime));
     },
   );
+
+  it('never compares with a one-time scan on a branded printed cover', async () => {
+    stubApi(dashboardOf(100), BRANDING);
+    render(
+      <PrintReport
+        scanId="scan-grant"
+        language="en"
+        onBack={() => {}}
+        onError={(value) => {
+          throw new Error(value);
+        }}
+      />,
+    );
+    await waitFor(() => expect(document.querySelector('.print-cover--branded')).not.toBeNull());
+    const note = document.querySelector('.print-cover [data-grant-scan-limit]');
+    expect(note?.textContent).toBe(reportsCopy.en.requestLimit(100));
+  });
 });

@@ -181,7 +181,7 @@ const UK: ReportsCopy = {
   requestLimit: (limit) =>
     `Місячне сканування за підпискою: до ${limit} запитів до асистентів, по 1 пошуку на кожен`,
   reportLimitNote: (limit, isBelowOneTime) =>
-    `${UK.requestLimit(limit)}${isBelowOneTime ? ', це нижча межа, ніж у разового сканування' : ''}`,
+    `${UK.requestLimit(limit)}${isBelowOneTime ? ' — це нижча межа, ніж у разового сканування' : ''}`,
   languageNames: { en: 'англійською', uk: 'українською', ru: 'російською' },
   downloadPdf: (language) => `Завантажити PDF (${language})`,
   downloadPdfFor: (language, range) => `Завантажити PDF (${language}) за ${range}`,
@@ -249,7 +249,7 @@ const RU: ReportsCopy = {
   requestLimit: (limit) =>
     `Месячное сканирование по подписке: до ${limit} запросов к ассистентам, по 1 поиску на каждый`,
   reportLimitNote: (limit, isBelowOneTime) =>
-    `${RU.requestLimit(limit)}${isBelowOneTime ? ', это более низкий предел, чем у разового сканирования' : ''}`,
+    `${RU.requestLimit(limit)}${isBelowOneTime ? ' — это меньший предел, чем у разового сканирования' : ''}`,
   languageNames: { en: 'на английском', uk: 'на украинском', ru: 'на русском' },
   downloadPdf: (language) => `Скачать PDF (${language})`,
   downloadPdfFor: (language, range) => `Скачать PDF (${language}) за ${range}`,

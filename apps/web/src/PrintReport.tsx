@@ -355,7 +355,7 @@ function PrintCover(props: {
           <dd>{scored ? `${(overall.weightedCoverage * 100).toFixed(0)}%` : '—'}</dd>
         </div>
       </dl>
-      <GrantScanLimitNote scan={scan} language={props.language} />
+      <GrantScanLimitNote scan={scan} language={props.language} isBranded={props.brand !== null} />
       {/* A Free score is a quick check out of 40; the page says so beside the number (D-237). */}
       {freeNote === undefined ? null : <p className="muted">{freeNote}</p>}
     </header>

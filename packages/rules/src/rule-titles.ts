@@ -161,7 +161,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   },
   'SEC-PASSIVE-003': {
     en: 'HTTPS is not enforced (HSTS)',
-    uk: 'HTTPS не закріплено (HSTS)',
+    uk: 'HTTPS не обов’язковий (немає HSTS)',
   },
   'SEC-PASSIVE-005': {
     en: 'Cookies without secure attributes',

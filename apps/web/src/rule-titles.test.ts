@@ -68,6 +68,13 @@ describe('rule titles', () => {
     expect(ruleTitle('SEO-TECH-015', 'ru')).toBe('Пошуковики заблоковані в robots.txt');
   });
 
+  it('says what is wrong with an asset and with HTTPS in plain words', () => {
+    expect(interfaceRuleTitle('SEO-TECH-016', 'ru')).toBe(
+      'Не загружается таблица стилей, скрипт или шрифт',
+    );
+    expect(interfaceRuleTitle('SEC-PASSIVE-003', 'uk')).toBe('HTTPS не обов’язковий (немає HSTS)');
+  });
+
   it('names sections in the report language and links them to the coverage page', () => {
     expect(moduleLabel('Security', 'uk')).toBe('Безпека');
     expect(moduleLabel('Unknown', 'uk')).toBe('Unknown');

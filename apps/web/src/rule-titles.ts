@@ -27,7 +27,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   'SEO-TECH-016': {
     en: 'Broken stylesheet, script or font',
     uk: 'Биті таблиця стилів, скрипт або шрифт',
-    ru: 'Битая таблица стилей, скрипт или шрифт',
+    ru: 'Не загружается таблица стилей, скрипт или шрифт',
   },
   'SEO-ONPAGE-007': {
     en: 'Page is not configured for mobile screens',
@@ -197,7 +197,7 @@ export const RULE_TITLES: Readonly<Record<string, RuleTitle>> = {
   },
   'SEC-PASSIVE-003': {
     en: 'HTTPS is not enforced (HSTS)',
-    uk: 'HTTPS не закріплено (HSTS)',
+    uk: 'HTTPS не обов’язковий (немає HSTS)',
     ru: 'HTTPS не обязателен (нет HSTS)',
   },
   'SEC-PASSIVE-005': {

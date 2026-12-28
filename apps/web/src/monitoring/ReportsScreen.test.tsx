@@ -628,6 +628,11 @@ describe('loading the list', () => {
 });
 
 describe('the other languages', () => {
+  it('names the link to an unfinished scan in Ukrainian and Russian', () => {
+    expect(reportsCopy.uk.scanLinkOpen).toBe('Відкрити сканування');
+    expect(reportsCopy.ru.scanLinkOpen).toBe('Открыть сканирование');
+  });
+
   it('has the same keys in every interface language', () => {
     const shape = (value: unknown): unknown =>
       typeof value === 'function'

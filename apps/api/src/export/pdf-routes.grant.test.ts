@@ -236,6 +236,20 @@ describe('the reduced-limit label of a monthly grant scan', () => {
     expect(completeText).toContain(`1 search each, ${comparison}`);
   });
 
+  it('never compares with a one-time scan on a branded cover', async () => {
+    const { prisma } = makePrisma(grantScan(), { whiteLabel: true, aiRequestLimit: 100 });
+
+    const response = await download(prisma, {
+      loadBrand: vi.fn().mockResolvedValue(BRAND),
+    }).buffer(true);
+
+    const text = coverText(response.body);
+    expect(response.headers['content-disposition']).toContain(BRANDED);
+    expect(text).toContain('up to 100 assistant requests, 1 search each');
+    expect(text).not.toContain('lower ceiling');
+    expect(text).not.toContain('one-time scan');
+  });
+
   it('prints the limit the scan recorded, not one worked out today with another operator setting', async () => {
     vi.stubEnv('MONITORING_SCAN_AI_REQUEST_LIMIT', '90');
     const recorded = grantScan({

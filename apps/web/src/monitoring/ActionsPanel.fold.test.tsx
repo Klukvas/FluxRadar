@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ActionItemView, ActionsListResponse } from './actions-api';
 import { envelope, refusal, sample, stubApi, withItem, withList } from './actions-test-support';
-import { actionsCopy } from './actions-copy';
+import { actionDescription, actionsCopy } from './actions-copy';
 import { ActionsPanel } from './ActionsPanel';
+import { reportsCopy } from './reports-copy';
 
 const en = actionsCopy.en;
 const uk = actionsCopy.uk;
@@ -326,12 +327,44 @@ describe('the copy of the review round (L5)', () => {
     expect(actionsCopy.ru.loadFailed).toBe('Не удалось загрузить список исправлений.');
   });
 
-  it('uses one word for the monthly scan in Russian', () => {
-    const ru = actionsCopy.ru;
-    expect(ru.source('grant-scan', null)).toBe('Источник: Ежемесячный скан');
-    expect(ru.intro).toContain('ежемесячному скану');
-    expect(ru.intro + ru.scanPointer('X')).not.toMatch(/(?<!еже)месячн/);
-  });
+  it.each([
+    [
+      'uk',
+      'Джерело: Місячне сканування',
+      'місячним скануванням',
+      'Знайдено місячним скануванням.',
+      'Місячне сканування',
+      /щомісячн|скан(ом|у)?(?![а-яіїєґ’])/i,
+    ],
+    [
+      'ru',
+      'Источник: Месячное сканирование',
+      'месячному сканированию',
+      'Найдено месячным сканированием.',
+      'Месячное сканирование',
+      /ежемесячн|скан(ом|у|а)?(?![а-яё])/i,
+    ],
+  ] as const)(
+    'uses one term for the monthly scan in %s: source, intro, description and limit label',
+    (language, source, inIntro, inDescription, inLabel, otherTerm) => {
+      const words = actionsCopy[language];
+      const description = actionDescription(
+        {
+          kind: 'fix-scan-issue',
+          params: { scanId: 's1', ruleId: 'SEO-TECH-015' },
+          status: 'open',
+        },
+        language,
+      );
+      const label = reportsCopy[language].requestLimit(50);
+      expect(words.source('grant-scan', null)).toBe(source);
+      expect(words.intro).toContain(inIntro);
+      expect(description).toContain(inDescription);
+      expect(label.startsWith(inLabel)).toBe(true);
+      const all = [words.source('grant-scan', null), words.intro, description, label].join(' ');
+      expect(all).not.toMatch(otherTerm);
+    },
+  );
 });
 
 describe('what jsdom cannot lay out (M1, M2, L4, L7)', () => {

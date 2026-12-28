@@ -270,6 +270,37 @@ describe('refusals that need their own honest sentence', () => {
     expect(generate.disabled).toBe(true);
   });
 
+  it('keeps one line about the stopped spending once its message is dismissed', async () => {
+    stubDraftApi(() => refusal(409, 'BUDGET_BLOCKED'));
+    render(<Dialog kind="faq" />);
+    expect(screen.queryByText(en.spendBlockedNote)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    await screen.findByRole('alert');
+    const dismiss = screen.getByRole('button', { name: en.dismissError });
+    dismiss.focus();
+    fireEvent.click(dismiss);
+    expect(screen.getByText(en.spendBlockedNote).className).toBe('muted');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: en.close }));
+  });
+
+  it('words that line about stopped spending, not about a monthly limit, in every language', () => {
+    expect(en.spendBlockedNote).toMatch(/spending on your account is stopped/);
+    expect(draftCopy.uk.spendBlockedNote).toMatch(/витрати на вашому обліковому записі зупинено/);
+    expect(draftCopy.ru.spendBlockedNote).toMatch(/расходы по вашей учётной записи остановлены/);
+  });
+
+  it('puts focus back on Generate when a message that can be retried is dismissed', async () => {
+    stubDraftApi(() => refusal(429, 'RATE_LIMITED'));
+    render(<Dialog kind="schema" />);
+    fireEvent.click(screen.getByRole('button', { name: en.generate }));
+    await screen.findByRole('alert');
+    const dismiss = screen.getByRole('button', { name: en.dismissError });
+    dismiss.focus();
+    fireEvent.click(dismiss);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: en.generate }));
+    expect(screen.queryByText(en.spendBlockedNote)).toBeNull();
+  });
+
   it('tells a stopped budget from a plan limit that waiting would lift, in every language', () => {
     for (const language of ['en', 'uk', 'ru'] as const) {
       const errors = draftCopy[language].errors;
@@ -514,6 +545,20 @@ describe('a failure that still counts as one of the month’s FAQ drafts', () =>
     for (const language of ['en', 'uk', 'ru'] as const) {
       expect(draftCopy[language].draftFailedCounted).toMatch(/10/);
       expect(draftCopy[language].draftFailedNotCounted.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('counts it "in" the ten drafts of the month in Russian and Ukrainian', () => {
+    for (const [language, wanted] of [
+      ['ru', 'всё равно входит в 10 черновиков этого месяца'],
+      ['uk', 'все одно входить у 10 чернеток цього місяця'],
+    ] as const) {
+      expect(draftCopy[language].draftFailedCounted).toContain(wanted);
+      expect(draftCopy[language].errors.DRAFT_STORE_FAILED).toMatch(
+        language === 'ru'
+          ? /всё равно входит в 10 черновиков этого месяца/
+          : /усе одно входить у 10 чернеток цього місяця/,
+      );
     }
   });
 

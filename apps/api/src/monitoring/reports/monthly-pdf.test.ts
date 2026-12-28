@@ -7,6 +7,7 @@ import { extractPdfPages, pdfPageCount } from '../../test-utils/pdf-text.ts';
 import type { ActionSummary } from '../actions/top-actions.ts';
 import { cleanText, printableUrl, printableUrls } from './content-limits.ts';
 import { MONTHLY_PDF_LIMITS, MonthlyPdfTooLargeError, renderMonthlyPdf } from './monthly-pdf.ts';
+import { MONTHLY_REPORT_COPY } from './report-copy.ts';
 import type { MonthlyReportData } from './monthly-report.ts';
 
 const at = (iso: string): Date => new Date(iso);
@@ -130,6 +131,11 @@ describe('the monthly PDF', () => {
     expect(ru).toMatch(/[а-яё]/i);
     expect(uk).toContain('2027-02-17');
     expect(ru).toContain('2027-02-17');
+  });
+
+  it('names the monthly scan section with the one term of each language', () => {
+    expect(MONTHLY_REPORT_COPY.uk.grantHeading).toBe('Місячне сканування сайту');
+    expect(MONTHLY_REPORT_COPY.ru.grantHeading).toBe('Месячное сканирование сайта');
   });
 
   it('says a partial scan stopped by the monthly cost limit, and promises no retry without a reason', async () => {

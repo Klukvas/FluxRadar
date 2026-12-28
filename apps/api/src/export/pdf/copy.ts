@@ -24,11 +24,15 @@
 // same tokens in both languages and are what a reader would search the
 // provider's own console for.
 
-import { TARIFFS, type LegacyPlan } from '@fluxradar/contracts';
+import {
+  MONITORING_GRANT_SCAN_PLANS,
+  TARIFFS,
+  type LegacyPlan,
+  type MonitoringGrantScanPlan,
+} from '@fluxradar/contracts';
 import type { FindingLanguage } from '@fluxradar/rules';
 
 import type { IncomparableCode } from '../../integrations/performance/index.ts';
-import { isGrantScanPlan } from '../../monitoring/monthly/grant-capabilities.ts';
 import { ukAfterCount, ukPlural, ukStillOpen } from './plural.ts';
 
 /**
@@ -710,20 +714,28 @@ export const GRANT_SCAN_REQUEST_LABEL: Readonly<
 
 const LOWER_CEILING_THAN_ONE_TIME: Readonly<Record<'en' | 'uk' | 'ru', string>> = {
   en: ', a lower ceiling than a one-time scan',
-  uk: ', це нижча межа, ніж у разового сканування',
-  ru: ', это более низкий предел, чем у разового сканирования',
+  uk: ' — це нижча межа, ніж у разового сканування',
+  ru: ' — это меньший предел, чем у разового сканирования',
 };
+
+function isMonthlyScanPlan(plan: string): plan is MonitoringGrantScanPlan {
+  return (MONITORING_GRANT_SCAN_PLANS as readonly string[]).includes(plan);
+}
 
 /**
  * The label on the scan report's own PDF, as the web report draws it: it adds that the limit is a
- * lower ceiling only where it is below the one-time scan's of the same plan.
+ * lower ceiling only where it is below the one-time scan's of the same plan. A branded cover never
+ * adds it: an agency's client bought no one-time scan from us to compare with.
  */
 export function grantScanReportLabel(
   language: 'en' | 'uk' | 'ru',
   requestLimit: number,
   plan: string,
+  isBranded: boolean,
 ): string {
   const label = GRANT_SCAN_REQUEST_LABEL[language](requestLimit);
-  if (!isGrantScanPlan(plan) || requestLimit >= TARIFFS[plan].aiRequestLimit) return label;
+  if (isBranded || !isMonthlyScanPlan(plan) || requestLimit >= TARIFFS[plan].aiRequestLimit) {
+    return label;
+  }
   return `${label}${LOWER_CEILING_THAN_ONE_TIME[language]}`;
 }

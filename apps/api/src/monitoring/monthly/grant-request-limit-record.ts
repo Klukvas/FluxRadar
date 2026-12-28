@@ -55,9 +55,10 @@ export function recordedGrantRequestLimit(metadataJsons: Iterable<string>): numb
  * Writes the limit this attempt ran with on every module row of a grant scan. A scan that is not
  * a grant scan, or whose grant is gone, records nothing.
  *
- * A module retry runs the same scan again with whatever the grant and the operator say today, so
- * it never raises a limit an earlier attempt recorded: the smaller of the two is kept. The rows
- * are written in one transaction, so a failure leaves the scan with all of them or none.
+ * A module retry runs the same scan again with whatever the grant and the operator say today.
+ * The smaller of the recorded and today's limit is kept. That is a deliberate understatement,
+ * chosen so a retry never raises the printed ceiling, even when the retry ran under a higher
+ * one. The rows are written in one transaction, so a failure leaves the scan with all of them or none.
  */
 export async function recordGrantRequestLimit(
   prisma: PrismaClient,
@@ -83,8 +84,7 @@ export async function recordGrantRequestLimit(
     select: { id: true, metadataJson: true },
   });
   const earlier = recordedGrantRequestLimit(rows.map((row) => row.metadataJson));
-  // A retry never raises the recorded ceiling: the report must not claim more than the scan had
-  // in its narrowest attempt.
+  // Deliberately the lower of the two: a retry never raises the ceiling a report prints.
   const limit = earlier === null ? appliedNow : Math.min(earlier, appliedNow);
   await prisma.$transaction(
     rows.map((row) =>

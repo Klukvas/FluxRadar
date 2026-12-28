@@ -104,7 +104,7 @@ describeDb('monthly report routes', () => {
     expect(response.body.data.site).not.toHaveProperty('paused');
   });
 
-  it('promises no first report for a paused site, whose months are outside what is kept', async () => {
+  it('a paused site with no finished month: no first-report date, paused flag set', async () => {
     now = new Date('2027-01-20T10:00:00Z');
     const { user, world } = await owner('owner@example.com');
     await db.prisma.monitoredSite.update({

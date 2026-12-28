@@ -148,15 +148,22 @@ describe('the API action copy and the web action copy', () => {
       }
     }
   });
-  it('points a scan issue at the scan’s issues, the words of the panel’s button', async () => {
+
+  it('sends a scan issue to the scan’s issues in the app, true in the panel and in the PDF', async () => {
     const web = await loadWebCopy();
     const item = {
       kind: 'fix-scan-issue',
       params: SAMPLE['fix-scan-issue'],
       status: 'open',
     } as const;
-    expect(actionDescription(item, 'en')).toContain('Open the scan’s issues');
-    expect(web.actionDescription(item, 'ru')).toBe(actionDescription(item, 'ru'));
-    expect(actionDescription(item, 'ru')).toContain('отчёте сканирования');
+    const wanted = {
+      en: 'Open the scan’s issues in the app',
+      uk: 'Відкрийте проблеми сканування в застосунку',
+      ru: 'Откройте проблемы сканирования в приложении',
+    } as const;
+    for (const language of LANGUAGES) {
+      expect(actionDescription(item, language)).toContain(wanted[language]);
+      expect(web.actionDescription(item, language)).toBe(actionDescription(item, language));
+    }
   });
 });
