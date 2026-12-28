@@ -6,7 +6,7 @@ Items that need the owner; each has a recommendation; work continues with the de
 
 One-time scans that opted in to Gemini asked its discovery questions with Google Search grounding. The Gemini API Additional Terms forbid caching, analysing or learning from Grounded Results and showing them to anyone but the requester (FACTS.md, section B; Vertex AI has the same clause). Commit `1a9d7b40` on this branch turns search off for Gemini only and makes the report method text say so. It is self-contained: `git cherry-pick 1a9d7b40` onto `main` releases it before the subscription.
 
-Follow-up copy (DRAFT, package 9): the privacy policy (`apps/web/src/legal/PrivacyPolicy.tsx` ~755, ~833), the consent notice (`apps/web/src/i18n.ts` ~912), `faq-copy.ts` ~208 and `checks-copy.*.ts` ~158 say discovery questions run with each provider's web search. True for the default Claude + ChatGPT scan, not for the opt-in Gemini.
+Follow-up copy (DRAFT, package 9): the privacy policy (`apps/web/src/legal/PrivacyPolicy.tsx` ~755, ~833), the consent notice (`apps/web/src/i18n.ts` ~876 en, ~1958 uk), `faq-copy.ts` ~208 and `checks-copy.*.ts` ~158 say discovery questions run with each provider's web search. True for the default Claude + ChatGPT scan, not for the opt-in Gemini.
 
 ## 2. Merging to `main` is a production deploy and migration (recommended: merge once CI is green and the PR is reviewed)
 
@@ -115,7 +115,7 @@ One-click unsubscribe (RFC 8058) needs `List-Unsubscribe` and `List-Unsubscribe-
 
 `MONITORING_SCHEDULER_ENABLED=false` holds monthly grant scans without spending. Monitoring being off, or scan models that do not fit the grant budgets, have the same effect. While held:
 
-- no new monthly scan is made;
+- no new monthly scan is made; a month whose scan was not yet queued when the stop began can pass without one if the stop outlasts it (monthly/monthly-scan-job.ts:142-152), so keep stops short;
 - a queued one stays queued, with no crawl, no AI call and no spend, and the month's scan is not used up;
 - one that was running when the server restarted waits at its checkpoint and keeps showing as running (it also blocks deleting that site profile until it runs or is cancelled);
 - one-time scans run as usual;
@@ -177,7 +177,7 @@ Today another account adding a claimed domain sees only "already had a free snap
 
 ## 39. Outbound rate requests
 
-Production calls `bank.gov.ua` and `api.nbp.pl` (no key, at most once a day, only with monitoring on). If an egress rule blocks them, pricing shows USD only. Nothing else breaks.
+Production calls `bank.gov.ua` and `api.nbp.pl` (no key, only with monitoring on): about once a day per API process, again after a restart, and every 15 minutes while a fetch keeps failing (billing-http/fx-cache.ts:23-25). If an egress rule blocks them, pricing shows USD only. Nothing else breaks.
 
 ## 40. Two UAH figures on /pricing
 

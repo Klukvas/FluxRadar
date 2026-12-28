@@ -656,7 +656,7 @@ Each point is true of the code at `43d15b66`. A sentence that cannot be checked 
 9. **Notifications.**
    - Alerts by email and Telegram for site-health problems.
    - A weekly digest on Monday at 12:00 UTC by email, and also in Telegram when the chat is linked and both the Telegram switch and the digest are on. Unsubscribing from the digest stops both (D-C83).
-   - Email and Telegram carry your site, numbers, dates, your own question texts and links into the app. They never include answer text, names of other businesses or cited addresses; only directories from our own catalogue list may be named (D-C63, D-C84). Those are shown in the app and the PDF.
+   - Email and Telegram carry your site, numbers, dates, your own question texts and links into the app. They never include answer text, names of other businesses or cited addresses. Only the email digest may name directories from our own catalogue list; Telegram never does (D-C63, D-C84; telegram/digest-message.ts:1-6). Those are shown in the app and the PDF.
 10. **What to fix and drafts** (§3 I 1, 2, 5, 7):
     - drafts are suggestions to check before publishing;
     - llms.txt is a proposed convention no assistant has confirmed using;
