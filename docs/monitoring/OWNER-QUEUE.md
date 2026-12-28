@@ -140,3 +140,8 @@ Telegram alerts stay off until the three variables are set: `MONITORING_TELEGRAM
 ## 34. Caddy access log keeps the Telegram webhook secret (owner step; recommended: do it before registering the webhook)
 
 Caddy logs request headers and its filters delete Cookie and Authorization but not `X-Telegram-Bot-Api-Secret-Token`. Once the webhook is registered, every Telegram update would write the secret to the access log (kept 14 days). Add `request>headers>X-Telegram-Bot-Api-Secret-Token delete` to both log filters in `deploy/Caddyfile` (the `log default` block and the site block), and pin it in the deploy checks. Until then, do not run `apps/api/scripts/telegram-set-webhook.ts` against production. Also before the deploy that carries 6d: the production env must have no Telegram variables, or a webhook secret of 32+ characters, otherwise the API refuses to boot and the deploy rolls back.
+
+## 35. Changing the assistant request limit for grant scans (recommended: change it only when no grant scan is running)
+
+Grant scan reports print "up to N assistant requests", where N is `MONITORING_SCAN_AI_REQUEST_LIMIT` as it was when AI SEO / GEO ran. If a deploy that lowers this variable interrupts a running grant scan, the resumed run records the new, lower value although the kept answers ran under the old one. Default: change the variable only in a deploy made while the admin scan queue shows no running grant scan, or raise it rather than lower it.
+

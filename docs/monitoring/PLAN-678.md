@@ -1932,3 +1932,12 @@ INT-3a (Telegram: one sender for alerts and the weekly digest, 6d carry-overs, Q
 - An offer that throws before its row is written comes back at the head of the batch each tick (transient only); a held alert can come back within 24 h when Telegram is switched on again, a held digest cannot (PR note).
 - TelegramLinkPanel: the sr-only region keeps the old-language notice after a language switch mid-wait (cosmetic).
 
+### INT-3c carry-overs (merged after 3 fix rounds: verify PASS, review approve-with-changes)
+
+- Merge order: INT-3c copy promises the Telegram digest that only INT-3a sends; both ship in the same release, INT-3a merged first (done).
+- Grant request limit record: a resumed attempt that skips a settled GEO stage still counts as targeting GEO and records the operator limit after the restart; if a deploy lowered `MONITORING_SCAN_AI_REQUEST_LIMIT` in between, "up to N" understates. Clean fix: stamp the ceiling on the GEO and UX rows when they persist and record the max of the kept stamps. Until then OWNER-QUEUE 35.
+- The label is a per-run ceiling: after a GEO retry the kept UX answer (at most one request) comes on top, so a scan total can be N + 1.
+- No test pins new-scan-copy.ts:334 "Аудит усе одно".
+- run-attempt.ts is 1007 lines (923 on main), over the 800-line cap; split it in a later refactor.
+- alerts-copy.ts en: quote the switch name (the "Telegram messages" switch) to match «…» in uk/ru.
+
