@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Як обрати інструмент для аудиту сайту | FluxRadar</title>
+    <meta
+      name="description"
+      content="Шість запитань до інструменту аудиту сайту до оплати: ліміти обходу, JavaScript, докази біля знахідок, повторні перевірки, експорт і ваші дані."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/uk/yak-obraty-instrument-audytu" />
+    <link
+      rel="alternate"
+      hreflang="uk"
+      href="https://fluxradar.net/blog/uk/yak-obraty-instrument-audytu"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://fluxradar.net/blog/choosing-website-audit-tool"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/choosing-website-audit-tool"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Як обрати інструмент для аудиту сайту — на що дивитися" />
+    <meta
+      property="og:description"
+      content="Шість запитань до інструменту аудиту сайту до оплати: ліміти обходу, JavaScript, докази біля знахідок, повторні перевірки, експорт і ваші дані."
+    />
+    <meta property="og:url" content="https://fluxradar.net/blog/uk/yak-obraty-instrument-audytu" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Як обрати інструмент для аудиту сайту — на що дивитися",
+            "description": "Шість запитань до інструменту аудиту сайту до оплати: ліміти обходу, JavaScript, докази біля знахідок, повторні перевірки, експорт і ваші дані.",
+            "inLanguage": "uk",
+            "datePublished": "2026-12-28",
+            "dateModified": "2026-12-28",
+            "mainEntityOfPage": "https://fluxradar.net/blog/uk/yak-obraty-instrument-audytu",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Блог",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Як обрати інструмент для аудиту сайту — на що дивитися",
+                "item": "https://fluxradar.net/blog/uk/yak-obraty-instrument-audytu"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Меню сайту">
+      <a class="menubar__apple" href="/uk"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Відкрити меню"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Закрити меню"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Навігація</span
+          ><a class="menubar__item" href="/uk" data-t="nav.home">Головна</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Ваші збережені сайти та історія їхніх перевірок."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            Мої сайти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Налаштуйте та запустіть нову перевірку."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Перевірка</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Готові та поточні результати перевірок."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Звіти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Необовʼязкові підключення даних. Публічна перевірка працює без них."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Інтеграції</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">Система</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Мова</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>Українська</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="en"
+                aria-selected="false"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="uk"
+                aria-selected="true"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Навігаційний ланцюжок">
+          <a href="/uk">Головна</a> / <a href="/blog">Блог</a> /
+          <span>Як обрати інструмент для аудиту сайту — на що дивитися</span>
+        </nav>
+        <header>
+          <p class="kicker">АУДИТ САЙТУ · УКРАЇНСЬКОЮ</p>
+          <h1>Як обрати інструмент для аудиту сайту — на що дивитися</h1>
+          <p class="lede">
+            Як порівняти інструменти для аудиту сайту без маркетингових таблиць: що він прочитає, що
+            пропустить, чим доведе кожну знахідку і що буде з вашими даними.
+          </p>
+          <p class="content-date">
+            Опубліковано й перевірено: <time datetime="2026-12-28">28 грудня 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Інструментів для аудиту сайту багато, і майже всі обіцяють «повну перевірку». На
+            практиці вони по-різному читають сайт, по-різному пояснюють знахідки й по-різному
+            поводяться з вашими даними. Два звіти про той самий сайт можуть суперечити один одному
+            не тому, що один із них «бреше», а тому, що вони бачили різні сторінки або різні версії
+            цих сторінок. Нижче — шість запитань, які варто поставити будь-якому інструменту до
+            оплати. Вони допоможуть порівняти варіанти без маркетингових таблиць і без обіцянок
+            позицій.
+          </p>
+          <nav class="article-toc" aria-label="Зміст">
+            <h2>У цьому матеріалі</h2>
+            <ul>
+              <li><a href="#section-1">Почніть зі свого сайту, а не зі списку функцій</a></li>
+              <li><a href="#section-2">Скільки сторінок інструмент прочитає і що пропустить</a></li>
+              <li>
+                <a href="#section-3"
+                  >JavaScript — чи бачить інструмент те саме, що пошукова система</a
+                >
+              </li>
+              <li><a href="#section-4">Доказ біля кожної знахідки</a></li>
+              <li><a href="#section-5">Повторна перевірка, експорт і ваші дані</a></li>
+              <li><a href="#section-6">Як ці питання вирішено у FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Почніть зі свого сайту, а не зі списку функцій</h2>
+            <p>
+              Список із сотні перевірок нічого не каже, поки ви не знаєте, яке рішення
+              ухвалюватимете після звіту. Запишіть одне робоче питання: чому сторінки послуг не
+              знаходять у пошуку, що зламалося після редизайну, чи готовий сайт до передачі
+              замовнику. Від питання залежить, які модулі вам потрібні, а які лише збільшать звіт.
+            </p>
+            <p>
+              Потім складіть перелік типових сторінок: головна, сторінка послуги чи товару,
+              категорія, контакти, форма заявки, мовні версії. Для сайту
+              <a href="/blog/uk/sait-salonu-krasy">салону краси</a> це, наприклад, послуги, прайс,
+              контакти й онлайн-запис; для магазину — категорії з фільтрами й товари. Під час
+              пробної перевірки дивіться, чи потрапили у звіт усі ці шаблони. Великий звіт, який
+              прочитав лише однакові сторінки блогу, менш корисний за короткий, що охопив усі
+              важливі типи.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Скільки сторінок інструмент прочитає і що пропустить</h2>
+            <p>
+              У кожного інструменту є ліміт сторінок. Важливий не лише сам ліміт, а й те, що
+              відбувається, коли сайт більший. Хороший звіт прямо каже: стільки адрес прочитано,
+              стільки не вмістилося в ліміт, стільки закрито правилами сайту. Якщо звіт мовчить про
+              пропущене, ви не відрізните «проблем немає» від «сюди ніхто не дивився».
+            </p>
+            <p>Що уточнити до запуску:</p>
+            <ul>
+              <li>
+                чи можна задати глибину обходу, шаблони шляхів, які включити або виключити, і власні
+                початкові адреси;
+              </li>
+              <li>
+                як інструмент поводиться з параметрами в URL, щоб тисячі варіантів фільтра не з’їли
+                весь ліміт;
+              </li>
+              <li>
+                чи дотримується він <code>robots.txt</code> вашого сайту і чи показує, які адреси
+                через це не прочитав.
+              </li>
+            </ul>
+            <p>
+              Щодо <code>robots.txt</code> є важлива деталь. Стандарт RFC 9309 описує його правила
+              як прохання до краулерів і прямо каже, що це не механізм авторизації доступу. Google
+              теж пояснює, що <code>robots.txt</code> насамперед керує навантаженням від краулерів і
+              не є способом прибрати сторінку з пошуку. Тому інструмент, який за замовчуванням
+              дотримується цих правил, поводиться так само ввічливо, як пошукові роботи. А звіт, що
+              чесно позначає закриті адреси, допомагає помітити випадково заблокований розділ.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>JavaScript — чи бачить інструмент те саме, що пошукова система</h2>
+            <p>
+              Багато сучасних сайтів додають текст, посилання і навіть мітатеги лише після виконання
+              скриптів. Google описує обробку таких сторінок у три етапи: сканування, рендеринг і
+              індексування. Рендеринг відбувається в окремій черзі, і Google зазначає, що сторінка
+              може провести в ній кілька секунд, а може й довше. Водночас Google радить серверний
+              рендеринг або попередній рендеринг, бо не всі боти вміють виконувати JavaScript.
+            </p>
+            <p>
+              Звідси два запитання до інструменту. Чи вміє він читати сторінку після виконання
+              скриптів, якщо вам це потрібно? І чи показує він, яку саме версію прочитав: початковий
+              HTML від сервера чи сторінку після рендерингу? Ці версії відповідають на різні
+              питання. Рендеринг показує, що побачить відвідувач і Google після виконання скриптів.
+              Початковий HTML показує, що отримає робот, який скриптів не виконує. Інструмент, що
+              змішує обидва результати без позначок, може і пропустити проблему, і вигадати її.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Доказ біля кожної знахідки</h2>
+            <p>
+              Знахідка без доказу — це думка. Перед вибором попросіть приклад звіту й перевірте, чи
+              є біля кожної проблеми:
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Що має бути</th>
+                  <th>Навіщо</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Конкретна адреса сторінки</td>
+                  <td>Розробник відкриє її й відтворить проблему</td>
+                </tr>
+                <tr>
+                  <td>Уривок коду чи відповіді сервера</td>
+                  <td>Видно, на чому ґрунтується висновок</td>
+                </tr>
+                <tr>
+                  <td>Серйозність і впевненість</td>
+                  <td>Можна відрізнити дефект від гіпотези</td>
+                </tr>
+                <tr>
+                  <td>Рекомендація простими словами</td>
+                  <td>Зрозуміло, що робити і кому</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              Окремо подивіться, як інструмент поводиться, коли частину перевірок виконати не
+              вдалося: сервіс не відповів, сторінка не завантажилася, бракує даних. Чесна оцінка в
+              такому разі позначається як попередня або не показується зовсім. Загальний бал,
+              порахований на половині даних, як на повних, створює хибне відчуття точності.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Повторна перевірка, експорт і ваші дані</h2>
+            <p>
+              Аудит рідко буває одноразовим. Після виправлень ви захочете перевірити той самий сайт
+              тими самими налаштуваннями й побачити, що саме змінилося. Тому порівняйте:
+            </p>
+            <ul>
+              <li>чи зберігаються попередні звіти і як довго;</li>
+              <li>
+                чи впізнає інструмент ту саму проблему в новому звіті, щоб показати, що її
+                виправлено або що вона повернулася;
+              </li>
+              <li>
+                чи можна вивантажити знахідки у форматі, зручному для таблиці або системи задач;
+              </li>
+              <li>
+                які дані потрібні для запуску. Для перевірки відкритих сторінок паролі від сайту чи
+                пошти не потрібні. Якщо інструмент просить більше, з’ясуйте, навіщо, і надавайте
+                доступ через окремі ролі, а не через пароль власника.
+              </li>
+            </ul>
+            <p>
+              Пам’ятайте про межі будь-якого публічного аудиту. Він бачить те, що відкрите
+              відвідувачеві без входу. Закритий кабінет, обробку заявок у CRM чи реальні продажі він
+              не перевіряє і не обіцяє зростання трафіку.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>Як ці питання вирішено у FluxRadar</h2>
+            <p>
+              Щоб вам було з чим порівнювати, ось відповіді FluxRadar на ці запитання, як їх описує
+              код сервісу:
+            </p>
+            <ul>
+              <li>
+                <strong>ліміти</strong>: пакет Basic читає до 5 000 сторінок, Complete — до 50 000.
+                Можна задати глибину, шаблони шляхів, політику параметрів і власні початкові адреси.
+                Підсумок обходу окремо рахує адреси, що не вмістилися в ліміт, і адреси, закриті
+                <code>robots.txt</code>;
+              </li>
+              <li>
+                <strong>robots.txt</strong>: за замовчуванням правила сайту виконуються. Обійти їх
+                можна лише з явним підтвердженням, і кожен такий випадок записується в журнал;
+              </li>
+              <li>
+                <strong>JavaScript</strong>: читання сторінок після виконання скриптів вмикається в
+                налаштуваннях перевірки. якщо відрендерити сторінку не вдалося, звіт позначає
+                рендеринг як недоступний і не вигадує її вміст;
+              </li>
+              <li>
+                <strong>докази</strong>: кожна знахідка містить адресу, тип і уривок доказу,
+                серйозність, впевненість і рекомендацію. Загальний бал показується як звичайний,
+                коли зважене покриття перевірок не менше 0,80, як попередній — від 0,50, а нижче
+                0,50 не показується;
+              </li>
+              <li>
+                <strong>історія й експорт</strong>: у Complete є історія перевірок, статуси проблем
+                між перевірками (зокрема «виправлено» і «повернулося») та експорт у JSON і CSV;
+                звіти зберігаються 365 днів. У Basic цих функцій немає, а звіти зберігаються 30
+                днів.
+              </li>
+            </ul>
+            <p>
+              Перевірка публічного сайту не потребує паролів, а підключення додаткових даних є
+              необов’язковим. Детальніше про пакети — у
+              <a href="/knowledge-base/vybir-paketa">порівнянні Basic і Complete</a> та на сторінці
+              <a href="/uk/pricing">тарифів</a>.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Читайте також</h2>
+            <ul>
+              <li><a href="/blog/choosing-website-audit-tool" hreflang="en">English version</a></li>
+              <li>
+                <a href="/blog/uk/yak-zamovyty-audyt"
+                  >Як замовити аудит сайту: бриф для підрядника</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/audyt-bez-khybnykh-vysnovkiv">Аудит без хибних висновків</a>
+              </li>
+              <li>
+                <a href="/knowledge-base/povtornyi-audyt"
+                  >Як повторити аудит і перевірити результат виправлень</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Джерела та перевірка</h2>
+            <ul>
+              <li>
+                <a
+                  href="https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+                  >Google: основи SEO для сайтів на JavaScript</a
+                >
+              </li>
+              <li>
+                <a href="https://developers.google.com/search/docs/crawling-indexing/robots/intro"
+                  >Google: вступ до robots.txt</a
+                >
+              </li>
+              <li>
+                <a href="https://www.rfc-editor.org/rfc/rfc9309"
+                  >RFC 9309: Robots Exclusion Protocol</a
+                >
+              </li>
+            </ul>
+            <p>
+              Зовнішні настанови перевірено 28 грудня 2026 року. Навчальні приклади не описують
+              результати клієнтів і не обіцяють позицій у пошуку.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/uk">Перевірте свій сайт</a> ·
+          <a href="/knowledge-base">Практичні інструкції</a> ·
+          <a href="/blog">Статті для власників сайтів</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; Усі нотатки</a> <a href="/knowledge-base">База знань</a
+          ><a href="/uk/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Створено FluxLab (відкривається в новій вкладці)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Створено FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>
