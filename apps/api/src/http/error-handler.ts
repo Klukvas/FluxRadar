@@ -53,6 +53,15 @@ export function errorHandler(
     }
     const failure = bodyError(error);
     if (failure instanceof ApiError) {
+      if (failure !== error) {
+        // The caller's mistake, so a warning. The body itself is never logged.
+        logger.warn('unreadable request body', {
+          method: req.method,
+          path: req.path,
+          status: failure.status,
+          type: (error as { type: string }).type,
+        });
+      }
       // Тело ответа не меняется — клиент, который его уже разбирает, ничего не
       // замечает; Retry-After лишь говорит корректному клиенту, когда повторять,
       // вместо того чтобы он подбирал паузу сам.

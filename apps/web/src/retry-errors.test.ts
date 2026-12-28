@@ -19,14 +19,18 @@ const REFUSALS = [
     'this monthly scan cannot be run again: its service month is over, its budget is spent or the subscription is not active',
     {
       en: /cannot be run again/,
-      uk: /не можна запустити знову/,
-      ru: /нельзя запустить снова/,
+      uk: 'Це місячне сканування не можна запустити знову: його сервісний місяць закінчився, бюджет витрачено або підписка неактивна.',
+      ru: 'Это месячное сканирование нельзя запустить снова: его сервисный месяц закончился, бюджет израсходован или подписка неактивна.',
     },
   ],
   [
     'ENTITLEMENT_INACTIVE',
     'this scan is unavailable after entitlement expiry or suspension',
-    { en: /expired or is suspended/, uk: /закінчився або призупинений/, ru: /закончился или/ },
+    {
+      en: 'This scan cannot be retried: access to it has ended or been suspended.',
+      uk: 'Це сканування не можна повторити: доступ до нього завершився або його призупинено.',
+      ru: 'Это сканирование нельзя повторить: доступ к нему закончился или приостановлен.',
+    },
   ],
   [
     'PLAN_RETIRED',
@@ -41,7 +45,11 @@ const REFUSALS = [
   [
     'INVALID_TRANSITION',
     'scan s: compare-and-set Partial -> Running matched no row',
-    { en: /retry is already used/, uk: /вже використано/, ru: /уже использована/ },
+    {
+      en: 'This scan cannot be retried: the retry has already been used or the scan has changed. Reload the page.',
+      uk: 'Це сканування не можна повторити: повторну спробу вже використано або сканування змінилося. Оновіть сторінку.',
+      ru: 'Это сканирование нельзя повторить: повторная попытка уже использована или сканирование изменилось. Обновите страницу.',
+    },
   ],
   ['NOT_FOUND', 'resource not found', { en: /was not found/, uk: /не знайдено/, ru: /не найдено/ }],
   [
@@ -52,14 +60,18 @@ const REFUSALS = [
   [
     'RATE_LIMITED',
     'too many requests, try again later',
-    { en: /Too many attempts/, uk: /Забагато спроб/, ru: /Слишком много попыток/ },
+    {
+      en: 'Too many attempts. Try again in a few minutes.',
+      uk: 'Забагато спроб. Спробуйте за кілька хвилин.',
+      ru: 'Слишком много попыток. Попробуйте через несколько минут.',
+    },
   ],
 ] as const;
 
 const GENERAL = {
   en: 'The retry could not start. Try again.',
-  uk: 'Не вдалося запустити повторну спробу. Спробуйте ще раз.',
-  ru: 'Не удалось запустить повторную попытку. Попробуйте ещё раз.',
+  uk: 'Повтор не запустився. Спробуйте ще раз.',
+  ru: 'Повтор не запустился. Попробуйте ещё раз.',
 } as const;
 
 const UNAVAILABLE = {

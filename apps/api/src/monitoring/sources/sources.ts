@@ -36,16 +36,6 @@ export function competitorNamesOf(results: readonly SettledResult[]): string[] {
   return [...new Set(names)];
 }
 
-/** Of those, the ones the customer entered themselves, as each answer recorded it. */
-function trackedNamesOf(results: readonly SettledResult[]): string[] {
-  const names = results.flatMap((result) =>
-    result.competitors
-      .filter((competitor) => competitor.source === 'tracked')
-      .map((competitor) => competitor.name),
-  );
-  return [...new Set(names)];
-}
-
 /** The hosts of the businesses the answers named as competitors, www-stripped. */
 export function competitorHostsOf(results: readonly SettledResult[]): Set<string> {
   const hosts = new Set<string>();
@@ -63,12 +53,14 @@ export function buildSources(input: {
   readonly results: readonly SettledResult[];
   readonly weeks: readonly string[];
   readonly ownHost: string;
+  /** The competitor names the customer tracks, whether or not an answer of the window named them. */
+  readonly trackedCompetitors?: readonly string[];
 }): SourceDomainView[] {
   const answered = weeklyResultsIn(input.results, WEEKLY_ENGINES, input.weeks).filter(isAnswered);
   const competitorHosts = [...competitorHostsOf(answered)];
   const isNamedCompetitor = competitorMatcher(
     competitorNamesOf(answered),
-    trackedNamesOf(answered),
+    input.trackedCompetitors,
   );
   const tallies = new Map<string, Tally>();
   for (const result of answered) {

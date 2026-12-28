@@ -27,9 +27,9 @@ const REFUSALS = new Map<string, Sentence>([
   [
     'ENTITLEMENT_INACTIVE',
     {
-      en: 'This scan cannot be retried: the access that came with the purchase has expired or is suspended.',
-      uk: 'Це сканування не можна повторити: доступ, отриманий із покупкою, закінчився або призупинений.',
-      ru: 'Это сканирование нельзя повторить: доступ, полученный с покупкой, закончился или приостановлен.',
+      en: 'This scan cannot be retried: access to it has ended or been suspended.',
+      uk: 'Це сканування не можна повторити: доступ до нього завершився або його призупинено.',
+      ru: 'Это сканирование нельзя повторить: доступ к нему закончился или приостановлен.',
     },
   ],
   [
@@ -53,9 +53,9 @@ const REFUSALS = new Map<string, Sentence>([
     // The one retry is used, or the scan moved on since the page was loaded.
     'INVALID_TRANSITION',
     {
-      en: 'This scan cannot be retried: its retry is already used or its state has changed. Reload the page.',
-      uk: 'Це сканування не можна повторити: повторну спробу вже використано або його стан змінився. Оновіть сторінку.',
-      ru: 'Это сканирование нельзя повторить: повторная попытка уже использована или его состояние изменилось. Обновите страницу.',
+      en: 'This scan cannot be retried: the retry has already been used or the scan has changed. Reload the page.',
+      uk: 'Це сканування не можна повторити: повторну спробу вже використано або сканування змінилося. Оновіть сторінку.',
+      ru: 'Это сканирование нельзя повторить: повторная попытка уже использована или сканирование изменилось. Обновите страницу.',
     },
   ],
   [
@@ -77,9 +77,9 @@ const REFUSALS = new Map<string, Sentence>([
   [
     'RATE_LIMITED',
     {
-      en: 'Too many attempts. Try again later.',
-      uk: 'Забагато спроб. Спробуйте пізніше.',
-      ru: 'Слишком много попыток. Попробуйте позже.',
+      en: 'Too many attempts. Try again in a few minutes.',
+      uk: 'Забагато спроб. Спробуйте за кілька хвилин.',
+      ru: 'Слишком много попыток. Попробуйте через несколько минут.',
     },
   ],
 ]);
@@ -93,8 +93,8 @@ const UNAVAILABLE: Sentence = {
 
 const NOT_STARTED: Sentence = {
   en: 'The retry could not start. Try again.',
-  uk: 'Не вдалося запустити повторну спробу. Спробуйте ще раз.',
-  ru: 'Не удалось запустить повторную попытку. Попробуйте ещё раз.',
+  uk: 'Повтор не запустився. Спробуйте ще раз.',
+  ru: 'Повтор не запустился. Попробуйте ещё раз.',
 };
 
 /** What to tell the owner when a retry did not start. */

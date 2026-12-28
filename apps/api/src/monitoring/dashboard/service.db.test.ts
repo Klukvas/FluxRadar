@@ -51,6 +51,37 @@ describe('dashboard service', () => {
     expect(siteDashboardResponseSchema.safeParse(dashboard).success).toBe(true);
   });
 
+  it('reads a tracked competitor no answer named the same way in sources and directories', async () => {
+    const f = await fixture();
+    await db.prisma.siteProfile.update({
+      where: { id: f.account.siteProfileId },
+      data: { competitorsJson: JSON.stringify(['Dental Kyiv']) },
+    });
+    const qs = await questions(f);
+    const run = await seedRun(db.prisma, { site: f.ids, periodKey: f.week(0) });
+    const cited = ['dentalkyiv.test', 'guide.test'];
+    for (const question of qs.slice(0, 2)) {
+      await seedResult(db.prisma, {
+        run,
+        question,
+        engine: 'chatgpt',
+        mentioned: false,
+        citations: cited.map((domain) => ({ url: `https://${domain}/a`, title: null, domain })),
+        sourceDomains: cited,
+      });
+    }
+
+    const dashboard = await f.service.siteDashboard(f.account.accountId, f.site.id);
+
+    expect(
+      Object.fromEntries(dashboard.sources.map((source) => [source.domain, source.competitor])),
+    ).toEqual({ 'dentalkyiv.test': true, 'guide.test': false });
+    const fromAnswers = dashboard.localDirectories.filter(
+      (view) => view.origin === 'found-in-answers',
+    );
+    expect(fromAnswers.map((view) => view.domain)).toEqual(['guide.test']);
+  });
+
   it('is collecting after the first finished run, with numbers that carry their window', async () => {
     const f = await fixture();
     const qs = await questions(f);

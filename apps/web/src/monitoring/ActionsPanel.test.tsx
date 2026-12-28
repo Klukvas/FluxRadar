@@ -394,6 +394,17 @@ describe('pages that read alike', () => {
     expect(screen.getByText('Page: /x')).toBeTruthy();
   });
 
+  it('puts the query in the button names when only it tells two pages apart', async () => {
+    show([scanned('a', '/list?page=1'), scanned('b', '/list?page=2')]);
+    await screen.findByText('Page: /list?page=1');
+    const names = screen
+      .getAllByRole('button', { name: /^Done: / })
+      .map((button) => button.getAttribute('aria-label') ?? '');
+    expect(names[0]).toContain('(/list?page=1)');
+    expect(names[1]).toContain('(/list?page=2)');
+    expect(buttonDescriptions()).toEqual([undefined, undefined]);
+  });
+
   it('describes no button of an item that is about no page', async () => {
     show([item('a', { kind: 'add-llms-txt', params: {} })]);
     const button = await screen.findByRole('button', { name: /^Done: / });

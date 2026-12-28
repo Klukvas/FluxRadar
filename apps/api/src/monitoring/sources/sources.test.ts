@@ -321,6 +321,9 @@ describe('isNamedCompetitorHost', () => {
   });
 
   it.each([
+    'DentaLux we Wroclawiu',
+    'DentaLux w Gdansku',
+    'DentaLux w Lodzi',
     'DentaLux w Warszawie',
     'DentaLux w. Krakowie',
     'DentaLux we Wrocławiu',
@@ -348,19 +351,25 @@ describe('isNamedCompetitorHost', () => {
 });
 
 describe('buildSources with a tracked competitor of a generic name', () => {
-  const flagged = (source: 'tracked' | 'extracted') =>
+  const flagged = (trackedCompetitors: readonly string[], namedInAnswer: boolean) =>
     buildSources({
       results: [
         answer(['https://dentalkyiv.test/a'], {
-          competitors: [{ name: 'Dental Kyiv', source, domain: null }],
+          competitors: namedInAnswer
+            ? [{ name: 'Dental Kyiv', source: 'extracted', domain: null }]
+            : [],
         }),
       ],
       weeks: WEEKS,
       ownHost: 'smile.example',
+      trackedCompetitors,
     })[0]?.competitor;
 
-  it('marks its site only when the customer entered the name', () => {
-    expect(flagged('tracked')).toBe(true);
-    expect(flagged('extracted')).toBe(false);
+  it('marks its site when the customer tracks the name, though no answer named it', () => {
+    expect(flagged(['Dental Kyiv'], false)).toBe(true);
+  });
+
+  it('does not mark its site for a name only an answer gave', () => {
+    expect(flagged([], true)).toBe(false);
   });
 });

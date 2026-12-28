@@ -76,9 +76,9 @@ function scanActions({
 }: ActionContext) {
   /**
    * Runs a Partial scan's unfinished section once more and follows it on the
-   * progress screen. The API refuses a second retry and one after the purchase
-   * window, in words the alert can show as they are; a monthly scan's refusals
-   * are said in the page's language (retry-errors.ts).
+   * progress screen. The API refuses, among others, a second retry and one after
+   * the purchase window; the alert says why in the page's language, by the
+   * refusal's code and not in the API's English (retry-errors.ts).
    */
   const retryScan = async (scanId: string): Promise<void> => {
     try {
