@@ -2006,3 +2006,12 @@ Done: tracked competitors match by exact full label (answer names keep D-C86); k
 - Sources gets the full stored tracked list, not the tier-capped one used for usage counts (directories already did).
 - src/deploy/deploy-google-login-persistence.test.ts fails 2 tests locally on base and HEAD alike (unrelated).
 
+### Live re-check of D1-D10 and INT-6 (43d15b66, 2026-12-28): PASS
+
+Evidence: evidence/qa-recheck-2026-12-28/. Follow-ups found on the way (for INT-7):
+
+- Digest: the folded multi-site directory line links to the site list (`/monitoring`) but reads "Open this site in FluxRadar" (email/monitoring-digest-email.ts:254, alerts/digest-content.ts:284). Use a site-list wording.
+- Russian digests show scan-issue action titles in Ukrainian (actions/action-copy.ts:30-33 documents the fallback). Product call; PR note unless ru rule titles exist.
+- Investigate: with the monitoring scheduler off, the API still processed already queued monthly grant scans without the monitoring scan wiring (monthly/grant-scan-wiring.ts:237). Decide whether a queued grant scan must wait, run with its wiring, or be refused; no spend outside the grant guard.
+- Also on main (not this branch): a URL that 301s to the home is kept as a second "/" page in one-time scans, so home findings count twice (packages/crawler/src/crawler.ts:547, :676). OWNER-QUEUE note, not fixed here.
+

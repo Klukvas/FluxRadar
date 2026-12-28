@@ -1,0 +1,233 @@
+FluxRadar
+
+
+
+Monthly visibility report for site-1.qa-
+pro.example.test
+SERVICE MONTH
+sm-2027-01-02: 2027-01-02 – 2027-02-02
+FINAL ON
+2027-02-09
+
+
+  Do assistants name your site?
+40% of answers named your site: 16 of 40.
+ChatGPT + Perplexity, 4 ISO weeks ending 2027-01-31 (2027-W01 – 2027-W04)
+
+Week by week (rolling 4 weeks ending each week)
+Week                                                                               Named                        Answers
+
+2026-W53                                                                              40%                            80
+
+2027-W01                                                                              40%                            80
+
+2027-W02                                                                              40%                            80
+
+2027-W03                                                                                   —                             0
+
+2027-W04                                                                                   —                             0
+
+
+
+
+  By assistant
+Assistant             How it answers                                                       Named   Weeks
+
+ChatGPT               Searches the web                                             50% (10/20)     2027-W01 – 2027-W04
+
+Perplexity            Searches the web                                              30% (6/20)     2027-W01 – 2027-W04
+
+Gemini                Model knowledge, no web search                                40% (8/20)     2027-W01 – 2027-W04
+
+
+Monthly observations
+  • ChatGPT (Searches the web): 55% (11/20), single observation, month from 2027-01-02
+  • Perplexity (Searches the web): 45% (9/20), single observation, month from 2027-01-02
+  • Gemini (Model knowledge, no web search): 40% (8/20), single observation, month from 2027-01-02
+  • Claude (Searches the web): 56% (5/9), single observation, month from 2027-01-02
+
+
+
+  Named instead of you
+Businesses the assistants named, with answer counts, 2027-W01 – 2027-W04.
+Names are matched against your current site profile.
+Name                                                                                                            Answers
+
+DentCare                                                                                                             25
+
+Dentalux                                                                                                             14
+
+
+
+
+FluxRadar monthly report. Figures are observations of assistant answers, not guarantees.                            1/4
+Monthly visibility report for site-1.qa-pro.example.test                                                 FluxRadar
+
+
+Name                                                                                                    Answers
+
+Bright Teeth Clinic                                                                                                9
+
+ДентКер                                                                                                            7
+
+Усмішка Плюс                                                                                                       6
+
+
+
+
+  Sources the answers cited
+Domain                                                                                     Answers      Citations
+
+city-doctors-b.test                                                                            60                  1
+
+clinic-catalog-a.test                                                                          60                  1
+
+dentalkyiv.test                                                                                60                  1
+
+dentcare.test                                                                                  10                  2
+
+example.test                                                                                    9                  4
+
+dentalux.test                                                                                   8                  2
+
+example-guide.test                                                                              8                  2
+
+dentker.test                                                                                    6                  1
+
+brightteeth.test                                                                                2                  1
+
+
+
+
+  Monthly site scan
+Subscription monthly scan: up to 100 assistant requests, 1 search each
+Plan: Complete. Partial: some checks did not run. Finished 2026-12-28.
+Findings: 60. Critical 0 · High 19 · Medium 24 · Low 17
+
+Most important problems
+  • Content-Security-Policy is missing or weak
+  • Page title is missing or the wrong length
+  • Page is not configured for mobile screens
+  • Canonical URL is missing or wrong
+  • Page structure is unclear to screen readers
+  • Page has little or no content
+  • Security headers are missing
+  • Meta description is missing or the wrong length
+  • Privacy policy is hard to find
+  • Permissions-Policy is missing
+Full scan report in your account: /scans/cmy7fyfj0003l9kjwiku7vc6a
+
+
+
+  What to fix
+Open on 2027-02-02
+  • Appear on city-doctors-b.test, which the answers often cite. city-doctors-b.test is a directory for your
+  market; your business was not seen there in answers.
+  • Appear on clinic-catalog-a.test, which the answers often cite. clinic-catalog-a.test is a directory for your
+  market; your business was not seen there in answers.
+  • Content-Security-Policy is missing or weak (/about). Found by your monthly scan. Open the scan’s issues
+  in your account for where it is and how to fix it.
+
+
+
+FluxRadar monthly report. Figures are observations of assistant answers, not guarantees.                     2/4
+Monthly visibility report for site-1.qa-pro.example.test                                             FluxRadar
+
+
+  • Page is not configured for mobile screens (/services/dental-implantation-and-bone-g…-with-complex-
+  clinical-histories/all-on-four-full-arch-restoration-consultation). Found by your monthly scan. Open the
+  scan’s issues in your account for where it is and how to fix it.
+  • Page is not configured for mobile screens (/). Found by your monthly scan. Open the scan’s issues in your
+  account for where it is and how to fix it.
+  • Content-Security-Policy is missing or weak (/). Found by your monthly scan. Open the scan’s issues in
+  your account for where it is and how to fix it.
+  • Page title is missing or the wrong length (/team). Found by your monthly scan. Open the scan’s issues in
+  your account for where it is and how to fix it.
+  • Canonical URL is missing or wrong (/). Found by your monthly scan. Open the scan’s issues in your
+  account for where it is and how to fix it.
+  • Page is not configured for mobile screens (/team). Found by your monthly scan. Open the scan’s issues in
+  your account for where it is and how to fix it.
+  • Canonical URL is missing or wrong (/services). Found by your monthly scan. Open the scan’s issues in
+  your account for where it is and how to fix it.
+  • Content-Security-Policy is missing or weak (/services). Found by your monthly scan. Open the scan’s
+  issues in your account for where it is and how to fix it.
+  • Canonical URL is missing or wrong (/). Found by your monthly scan. Open the scan’s issues in your
+  account for where it is and how to fix it.
+  • Appear on reviews.example-guide.test, which the answers often cite. reviews.example-guide.test is a
+  directory for your market; your business was not seen there in answers.
+  • Appear on Bing Places. Bing Places is a directory for your market; your business was not seen there in
+  answers.
+  • Appear on Facebook business page. Facebook business page is a directory for your market; your business
+  was not seen there in answers.
+
+Marked done this month
+Nothing here this month.
+
+Confirmed fixed by a check this month
+Nothing here this month.
+
+
+
+  Questions asked this month (30)
+  • Which provider is best for need 1-10 of a growing business?
+  • Which provider is best for need 1-11 of a growing business?
+  • Which provider is best for need 1-13 of a growing business?
+  • Which provider is best for need 1-14 of a growing business?
+  • Which provider is best for need 1-15 of a growing business?
+  • Which provider is best for need 1-17 of a growing business?
+  • Which provider is best for need 1-18 of a growing business?
+  • Which provider is best for need 1-19 of a growing business?
+  • Which provider is best for need 1-1 of a growing business?
+  • Which provider is best for need 1-21 of a growing business?
+  • Which provider is best for need 1-22 of a growing business?
+  • Which provider is best for need 1-23 of a growing business?
+  • Which provider is best for need 1-25 of a growing business?
+  • Which provider is best for need 1-26 of a growing business?
+  • Which provider is best for need 1-27 of a growing business?
+  • Which provider is best for need 1-29 of a growing business?
+  • Which provider is best for need 1-2 of a growing business?
+  • Which provider is best for need 1-30 of a growing business?
+  • Which provider is best for need 1-3 of a growing business?
+  • Which provider is best for need 1-5 of a growing business?
+  • Which provider is best for need 1-6 of a growing business?
+  • Which provider is best for need 1-7 of a growing business?
+  • Which provider is best for need 1-9 of a growing business?
+  • Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в
+  Україні, якщо потрібні аналітика, маркетинг і підтримка команди протягом року (запит 1-12)?
+  • Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в
+  Україні, якщо потрібні аналітика, маркетинг і підтримка команди протягом року (запит 1-16)?
+  • Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в
+  Україні, якщо потрібні аналітика, маркетинг і підтримка команди протягом року (запит 1-20)?
+  • Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в
+  Україні, якщо потрібні аналітика, маркетинг і підтримка команди протягом року (запит 1-24)?
+
+
+
+FluxRadar monthly report. Figures are observations of assistant answers, not guarantees.                 3/4
+Monthly visibility report for site-1.qa-pro.example.test                                               FluxRadar
+
+
+  • Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в
+  Україні, якщо потрібні аналітика, маркетинг і підтримка команди протягом року (запит 1-28)?
+  • Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в
+  Україні, якщо потрібні аналітика, маркетинг і підтримка команди протягом року (запит 1-4)?
+  • Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в
+  Україні, якщо потрібні аналітика, маркетинг і підтримка команди протягом року (запит 1-8)?
+
+
+
+  How this was measured
+We ask your questions through the official APIs of the assistants with web search, without personalisation,
+from the EU. We show the trend and the share of mentions, not an exact copy of what a particular person
+sees.
+Gemini answers from model knowledge, with no web search.
+Every figure names the assistants and the weeks it covers. A monthly observation is one answer per question
+in that month.
+Final as of 2027-02-09: later weeks, question edits, plan changes, pauses, consent changes, health checks
+and action updates do not change its figures.
+
+
+
+
+FluxRadar monthly report. Figures are observations of assistant answers, not guarantees.                      4/4
+

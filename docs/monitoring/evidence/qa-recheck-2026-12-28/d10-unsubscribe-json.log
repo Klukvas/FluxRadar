@@ -1,0 +1,24 @@
+# D10 and malformed JSON, API on loopback; token redacted
+$ POST unsubscribe (JSON object body)
+HTTP 200 {"success":true,"data":{"unsubscribed":true,"kind":"alerts"},"error":null}
+$ POST unsubscribe (JSON array body)
+HTTP 200 {"success":true,"data":{"unsubscribed":true,"kind":"alerts"},"error":null}
+$ POST unsubscribe (malformed JSON body)
+HTTP 400 {"success":false,"data":null,"error":{"code":"VALIDATION","message":"request body could not be read"}}
+$ POST unsubscribe (form one-click body)
+HTTP 200 {"success":true,"data":{"unsubscribed":true,"kind":"alerts"},"error":null}
+$ POST unsubscribe via web proxy (JSON body)
+HTTP 200 {"success":true,"data":{"unsubscribed":true,"kind":"alerts"},"error":null}
+$ POST unsubscribe unknown token, JSON body
+HTTP 400 {"success":false,"data":null,"error":{"code":"VALIDATION","message":"token: Invalid string: must match pattern /^[A-Za-z0-9_-]{43}$/"}}
+$ POST /auth/login (malformed JSON)
+HTTP 400 {"success":false,"data":null,"error":{"code":"VALIDATION","message":"request body could not be read"}}
+$ PUT /monitoring/notifications (malformed JSON, no session)
+HTTP 400 {"success":false,"data":null,"error":{"code":"VALIDATION","message":"request body could not be read"}}
+$ POST /monitoring/telegram/webhook (malformed JSON, no secret)
+HTTP 400 {"success":false,"data":null,"error":{"code":"VALIDATION","message":"request body could not be read"}}
+--- API log warn/error lines for these requests
+{"time":"2026-12-28T15:27:36.293Z","level":"warn","message":"unreadable request body","method":"POST","path":"/monitoring/unsubscribe","status":400,"type":"entity.parse.failed"}
+{"time":"2026-12-28T15:27:36.369Z","level":"warn","message":"unreadable request body","method":"POST","path":"/auth/login","status":400,"type":"entity.parse.failed"}
+{"time":"2026-12-28T15:27:36.384Z","level":"warn","message":"unreadable request body","method":"PUT","path":"/monitoring/notifications","status":400,"type":"entity.parse.failed"}
+{"time":"2026-12-28T15:27:36.399Z","level":"warn","message":"unreadable request body","method":"POST","path":"/monitoring/telegram/webhook","status":400,"type":"entity.parse.failed"}
