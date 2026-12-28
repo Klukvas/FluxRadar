@@ -1,0 +1,86 @@
+{
+  "plans": [
+    {
+      "plan": "Basic",
+      "priceUsd": 39,
+      "currency": "USD",
+      "available": true
+    },
+    {
+      "plan": "Complete",
+      "priceUsd": 87,
+      "currency": "USD",
+      "available": true
+    }
+  ],
+  "monitoringEnabled": true,
+  "subscriptions": {
+    "currency": "USD",
+    "tiers": [
+      {
+        "tier": "Monitor",
+        "priceMonthlyCents": 2900,
+        "priceAnnualCents": 29000,
+        "siteLimit": 1,
+        "questionLimit": 25,
+        "weeklyQuestions": 25,
+        "monthlyRotationQuestions": 0,
+        "claudeQuestions": 0,
+        "competitorLimit": 3,
+        "scanPlan": "Basic",
+        "report": "none",
+        "availableMonthly": true,
+        "availableAnnual": true
+      },
+      {
+        "tier": "Pro",
+        "priceMonthlyCents": 7900,
+        "priceAnnualCents": 79000,
+        "siteLimit": 3,
+        "questionLimit": 100,
+        "weeklyQuestions": 50,
+        "monthlyRotationQuestions": 50,
+        "claudeQuestions": 25,
+        "competitorLimit": 5,
+        "scanPlan": "Complete",
+        "report": "pdf",
+        "availableMonthly": true,
+        "availableAnnual": true
+      },
+      {
+        "tier": "Agency",
+        "priceMonthlyCents": 24900,
+        "priceAnnualCents": 249000,
+        "siteLimit": 10,
+        "questionLimit": 300,
+        "weeklyQuestions": 100,
+        "monthlyRotationQuestions": 200,
+        "claudeQuestions": 100,
+        "competitorLimit": 5,
+        "scanPlan": "Complete",
+        "report": "branded-pdf",
+        "availableMonthly": true,
+        "availableAnnual": true
+      }
+    ],
+    "extraSite": {
+      "priceMonthlyCents": 1500,
+      "priceAnnualCents": 15000,
+      "availableMonthly": true,
+      "availableAnnual": true
+    },
+    "fx": {
+      "uah": {
+        "perUsd": 42.1537,
+        "rateDate": "2026-12-28",
+        "source": "NBU"
+      },
+      "pln": {
+        "perUsd": 3.6214,
+        "rateDate": "2026-12-24",
+        "source": "NBP"
+      }
+    },
+    "snapshotAvailable": true
+  }
+}

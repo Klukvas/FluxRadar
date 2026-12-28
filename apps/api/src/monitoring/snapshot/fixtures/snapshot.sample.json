@@ -1,0 +1,231 @@
+{
+  "snapshot": {
+    "id": "snapshot_sample_1",
+    "domain": "smile-clinic-kyiv.example",
+    "brandName": "Стоматологічна клініка «Усмішка» на Оболоні",
+    "status": "completed",
+    "statusReason": null,
+    "createdAt": "2027-01-20T10:00:00.000Z",
+    "finishedAt": "2027-01-20T10:04:12.000Z",
+    "expiresAt": "2027-02-19T10:00:00.000Z",
+    "marketLanguage": "uk",
+    "engines": [
+      {
+        "engine": "chatgpt",
+        "modelId": "gpt-6-luna",
+        "webSearch": true
+      },
+      {
+        "engine": "perplexity",
+        "modelId": "perplexity/sonar",
+        "webSearch": true
+      }
+    ],
+    "questions": [
+      {
+        "text": "Яку стоматологію в Києві порадите для лікування каналів під мікроскопом, щоб приймали у вихідні та пояснювали вартість наперед?",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "mentioned",
+            "position": 1
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "not-mentioned",
+            "position": null
+          }
+        ]
+      },
+      {
+        "text": "Де в Києві поставити імплант зуба з гарантією?",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "not-mentioned",
+            "position": null
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "not-mentioned",
+            "position": null
+          }
+        ]
+      },
+      {
+        "text": "Найкраща дитяча стоматологія на Оболоні",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "mentioned",
+            "position": 3
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "mentioned",
+            "position": 2
+          }
+        ]
+      },
+      {
+        "text": "Скільки коштує професійна чистка зубів у Києві і куди звернутися?",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "not-mentioned",
+            "position": null
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "not-mentioned",
+            "position": null
+          }
+        ]
+      },
+      {
+        "text": "Порадьте клініку для відбілювання зубів у Києві",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "not-mentioned",
+            "position": null
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "mentioned",
+            "position": 4
+          }
+        ]
+      },
+      {
+        "text": "Стоматологія з панорамним знімком на місці біля метро Мінська",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "mentioned",
+            "position": null
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "not-mentioned",
+            "position": null
+          }
+        ]
+      },
+      {
+        "text": "Куди звернутися з гострим зубним болем увечері в Києві?",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "not-mentioned",
+            "position": null
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "not-mentioned",
+            "position": null
+          }
+        ]
+      },
+      {
+        "text": "Хто в Києві ставить елайнери дорослим?",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "not-mentioned",
+            "position": null
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "not-mentioned",
+            "position": null
+          }
+        ]
+      },
+      {
+        "text": "Клініка, де лікують зуби уві сні, Київ",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "mentioned",
+            "position": 2
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "not-mentioned",
+            "position": null
+          }
+        ]
+      },
+      {
+        "text": "Яку сімейну стоматологію обрати на правому березі Києва?",
+        "results": [
+          {
+            "engine": "chatgpt",
+            "outcome": "not-mentioned",
+            "position": null
+          },
+          {
+            "engine": "perplexity",
+            "outcome": "not-mentioned",
+            "position": null
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "perEngine": [
+        {
+          "engine": "chatgpt",
+          "answered": 10,
+          "mentioned": 4
+        },
+        {
+          "engine": "perplexity",
+          "answered": 10,
+          "mentioned": 2
+        }
+      ],
+      "namedInstead": [
+        {
+          "name": "Дентал Сіті",
+          "answers": 11
+        },
+        {
+          "name": "Клініка доктора Приклада",
+          "answers": 8
+        },
+        {
+          "name": "Family Dent Obolon",
+          "answers": 6
+        },
+        {
+          "name": "Білий зуб",
+          "answers": 4
+        },
+        {
+          "name": "ОртоЦентр",
+          "answers": 2
+        }
+      ],
+      "citedDomains": [
+        {
+          "domain": "dentalcity.example",
+          "answers": 9
+        },
+        {
+          "domain": "clinic-catalogue.example",
+          "answers": 7
+        },
+        {
+          "domain": "smile-clinic-kyiv.example",
+          "answers": 4
+        },
+        {
+          "domain": "city-guide.example",
+          "answers": 3
+        }
+      ]
+    }
+  }
+}
