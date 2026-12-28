@@ -106,16 +106,16 @@ describe('the reduced-limit label of a subscription scan on the web report (D-C6
       unmount();
     }
     expect(reportsCopy.en.reportLimitNote(50, false)).toBe(
-      'Subscription monthly scan: up to 50 assistant requests; we ask for a single search in each',
+      'Subscription monthly scan: up to 50 assistant requests',
     );
   });
 
-  it('says what we ask of the search in the Ukrainian and Russian label', () => {
+  it('states the request limit alone in the Ukrainian and Russian label', () => {
     expect(reportsCopy.uk.requestLimit(50)).toBe(
-      'Місячне сканування за підпискою: до 50 запитів до асистентів (у кожному ми просимо один пошук)',
+      'Місячне сканування за підпискою: до 50 запитів до асистентів',
     );
     expect(reportsCopy.ru.requestLimit(50)).toBe(
-      'Месячное сканирование по подписке: до 50 запросов к ассистентам (в каждом мы запрашиваем один поиск)',
+      'Месячное сканирование по подписке: до 50 запросов к ассистентам',
     );
   });
 

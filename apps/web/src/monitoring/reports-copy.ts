@@ -112,8 +112,7 @@ const EN: ReportsCopy = {
   scanLinkReport: 'Open the scan report',
   scanLinkOpen: 'Open the scan',
   scanLinkFor: (label, range) => `${label}: ${range}`,
-  requestLimit: (limit) =>
-    `Subscription monthly scan: up to ${limit} assistant requests; we ask for a single search in each`,
+  requestLimit: (limit) => `Subscription monthly scan: up to ${limit} assistant requests`,
   reportLimitNote: (limit, isBelowOneTime) =>
     `${EN.requestLimit(limit)}${isBelowOneTime ? ', a lower ceiling than a one-time scan' : ''}`,
   languageNames: { en: 'English', uk: 'Ukrainian', ru: 'Russian' },
@@ -178,8 +177,7 @@ const UK: ReportsCopy = {
   scanLinkReport: 'Відкрити звіт сканування',
   scanLinkOpen: 'Відкрити сканування',
   scanLinkFor: (label, range) => `${label}: ${range}`,
-  requestLimit: (limit) =>
-    `Місячне сканування за підпискою: до ${limit} запитів до асистентів (у кожному ми просимо один пошук)`,
+  requestLimit: (limit) => `Місячне сканування за підпискою: до ${limit} запитів до асистентів`,
   reportLimitNote: (limit, isBelowOneTime) =>
     `${UK.requestLimit(limit)}${isBelowOneTime ? ' — це нижча межа, ніж у разового сканування' : ''}`,
   languageNames: { en: 'англійською', uk: 'українською', ru: 'російською' },
@@ -246,8 +244,7 @@ const RU: ReportsCopy = {
   scanLinkReport: 'Открыть отчёт сканирования',
   scanLinkOpen: 'Открыть сканирование',
   scanLinkFor: (label, range) => `${label}: ${range}`,
-  requestLimit: (limit) =>
-    `Месячное сканирование по подписке: до ${limit} запросов к ассистентам (в каждом мы запрашиваем один поиск)`,
+  requestLimit: (limit) => `Месячное сканирование по подписке: до ${limit} запросов к ассистентам`,
   reportLimitNote: (limit, isBelowOneTime) =>
     `${RU.requestLimit(limit)}${isBelowOneTime ? ' — это меньший предел, чем у разового сканирования' : ''}`,
   languageNames: { en: 'на английском', uk: 'на украинском', ru: 'на русском' },

@@ -4,25 +4,25 @@ import { describe, expect, it } from 'vitest';
 
 import { reportsCopy } from './reports-copy';
 
-// A provider may search more often than it is asked to, so the line says what we ask.
+// The limit also pays for work that runs no search, so the line claims none.
 describe.each([
   [
     'en',
-    'Subscription monthly scan: up to 50 assistant requests; we ask for a single search in each',
-    'Subscription monthly scan: up to 50 assistant requests; we ask for a single search in each, a lower ceiling than a one-time scan',
+    'Subscription monthly scan: up to 50 assistant requests',
+    'Subscription monthly scan: up to 50 assistant requests, a lower ceiling than a one-time scan',
   ],
   [
     'uk',
-    'Місячне сканування за підпискою: до 50 запитів до асистентів (у кожному ми просимо один пошук)',
-    'Місячне сканування за підпискою: до 50 запитів до асистентів (у кожному ми просимо один пошук) — це нижча межа, ніж у разового сканування',
+    'Місячне сканування за підпискою: до 50 запитів до асистентів',
+    'Місячне сканування за підпискою: до 50 запитів до асистентів — це нижча межа, ніж у разового сканування',
   ],
   [
     'ru',
-    'Месячное сканирование по подписке: до 50 запросов к ассистентам (в каждом мы запрашиваем один поиск)',
-    'Месячное сканирование по подписке: до 50 запросов к ассистентам (в каждом мы запрашиваем один поиск) — это меньший предел, чем у разового сканирования',
+    'Месячное сканирование по подписке: до 50 запросов к ассистентам',
+    'Месячное сканирование по подписке: до 50 запросов к ассистентам — это меньший предел, чем у разового сканирования',
   ],
 ] as const)('the monthly scan limit in %s', (language, limitLine, belowOneTimeNote) => {
-  it('says what we ask of the search', () => {
+  it('states the request limit and no search', () => {
     expect(reportsCopy[language].requestLimit(50)).toBe(limitLine);
   });
 

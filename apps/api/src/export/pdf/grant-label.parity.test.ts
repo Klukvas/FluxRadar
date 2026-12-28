@@ -60,3 +60,12 @@ describe('the reduced-limit label in the web report and in the PDF', () => {
     );
   });
 });
+
+// The limit also pays for question generation and UX review, direct questions and Gemini run
+// without search, and Perplexity documents no cap, so no line can say how often a request searches.
+describe('the reduced-limit label in the PDF', () => {
+  it.each(LANGUAGES)('claims no search in %s', (language) => {
+    const label = grantScanReportLabel(language, BELOW_ONE_TIME, 'Complete', false);
+    expect(label).not.toMatch(/search|пошук|поиск/i);
+  });
+});

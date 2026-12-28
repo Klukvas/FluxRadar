@@ -46,7 +46,9 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'If our weekly check found a link to it on your site, it is marked “Linked from your site” instead.',
       'Neither mark means you are not listed.',
     ],
-    ['its own limit of assistant requests, and we ask for a single search in each'],
+    [
+      'The subscription’s monthly scan has its own limit of assistant requests. The reports screen shows that limit.',
+    ],
     ['Google AI Overviews and AI Mode: there is no official API'],
     ['Answer text is kept 12 months', 'Deleting your account deletes your monitoring data'],
   ],
@@ -75,10 +77,12 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'не посилалися на жодну сторінку каталогу, в адресі або заголовку якої є назва вашого бізнесу чи домен',
       '(для Google Business Profile та Bing Places враховується лише сторінка профілю бізнесу або місця)',
       'позначається «Не знайдено у відповідях»',
-      'знайшла на вашому сайті посилання на нього — «Є посилання з вашого сайту»',
-      'жодна з цих позначок не означає, що вас там немає.',
+      'а якщо наша щотижнева перевірка знайшла на вашому сайті посилання на нього — «Є посилання з вашого сайту».',
+      'Жодна з цих позначок не означає, що вас там немає.',
     ],
-    ['власний ліміт запитів до асистентів, і в кожному ми просимо один пошук'],
+    [
+      'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів. Цей ліміт показано на екрані звітів.',
+    ],
     ['Google AI Overviews і AI Mode: офіційного API немає'],
     ['Текст відповідей зберігаємо 12 місяців', 'Видалення облікового запису видаляє ваші дані'],
   ],
@@ -107,10 +111,12 @@ const REQUIRED: Readonly<Record<Language, readonly (readonly string[])[]>> = {
       'не ссылались ни на одну страницу каталога, в адресе или заголовке которой есть название вашего бизнеса или домен',
       '(для Google Business Profile и Bing Places учитывается только страница профиля бизнеса или места)',
       'помечается «Не найдено в ответах»',
-      'нашла на вашем сайте ссылку на него — «Есть ссылка с вашего сайта»',
-      'ни одна из этих пометок не означает, что вас там нет.',
+      'а если наша еженедельная проверка нашла на вашем сайте ссылку на него — «Есть ссылка с вашего сайта».',
+      'Ни одна из этих пометок не означает, что вас там нет.',
     ],
-    ['свой лимит запросов к ассистентам, и в каждом мы запрашиваем один поиск'],
+    [
+      'У ежемесячной проверки по подписке свой лимит запросов к ассистентам. Этот лимит показан на экране отчётов.',
+    ],
     ['Google AI Overviews и AI Mode: официального API нет'],
     ['Текст ответов храним 12 месяцев', 'Удаление аккаунта удаляет ваши данные'],
   ],
@@ -131,6 +137,11 @@ const FORBIDDEN = [
   /Perplexity[^.]*\b(one|1|a single)( web)? search/i,
   /Perplexity[^.]*(один|одного|1) пошук/i,
   /Perplexity[^.]*(один|одного|1) поиск/i,
+  // The monthly scan's limit also pays for work that runs no search, so no sentence claims one.
+  /monthly (scan|check)[^.]*search/i,
+  /місячн[^.]*(перевірк|скануванн)[^.]*пошук/i,
+  /месячн[^.]*(проверк|сканировани)[^.]*поиск/i,
+  /a single search in each|в кожному ми просимо|в каждом мы запрашиваем/i,
 ];
 
 afterEach(() => {
@@ -234,11 +245,14 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
 
   it('calls the monthly check of the subscription what the plans call it', () => {
     const said = {
-      en: 'The subscription’s monthly scan has its own limit of assistant requests',
-      uk: 'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів',
-      ru: 'У ежемесячной проверки по подписке свой лимит запросов к ассистентам',
+      en: 'The subscription’s monthly scan has its own limit of assistant requests. The reports screen shows that limit.',
+      uk: 'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів. Цей ліміт показано на екрані звітів.',
+      ru: 'У ежемесячной проверки по подписке свой лимит запросов к ассистентам. Этот лимит показан на экране отчётов.',
     };
     expect(show()).toContain(said[language]);
+    // The whole body of the point, so that no claim can be added to it.
+    const bodies = monitoringMethodologyCopy[language].acting.points.map((point) => point.body);
+    expect(bodies).toContain(said[language]);
   });
 
   it('groups the points under headings of their own', () => {

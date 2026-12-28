@@ -705,11 +705,9 @@ export const REPORT_COPY: Readonly<Record<FindingLanguage, ReportCopy>> = { en: 
 export const GRANT_SCAN_REQUEST_LABEL: Readonly<
   Record<'en' | 'uk' | 'ru', (requestLimit: number) => string>
 > = {
-  en: (limit) => `Subscription monthly scan: up to ${limit} assistant requests, 1 search each`,
-  uk: (limit) =>
-    `Місячне сканування за підпискою: до ${limit} запитів до асистентів, по 1 пошуку на кожен`,
-  ru: (limit) =>
-    `Месячное сканирование по подписке: до ${limit} запросов к ассистентам, по 1 поиску на каждый`,
+  en: (limit) => `Subscription monthly scan: up to ${limit} assistant requests`,
+  uk: (limit) => `Місячне сканування за підпискою: до ${limit} запитів до асистентів`,
+  ru: (limit) => `Месячное сканирование по подписке: до ${limit} запросов к ассистентам`,
 };
 
 const LOWER_CEILING_THAN_ONE_TIME: Readonly<Record<'en' | 'uk' | 'ru', string>> = {

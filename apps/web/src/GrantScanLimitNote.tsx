@@ -13,7 +13,7 @@ export const ONE_TIME_REQUEST_LIMITS: Readonly<Partial<Record<Scan['plan'], numb
 };
 
 /**
- * "Subscription monthly scan: up to N assistant requests, 1 search each" (D-C66), in the words
+ * "Subscription monthly scan: up to N assistant requests" (D-C66), in the words
  * of the reports list and the PDF, right under the plan line it qualifies. Where the limit is
  * below the one-time scan's of the same plan it adds that; a Monitor (Basic) scan usually runs
  * with the one-time limit, so it says nothing about a difference. A branded cover never compares:
