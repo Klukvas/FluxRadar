@@ -6,6 +6,7 @@ import * as alertsDigest from '../alerts/digest-job.ts';
 import * as healthCheck from '../health/health-job.ts';
 import * as monthlyScan from '../monthly/monthly-scan-job.ts';
 import * as visibilityRun from '../runs/visibility-job.ts';
+import * as visibilitySnapshot from '../snapshot/snapshot-job.ts';
 import type { MonitoringJobHandler } from './handler-types.ts';
 import type { MonitoringJobKind } from './job-store.ts';
 
@@ -21,6 +22,7 @@ export const HANDLER_MODULES: HandlerModules = {
   'health-check': healthCheck,
   'weekly-digest': alertsDigest,
   'monthly-scan': monthlyScan,
+  'visibility-snapshot': visibilitySnapshot,
 };
 
 export type HandlerRegistry = Readonly<Partial<Record<MonitoringJobKind, MonitoringJobHandler>>>;

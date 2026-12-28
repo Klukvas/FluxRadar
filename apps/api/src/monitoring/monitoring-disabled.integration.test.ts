@@ -79,6 +79,20 @@ describe('monitoring disabled', () => {
     expect((await request(app).post('/monitoring/notifications').send({})).status).toBe(404);
   });
 
+  it('answers 404 for the free snapshot routes, signed in or not', async () => {
+    const app = disabledApp();
+    const user = await signInWithProfile(app, 'off-snapshot@example.com');
+    for (const cookie of ['', user.cookie]) {
+      for (const [method, path] of [
+        ['get', '/monitoring/snapshot'],
+        ['get', '/monitoring/snapshot/any'],
+        ['post', '/monitoring/snapshot'],
+      ] as const) {
+        expect((await request(app)[method](path).set('Cookie', cookie)).status).toBe(404);
+      }
+    }
+  });
+
   it('reports monitoring as off in the public prices', async () => {
     const prices = await request(disabledApp()).get('/billing/prices');
     expect(prices.status).toBe(200);

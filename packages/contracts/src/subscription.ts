@@ -79,6 +79,9 @@ export const subscriptionTierOfferSchema = z.object({
 });
 export type SubscriptionTierOffer = z.infer<typeof subscriptionTierOfferSchema>;
 
+/** The publication date of an exchange rate, `YYYY-MM-DD`; shown to the visitor, never compared. */
+const fxRateDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 /** The `subscriptions` block of GET /billing/prices; null while monitoring is off. */
 export const subscriptionOffersSchema = z.object({
   currency: z.literal('USD'),
@@ -89,6 +92,29 @@ export const subscriptionOffersSchema = z.object({
     availableMonthly: z.boolean(),
     availableAnnual: z.boolean(),
   }),
+  // Both fields are optional so that offers built without them stay valid.
+  /** Units of local currency per USD; a currency without a fresh rate is null. */
+  fx: z
+    .object({
+      uah: z
+        .object({
+          perUsd: z.number().positive(),
+          rateDate: fxRateDateSchema,
+          source: z.literal('NBU'),
+        })
+        .nullable(),
+      pln: z
+        .object({
+          perUsd: z.number().positive(),
+          rateDate: fxRateDateSchema,
+          source: z.literal('NBP'),
+        })
+        .nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** Whether the free snapshot can be asked for. The API always sends it. */
+  snapshotAvailable: z.boolean().optional(),
 });
 export type SubscriptionOffers = z.infer<typeof subscriptionOffersSchema>;
 

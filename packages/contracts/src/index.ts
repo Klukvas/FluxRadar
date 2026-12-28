@@ -19,3 +19,4 @@ export * from './monitoring-results.js';
 export * from './monitoring-alerts.js';
 export * from './monitoring-actions.js';
 export * from './monitoring-reports.js';
+export * from './monitoring-snapshot.js';

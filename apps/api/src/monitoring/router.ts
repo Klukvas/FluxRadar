@@ -75,7 +75,14 @@ export function monitoringRouter(deps: MonitoringRouterDeps): Router {
   router.use(monitoringActionsRouter(area));
   router.use(monitoringDraftsRouter(area));
   router.use(monitoringReportsRouter(area));
-  router.use(monitoringSnapshotRouter(base));
+  router.use(
+    monitoringSnapshotRouter({
+      ...base,
+      ...limited,
+      plan: deps.plan,
+      ...(deps.logger === undefined ? {} : { logger: deps.logger }),
+    }),
+  );
   return router;
 }
 

@@ -8,7 +8,10 @@ import { monitoringTiers } from './config.ts';
 import type { MonitoringRuntimePlan } from './runtime-plan.ts';
 
 /** Null while monitoring is off, which is what keeps the public surface unchanged. */
-export function subscriptionOffers(plan: MonitoringRuntimePlan): SubscriptionOffers | null {
+export function subscriptionOffers(
+  plan: MonitoringRuntimePlan,
+  fx: SubscriptionOffers['fx'] = null,
+): SubscriptionOffers | null {
   if (!plan.enabled || plan.env === null) return null;
   const { tiers, extraSite, currency } = monitoringTiers();
   const products = plan.env.creemProductIds;
@@ -39,5 +42,7 @@ export function subscriptionOffers(plan: MonitoringRuntimePlan): SubscriptionOff
       availableMonthly: products.EXTRA_SITE_MONTHLY !== undefined,
       availableAnnual: products.EXTRA_SITE_YEARLY !== undefined,
     },
+    fx,
+    snapshotAvailable: plan.snapshot,
   };
 }
