@@ -122,6 +122,20 @@ describe('the monitoring landing', () => {
     await waitFor(() => expect(document.activeElement).toBe(title));
   });
 
+  it('puts focus on the message when the retry fails as well', async () => {
+    stubApi('down');
+    visit('/monitoring/ai-visibility?lang=en');
+    await screen.findByRole('alert');
+    const button = screen.getByRole('button', { name: monitoringLandingCopy.en.retry });
+    button.focus();
+    fireEvent.click(button);
+    expect(button).not.toBeInTheDocument();
+    const again = await screen.findByRole('alert');
+    // The test DOM focuses anything, a browser only what can take it.
+    expect(again).toHaveAttribute('tabindex', '-1');
+    await waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
   it('leaves focus alone when the first read works', async () => {
     stubApi(sample.subscriptions);
     visit('/monitoring/ai-visibility?lang=en');
@@ -180,4 +194,16 @@ describe('the monitoring landing', () => {
 it('draws no green focus ring in the monitoring styles', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-public.css'), 'utf8');
   expect(css).not.toContain('--term-green');
+});
+
+// The test DOM lays nothing out, so the rules that stop a price from breaking are read.
+it.each([
+  ['.monitoring-offer__price .home__price', 'white-space: nowrap;'],
+  ['.monitoring-offer__amount', 'white-space: nowrap;'],
+  ['.monitoring-offer__approx-part', 'display: inline-block;'],
+])('keeps a price in one piece with %s', (selector, declaration) => {
+  const css = readFileSync(resolve(process.cwd(), 'src/styles/monitoring-public.css'), 'utf8');
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}');
+  const rule = rules.find((text) => text.split('{')[0]?.trim() === selector);
+  expect(rule?.split('{')[1]).toContain(declaration);
 });

@@ -110,7 +110,7 @@ describe('the monitoring block on the pricing page', () => {
     expect(view.queryByText('2 months free')).toBeNull();
     fireEvent.click(view.getByRole('radio', { name: 'Yearly' }));
     expect(view.getByText('$290 USD')).toBeInTheDocument();
-    expect(view.getByText('about $24.17 USD per month')).toBeInTheDocument();
+    expect(offerText()).toContain('about $24.17 USD per month');
     expect(view.getAllByText('2 months free')).toHaveLength(3);
     expect(offerText()).toContain('Extra site: $150 USD per year');
   });
@@ -339,13 +339,33 @@ describe('the monitoring block on the pricing page', () => {
   });
 });
 
+// A no-break space is drawn double width in this font, so the line break is stopped by CSS.
+it.each([
+  ['en', 'Yearly', 'Monthly', '$24.17 USD'],
+  ['ru', 'Годовая оплата', 'Помесячная оплата', '$24,17 USD'],
+] as const)(
+  'keeps an amount inside a sentence whole in %s',
+  async (language, year, month, about) => {
+    await showPricing(offers, language);
+    await findBlock();
+    const amounts = () =>
+      [...document.querySelectorAll('.monitoring-offer__amount')].map((node) => node.textContent);
+    fireEvent.click(screen.getByRole('radio', { name: year }));
+    expect(amounts()).toContain(about);
+    expect(amounts()).toContain('$150 USD');
+    fireEvent.click(screen.getByRole('radio', { name: month }));
+    expect(amounts()).toEqual(['$15 USD']);
+    expect(block()!.textContent).not.toContain('\u00a0USD');
+  },
+);
+
 // Written out here: Gemini is asked without search, and a change of the copy that says
 // otherwise, or drops the scan's own limit, has to show.
 it.each([
   [
     'uk',
     'Щотижня: ChatGPT і Perplexity з пошуком в інтернеті, Gemini зі знань моделі без пошуку. Запитань щотижня: 25',
-    'Щомісяця перевірка Basic кожного сайту з власним лімітом запитів до асистентів ШІ',
+    'Щомісяця перевірка Basic кожного сайту з власним лімітом запитів до ШІ-асистентів',
   ],
   [
     'ru',
@@ -410,9 +430,21 @@ describe.each(['en', 'uk', 'ru'] as const)('the pricing page wording in %s', (la
 
   it('says the subscription renews by itself and where its terms are', () => {
     const said = {
-      en: ['renews automatically until you cancel', 'Payment terms'],
-      uk: ['поновлюється автоматично, доки ви її не скасуєте', '«Умовах оплати»'],
-      ru: ['продлевается автоматически, пока вы её не отмените', '«Условиях оплаты»'],
+      en: [
+        'renews automatically until you cancel',
+        'keep access until the end of the paid period',
+        'under “Payment terms” in the monitoring block',
+      ],
+      uk: [
+        'поновлюється автоматично, доки ви її не скасуєте',
+        'доступ зберігається до кінця оплаченого періоду',
+        '«Умовах оплати»',
+      ],
+      ru: [
+        'продлевается автоматически, пока вы её не отмените',
+        'доступ сохраняется до конца оплаченного периода',
+        '«Условиях оплаты»',
+      ],
     };
     for (const phrase of said[language]) expect(monitoringSubscription.answer[1]).toContain(phrase);
   });

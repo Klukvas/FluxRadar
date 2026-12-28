@@ -179,10 +179,13 @@ export function MonitoringLanding({ app }: { readonly app: AppModel }) {
   useLandingTitle(text.documentTitle, isShown);
   useMethodAnchor(isShown);
   const heading = useRef<HTMLHeadingElement>(null);
-  // The Retry button is gone once it worked, so focus moves to what it brought up.
+  const failure = useRef<HTMLParagraphElement>(null);
+  // The Retry button is gone while it reads again, so focus moves to what that brought up.
   useEffect(() => {
-    if (attempt > 0 && isShown) heading.current?.focus();
-  }, [attempt, isShown]);
+    if (attempt === 0) return;
+    if (reading.kind === 'ready') heading.current?.focus();
+    if (reading.kind === 'unknown') failure.current?.focus();
+  }, [attempt, reading.kind]);
   if (reading.kind === 'off') return <NotFoundScreen app={app} />;
   return (
     <LandingShell app={app}>
@@ -195,7 +198,9 @@ export function MonitoringLanding({ app }: { readonly app: AppModel }) {
       ) : null}
       {reading.kind === 'unknown' ? (
         <Window title={text.loadFailed} terminal>
-          <p role="alert">{text.loadFailed}</p>
+          <p ref={failure} role="alert" tabIndex={-1}>
+            {text.loadFailed}
+          </p>
           <Button onClick={() => setAttempt((count) => count + 1)}>{text.retry}</Button>
         </Window>
       ) : null}

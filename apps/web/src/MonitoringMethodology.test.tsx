@@ -155,6 +155,51 @@ describe.each(['en', 'uk', 'ru'] as const)('the methodology block in %s', (langu
     expect(screen.getByText(terms[language], { selector: 'strong' })).toBeInTheDocument();
   });
 
+  it('says which assistants are asked in the heading of that group', () => {
+    const titles = {
+      en: 'Which assistants we ask, and how',
+      uk: 'Яких асистентів і як ми запитуємо',
+      ru: 'Каких ассистентов и как мы спрашиваем',
+    };
+    show();
+    expect(screen.getByRole('heading', { level: 3, name: titles[language] })).toBeInTheDocument();
+  });
+
+  // Written with the labels of the notification settings: nothing is sent with its switch off.
+  it('says which setting each email and digest depends on', () => {
+    const said = {
+      en: [
+        'sent as alerts by email while “Alert emails” is on',
+        'at 12:00 UTC by email while “Weekly digest” is on',
+        'both the “Telegram messages” switch and the weekly digest are on',
+      ],
+      uk: [
+        'листом, коли ввімкнено «Листи-попередження»',
+        'на пошту, коли ввімкнено «Щотижневий дайджест»',
+        'увімкнено і перемикач «Повідомлення в Telegram», і щотижневий дайджест.',
+      ],
+      ru: [
+        'письмом, когда включены «Письма-предупреждения»',
+        'на почту, когда включён «Еженедельный дайджест»',
+        'и переключатель «Сообщения в Telegram», и еженедельный дайджест.',
+      ],
+    };
+    const text = show();
+    for (const phrase of said[language]) expect(text).toContain(phrase);
+    const { alertsLabel, digestLabel } = settingsCopy[language];
+    expect(text).toContain(alertsLabel);
+    expect(text).toContain(digestLabel);
+  });
+
+  it('calls the monthly check of the subscription what the plans call it', () => {
+    const said = {
+      en: 'The subscription’s monthly scan has its own limit of assistant requests',
+      uk: 'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів',
+      ru: 'У ежемесячной проверки по подписке свой лимит запросов к ассистентам',
+    };
+    expect(show()).toContain(said[language]);
+  });
+
   it('groups the points under headings of their own', () => {
     show();
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);

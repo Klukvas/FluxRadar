@@ -61,6 +61,9 @@
   font-size: 34px;
   white-space: nowrap;
 }
+.monitoring-offer__amount {
+  white-space: nowrap;
+}
 .monitoring-offer__approx {
   display: block;
   margin: var(--sp-1) 0 0;

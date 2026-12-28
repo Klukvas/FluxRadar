@@ -16,10 +16,11 @@ export function PaymentTrust({
 }) {
   const estimate = basicPrice === BASIC_PRICE ? approximateUah(language, 'Basic') : null;
   // A date is provided only once /pricing also sells the subscription, where "one-time
-  // payment" holds for the two reports and no longer for everything on the page.
+  // payment" holds for the two reports and no longer for everything on the page. With a
+  // `basicPrice` the line sits in the Basic dialog, which is about that one report.
   const estimateDate = useContext(UahEstimateDateContext);
   const trust =
-    estimateDate === null
+    estimateDate === null || basicPrice !== undefined
       ? paymentTrustCopy[language]
       : pricingPageCopy[language].reportsPaymentTrust;
   return (

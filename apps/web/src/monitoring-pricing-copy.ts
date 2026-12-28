@@ -96,7 +96,7 @@ export const monitoringPricingCopy: Readonly<Record<Language, MonitoringPricingC
     claude: (count) => `Щомісяця: Claude з пошуком в інтернеті, пріоритетних запитань: ${count}`,
     competitors: (count) => `Конкурентів на сайт: до ${count}`,
     scan: (plan) =>
-      `Щомісяця перевірка ${plan} кожного сайту з власним лімітом запитів до асистентів ШІ`,
+      `Щомісяця перевірка ${plan} кожного сайту з власним лімітом запитів до ШІ-асистентів`,
     report: {
       none: 'Без PDF-звіту',
       pdf: 'Щомісячний PDF-звіт',

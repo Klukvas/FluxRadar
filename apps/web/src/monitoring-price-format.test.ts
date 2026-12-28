@@ -7,7 +7,6 @@ import {
   formatRateDate,
   hasTwoMonthsFree,
   listPrice,
-  listPriceInText,
   monthlyEquivalentCents,
 } from './monitoring-price-format';
 
@@ -53,10 +52,6 @@ describe('approximate prices', () => {
     ['en', 249_000, '$2,490 USD'],
   ] as const)('writes a list price in %s as the one-time cards do', (language, cents, written) => {
     expect(listPrice(cents, language)).toBe(written);
-  });
-
-  it('keeps a price inside a sentence from being parted from its currency', () => {
-    expect(listPriceInText(2_417, 'en')).toBe('$24.17\u00a0USD');
   });
 
   it('writes the rate date the way each language does, in UTC', () => {

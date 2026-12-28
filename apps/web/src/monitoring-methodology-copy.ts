@@ -81,7 +81,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Notifications.',
-          body: 'Site health problems are sent as alerts by email, and also in Telegram when a chat is linked and the “Telegram messages” switch is on. A weekly digest is sent on Monday at 12:00 UTC by email, and also in Telegram when the chat is linked and both the “Telegram messages” switch and the weekly digest are on. Unsubscribing from the digest stops both. Emails carry your site, numbers, dates, your own question texts and links into the app; Telegram messages carry less. Neither includes answer text, names of other businesses or pages found in answers; a directory from our own list, such as Doc.ua or Prom.ua, may be named. The details are in the app and, on plans with a report, in the PDF.',
+          body: 'Site health problems are sent as alerts by email while “Alert emails” is on, and also in Telegram when a chat is linked and the “Telegram messages” switch is on. A weekly digest is sent on Monday at 12:00 UTC by email while “Weekly digest” is on, and also in Telegram when the chat is linked and both the “Telegram messages” switch and the weekly digest are on. Unsubscribing from the digest stops both. Emails carry your site, numbers, dates, your own question texts and links into the app; Telegram messages carry less. Neither includes answer text, names of other businesses or pages found in answers; a directory from our own list, such as Doc.ua or Prom.ua, may be named. The details are in the app and, on plans with a report, in the PDF.',
         },
         {
           term: 'What to fix and drafts.',
@@ -159,7 +159,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Сповіщення.',
-          body: 'Про проблеми зі станом сайту попереджаємо листом, а в Telegram — коли чат підключено і ввімкнено перемикач «Повідомлення в Telegram». Щотижневий дайджест надходить у понеділок о 12:00 UTC на пошту, а також у Telegram, коли чат підключено і ввімкнені й перемикач «Повідомлення в Telegram», і дайджест. Відписка від дайджесту зупиняє обидва. Листи містять ваш сайт, цифри, дати, тексти ваших власних запитань і посилання в застосунок; повідомлення в Telegram містять менше. Ні там, ні там немає тексту відповідей, назв інших компаній чи сторінок, знайдених у відповідях; каталог із нашого власного списку, як-от Doc.ua чи Prom.ua, може бути названий. Деталі — у застосунку, а на тарифах зі звітом і в PDF.',
+          body: 'Про проблеми зі станом сайту попереджаємо листом, коли ввімкнено «Листи-попередження», а в Telegram — коли чат підключено і ввімкнено перемикач «Повідомлення в Telegram». Щотижневий дайджест надходить у понеділок о 12:00 UTC на пошту, коли ввімкнено «Щотижневий дайджест», а також у Telegram, коли чат підключено й увімкнено і перемикач «Повідомлення в Telegram», і щотижневий дайджест. Відписка від дайджесту зупиняє обидва. Листи містять ваш сайт, цифри, дати, тексти ваших власних запитань і посилання в застосунок; повідомлення в Telegram містять менше. Ні там, ні там немає тексту відповідей, назв інших компаній чи сторінок, знайдених у відповідях; каталог із нашого власного списку, як-от Doc.ua чи Prom.ua, може бути названий. Деталі — у застосунку, а на тарифах зі звітом і в PDF.',
         },
         {
           term: 'Що виправити і чернетки.',
@@ -167,7 +167,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Щомісячна перевірка.',
-          body: 'Щомісячне сканування за підпискою має власний ліміт запитів до асистентів, по 1 пошуку на кожен. Цей ліміт показано на екрані звітів.',
+          body: 'Щомісячна перевірка за підпискою має власний ліміт запитів до асистентів, по 1 пошуку на кожен. Цей ліміт показано на екрані звітів.',
         },
       ],
     },
@@ -240,7 +240,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Уведомления.',
-          body: 'О проблемах с состоянием сайта предупреждаем письмом, а в Telegram — когда чат подключён и включён переключатель «Сообщения в Telegram». Еженедельный дайджест приходит в понедельник в 12:00 UTC на почту, а также в Telegram, когда чат подключён и включены и переключатель «Сообщения в Telegram», и дайджест. Отписка от дайджеста останавливает оба. Письма содержат ваш сайт, цифры, даты, тексты ваших собственных вопросов и ссылки в приложение; сообщения в Telegram содержат меньше. Ни там, ни там нет текста ответов, названий других компаний или страниц, найденных в ответах; каталог из нашего собственного списка, например Doc.ua или Prom.ua, может быть назван. Подробности — в приложении, а на тарифах с отчётом и в PDF.',
+          body: 'О проблемах с состоянием сайта предупреждаем письмом, когда включены «Письма-предупреждения», а в Telegram — когда чат подключён и включён переключатель «Сообщения в Telegram». Еженедельный дайджест приходит в понедельник в 12:00 UTC на почту, когда включён «Еженедельный дайджест», а также в Telegram, когда чат подключён и включены и переключатель «Сообщения в Telegram», и еженедельный дайджест. Отписка от дайджеста останавливает оба. Письма содержат ваш сайт, цифры, даты, тексты ваших собственных вопросов и ссылки в приложение; сообщения в Telegram содержат меньше. Ни там, ни там нет текста ответов, названий других компаний или страниц, найденных в ответах; каталог из нашего собственного списка, например Doc.ua или Prom.ua, может быть назван. Подробности — в приложении, а на тарифах с отчётом и в PDF.',
         },
         {
           term: 'Что исправить и черновики.',
@@ -248,7 +248,7 @@ export const monitoringMethodologyCopy: Readonly<Record<Language, MonitoringMeth
         },
         {
           term: 'Ежемесячная проверка.',
-          body: 'У ежемесячного сканирования по подписке свой лимит запросов к ассистентам, по 1 поиску на каждый. Этот лимит показан на экране отчётов.',
+          body: 'У ежемесячной проверки по подписке свой лимит запросов к ассистентам, по 1 поиску на каждый. Этот лимит показан на экране отчётов.',
         },
       ],
     },

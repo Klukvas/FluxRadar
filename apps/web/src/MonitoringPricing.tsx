@@ -11,7 +11,6 @@ import {
   approximateParts,
   hasTwoMonthsFree,
   listPrice,
-  listPriceInText,
   monthlyEquivalentCents,
 } from './monitoring-price-format';
 import { monitoringPricingCopy, type MonitoringPricingCopy } from './monitoring-pricing-copy';
@@ -77,15 +76,31 @@ function Approximation({ parts }: { readonly parts: readonly string[] }) {
   );
 }
 
+/**
+ * A sentence with its amount kept on one line. A no-break space would do that too, but the
+ * monospace font draws it double width beside the sentence's own spaces.
+ */
+function WithUnbrokenAmount(props: { readonly sentence: string; readonly amount: string }) {
+  const [before, ...after] = props.sentence.split(props.amount);
+  return (
+    <>
+      {before}
+      <span className="monitoring-offer__amount">{props.amount}</span>
+      {after.join(props.amount)}
+    </>
+  );
+}
+
 /** Extra sites are sold on the Agency plan only, in the period the card shows. */
 function ExtraSiteLine({ language, copy, offers, tier, period }: CardProps) {
   const extra = offers.extraSite;
   const isSold = period === 'month' ? extra.availableMonthly : extra.availableAnnual;
   if (tier.tier !== 'Agency' || !isSold) return null;
   const cents = period === 'month' ? extra.priceMonthlyCents : extra.priceAnnualCents;
+  const amount = listPrice(cents, language);
   return (
     <p className="home__plan-limits">
-      {copy.extraSite(listPriceInText(cents, language), period)}
+      <WithUnbrokenAmount sentence={copy.extraSite(amount, period)} amount={amount} />
       <Approximation parts={approximateParts(cents, offers.fx, language)} />
     </p>
   );
@@ -94,6 +109,7 @@ function ExtraSiteLine({ language, copy, offers, tier, period }: CardProps) {
 function TierCard(props: CardProps) {
   const { language, copy, offers, tier, period } = props;
   const cents = offerPrice(tier, period);
+  const monthly = listPrice(monthlyEquivalentCents(cents), language);
   return (
     <li className="home__plan monitoring-offer__card">
       <h3>{tier.tier}</h3>
@@ -103,7 +119,9 @@ function TierCard(props: CardProps) {
       </p>
       <Approximation parts={approximateParts(cents, offers.fx, language)} />
       {period === 'year' ? (
-        <p>{copy.monthlyEquivalent(listPriceInText(monthlyEquivalentCents(cents), language))}</p>
+        <p>
+          <WithUnbrokenAmount sentence={copy.monthlyEquivalent(monthly)} amount={monthly} />
+        </p>
       ) : null}
       {period === 'year' && hasTwoMonthsFree(tier) ? (
         <span className="home__plan-badge">{copy.twoMonthsFree}</span>

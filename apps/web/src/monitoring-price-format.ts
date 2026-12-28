@@ -33,11 +33,6 @@ export function listPrice(cents: number, language: Language): string {
   return `$${grouped(whole, language)}${tail} USD`;
 }
 
-/** The same price inside a sentence, where the figure must not be parted from "USD". */
-export function listPriceInText(cents: number, language: Language): string {
-  return listPrice(cents, language).replaceAll(' ', NON_BREAKING_SPACE);
-}
-
 export function approximateAmount(
   cents: number,
   currency: LocalCurrency,

@@ -7,7 +7,7 @@ export const pricingPageCopy = {
     monitoringTitle: 'Audit and monitoring pricing',
     monitoringDocumentTitle: 'Pricing: website audits and AI visibility monitoring | FluxRadar',
     monitoringDescription:
-      'Compare the one-time Basic and Complete website audits and the AI visibility monitoring subscription: price, checks, limits and report access.',
+      'Compare the one-time Basic and Complete website audits and the AI visibility monitoring subscription: prices, checks, limits and reports.',
     reportsPaymentTrust:
       'Basic and Complete reports: one-time payment via Creem. Cards, Apple Pay or Google Pay where available. Your report is usually ready in a few minutes. Large sites take longer.',
     // `question` must match the one in the FAQ's `buying` section exactly.
@@ -15,7 +15,7 @@ export const pricingPageCopy = {
       question: 'Is this a subscription?',
       answer: [
         'The Basic and Complete reports are not: each purchase is one scan of one website, nothing renews, and the scan starts only after the payment provider confirms the payment to our server.',
-        'Monitoring is a subscription: it renews automatically until you cancel. You can cancel any time and keep access until the end of the paid period; refunds and plan changes are under Payment terms in the monitoring block.',
+        'Monitoring is a subscription: it renews automatically until you cancel. You can cancel any time and keep access until the end of the paid period; refunds and plan changes are under “Payment terms” in the monitoring block.',
       ],
     },
     link: 'Audit pricing',
