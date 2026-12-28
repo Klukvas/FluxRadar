@@ -60,6 +60,9 @@ Register a separate bot with BotFather (not the support bot), set `MONITORING_TE
 
 `docs/monitoring/legal/PRIVACY-DRAFT.md`, `TERMS-DRAFT.md`, `SUBPROCESSORS-DRAFT.md`: legitimate interest for names appearing in AI answers, sub-processors (OpenAI, Anthropic, Google, Perplexity, Telegram), retention (raw answers 12 months, aggregates for the subscription's life + 12 months), subscription renewal and cancellation terms, EU consent to start the service immediately. Publishing them is the owner's step.
 
+
+Update (package 9): The three DRAFT files exist. They include the OWNER-QUEUE 1 copy corrections, the "kept after deletion" list and the snapshot rules.
+
 ## 15. Checkout wording: renewal terms, EU consent, currency, renewal reminder (recommended: approve the texts in the PR)
 
 Checkout shows the period, price, automatic renewal and how to cancel, and records the customer's consent to start the service at once (EU withdrawal right). Pricing says prices are in USD and the bank or payment page may show local currency, with an indicative ₴/zł amount at the NBU/NBP rate. Annual subscribers get a reminder email 15–45 days before renewal.
@@ -145,3 +148,32 @@ Caddy logs request headers and its filters delete Cookie and Authorization but n
 
 Grant scan reports print "up to N assistant requests", where N is `MONITORING_SCAN_AI_REQUEST_LIMIT` as it was when AI SEO / GEO ran. If a deploy that lowers this variable interrupts a running grant scan, the resumed run records the new, lower value although the kept answers ran under the old one. Default: change the variable only in a deploy made while the admin scan queue shows no running grant scan, or raise it rather than lower it.
 
+## 36. Enabling the free snapshot
+
+Keep `MONITORING_SNAPSHOT_ENABLED=false` until item 23 (paid capture) passed and monitoring runs on real providers. Then enable it with the default caps ($5/day, 20/day) and read the owner alerts in the first week.
+
+## 37. Landing address and indexing
+
+- The landing is `/monitoring/ai-visibility` (client-rendered, no nginx change, D-C87).
+- `/monitoring/*` has no `X-Robots-Tag`, so the cabinet and the landing answer 200 even with the flag off (soft 404, as the cabinet does today).
+- The landing cannot rank until it is prerendered. Keep it out of the sitemap.
+- Later changes:
+  - a top-level address, a robots header for `/monitoring` (nginx);
+  - a prerendered landing (changes the prerender pins);
+  - a home-page teaser or a public nav link (also changes the pins).
+
+## 38. Sharing snapshot results across accounts (opt-in, D-C93)
+
+Today another account adding a claimed domain sees only "already had a free snapshot on <date>". Serving the first result to others, as PLAN.md §7 first proposed, would show the first customer's questions, brand and the businesses named instead. Turn it on only if you accept that; it is a code change plus privacy and terms text.
+
+## 39. Outbound rate requests
+
+Production calls `bank.gov.ua` and `api.nbp.pl` (no key, at most once a day, only with monitoring on). If an egress rule blocks them, pricing shows USD only. Nothing else breaks.
+
+## 40. Two UAH figures on /pricing
+
+The one-time cards keep the static NBU reference of 2026-12-23 (`payment-trust.ts`); with monitoring on it now shows its date. The monitoring block uses the daily rate with its own date. Aligning them changes the prerender and is a separate change.
+
+## 41. Domain claims can be taken by anyone (D-C92)
+
+A verified account can add any business's domain as a profile and use that domain's free snapshot, blocking it for 24 months. The owner of the domain then gets no free snapshot. Accepted for launch. If it happens, the manual fix is a production DB delete of that one `VisibilitySnapshotClaim` row (asks first, like any prod write). A domain-ownership check is a later option.
