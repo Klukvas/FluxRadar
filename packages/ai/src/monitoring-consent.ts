@@ -17,6 +17,11 @@ import {
 } from './consent.js';
 import { AI_PROVIDER_NAMES, DEFAULT_VISIBILITY_PROVIDERS, type AiProviderName } from './types.js';
 
+/**
+ * v1 is the notice the checkout shows today (the `aiNotice*` lines of apps/web
+ * monitoring/subscription-copy-*.ts). Any edit of that wording is a new notice: bump this
+ * version and keep the old one in MONITORING_PROCESSING_NOTICE_VERSIONS.
+ */
 export const CURRENT_MONITORING_PROCESSING_NOTICE_VERSION = 'monitoring-processing-notice-v1';
 
 /** Notices a stored monitoring consent may carry and still authorise work. */

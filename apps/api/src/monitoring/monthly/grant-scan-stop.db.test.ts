@@ -6,6 +6,7 @@ import { silentLogger } from '../../http/logger.ts';
 import { claimNextJob } from '../../orchestrator/claim.ts';
 import type { WorkerDeps } from '../../orchestrator/deps.ts';
 import { processPendingJobs, processScan } from '../../orchestrator/worker.ts';
+import { voidPeriodGrants } from '../../subscriptions/payment-refund.ts';
 import {
   createTestDb,
   seedAccountWithProfile,
@@ -126,5 +127,45 @@ describe('a queued grant scan and the scheduler emergency stop', () => {
       scanId: scan.id,
     });
     expect(await claimNextJob(db.prisma, MONTH_NOW, new Set(), true)).toBeNull();
+  });
+});
+
+/** What a refund does to the month's grant, in its own transaction. */
+async function refundGrant(queued: Awaited<ReturnType<typeof queueGrantScan>>): Promise<void> {
+  const { subscriptionId, grant } = queued.month;
+  await db.prisma.$transaction((tx) =>
+    voidPeriodGrants(tx, subscriptionId, grant.billingPeriodStart, 'refund', MONTH_NOW),
+  );
+}
+
+describe('a grant voided by a refund while its scan is held', () => {
+  it.each([
+    ['the queue drain', (deps: WorkerDeps) => processPendingJobs(deps)],
+    ['its own enqueue', async (deps: WorkerDeps, id: string) => [await processScan(deps, id)]],
+  ])('is ended by %s without crawl or spend, and the others wait', async (_how, run) => {
+    const waiting = await queueGrantScan(db.prisma);
+    const voided = await queueGrantScan(db.prisma);
+    await refundGrant(voided);
+    const { deps, provider, fetcher } = serverWorker(STOPPED);
+
+    const results = await run(deps, voided.scanId);
+
+    expect(results).toMatchObject([{ scanId: voided.scanId, status: 'Cancelled' }]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(provider.requests).toHaveLength(0);
+    expect(await db.prisma.serviceBudgetDay.count()).toBe(0);
+    const scan = await db.prisma.scan.findUniqueOrThrow({ where: { id: voided.scanId } });
+    expect(scan.statusReason).toBe('grant-void');
+    expect(await stateOf(voided.scanId, voided.month.grant.id)).toMatchObject({
+      job: 'Done',
+      grant: 'void',
+      committed: 0n,
+    });
+    expect(await stateOf(waiting.scanId, waiting.month.grant.id)).toMatchObject({
+      scan: 'Pending',
+      job: 'Pending',
+      attempts: 0,
+      grant: 'scan-created',
+    });
   });
 });

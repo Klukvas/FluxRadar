@@ -10,7 +10,7 @@ import { createApp } from '../../index.ts';
 import { silentLogger } from '../../http/logger.ts';
 import { MONITORING_TEST_NOW, signInWithProfile } from '../../test-utils/monitoring-app.ts';
 import { fakePerformanceRunner } from '../../test-utils/performance-fixtures.ts';
-import { seedScanModule, createTestDb, type TestDb } from '../../test-utils/test-db.ts';
+import { seedScan, seedScanModule, createTestDb, type TestDb } from '../../test-utils/test-db.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
 import { GRANT_SCAN_REQUEST_BOUND_MICRO_USD } from './grant-capabilities.ts';
 import { fixtureSite, queueGrantScan, RecordingProvider } from './grant-run-support.ts';
@@ -335,18 +335,78 @@ describe('the grant-scan wiring of createApp (S2)', () => {
     expect((await spendRows(scan.grantId)).committed).toBeGreaterThan(0n);
   });
 
-  it('keeps the retry queued when monitoring is off, because no ledger was wired', async () => {
+  const HELD: readonly (readonly [string, Record<string, string>])[] = [
+    ['monitoring is off', {}],
+    ['the scheduler is stopped', { ...MONITORING_ON, MONITORING_SCHEDULER_ENABLED: 'false' }],
+  ];
+
+  it.each(HELD)('refuses the retry while %s, and keeps it unused', async (_why, env) => {
     const provider = new RecordingProvider();
-    const app = appOver(db.prisma, { autoProcess: true, provider, env: {} });
+    const app = appOver(db.prisma, { autoProcess: true, provider, env });
     const scan = await partialGrantScan(app, 'paused, retry later');
 
-    expect((await retry(app, scan)).status).toBe(202);
-    // The claim of a held job is one query; long enough that a claimed job would show.
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    const response = await retry(app, scan);
 
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatchObject({
+      code: 'MONITORING_GRANT_PAUSED',
+      message: 'paused, retry later',
+    });
+    expect(await db.prisma.scan.findUniqueOrThrow({ where: { id: scan.scanId } })).toMatchObject({
+      status: 'Partial',
+      moduleRetryCount: 0,
+    });
     const job = await db.prisma.job.findUniqueOrThrow({ where: { scanId: scan.scanId } });
-    expect(job).toMatchObject({ status: 'Pending', attempts: 0 });
-    expect(provider.requests).toHaveLength(0);
+    expect(job).toMatchObject({ status: 'Done', type: 'scan' });
     expect((await spendRows(scan.grantId)).committed).toBe(0n);
+  });
+
+  const processNow = (app: ReturnType<typeof appOver>, scanId: string, cookie: string) =>
+    request(app).post(`/scans/${scanId}/process`).set('Cookie', cookie).send({});
+
+  /** The same monthly scan, not yet run. */
+  async function pendingGrantScan(app: ReturnType<typeof appOver>): Promise<PartialGrantScan> {
+    const scan = await partialGrantScan(app, 'paused, retry later');
+    await db.prisma.scan.update({
+      where: { id: scan.scanId },
+      data: { status: 'Pending', statusReason: null, completedAt: null },
+    });
+    await db.prisma.job.update({ where: { scanId: scan.scanId }, data: { status: 'Pending' } });
+    return scan;
+  }
+
+  it.each(HELD)('refuses to process a monthly scan while %s', async (_why, env) => {
+    const app = appOver(db.prisma, { env });
+    const scan = await pendingGrantScan(app);
+
+    const response = await processNow(app, scan.scanId, scan.cookie);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('MONITORING_GRANT_PAUSED');
+  });
+
+  it('accepts to process it when monitoring runs', async () => {
+    const app = appOver(db.prisma);
+    const scan = await pendingGrantScan(app);
+
+    expect((await processNow(app, scan.scanId, scan.cookie)).status).toBe(202);
+  });
+
+  it('still processes a one-time scan while monitoring is off', async () => {
+    const app = appOver(db.prisma, { env: {} });
+    const user = await signInWithProfile(app, 'one-time@example.com');
+    const { scan, purchase } = await seedScan(db.prisma, {
+      account: {
+        accountId: user.accountId,
+        siteProfileId: user.profileId,
+        domain: 'https://example.com',
+      },
+      status: 'Pending',
+    });
+    await db.prisma.entitlement.create({
+      data: { purchaseId: purchase!.id, expiresAt: new Date('2027-12-31T00:00:00Z') },
+    });
+
+    expect((await processNow(app, scan.id, user.cookie)).status).toBe(202);
   });
 });

@@ -1,16 +1,18 @@
 // What the scan worker is given for grant scans, and when it is given nothing at all.
 
 import { MockMailer } from '../../email/mailer.ts';
-import { silentLogger } from '../../http/logger.ts';
+import { silentLogger, type ApiLogger } from '../../http/logger.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import { monitoringRuntimePlan } from '../runtime-plan.ts';
+import { reportMonitoringBootState } from '../server-wiring.ts';
 import type { PrismaClient, Scan, SiteProfile } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   GRANT_SCANS_OFF_ALERT_KIND,
   alertGrantScansOffOnce,
+  grantScanHoldReason,
   grantScanWorkerDeps,
   logSpendEvent,
   type GrantScanWiringOptions,
@@ -278,6 +280,35 @@ describe('alertGrantScansOffOnce', () => {
       `${GRANT_SCANS_OFF_ALERT_KIND}:2027-01-15`,
       `${GRANT_SCANS_OFF_ALERT_KIND}:2027-01-15`,
       `${GRANT_SCANS_OFF_ALERT_KIND}:2027-01-16`,
+    ]);
+  });
+});
+
+describe('why queued grant scans wait', () => {
+  const STOPPED = { ...ENABLED, MONITORING_SCHEDULER_ENABLED: 'false' };
+  const UNPRICED = { ANTHROPIC_MODEL: 'claude-unpriced' };
+
+  it('names monitoring being off, the emergency stop and the grant budgets apart', () => {
+    const reason = (env: Record<string, string>, scanEnvironment: NodeJS.ProcessEnv = {}) =>
+      grantScanHoldReason(monitoringRuntimePlan(env), scanEnvironment);
+
+    expect(reason({})).toBe('monitoring is off');
+    expect(reason(STOPPED)).toBe('the scheduler emergency stop is on');
+    expect(reason(ENABLED, UNPRICED)).toBe('the scan models do not fit the grant budgets');
+    expect(reason(ENABLED)).toBeNull();
+  });
+
+  it('is said once by the boot report, and not each time the worker is wired', async () => {
+    const warn = vi.fn();
+    const logger: ApiLogger = { ...silentLogger, warn };
+
+    grantScanWorkerDeps({ ...wiring(STOPPED), logger });
+    grantScanWorkerDeps({ ...wiring(STOPPED), logger });
+    expect(warn).not.toHaveBeenCalled();
+
+    await reportMonitoringBootState({} as PrismaClient, logger, monitoringRuntimePlan(STOPPED));
+    expect(warn.mock.calls).toEqual([
+      ['queued monthly scans wait: the scheduler emergency stop is on'],
     ]);
   });
 });

@@ -70,7 +70,10 @@ function AiProcessingNotice(props: {
   return (
     <p className="subscription-ai-notice">
       {copy.aiNoticeQuestions(services)} {copy.aiNoticeSiteData}{' '}
-      <a href={publicPagePath('privacy', language)}>{copy.aiPrivacyLink}</a>
+      <a href={publicPagePath('privacy', language)} target="_blank" rel="noopener noreferrer">
+        {copy.aiPrivacyLink}
+        <span className="sr-only"> ({copy.aiPrivacyNewTab})</span>
+      </a>
     </p>
   );
 }

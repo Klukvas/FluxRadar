@@ -60,6 +60,8 @@ export interface SubscriptionCopy {
   readonly aiNoticeSiteData: string;
   readonly aiServiceNames: Readonly<Record<NoticeProvider, string>>;
   readonly aiPrivacyLink: string;
+  /** Said to screen readers only: the link leaves the chosen plan and the tick where they are. */
+  readonly aiPrivacyNewTab: string;
   readonly subscribe: string;
   readonly openCheckoutTitle: string;
   readonly openCheckoutBody: (tier: string, period: string) => string;

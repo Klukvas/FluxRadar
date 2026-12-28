@@ -63,8 +63,13 @@ describe('the AI processing notice at checkout', () => {
     expect(notice.closest('form')).toBe(
       screen.getByRole('button', { name: copy.subscribe }).closest('form'),
     );
-    expect(screen.getByRole('link', { name: copy.aiPrivacyLink }).getAttribute('href')).toBe(
-      privacy,
-    );
+    const link = screen.getByRole('link', {
+      name: `${copy.aiPrivacyLink} (${copy.aiPrivacyNewTab})`,
+    });
+    expect(link.getAttribute('href')).toBe(privacy);
+    // A new tab keeps the chosen plan and the tick; only screen readers are told in words.
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.querySelector('.sr-only')?.textContent).toContain(copy.aiPrivacyNewTab);
   });
 });

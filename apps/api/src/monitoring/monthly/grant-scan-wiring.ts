@@ -233,11 +233,22 @@ export function logSpendEvent(logger: ApiLogger, event: SpendGuardEvent): void {
   }
 }
 
+/** Why this process leaves queued grant scans waiting, or null when it may run them. */
+export function grantScanHoldReason(
+  plan: MonitoringRuntimePlan,
+  environment?: NodeJS.ProcessEnv | undefined,
+): string | null {
+  if (!plan.enabled || plan.env === null) return 'monitoring is off';
+  if (!plan.scheduler) return 'the scheduler emergency stop is on';
+  return currentGrantScanBoundCheck(environment).ok
+    ? null
+    : 'the scan models do not fit the grant budgets';
+}
+
 export function grantScanWorkerDeps(options: GrantScanWiringOptions): GrantScanWorkerDeps {
   const { plan, prisma, now, logger } = options;
   // Off means off: the scheduler's emergency stop also holds grant scans that are already queued.
   if (!plan.enabled || !plan.scheduler || plan.env === null) {
-    if (plan.enabled) logger.warn('queued monthly scans wait: the scheduler emergency stop is on');
     return { holdGrantScans: true };
   }
   const { env } = plan;

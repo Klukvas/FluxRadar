@@ -20,9 +20,17 @@ function leaseUntil(now: Date): Date {
   return new Date(now.getTime() + JOB_LEASE_MS);
 }
 
-/** The jobs a process that holds grant scans may claim: those of scans without a grant marker. */
+/**
+ * The jobs a process that holds grant scans may claim: those of scans without a grant marker,
+ * and those of a voided grant, which the worker only ends (no crawl, no spend).
+ */
 export function claimableJobWhere(holdGrantScans: boolean): Prisma.JobWhereInput {
-  return holdGrantScans ? { scan: { monitoringGrantKey: null } } : {};
+  if (!holdGrantScans) return {};
+  return {
+    scan: {
+      OR: [{ monitoringGrantKey: null }, { monthlyScanGrant: { is: { status: 'void' } } }],
+    },
+  };
 }
 
 export async function claimNextJob(

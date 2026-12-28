@@ -57,6 +57,7 @@ import {
 import { assertReportSnapshotReady } from './report-readiness.ts';
 import { overallScoreView } from './free-score-view.ts';
 import { sortModules } from './module-order.ts';
+import { GRANT_PAUSED_REASON } from '../monitoring/monthly/grant-capabilities.ts';
 import { toModuleDto, toScanDto } from './scan-dto.ts';
 import { loadGrantRequestLimit } from '../export/pdf/report-data.ts';
 import { carriesBrand } from '../export/carries-brand.ts';
@@ -81,6 +82,21 @@ export interface ScansRouterDeps {
   readonly freeCheckAllowedOrigins?: ReadonlySet<string>;
   /** Which egress locations exist here and which are up (D-228). */
   readonly egress: EgressLocationMonitor;
+  /** This process runs no grant scans now (`WorkerDeps.holdGrantScans`). */
+  readonly holdGrantScans?: boolean | undefined;
+}
+
+/**
+ * Refuses a grant scan the worker would leave queued: a retry accepted now would sit as
+ * Running until monitoring is back.
+ */
+function assertGrantScanNotHeld(
+  holdGrantScans: boolean | undefined,
+  scan: Parameters<typeof isGrantScan>[0],
+): void {
+  if (holdGrantScans === true && isGrantScan(scan)) {
+    throw conflict('MONITORING_GRANT_PAUSED', GRANT_PAUSED_REASON);
+  }
 }
 
 export const freeCheckBodySchema = z
@@ -336,6 +352,7 @@ export function scansRouter(deps: ScansRouterDeps): Router {
     if (scan.status === 'Completed' || scan.status === 'Cancelled') {
       throw conflict('SCAN_TERMINAL', 'scan is already terminal');
     }
+    assertGrantScanNotHeld(deps.holdGrantScans, scan);
     deps.enqueueScan(scan.id);
     sendOk(res, { scanId: scan.id, status: scan.status }, { status: 202 });
   });
@@ -355,6 +372,7 @@ export function scansRouter(deps: ScansRouterDeps): Router {
     // the two can no longer drift apart.
     assertPaidWorkAllowed(scan, deps.now());
     assertCurrentPlan(scan);
+    assertGrantScanNotHeld(deps.holdGrantScans, scan);
     const input = z
       .object({ module: z.string().min(1).optional() })
       .optional()
