@@ -34,6 +34,7 @@ import { createMonitoringWorker, type MonitoringWorker } from '../queue/worker-l
 import { checkEngineBounds, type EngineBounds } from '../runs/engine-requests.ts';
 import type { VisibilityEngines } from '../runs/engines.ts';
 import type { FakeEngineScript } from '../runs/fake-engines.ts';
+import { finishDeadSnapshots } from '../snapshot/snapshot-finish.ts';
 import { createTelegramSender } from '../telegram/sender.ts';
 import { createScheduler, type Scheduler } from './scheduler.ts';
 
@@ -65,7 +66,7 @@ export interface MonitoringTimers {
 export interface MonitoringRuntime {
   readonly scheduler: Scheduler;
   readonly worker: MonitoringWorker;
-  /** The notification retry sweeps (email and Telegram): one pass of what is due. */
+  /** One pass of the retry sweeps: snapshots left by a dead job, email and Telegram. */
   readonly sweeps: { run(): Promise<void> };
 }
 
@@ -230,6 +231,7 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
         models: env.models,
         limiter,
       }),
+      snapshotEnabled: env.snapshotEnabled,
       graceDays: env.graceDays,
       mailer,
       notifier: createAlertNotifier(notification),
@@ -251,6 +253,7 @@ export function buildMonitoringRuntime(deps: MonitoringTimersDeps): MonitoringRu
   });
   const sweeps = {
     run: async (): Promise<void> => {
+      await finishDeadSnapshots({ prisma, now, logger });
       await runNotificationSweeps(notification);
     },
   };

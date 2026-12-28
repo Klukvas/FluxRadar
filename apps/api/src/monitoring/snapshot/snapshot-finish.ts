@@ -1,0 +1,113 @@
+// How a snapshot ends: by its job, or here for a job that can no longer end it (its
+// lease ran out on the last attempt, so no handler is left to run).
+
+import type { PrismaClient } from '@prisma/client';
+
+import { SNAPSHOT_ENGINES } from '@fluxradar/contracts';
+
+import { describeError, type ApiLogger } from '../../http/logger.ts';
+import { releaseSnapshotClaims, snapshotJobKey } from './claim.ts';
+import {
+  DEAD_JOB_STATUSES,
+  OPEN_SNAPSHOT_STATUSES,
+  answerCostMicroUsd,
+  answeredCount,
+  isOpenSnapshot,
+  readEnvelope,
+  readResults,
+  type SnapshotEnvelope,
+  type SnapshotResults,
+} from './snapshot-record.ts';
+
+/** `job-died`: the queue gave up. `paused`: the snapshot was switched off. */
+export type SnapshotEnding = 'run' | 'job-died' | 'paused';
+
+export interface FinishDeps {
+  readonly prisma: PrismaClient;
+  readonly now: () => Date;
+}
+
+/** A question still in flight was paid for or not; nobody can tell, so it counts as paid. */
+export function settledResults(results: SnapshotResults): SnapshotResults {
+  return results.inFlight === null ? results : { ...results, inFlight: null, unsettled: true };
+}
+
+function finalState(envelope: SnapshotEnvelope, results: SnapshotResults, ending: SnapshotEnding) {
+  const answered = answeredCount(results);
+  const expected = envelope.questions.length * SNAPSHOT_ENGINES.length;
+  if (answered > 0 && answered === expected) {
+    return { status: 'completed', statusReason: null } as const;
+  }
+  const shortfall = results.budgetStopped
+    ? 'budget'
+    : envelope.questions.length === 0
+      ? 'generation'
+      : 'providers';
+  return {
+    status: answered === 0 || ending === 'job-died' ? 'failed' : 'partial',
+    statusReason: ending === 'paused' ? 'paused' : shortfall,
+  } as const;
+}
+
+/** Ends the snapshot with what is stored; the claims go back only if nothing was paid. */
+export async function finishSnapshot(
+  deps: FinishDeps,
+  id: string,
+  ending: SnapshotEnding = 'run',
+): Promise<void> {
+  await deps.prisma.$transaction(async (tx) => {
+    const row = await tx.visibilitySnapshot.findUnique({ where: { id } });
+    if (row === null || !isOpenSnapshot(row.status)) return;
+    const results = settledResults(readResults(row.resultsJson));
+    const { status, statusReason } = finalState(readEnvelope(row.questionsJson), results, ending);
+    const { count } = await tx.visibilitySnapshot.updateMany({
+      where: { id, status: row.status },
+      data: {
+        status,
+        resultsJson: JSON.stringify({
+          ...results,
+          statusReason,
+          finishedAt: deps.now().toISOString(),
+        }),
+      },
+    });
+    const isFree = answerCostMicroUsd(results) === 0 && !results.unsettled;
+    if (count === 1 && status === 'failed' && isFree) await releaseSnapshotClaims(tx, row);
+  });
+}
+
+/**
+ * Finishes every open snapshot whose job is over. Never throws: one unreadable row must
+ * not hold back the others or the sweeps that run after this one.
+ */
+export async function finishDeadSnapshots(
+  deps: FinishDeps & { readonly logger: ApiLogger },
+): Promise<void> {
+  const warn = (error: unknown, snapshotId: string | null): void => {
+    deps.logger.error(
+      'monitoring.snapshot-sweep-failed',
+      { snapshotId, error: describeError(error) },
+      error,
+    );
+  };
+  try {
+    const open = await deps.prisma.visibilitySnapshot.findMany({
+      where: { status: { in: [...OPEN_SNAPSHOT_STATUSES] } },
+      select: { id: true },
+    });
+    if (open.length === 0) return;
+    const dead = await deps.prisma.monitoringJob.findMany({
+      where: {
+        dedupKey: { in: open.map((snapshot) => snapshotJobKey(snapshot.id)) },
+        status: { in: [...DEAD_JOB_STATUSES] },
+      },
+      select: { refId: true },
+    });
+    for (const { refId } of dead) {
+      if (refId === null) continue;
+      await finishSnapshot(deps, refId, 'job-died').catch((error: unknown) => warn(error, refId));
+    }
+  } catch (error) {
+    warn(error, null);
+  }
+}

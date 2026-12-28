@@ -90,7 +90,11 @@ async function fetchJson(transport: typeof fetch, url: string): Promise<unknown>
       signal: controller.signal,
       headers: { accept: 'application/json' },
     });
-    if (!response.ok) throw new Error(`the rate source answered ${String(response.status)}`);
+    if (!response.ok) {
+      // An unread body would keep its connection open.
+      await response.body?.cancel();
+      throw new Error(`the rate source answered ${String(response.status)}`);
+    }
     return JSON.parse(await readCapped(response)) as unknown;
   } finally {
     clearTimeout(timeout);

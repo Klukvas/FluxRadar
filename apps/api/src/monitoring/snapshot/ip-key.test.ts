@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import { ipPrefix, snapshotIpHash, snapshotIpSecret } from './ip-key.ts';
@@ -17,6 +19,14 @@ describe('the address key of a snapshot', () => {
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
     expect(hash).not.toContain('203.0.113.7');
     expect(snapshotIpHash('other', '203.0.113.7')).not.toBe(hash);
+  });
+
+  it('hashes with a key derived from the secret, not with the secret', () => {
+    const withSecret = createHmac('sha256', 'secret')
+      .update('snapshot-ip:203.0.113.7')
+      .digest('hex');
+
+    expect(snapshotIpHash('secret', '203.0.113.7')).not.toBe(withSecret);
   });
 
   it('takes the session secret, else the encryption key, and never an empty one', () => {

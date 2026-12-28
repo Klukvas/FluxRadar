@@ -28,8 +28,10 @@ export interface JobContext {
   readonly engines: VisibilityEngines;
   /** Writes a free snapshot's questions; unguarded, so its caller reserves the money. */
   readonly snapshotGeneration?: AiProvider;
+  /** False: queued snapshots end without a paid call. Absent counts as on. */
+  readonly snapshotEnabled?: boolean;
   /**
-   * The next four are optional so a handler test builds a context without them. Absent means:
+   * The last four are optional so a handler test builds a context without them. Absent means:
    * a mailer that sends nothing, a notifier that does nothing, default crawl options and the
    * development frontend origin.
    */

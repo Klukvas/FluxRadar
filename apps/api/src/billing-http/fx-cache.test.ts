@@ -52,6 +52,20 @@ afterEach(() => {
 });
 
 describe('the exchange-rate cache', () => {
+  it('abandons the body of a refused answer', async () => {
+    const abandoned: string[] = [];
+    const kit = setup(
+      (url) =>
+        new Response(new ReadableStream({ cancel: () => void abandoned.push(url) }), {
+          status: 503,
+        }),
+    );
+
+    await firstRead(kit);
+
+    expect(abandoned).toEqual([NBU_URL, NBP_URL]);
+  });
+
   it('fetches nothing until it is read, and the first read does not wait', async () => {
     const kit = setup();
     expect(kit.calls).toHaveLength(0);

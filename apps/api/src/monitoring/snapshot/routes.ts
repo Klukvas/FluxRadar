@@ -5,8 +5,8 @@
 import { Router } from 'express';
 import type { Request } from 'express';
 import type { PrismaClient } from '@prisma/client';
-import { MONITORING_PROCESSING_NOTICE_VERSIONS } from '@fluxradar/ai';
-import { snapshotRequestSchema } from '@fluxradar/contracts';
+import { CURRENT_MONITORING_PROCESSING_NOTICE_VERSION } from '@fluxradar/ai';
+import { snapshotDomainUsedSchema, snapshotRequestSchema } from '@fluxradar/contracts';
 
 import { accountIdFrom, requireAuth } from '../../auth/middleware.ts';
 import { RequestRateLimiter, accountAndIpRules } from '../../auth/rate-limit.ts';
@@ -49,6 +49,7 @@ export function monitoringSnapshotRouter(deps: MonitoringSnapshotRouterDeps): Ro
     env: plan.env,
     schedulerOn: plan.scheduler,
     ipSecret,
+    ...(deps.logger === undefined ? {} : { logger: deps.logger }),
   });
   const limit = (
     action: string,
@@ -74,8 +75,8 @@ export function monitoringSnapshotRouter(deps: MonitoringSnapshotRouterDeps): Ro
   router.post('/monitoring/snapshot', auth, async (req, res) => {
     const accountId = accountIdFrom(res);
     const input = parseInput(snapshotRequestSchema, req.body);
-    if (!MONITORING_PROCESSING_NOTICE_VERSIONS.includes(input.consent.noticeVersion)) {
-      throw validationError('consent.noticeVersion: unknown notice version');
+    if (input.consent.noticeVersion !== CURRENT_MONITORING_PROCESSING_NOTICE_VERSION) {
+      throw validationError('consent.noticeVersion: not the current notice version');
     }
     limit('monitoring-snapshot', req, accountId, SNAPSHOT_WRITE_LIMITS);
     try {
@@ -86,7 +87,7 @@ export function monitoringSnapshotRouter(deps: MonitoringSnapshotRouterDeps): Ro
       // The one refusal that carries data: when the domain was claimed, and nothing else.
       res.status(409).json({
         success: false,
-        data: { claimedAt: error.claimedAt.toISOString() },
+        data: snapshotDomainUsedSchema.parse({ claimedAt: error.claimedAt.toISOString() }),
         error: { code: 'SNAPSHOT_DOMAIN_USED', message: error.message },
       });
     }

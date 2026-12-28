@@ -41,15 +41,20 @@ export function ipPrefix(ip: string): string {
   return `${[first, second, third, fourth >> 8].map((group) => group.toString(16)).join(':')}/56`;
 }
 
+/** The secret also serves other purposes, so only a key derived from it is used here. */
+function addressKey(secret: string): Buffer {
+  return createHmac('sha256', secret).update('snapshot-ip-key-v1').digest();
+}
+
 export function snapshotIpHash(secret: string, ip: string): string {
-  return createHmac('sha256', secret)
+  return createHmac('sha256', addressKey(secret))
     .update(`snapshot-ip:${ipPrefix(ip)}`)
     .digest('hex');
 }
 
 /**
  * The HMAC secret. `SESSION_SECRET` where the deployment sets it; production requires
- * only `INTEGRATION_ENCRYPTION_KEY`, so that stands in (the label above keeps the two
+ * only `INTEGRATION_ENCRYPTION_KEY`, so that stands in (the derived key keeps the two
  * uses apart). Null means an address cannot be hashed and no snapshot is taken.
  */
 export function snapshotIpSecret(env: NodeJS.ProcessEnv = process.env): string | null {

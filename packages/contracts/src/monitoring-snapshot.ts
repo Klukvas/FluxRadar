@@ -20,15 +20,17 @@ export const snapshotRequestSchema = z
     siteProfileId: z.string().min(1).max(64),
     /** 'pl' only for a `.pl` domain; the API refuses it otherwise. */
     marketLanguage: z.enum(MONITORING_MARKET_LANGUAGES).optional(),
-    consent: z.object({
-      /** Both providers, in any order. */
-      providers: z
-        .array(z.enum(['openai', 'perplexity']))
-        .length(2)
-        .refine((providers) => new Set(providers).size === providers.length),
-      /** Must be one of the current monitoring processing notice versions; the API checks it. */
-      noticeVersion: z.string().min(1).max(64),
-    }),
+    consent: z
+      .object({
+        /** Both providers, in any order. */
+        providers: z
+          .array(z.enum(['openai', 'perplexity']))
+          .length(2)
+          .refine((providers) => new Set(providers).size === providers.length),
+        /** Must be the current monitoring processing notice version; the API checks it. */
+        noticeVersion: z.string().min(1).max(64),
+      })
+      .strict(),
   })
   .strict();
 export type SnapshotRequest = z.infer<typeof snapshotRequestSchema>;
@@ -38,7 +40,10 @@ export const snapshotViewSchema = z.object({
   domain: z.string(),
   brandName: z.string(),
   status: z.enum(SNAPSHOT_STATUSES),
-  /** budget | providers | generation are stored at the end; paused is computed on read only. */
+  /**
+   * Why it ended short of complete. `paused` is also what an unfinished snapshot reads
+   * as while the emergency stop holds it.
+   */
   statusReason: z.enum(['budget', 'providers', 'generation', 'paused']).nullable(),
   createdAt: z.string(),
   finishedAt: z.string().nullable(),
@@ -87,6 +92,10 @@ export const snapshotStateSchema = z.object({
   snapshot: snapshotViewSchema.nullable(),
 });
 export type SnapshotState = z.infer<typeof snapshotStateSchema>;
+
+/** `data` of the 409 SNAPSHOT_DOMAIN_USED answer to POST /monitoring/snapshot. */
+export const snapshotDomainUsedSchema = z.object({ claimedAt: z.string() });
+export type SnapshotDomainUsed = z.infer<typeof snapshotDomainUsedSchema>;
 
 /** POST /monitoring/snapshot, 202 only */
 export const snapshotPostResponseSchema = z.object({ snapshot: snapshotViewSchema });

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   SNAPSHOT_QUESTION_COUNT,
+  snapshotDomainUsedSchema,
   snapshotPostResponseSchema,
   snapshotRequestSchema,
   snapshotViewSchema,
@@ -86,5 +87,24 @@ describe('monitoring offers sample', () => {
     );
 
     expect(subscriptionOffersSchema.safeParse(offers).success).toBe(true);
+  });
+});
+
+describe('snapshot refusals', () => {
+  it('carry only when the domain was claimed', () => {
+    const data = { claimedAt: '2027-01-20T10:00:00.000Z' };
+
+    expect(snapshotDomainUsedSchema.parse(data)).toEqual(data);
+    expect(snapshotDomainUsedSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('takes no unknown field inside the consent', () => {
+    const consent = { providers: ['openai', 'perplexity'], noticeVersion: 'v' };
+    const request = { siteProfileId: 'profile', consent };
+
+    expect(snapshotRequestSchema.safeParse(request).success).toBe(true);
+    expect(
+      snapshotRequestSchema.safeParse({ ...request, consent: { ...consent, extra: 1 } }).success,
+    ).toBe(false);
   });
 });

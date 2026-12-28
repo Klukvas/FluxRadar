@@ -41,7 +41,7 @@ export type SnapshotAnswer = z.infer<typeof answerSchema>;
 
 const resultsSchema = z.object({
   version: z.literal(1),
-  statusReason: z.enum(['budget', 'providers', 'generation']).nullable(),
+  statusReason: z.enum(['budget', 'providers', 'generation', 'paused']).nullable(),
   finishedAt: z.string().nullable(),
   /** The question being asked; still set on a resume means its cost was never recorded. */
   inFlight: z.number().int().nullable(),
@@ -70,6 +70,9 @@ export const EMPTY_RESULTS: SnapshotResults = {
 };
 
 export const OPEN_SNAPSHOT_STATUSES: readonly SnapshotStatus[] = ['queued', 'running'];
+
+/** A job in one of these no longer runs, so it cannot end its snapshot. */
+export const DEAD_JOB_STATUSES: ReadonlySet<string> = new Set(['failed', 'skipped']);
 
 export function isOpenSnapshot(status: string): boolean {
   return (OPEN_SNAPSHOT_STATUSES as readonly string[]).includes(status);

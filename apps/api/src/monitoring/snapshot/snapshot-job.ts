@@ -4,21 +4,19 @@
 // handler writes the snapshot and its claims, and no monitoring table.
 
 import type { PrismaClient } from '@prisma/client';
-import { SNAPSHOT_ENGINES } from '@fluxradar/contracts';
 
+import { describeError } from '../../http/logger.ts';
 import type { HandlerOutcome, JobContext } from '../queue/handler-types.ts';
 import { MONITORING_JOB_MAX_ATTEMPTS, type ClaimedJob } from '../queue/job-store.ts';
-import { releaseSnapshotClaims } from './claim.ts';
 import {
   askSnapshotQuestion,
   generateSnapshotQuestions,
   type SnapshotCall,
   type SpendWatch,
 } from './snapshot-ask.ts';
+import { finishSnapshot, settledResults } from './snapshot-finish.ts';
 import {
   OPEN_SNAPSHOT_STATUSES,
-  answerCostMicroUsd,
-  answeredCount,
   isOpenSnapshot,
   readEnvelope,
   readResults,
@@ -27,11 +25,6 @@ import {
 } from './snapshot-record.ts';
 
 export const scheduled = false;
-
-/** A question still marked as being asked was interrupted: what it cost is unknown. */
-function settledResults(results: SnapshotResults): SnapshotResults {
-  return results.inFlight === null ? results : { ...results, inFlight: null, unsettled: true };
-}
 
 interface SnapshotWrite {
   readonly results: SnapshotResults;
@@ -51,43 +44,6 @@ async function save(prisma: PrismaClient, id: string, write: SnapshotWrite): Pro
     },
   });
   return count === 1;
-}
-
-function finalState(envelope: SnapshotEnvelope, results: SnapshotResults) {
-  const answered = answeredCount(results);
-  const expected = envelope.questions.length * SNAPSHOT_ENGINES.length;
-  if (answered > 0 && answered === expected) {
-    return { status: 'completed', statusReason: null } as const;
-  }
-  const statusReason = results.budgetStopped
-    ? 'budget'
-    : envelope.questions.length === 0
-      ? 'generation'
-      : 'providers';
-  return { status: answered === 0 ? 'failed' : 'partial', statusReason } as const;
-}
-
-/** Ends the snapshot with what is stored; the claims go back only if nothing was paid. */
-async function finishSnapshot(context: JobContext, id: string): Promise<void> {
-  await context.prisma.$transaction(async (tx) => {
-    const row = await tx.visibilitySnapshot.findUnique({ where: { id } });
-    if (row === null || !isOpenSnapshot(row.status)) return;
-    const results = settledResults(readResults(row.resultsJson));
-    const { status, statusReason } = finalState(readEnvelope(row.questionsJson), results);
-    const { count } = await tx.visibilitySnapshot.updateMany({
-      where: { id, status: row.status },
-      data: {
-        status,
-        resultsJson: JSON.stringify({
-          ...results,
-          statusReason,
-          finishedAt: context.now().toISOString(),
-        }),
-      },
-    });
-    const isFree = answerCostMicroUsd(results) === 0 && !results.unsettled;
-    if (count === 1 && status === 'failed' && isFree) await releaseSnapshotClaims(tx, row);
-  });
 }
 
 interface Progress {
@@ -163,6 +119,19 @@ async function runSnapshot(context: JobContext, start: Progress): Promise<void> 
   await finishSnapshot(context, start.call.snapshotId);
 }
 
+/** Keeps the fault that ended the job: a failure to finish is only reported. */
+async function finishAfterFault(context: JobContext, snapshotId: string): Promise<void> {
+  try {
+    await finishSnapshot(context, snapshotId);
+  } catch (error) {
+    context.logger.error(
+      'monitoring.snapshot-finish-failed',
+      { snapshotId, error: describeError(error) },
+      error,
+    );
+  }
+}
+
 export async function handle(job: ClaimedJob, context: JobContext): Promise<HandlerOutcome> {
   const row =
     job.refId === null
@@ -170,6 +139,11 @@ export async function handle(job: ClaimedJob, context: JobContext): Promise<Hand
       : await context.prisma.visibilitySnapshot.findUnique({ where: { id: job.refId } });
   if (row === null) return { outcome: 'skipped', reason: 'snapshot-missing' };
   if (!isOpenSnapshot(row.status)) return { outcome: 'skipped', reason: 'snapshot-finished' };
+  // Switched off after it was queued: it ends before anything is paid for.
+  if (context.snapshotEnabled === false) {
+    await finishSnapshot(context, row.id, 'paused');
+    return { outcome: 'done' };
+  }
   const results = settledResults(readResults(row.resultsJson));
   const call: SnapshotCall = {
     snapshotId: row.id,
@@ -183,7 +157,7 @@ export async function handle(job: ClaimedJob, context: JobContext): Promise<Hand
   } catch (error) {
     // The last attempt leaves no open snapshot behind; an aborted one is someone else's.
     if (!context.signal.aborted && job.attempts >= MONITORING_JOB_MAX_ATTEMPTS) {
-      await finishSnapshot(context, row.id);
+      await finishAfterFault(context, row.id);
     }
     throw error;
   }

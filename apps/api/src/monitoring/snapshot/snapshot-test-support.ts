@@ -20,6 +20,7 @@ import { monitoringTiers, type MonitoringEnv } from '../config.ts';
 import { DbSpendLedger } from '../costs/budget.ts';
 import { RecordingOwnerAlerter } from '../costs/owner-alert.ts';
 import type { JobContext } from '../queue/handler-types.ts';
+import { claimNextJob } from '../queue/job-store.ts';
 import { handlerRegistry } from '../queue/handlers.ts';
 import { providerRateLimiter } from '../queue/provider-limiter.ts';
 import { createMonitoringWorker } from '../queue/worker-loop.ts';
@@ -231,6 +232,20 @@ export function drain(context: JobContext): Promise<number> {
     logger: silentLogger,
     graceDays: context.graceDays,
   }).drain();
+}
+
+/** A verified account with one snapshot waiting for its job. */
+export async function queued() {
+  const who = await candidate();
+  const view = await post(who);
+  return { who, id: view.id };
+}
+
+/** The snapshot job as a worker holds it; `attempts` overrides how many it has had. */
+export async function claimed(attempts?: number) {
+  const job = await claimNextJob(db.prisma, clock.now(), ['visibility-snapshot']);
+  if (job === null) throw new Error('no snapshot job is due');
+  return attempts === undefined ? job : { ...job, attempts };
 }
 
 export const storedSnapshot = (id: string) =>

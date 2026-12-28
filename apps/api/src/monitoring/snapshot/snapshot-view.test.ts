@@ -33,6 +33,8 @@ const answer = (overrides: Partial<SnapshotAnswer>): SnapshotAnswer => ({
 
 const domains = Array.from({ length: 12 }, (_value, index) => `source-${index}.org`);
 const names = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'smile clinic'];
+/** The other engine names the business itself too, which would rank it second. */
+const otherNames = ['ALPHA', 'SMILE CLINIC'];
 
 function viewOf(status: string, jobStatus: string | null = null, schedulerOn = true) {
   return buildSnapshotView({
@@ -49,7 +51,7 @@ function viewOf(status: string, jobStatus: string | null = null, schedulerOn = t
             answerCostMicroUsd: 1,
             answers: [
               answer({ outcome: 'mentioned', position: 2, businesses: names, domains }),
-              answer({ engine: 'perplexity', businesses: ['ALPHA'], domains: ['source-3.org'] }),
+              answer({ engine: 'perplexity', businesses: otherNames, domains: ['source-3.org'] }),
             ],
           },
         ],
@@ -72,7 +74,9 @@ describe('the snapshot view', () => {
     ]);
     expect(view.summary.namedInstead).toHaveLength(5);
     expect(view.summary.namedInstead[0]).toEqual({ name: 'Alpha', answers: 2 });
-    expect(view.summary.namedInstead.map((entry) => entry.name)).not.toContain('smile clinic');
+    expect(view.summary.namedInstead.map((entry) => entry.name.toLowerCase())).not.toContain(
+      'smile clinic',
+    );
     expect(view.summary.citedDomains).toHaveLength(10);
     expect(view.summary.citedDomains[0]).toEqual({ domain: 'source-3.org', answers: 2 });
     expect(view.engines.map((engine) => engine.modelId)).toEqual(['model-a', 'model-a']);

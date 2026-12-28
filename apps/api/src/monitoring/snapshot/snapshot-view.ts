@@ -9,6 +9,7 @@ import {
 } from '@fluxradar/contracts';
 
 import {
+  DEAD_JOB_STATUSES,
   isOpenSnapshot,
   readEnvelope,
   readResults,
@@ -19,7 +20,6 @@ import {
 const NAMED_INSTEAD_LIMIT = 5;
 const CITED_DOMAIN_LIMIT = 10;
 const NAME_MAX_LENGTH = 80;
-const DEAD_JOB_STATUSES: ReadonlySet<string> = new Set(['failed', 'skipped']);
 
 export interface SnapshotViewSource {
   readonly row: {

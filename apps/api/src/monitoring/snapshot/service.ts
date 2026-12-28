@@ -6,6 +6,7 @@ import type { SnapshotRequest, SnapshotState, SnapshotView } from '@fluxradar/co
 import { z } from 'zod';
 
 import { ApiError, forbidden, notFound } from '../../http/errors.ts';
+import { describeError, stdoutLogger, type ApiLogger } from '../../http/logger.ts';
 import type { MonitoringEnv } from '../config.ts';
 import { resolveMarketLanguage } from '../sites/service.ts';
 import {
@@ -18,7 +19,8 @@ import {
 import { snapshotClaimKey } from './domain-key.ts';
 import { snapshotIpHash } from './ip-key.ts';
 import { snapshotBoundMicroUsd } from './snapshot-bound.ts';
-import type { SnapshotEnvelope } from './snapshot-record.ts';
+import { finishSnapshot } from './snapshot-finish.ts';
+import { DEAD_JOB_STATUSES, isOpenSnapshot, type SnapshotEnvelope } from './snapshot-record.ts';
 import { buildSnapshotView } from './snapshot-view.ts';
 
 export interface SnapshotServiceDeps {
@@ -29,18 +31,23 @@ export interface SnapshotServiceDeps {
   readonly schedulerOn: boolean;
   /** The HMAC secret of the address key; null means no snapshot can be taken. */
   readonly ipSecret: string | null;
+  readonly logger?: ApiLogger;
   /** Test seam. */
   readonly hooks?: ClaimHooks;
 }
 
 const competitorsSchema = z.array(z.string());
 
-function storedCompetitors(json: string | null): string[] {
-  if (json === null) return [];
+/** An unreadable list does not stop the snapshot: it is asked without competitors. */
+function storedCompetitors(profile: SiteProfile, logger: ApiLogger): string[] {
+  if (profile.competitorsJson === null) return [];
   try {
-    const parsed = competitorsSchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : [];
-  } catch {
+    return competitorsSchema.parse(JSON.parse(profile.competitorsJson));
+  } catch (error) {
+    logger.warn('monitoring.snapshot-competitors-unreadable', {
+      siteProfileId: profile.id,
+      error: describeError(error),
+    });
     return [];
   }
 }
@@ -59,13 +66,14 @@ function captureEnvelope(
   profile: SiteProfile,
   marketLanguage: SnapshotEnvelope['marketLanguage'],
   consent: SnapshotRequest['consent'],
+  competitors: string[],
 ): SnapshotEnvelope {
   return {
     version: 1,
     subject: {
       name: profile.name,
       domain: profile.domain,
-      competitors: storedCompetitors(profile.competitorsJson),
+      competitors,
     },
     facts: {
       industry: profile.industry,
@@ -82,17 +90,30 @@ function captureEnvelope(
 
 export function createSnapshotService(deps: SnapshotServiceDeps) {
   const { prisma, env } = deps;
+  const logger = deps.logger ?? stdoutLogger;
 
   async function viewOf(row: VisibilitySnapshot): Promise<SnapshotView> {
     const job = await prisma.monitoringJob.findUnique({
       where: { dedupKey: snapshotJobKey(row.id) },
       select: { status: true },
     });
+    const jobStatus = job?.status ?? null;
     return buildSnapshotView({
-      row,
+      row: await endedIfJobDied(row, jobStatus),
       schedulerOn: deps.schedulerOn,
-      jobStatus: job?.status ?? null,
+      jobStatus,
     });
+  }
+
+  /** The sweep does the same; a read must not wait for it to give the claims back. */
+  async function endedIfJobDied(
+    row: VisibilitySnapshot,
+    jobStatus: string | null,
+  ): Promise<VisibilitySnapshot> {
+    const isDead = jobStatus !== null && DEAD_JOB_STATUSES.has(jobStatus);
+    if (!isDead || !isOpenSnapshot(row.status)) return row;
+    await finishSnapshot(deps, row.id, 'job-died');
+    return prisma.visibilitySnapshot.findUniqueOrThrow({ where: { id: row.id } });
   }
 
   /** The refusals in their order; nothing is written or spent before the claim. */
@@ -136,7 +157,12 @@ export function createSnapshotService(deps: SnapshotServiceDeps) {
         accountId,
         claimKey,
         ipHash: snapshotIpHash(deps.ipSecret, ip),
-        envelope: captureEnvelope(profile, marketLanguage, input.consent),
+        envelope: captureEnvelope(
+          profile,
+          marketLanguage,
+          input.consent,
+          storedCompetitors(profile, logger),
+        ),
         now: deps.now(),
         limits: {
           dailyLimit: env.snapshotDailyLimit,
@@ -160,18 +186,20 @@ export function createSnapshotService(deps: SnapshotServiceDeps) {
   }
 
   async function state(accountId: string): Promise<SnapshotState> {
-    const [account, claim, row] = await Promise.all([
+    const [account, row] = await Promise.all([
       prisma.account.findUnique({ where: { id: accountId }, select: { emailVerifiedAt: true } }),
-      prisma.visibilitySnapshotAccountClaim.findUnique({ where: { accountId } }),
       prisma.visibilitySnapshot.findFirst({
         where: { accountId, expiresAt: { gt: deps.now() } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
     ]);
+    const snapshot = row === null ? null : await viewOf(row);
+    // Read last: showing a snapshot whose job died may have just released the claim.
+    const claim = await prisma.visibilitySnapshotAccountClaim.findUnique({ where: { accountId } });
     return {
       emailVerified: account !== null && account.emailVerifiedAt !== null,
       accountClaimed: claim !== null,
-      snapshot: row === null ? null : await viewOf(row),
+      snapshot,
     };
   }
 

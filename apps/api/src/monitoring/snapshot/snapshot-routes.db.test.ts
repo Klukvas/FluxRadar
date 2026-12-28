@@ -1,10 +1,14 @@
 // The three snapshot routes over HTTP on the real app.
 
 import { CURRENT_MONITORING_PROCESSING_NOTICE_VERSION } from '@fluxradar/ai';
-import { snapshotPostResponseSchema, snapshotStateSchema } from '@fluxradar/contracts';
+import {
+  snapshotDomainUsedSchema,
+  snapshotPostResponseSchema,
+  snapshotStateSchema,
+} from '@fluxradar/contracts';
 import type { Express } from 'express';
 import request from 'supertest';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   MONITORING_TEST_NOW,
@@ -15,6 +19,20 @@ import {
 } from '../../test-utils/monitoring-app.ts';
 import { createTestDb, describeDb, type TestDb } from '../../test-utils/test-db.ts';
 import { SNAPSHOT_READ_LIMITS } from './routes.ts';
+
+// Only one notice version has been issued so far. A second, older one is listed here so
+// that "the current one" and "any issued one" can be told apart.
+const OLDER_NOTICE = 'monitoring-processing-notice-v0';
+vi.mock('@fluxradar/ai', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@fluxradar/ai')>();
+  return {
+    ...original,
+    MONITORING_PROCESSING_NOTICE_VERSIONS: [
+      ...original.MONITORING_PROCESSING_NOTICE_VERSIONS,
+      'monitoring-processing-notice-v0',
+    ],
+  };
+});
 
 const consent = {
   providers: ['openai', 'perplexity'],
@@ -124,7 +142,8 @@ describeDb('the snapshot routes', () => {
 
     for (const payload of [
       body(user.profileId, { extra: true }),
-      body(user.profileId, { consent: { ...consent, noticeVersion: 'older-notice' } }),
+      body(user.profileId, { consent: { ...consent, noticeVersion: OLDER_NOTICE } }),
+      body(user.profileId, { consent: { ...consent, extra: true } }),
       body(user.profileId, { consent: { ...consent, providers: ['openai'] } }),
     ]) {
       expect((await send(app, user, payload)).status).toBe(400);
@@ -169,6 +188,7 @@ describeDb('the snapshot routes', () => {
     expect(refused.status).toBe(409);
     expect(refused.body.error.code).toBe('SNAPSHOT_DOMAIN_USED');
     expect(refused.body.data).toEqual({ claimedAt: MONITORING_TEST_NOW.toISOString() });
+    expect(snapshotDomainUsedSchema.safeParse(refused.body.data).success).toBe(true);
     expect((await read(app, other)).body.data).toMatchObject({
       accountClaimed: false,
       snapshot: null,
@@ -206,6 +226,8 @@ describeDb('the snapshot routes', () => {
     }
 
     expect(status).toBe(429);
+    // The list read draws on the same ceiling.
+    expect((await read(app, user)).status).toBe(429);
   });
 
   it('pauses with the emergency stop, and says so about a queued snapshot', async () => {

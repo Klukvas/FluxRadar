@@ -4,7 +4,6 @@ import { expect, it } from 'vitest';
 
 import { describeDb } from '../../test-utils/test-db.ts';
 import { deleteMonitoringData } from '../data-deletion.ts';
-import { claimNextJob } from '../queue/job-store.ts';
 import { fakeScript, type FakeEngineScript } from '../runs/fake-engines.ts';
 import {
   BRAND_TEXT,
@@ -16,12 +15,13 @@ import {
   type Respond,
 } from '../runs/visibility-job-harness.ts';
 import {
-  candidate,
   claimCounts,
+  claimed,
   clock,
   db,
   drain,
   post,
+  queued,
   recorded,
   service,
   storedJob,
@@ -43,24 +43,12 @@ const questionOf = (questionId: string): number => Number(questionId.split(':').
 const scripted = (respond: Respond) => new ScriptedEngines(respond);
 const allAnswer: Respond = (call) => answer(call.engine);
 
-async function queued() {
-  const who = await candidate();
-  const view = await post(who);
-  return { who, id: view.id };
-}
-
 /** Runs the queued job once through the worker and reads what it left. */
 async function ran(run: Recorded, id: string) {
   await drain(run.context);
   const row = await storedSnapshot(id);
   const accountId = row.accountId;
   return { row, view: await service().view(accountId, id), job: await storedJob(id) };
-}
-
-async function claimed(attempts?: number) {
-  const job = await claimNextJob(db.prisma, clock.now(), ['visibility-snapshot']);
-  if (job === null) throw new Error('no snapshot job is due');
-  return attempts === undefined ? job : { ...job, attempts };
 }
 
 const outcomes = (view: { questions: { results: { outcome: string }[] }[] }) =>
@@ -84,7 +72,10 @@ describeDb('the free snapshot job: what is asked and paid', () => {
       new Set(['chatgpt', 'perplexity']),
     );
     expect(run.generations).toHaveLength(1);
+    // The generation, twenty asks and twenty extractions: none goes unreserved.
+    expect(run.scopes).toHaveLength(41);
     expect(new Set(run.scopes.map((scope) => scope.kind))).toEqual(new Set(['snapshot']));
+    expect(view.summary.namedInstead.length).toBeGreaterThan(0);
     const days = await db.prisma.serviceBudgetDay.findMany({ orderBy: { kind: 'asc' } });
     expect(days.map((day) => [day.kind, Number(day.committedMicroUsd)])).toEqual([
       ['all', row.costMicroUsd],

@@ -84,12 +84,13 @@ const dailyLimitError = (now: Date): ApiError =>
   );
 
 /**
- * A queued snapshot has reserved nothing yet, so today's unfinished ones are priced at
- * their bound against what is left of both days (D-C101).
+ * A queued snapshot has reserved nothing yet, so every unfinished one is priced at its
+ * bound against what is left of both days (D-C101). Whenever it was asked for: one
+ * queued before midnight and run after it spends today's money.
  */
-async function assertMoneyLeft(tx: Db, input: NewSnapshot, dayStart: Date): Promise<void> {
+async function assertMoneyLeft(tx: Db, input: NewSnapshot): Promise<void> {
   const unfinished = await tx.visibilitySnapshot.count({
-    where: { status: { in: [...OPEN_SNAPSHOT_STATUSES] }, createdAt: { gte: dayStart } },
+    where: { status: { in: [...OPEN_SNAPSHOT_STATUSES] } },
   });
   const rows = await tx.serviceBudgetDay.findMany({ where: { day: utcDayKey(input.now) } });
   const { boundMicroUsd, snapshotDailyCapMicroUsd, serviceDailyCapMicroUsd } = input.limits;
@@ -121,7 +122,7 @@ async function assertWithinLimits(tx: Db, input: NewSnapshot): Promise<void> {
   const dayStart = new Date(`${utcDayKey(input.now)}T00:00:00.000Z`);
   const today = await tx.visibilitySnapshot.count({ where: { createdAt: { gte: dayStart } } });
   if (today >= input.limits.dailyLimit) throw dailyLimitError(input.now);
-  await assertMoneyLeft(tx, input, dayStart);
+  await assertMoneyLeft(tx, input);
 }
 
 async function insertClaims(tx: Db, input: NewSnapshot, snapshotId: string): Promise<void> {
