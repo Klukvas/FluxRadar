@@ -1909,3 +1909,17 @@ Final checks on 253b1d47: review approve-with-changes, nothing blocking; verify 
 - `min(existing, new)` in grant-request-limit-record.ts understates when the operator raises the limit between attempts; consider recording the latest attempt's limit.
 - Paused-site months, ru action titles inside digests and PDFs (uk by the report-language decision), focus on dismiss in other dialogs: none blocking.
 
+### D-C83: INT-3 runs as three packages (2026-12-28)
+
+INT-3a (Telegram: one sender for alerts and the weekly digest, 6d carry-overs, QA scenario), INT-3b (API carry-overs: health markers, sitemap limit, history tests, dismissedAt in the API, report-months window), INT-3c (web, reports and copy carry-overs from INT-2, incl. the branding go-live gate). Each owns its files; cross-package QA of §6.3 runs on the merged branch after all three. Why: three disjoint areas, about 60 files; one worker would exceed its context.
+
+**Telegram digest (INT-3a, accepted by review).** The weekly digest also goes to a linked Telegram chat when the Telegram switch and the weekly digest are both on. It is tied to `digestEnabled`, so unsubscribing from the digest stops it in Telegram too; a digest in Telegram only is not possible. The message carries hosts, counts, the week and one app link (narrower than the email, D-C63). A chat linked within about 24 h of the digest row gets that digest (as D-C80 for alerts). PR note, OWNER-QUEUE 33 and the package-9 facts must say it.
+
+### INT-3b carry-overs (merged after verify PASS and review approve-with-changes)
+
+- health/home-read.ts: also match `/cdn-cgi/challenge-platform/h/<letter>/orchestrate/` (e.g. `/h/g/`), with a 503-challenge and a 200-with-heading test.
+- packages/contracts monitoring-actions.ts: `dismissedAt` to `.nullable()` and required now that the API always sends it; update actions-list.sample.json.
+- sitemap-limit.ts: the seed exemption matches the exact href; test a seed in its stored normalised form (trailing slash, www).
+- History bound logger: tests for the done, customer reopen and refresh reopen writes.
+- `incapsula incident id` text counts on any non-2xx: check against real Imperva 5xx origin-error pages so a down site behind Imperva is not read as blocked.
+
