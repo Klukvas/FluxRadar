@@ -276,7 +276,10 @@ async function crawlSite(
   meter: RequestMeter,
 ): Promise<CrawlResult> {
   const seeds = input.previousKeyPages ?? [];
-  const fetcher = limitSitemapRequests(countedFetch(probes.fetch, meter, CRAWL_REQUEST_LIMIT));
+  const fetcher = limitSitemapRequests(countedFetch(probes.fetch, meter, CRAWL_REQUEST_LIMIT), [
+    input.origin,
+    ...seeds,
+  ]);
   return crawl(
     {
       origin: input.origin,
@@ -582,11 +585,12 @@ function unjudgedPageOf(page: PageSnapshot): HealthPage {
 }
 
 /**
- * A page of the check that the run could not read as the site's own: a bot challenge, a read that
- * ended at our redirect cap, or one we refused ourselves. Whatever that page held is unknown, so the run did not see everything.
+ * A page of the check that the run could not read as the site's own: a bot challenge, or a read
+ * that ended at our redirect cap. Whatever that page held is unknown, so the run did not see
+ * everything. Pages we refused ourselves are looked for in the whole crawl (see `isPartial`).
  */
 function isUnreadPage(page: PageSnapshot): boolean {
-  return isBotChallenge(page) || stoppedAtRedirectCap(page) || refusedByUs(page);
+  return isBotChallenge(page) || stoppedAtRedirectCap(page);
 }
 
 function isPartial(
