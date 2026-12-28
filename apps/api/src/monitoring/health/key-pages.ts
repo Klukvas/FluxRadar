@@ -274,6 +274,13 @@ function readByCrawl(
   return (rawUrl) => URL.canParse(rawUrl) && hosts.has(new URL(rawUrl).hostname);
 }
 
+/** Whether the home page was read as a page, and served by the saved host itself. */
+function isServedByOrigin(home: PageSnapshot | null, origin: string): boolean {
+  return (
+    home !== null && isOkHtml(home) && new URL(home.finalUrl).hostname === new URL(origin).hostname
+  );
+}
+
 /** The key pages after this run, the pages it retired, and the sitemap it saw. */
 export function keyPageState(
   input: KeyPageInput,
@@ -285,8 +292,10 @@ export function keyPageState(
   const siteAnswered = homeRead.verdict.kind === 'ok';
   const isRead = readByCrawl(input.origin, result.siteTwinHostname, home);
   // A stored key page the crawl refused as a seed would stay unread for good, so it is replaced.
-  // After a re-try the crawl never learned where the home page leads, so that proves nothing.
-  const neverRead = homeRead.retried ? [] : result.rejectedSeeds.map((seed) => seed.url);
+  // Only a home page the crawl got from the saved host proves that: after a re-try, an error page
+  // or a redirect elsewhere, a later crawl may well read it.
+  const isProvenUnread = !homeRead.retried && isServedByOrigin(home, input.origin);
+  const neverRead = isProvenUnread ? result.rejectedSeeds.map((seed) => seed.url) : [];
   const homeUrl = normalizeUrl(input.origin);
   const seen = sitemapPathsOf(result.sitemapUrls, input.origin);
   // A sitemap that could not be read this week is not a sitemap that changed.

@@ -436,10 +436,14 @@ describe('crawl: seeds on the www twin of the saved host', () => {
   });
 
   it('lists a rejected seed once after a resume', async () => {
-    const run = scope('https://a.test', { seedUrls: ['https://b.test/key'] });
+    const run = scope('https://a.test', {
+      seedUrls: ['https://b.test/key', 'https://www.a.test/key'],
+    });
+    // The home page stays on the saved host, so the twin seed is held and rejected every time.
+    const staying = () => multiHostFetcher({ 'a.test': { pages: KEY_PAGES } });
     let paused = false;
     const first = await crawl(run, {
-      ...options(redirecting()),
+      ...options(staying()),
       shouldStop: () => paused,
       onProgress: () => {
         paused = true;
@@ -447,7 +451,7 @@ describe('crawl: seeds on the www twin of the saved host', () => {
     });
 
     const resumed = await crawl(run, {
-      ...options(redirecting()),
+      ...options(staying()),
       resumeSeeds: first.pendingQueue,
       restored: {
         pages: first.pages,
@@ -461,7 +465,10 @@ describe('crawl: seeds on the www twin of the saved host', () => {
       },
     });
 
-    expect(resumed.rejectedSeeds).toEqual([notRead('b.test', '/key')]);
+    expect(resumed.rejectedSeeds).toEqual([
+      notRead('b.test', '/key'),
+      notRead('www.a.test', '/key'),
+    ]);
   });
 
   it('does not reject a held seed when paused before the start page was read', async () => {

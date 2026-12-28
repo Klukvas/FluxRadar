@@ -504,7 +504,10 @@ function refusedByUs(page: Pick<PageSnapshot, 'fetchError'>): boolean {
 }
 
 function readPages(result: CrawlResult, home: PageSnapshot | null): PageSnapshot[] {
-  const others = result.pages.filter((page) => page !== home && !refusedByUs(page));
+  // By address: after a re-try the crawl's own failed read of the home page is another object.
+  const others = result.pages.filter(
+    (page) => page.normalizedUrl !== home?.normalizedUrl && !refusedByUs(page),
+  );
   return (home === null ? others : [home, ...others]).slice(0, MAX_HEALTH_PAGES);
 }
 

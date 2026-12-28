@@ -9,7 +9,7 @@ import {
   runHealthChecks,
   tlsReasonCode,
 } from './checks.ts';
-import { MAX_HEALTH_REQUESTS } from './summary.ts';
+import { MAX_HEALTH_REQUESTS, MAX_KEY_PAGES } from './summary.ts';
 import {
   FIXED_NOW,
   HOME,
@@ -470,6 +470,58 @@ describe('runHealthChecks: key pages saved on the www host', () => {
     );
     expect(next.status).toBe('completed');
     expect(next.summary.pages.map((page) => page.url)).toEqual([HOME, ...bareKeyPages]);
+  });
+
+  it.each([
+    ['redirects to a parked domain', { finalUrl: 'https://parked.example/', redirectHops: 1 }],
+    [
+      'redirects to another subdomain',
+      { finalUrl: 'https://shop.smile.example/', redirectHops: 1 },
+    ],
+    ['answers 404', { status: 404, body: '<html><body><h1>Not found</h1></body></html>' }],
+  ])('retires none of them when the bare home page %s', async (_name, answer) => {
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: seeds }),
+      fakeProbes(
+        healthySite({
+          [HOME]: { ...html(HOME_HTML), ...answer },
+          [`${SITE}/sitemap.xml`]: text(404),
+        }),
+      ),
+    );
+
+    expect(outcome.summary.keyPages).toEqual(seeds);
+    expect(outcome.summary.retiredPages).toEqual([]);
+  });
+
+  it('picks a www link on a first run when only the re-try saw the redirect', async () => {
+    const linked = {
+      ...redirected,
+      body: `<html><head><title>Smile</title></head><body><h1>Smile</h1><a href="${seeds[0] ?? ''}">x</a></body></html>`,
+    };
+    const flaky = [new Error('connect ECONNRESET'), linked];
+    const outcome = await runHealthChecks(
+      checkInput(),
+      fakeProbes(healthySite({ ...wwwPages, [HOME]: flaky })),
+    );
+
+    expect(outcome.summary.keyPages).toContain(seeds[0]);
+  });
+
+  it('lists a re-tried home once, so that ten key pages all fit', async () => {
+    const keyPages = Array.from({ length: MAX_KEY_PAGES }, (_, n) => `${SITE}/page-${String(n)}`);
+    const flaky = [new Error('connect ECONNRESET'), html(HOME_HTML)];
+    const outcome = await runHealthChecks(
+      checkInput({ previousKeyPages: keyPages }),
+      fakeProbes(
+        healthySite({
+          ...Object.fromEntries(keyPages.map((url) => [url, html(PAGE_HTML)])),
+          [HOME]: flaky,
+        }),
+      ),
+    );
+
+    expect(outcome.summary.pages.map((page) => page.url)).toEqual([HOME, ...keyPages]);
   });
 
   it('never picks a www link of a home page that stays on the bare host', async () => {

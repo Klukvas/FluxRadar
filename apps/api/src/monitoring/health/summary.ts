@@ -310,15 +310,17 @@ export interface OpenEpisode {
 
 /**
  * `resolved`: the subject was re-checked and passed. `retired`: the page the finding was about
- * left the key-page set (a key page answering 404 or 410 is dropped from it), so it can no longer
- * be re-checked. A retired episode was not fixed, and nothing reopens it.
+ * left the key-page set (a key page answering 404 or 410 is dropped from it, and so is a stored
+ * one the crawl rejects as a seed and never reads), so it can no longer be re-checked. A retired
+ * episode was not fixed, and nothing reopens it.
  */
 export type EpisodeClosure = 'resolved' | 'retired';
 
 /**
  * A page finding whose page this run dropped from the key-page set. A current run drops a key page
- * that answers 404 or 410 and lists it in `retiredPages`, so the status check below only matters
- * for a summary written before the run kept a key-page set of its own (no `retiredPages`).
+ * that answers 404 or 410, or an unread rejected seed, and lists it in `retiredPages`, so the
+ * status check below only matters for a summary written before the run kept a key-page set of its
+ * own (no `retiredPages`).
  */
 function pageRetired(
   detail: HealthFindingDetail,
