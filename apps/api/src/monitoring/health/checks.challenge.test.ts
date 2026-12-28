@@ -207,12 +207,44 @@ describe('runHealthChecks: a refused check is checker-blocked, never unavailable
     const orchestrator = (heading: string) =>
       `<html><body>${heading}<script src="/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1"></script></body></html>`;
 
-    it('reads the orchestrator under any letter: a 503 challenge is a blocked check', async () => {
-      const probes = fakeProbes(healthySite({ [HOME]: text(503, orchestrator('')) }));
-      const outcome = await runHealthChecks(checkInput(), probes);
-      expect(siteLevel(outcome.findings)).toEqual([
-        { kind: 'checker-blocked', httpStatus: null, reason: 'bot-challenge' },
-      ]);
+    it.each([
+      ['the crawl', 'text/html; charset=utf-8', 0],
+      // A body not labelled HTML is judged only once the re-try has looked at it.
+      ['the re-try', 'text/plain', 1],
+    ])(
+      'reads the orchestrator under any letter: a 503 challenge is a blocked check, seen by %s',
+      async (_reader, contentType, sleeps) => {
+        const probes = fakeProbes(
+          healthySite({ [HOME]: text(503, orchestrator(''), contentType) }),
+        );
+        const outcome = await runHealthChecks(checkInput(), probes);
+        expect(siteLevel(outcome.findings)).toEqual([
+          { kind: 'checker-blocked', httpStatus: null, reason: 'bot-challenge' },
+        ]);
+        expect(probes.sleeps).toHaveLength(sleeps);
+      },
+    );
+
+    const refusedWith = (path: string) => ({
+      status: 503,
+      headers: {},
+      html: `<html><body><h1>Wait</h1><script src="${path}"></script></body></html>`,
+    });
+
+    it.each([
+      '/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1',
+      '/cdn-cgi/challenge-platform/h/b2/orchestrate/jsch/v1',
+      '/cdn-cgi/challenge-platform/orchestrate/chl_page/v1',
+    ])('reads %s as a challenge', (path) => {
+      expect(isBotChallenge(refusedWith(path))).toBe(true);
+    });
+
+    it.each([
+      '/cdn-cgi/challenge-platform/h//orchestrate/chl_page/v1',
+      '/cdn-cgi/challenge-platform/h/g/x/orchestrate/chl_page/v1',
+      '/cdn-cgi/challenge-platform/scripts/jsd/main.js',
+    ])('does not read %s as a challenge', (path) => {
+      expect(isBotChallenge(refusedWith(path))).toBe(false);
     });
 
     it('a 200 page with a heading that carries the orchestrator is an ordinary page', () => {
@@ -249,6 +281,47 @@ describe('runHealthChecks: a refused check is checker-blocked, never unavailable
       const page =
         '<html><body><iframe src="/_Incapsula_Resource?CWUDNSAI=23&incident_id=123">Incapsula incident ID: 123</iframe></body></html>';
       expect(isBotChallenge({ status: 503, headers: {}, html: page })).toBe(true);
+    });
+
+    const VENDOR_NAMES = [
+      ['the Sucuri firewall name', '<p>Sucuri Website Firewall</p>'],
+      ['the DDoS-Guard title', '<title>DDoS-Guard</title>'],
+    ] as const;
+
+    it.each(VENDOR_NAMES)(
+      'a 5xx page with %s is an unavailable site, and a refusal with it is blocked',
+      (_name, snippet) => {
+        const page = `<html><head></head><body>${snippet}</body></html>`;
+        for (const status of [500, 503, 522]) {
+          expect(verdictOfResponse({ status, headers: {}, html: page })).toMatchObject({
+            kind: 'failed',
+            detail: { reason: 'http-5xx' },
+          });
+        }
+        expect(isBotChallenge({ status: 403, headers: {}, html: page })).toBe(true);
+        expect(isBotChallenge({ headers: {}, html: page })).toBe(true);
+      },
+    );
+
+    it.each([
+      ['the Sucuri cookie script', "<script>var sucuri_cloudproxy_js='';</script>", {}],
+      [
+        'the DDoS-Guard challenge script',
+        '<script src="/.well-known/ddos-guard/js-challenge/i.js">',
+        {},
+      ],
+      ['the Imperva challenge frame', '<iframe src="/_Incapsula_Resource?CWUDNSAI=23">', {}],
+      ['the Cloudflare header', '', { 'cf-mitigated': 'challenge' }],
+      [
+        'the Cloudflare orchestrator',
+        '<script src="/cdn-cgi/challenge-platform/h/g/orchestrate/x">',
+        {},
+      ],
+    ])('reads %s as a challenge on every status', (_name, snippet, headers) => {
+      const page = `<html><body>${snippet}</body></html>`;
+      for (const status of [200, 403, 503]) {
+        expect(isBotChallenge({ status, headers, html: page })).toBe(true);
+      }
     });
 
     it('a 404 key page that carries the Incapsula resource is not a challenge', () => {

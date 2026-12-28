@@ -34,7 +34,6 @@ const BLOCKED_STATUSES: readonly number[] = [403, 429, 451];
 const CHALLENGE_PAGE_MARKERS: readonly string[] = [
   '<title>just a moment...</title>',
   '<title>attention required! | cloudflare</title>',
-  '<title>ddos-guard</title>',
   '/.well-known/ddos-guard/js-challenge',
   // Sucuri's JavaScript challenge sets its cookie from this variable.
   'sucuri_cloudproxy_js',
@@ -66,13 +65,16 @@ const CHALLENGE_TEXT_MARKERS: readonly string[] = [
   'captcha-delivery.com',
   // PerimeterX / HUMAN
   'px-captcha',
-  // Sucuri
-  'sucuri website firewall',
 ];
 
 /** Only the orchestrator of a challenge: the per-page JSD script lives under `scripts/`. */
-const CLOUDFLARE_ORCHESTRATOR = /\/cdn-cgi\/challenge-platform\/h\/[a-z]\/orchestrate\//;
-const IMPERVA_INCIDENT_TEXT = 'incapsula incident id';
+const CLOUDFLARE_ORCHESTRATOR = /\/cdn-cgi\/challenge-platform\/(?:h\/[a-z0-9]+\/)?orchestrate\//;
+
+// A vendor's name also heads its error page for a down origin, so on a 5xx it is not a refusal.
+/** DDoS-Guard's page title, read like the page markers on any other status. */
+const DDOS_GUARD_TITLE = '<title>ddos-guard</title>';
+/** Read like the text markers: Imperva's incident id and Sucuri's firewall name. */
+const VENDOR_NAME_TEXTS: readonly string[] = ['incapsula incident id', 'sucuri website firewall'];
 
 /** An interstitial is a few KB of markup; a page this long is a real page. */
 const INTERSTITIAL_MAX_CHARS = 30_000;
@@ -148,7 +150,9 @@ export function isBotChallenge(response: {
   if (headerValue(response.headers, 'cf-mitigated').toLowerCase() === 'challenge') return true;
   if (response.html === null) return false;
   const head = response.html.slice(0, 20_000).toLowerCase();
+  const isServerError = response.status !== undefined && response.status >= 500;
   if (CHALLENGE_PAGE_MARKERS.some((marker) => head.includes(marker))) return true;
+  if (!isServerError && head.includes(DDOS_GUARD_TITLE)) return true;
   if (
     response.status !== undefined &&
     AWS_WAF_CHALLENGE_STATUSES.includes(response.status) &&
@@ -159,9 +163,7 @@ export function isBotChallenge(response: {
   const isSuccess =
     response.status === undefined || (response.status >= 200 && response.status < 300);
   if (isSuccess && !isInterstitialShaped(response.html)) return false;
-  // Imperva's error page for a down origin (5xx) can carry an incident id too: not a refusal.
-  const isServerError = response.status !== undefined && response.status >= 500;
-  if (!isServerError && head.includes(IMPERVA_INCIDENT_TEXT)) return true;
+  if (!isServerError && VENDOR_NAME_TEXTS.some((marker) => head.includes(marker))) return true;
   return (
     CLOUDFLARE_ORCHESTRATOR.test(head) ||
     CHALLENGE_TEXT_MARKERS.some((marker) => head.includes(marker))

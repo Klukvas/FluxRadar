@@ -180,6 +180,20 @@ describe('sitemap files are told by what the crawler fetches, not by how the add
     expect(allowed).toBe(1 + MAX_SITEMAP_REQUESTS);
   });
 
+  it('counts a sitemap declared with capitals or a default port', async () => {
+    const paths = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `/map-${name}.php`);
+    const declared = paths.map((path) => `HTTPS://Smile.Example:443${path}`);
+    const routes = {
+      [`${SITE}/robots.txt`]: text(200, declared.map((url) => `Sitemap: ${url}`).join('\n')),
+      ...Object.fromEntries(paths.map((path) => [`${SITE}${path}`, text(200, '')])),
+    };
+    // Asked for both as declared and as a URL writes it.
+    for (const asked of [declared, paths.map((path) => `${SITE}${path}`)]) {
+      const allowed = await readsAllowed(routes, [`${SITE}/robots.txt`, ...asked]);
+      expect(allowed).toBe(1 + MAX_SITEMAP_REQUESTS);
+    }
+  });
+
   it('never counts an ordinary page named like a sitemap, nor the pages a urlset lists', async () => {
     const pages = [
       `${SITE}/sitemap`,

@@ -587,7 +587,8 @@ function unjudgedPageOf(page: PageSnapshot): HealthPage {
 /**
  * A page of the check that the run could not read as the site's own: a bot challenge, or a read
  * that ended at our redirect cap. Whatever that page held is unknown, so the run did not see
- * everything. Pages we refused ourselves are looked for in the whole crawl (see `isPartial`).
+ * everything. Pages we refused ourselves, and key pages the crawler rejected as seeds, are looked
+ * for in the whole crawl (see `isPartial`).
  */
 function isUnreadPage(page: PageSnapshot): boolean {
   return isBotChallenge(page) || stoppedAtRedirectCap(page);
@@ -605,6 +606,7 @@ function isPartial(
     home.retried ||
     home.verdict.kind !== 'ok' ||
     stoppedShort ||
+    result.rejectedSeeds.length > 0 ||
     result.pages.some(refusedByUs) ||
     checked.some(isUnreadPage)
   );

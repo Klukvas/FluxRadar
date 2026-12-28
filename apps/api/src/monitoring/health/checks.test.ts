@@ -14,6 +14,7 @@ import {
   FIXED_NOW,
   HOME,
   HOME_HTML,
+  PAGE_HTML,
   SITE,
   checkInput,
   fakeProbes,
@@ -415,5 +416,32 @@ describe('the SSRF guard and loopback', () => {
     const probes = defaultHealthProbes({ proxy: null, allowLoopback: true, now: () => FIXED_NOW });
     const error = await probes.fetch('http://10.0.0.1/').catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SsrfBlockedError);
+  });
+});
+
+describe('runHealthChecks: key pages saved on the www host', () => {
+  const WWW = 'https://www.smile.example';
+  const seeds = [`${WWW}/implants`, `${WWW}/about`];
+  const wwwPages = {
+    [`${WWW}/`]: html(HOME_HTML),
+    [`${WWW}/implants`]: html(PAGE_HTML),
+    [`${WWW}/about`]: html(PAGE_HTML),
+  };
+
+  it('reads them when the home page redirects to www', async () => {
+    const redirected = { ...html(HOME_HTML), finalUrl: `${WWW}/`, redirectHops: 1 };
+    const probes = fakeProbes(healthySite({ ...wwwPages, [HOME]: redirected }));
+    const outcome = await runHealthChecks(checkInput({ previousKeyPages: seeds }), probes);
+
+    expect(outcome.status).toBe('completed');
+    expect(outcome.summary.pages.map((page) => page.url)).toEqual([HOME, ...seeds]);
+  });
+
+  it('is partial when the home page stays on the bare host and they are never read', async () => {
+    const probes = fakeProbes(healthySite(wwwPages));
+    const outcome = await runHealthChecks(checkInput({ previousKeyPages: seeds }), probes);
+
+    expect(probes.calls.filter((call) => seeds.includes(call.url))).toEqual([]);
+    expect(outcome.status).toBe('partial');
   });
 });
