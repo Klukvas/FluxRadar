@@ -187,7 +187,7 @@ const EN: QuestionsCopy = {
       'The last payment did not go through, so questions cannot be generated until it is paid.',
     GENERATION_LIMIT_REACHED: 'Both generations of this month are used.',
     MONITORING_GENERATION_HELD:
-      'Question generation is paused for now, so nothing was charged. Try again once it resumes.',
+      'Question generation is paused for now. Nothing was charged and this month’s generation allowance was not reduced. Try again once it resumes.',
     NICHE_REQUIRED: 'Choose a niche to take templates from.',
     RATE_LIMITED: 'Too many requests. Wait a moment and try again.',
     VALIDATION:
@@ -304,7 +304,7 @@ const UK: QuestionsCopy = {
       'Останній платіж не пройшов, тому запитання не можна генерувати, доки його не сплачено.',
     GENERATION_LIMIT_REACHED: 'Обидві генерації цього місяця використано.',
     MONITORING_GENERATION_HELD:
-      'Генерацію запитань зараз призупинено, тому нічого не списано. Спробуйте ще раз, коли її відновлять.',
+      'Генерацію запитань зараз призупинено. Нічого не списано, і це не зменшило ваші місячні генерації. Спробуйте ще раз, коли її відновлять.',
     NICHE_REQUIRED: 'Оберіть нішу, з якої взяти шаблони.',
     RATE_LIMITED: 'Забагато запитів. Зачекайте трохи й спробуйте знову.',
     VALIDATION:
@@ -420,7 +420,7 @@ const RU: QuestionsCopy = {
       'Последний платёж не прошёл, поэтому вопросы нельзя генерировать, пока он не оплачен.',
     GENERATION_LIMIT_REACHED: 'Обе генерации этого месяца использованы.',
     MONITORING_GENERATION_HELD:
-      'Генерация вопросов сейчас приостановлена, поэтому ничего не списано. Попробуйте ещё раз, когда её возобновят.',
+      'Генерация вопросов сейчас приостановлена. Ничего не списано, и это не уменьшило ваши месячные генерации. Попробуйте ещё раз, когда её возобновят.',
     NICHE_REQUIRED: 'Выберите нишу, из которой взять шаблоны.',
     RATE_LIMITED: 'Слишком много запросов. Подождите немного и попробуйте снова.',
     VALIDATION:

@@ -177,6 +177,24 @@ describeDb('draft routes', () => {
     expect(listed.status).toBe(200);
   });
 
+  it('answers 404, not the pause, for a foreign site or action while the stop is on', async () => {
+    const { server, owner, ownerSite, ownerAction, intruderSite, intruderAction } = await setup({
+      MONITORING_SCHEDULER_ENABLED: 'false',
+    });
+
+    for (const [siteId, actionId] of [
+      [intruderSite, intruderAction],
+      [intruderSite, ownerAction],
+      [ownerSite, intruderAction],
+    ] as const) {
+      const response = await request(server)
+        .post(draftsPath(siteId, actionId))
+        .set('Cookie', owner.cookie)
+        .send({ kind: 'llms-txt' });
+      expect(response.status).toBe(404);
+    }
+  });
+
   it('answers 404 for a foreign site, a foreign action and an action of another own site', async () => {
     const {
       server,

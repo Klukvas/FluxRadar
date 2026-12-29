@@ -182,14 +182,17 @@ describe('the next FAQ slot date', () => {
 
 describe('a refusal', () => {
   it.each([
-    ['en', 'Drafts are paused for now, so nothing was charged. Try again once they resume.'],
+    [
+      'en',
+      'Drafts are paused for now. Nothing was charged and this month’s draft allowance was not reduced. Try again once they resume.',
+    ],
     [
       'uk',
-      'Чернетки зараз призупинено, тому нічого не списано. Спробуйте ще раз, коли їх відновлять.',
+      'Чернетки зараз призупинено. Нічого не списано, і це не зменшило ліміт чернеток цього місяця. Спробуйте ще раз, коли їх відновлять.',
     ],
     [
       'ru',
-      'Черновики сейчас приостановлены, поэтому ничего не списано. Попробуйте ещё раз, когда их возобновят.',
+      'Черновики сейчас приостановлены. Ничего не списано, и это не уменьшило лимит черновиков этого месяца. Попробуйте ещё раз, когда их возобновят.',
     ],
   ] as const)('says drafts are paused when the server holds them (%s)', async (language, said) => {
     stubDraftApi(() => refusal(409, 'MONITORING_GENERATION_HELD'));

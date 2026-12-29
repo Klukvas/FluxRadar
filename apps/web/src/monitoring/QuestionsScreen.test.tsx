@@ -322,15 +322,15 @@ describe('the question set screen', () => {
   it.each([
     [
       'en',
-      'Question generation is paused for now, so nothing was charged. Try again once it resumes.',
+      'Question generation is paused for now. Nothing was charged and this month’s generation allowance was not reduced. Try again once it resumes.',
     ],
     [
       'uk',
-      'Генерацію запитань зараз призупинено, тому нічого не списано. Спробуйте ще раз, коли її відновлять.',
+      'Генерацію запитань зараз призупинено. Нічого не списано, і це не зменшило ваші місячні генерації. Спробуйте ще раз, коли її відновлять.',
     ],
     [
       'ru',
-      'Генерация вопросов сейчас приостановлена, поэтому ничего не списано. Попробуйте ещё раз, когда её возобновят.',
+      'Генерация вопросов сейчас приостановлена. Ничего не списано, и это не уменьшило ваши месячные генерации. Попробуйте ещё раз, когда её возобновят.',
     ],
   ] as const)('says generation is paused when the server holds it (%s)', async (language, said) => {
     stubApi((call) =>
