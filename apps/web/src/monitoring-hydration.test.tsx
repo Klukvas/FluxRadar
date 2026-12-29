@@ -1,6 +1,6 @@
-// The monitoring blocks must not be part of the first client render: the prerendered page
-// has none of them, so hydration has to draw exactly what the build drew, even when the
-// prices have already been read and say monitoring is on.
+// The monitoring blocks and wording must not be part of the first client render: the
+// prerendered page has none of them, so hydration has to draw exactly what the build drew,
+// even when the prices have already been read and say monitoring is on.
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -13,6 +13,7 @@ import { App } from './App';
 import { initialPublicRoute } from './app-routes';
 import { monitoringMethodologyCopy } from './monitoring-methodology-copy';
 import { monitoringPricingCopy } from './monitoring-pricing-copy';
+import { pricingPageCopy } from './pricing-page-copy';
 import { publicPagePath } from './public-page-routing';
 import { readPageLoadPrices, resetPublicPrices } from './public-prices';
 import { staticPublicFiles } from './static-public-render';
@@ -34,7 +35,9 @@ function prerender(): ReturnType<typeof staticPublicFiles> {
 
 const files = prerender();
 
-function rootMarkup(page: 'pricing' | 'checks', language: 'en' | 'uk' | 'ru'): string {
+type HydratedPage = 'pricing' | 'checks' | 'faq';
+
+function rootMarkup(page: HydratedPage, language: 'en' | 'uk' | 'ru'): string {
   const fileName = `${publicPagePath(page, language).slice(1)}/index.html`;
   const html = files.find((file) => file.fileName === fileName)?.html;
   if (html === undefined) throw new Error(`Missing prerender for ${fileName}`);
@@ -44,7 +47,7 @@ function rootMarkup(page: 'pricing' | 'checks', language: 'en' | 'uk' | 'ru'): s
 
 let root: Root | null = null;
 
-async function hydrate(page: 'pricing' | 'checks', language: 'en' | 'uk' | 'ru', data: object) {
+async function hydrate(page: HydratedPage, language: 'en' | 'uk' | 'ru', data: object) {
   window.history.replaceState(null, '', publicPagePath(page, language));
   vi.stubGlobal(
     'fetch',
@@ -84,25 +87,31 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-const HEADINGS = {
+/** A piece of text each page gains once monitoring is on. */
+const ADDED_TEXT = {
   pricing: (language: 'en' | 'uk' | 'ru') => monitoringPricingCopy[language].heading,
   checks: (language: 'en' | 'uk' | 'ru') => monitoringMethodologyCopy[language].heading,
+  faq: (language: 'en' | 'uk' | 'ru') =>
+    pricingPageCopy[language].monitoringSubscription.faqLastParagraph,
 };
 
-describe.each(['pricing', 'checks'] as const)('hydrating the prerendered /%s page', (page) => {
-  it.each(['en', 'uk', 'ru'] as const)(
-    'matches the server markup and then adds the monitoring block in %s',
-    async (language) => {
-      const { container, onRecoverableError } = await hydrate(page, language, sample);
-      expect(onRecoverableError).not.toHaveBeenCalled();
-      expect(container.textContent).toContain(HEADINGS[page](language));
-    },
-  );
+describe.each(['pricing', 'checks', 'faq'] as const)(
+  'hydrating the prerendered /%s page',
+  (page) => {
+    it.each(['en', 'uk', 'ru'] as const)(
+      'matches the server markup and then adds the monitoring text in %s',
+      async (language) => {
+        const { container, onRecoverableError } = await hydrate(page, language, sample);
+        expect(onRecoverableError).not.toHaveBeenCalled();
+        expect(container.textContent).toContain(ADDED_TEXT[page](language));
+      },
+    );
 
-  it('adds nothing when monitoring is off', async () => {
-    const off = { ...sample, monitoringEnabled: false, subscriptions: null };
-    const { container, onRecoverableError } = await hydrate(page, 'en', off);
-    expect(onRecoverableError).not.toHaveBeenCalled();
-    expect(container.textContent).not.toContain(HEADINGS[page]('en'));
-  });
-});
+    it('adds nothing when monitoring is off', async () => {
+      const off = { ...sample, monitoringEnabled: false, subscriptions: null };
+      const { container, onRecoverableError } = await hydrate(page, 'en', off);
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(container.textContent).not.toContain(ADDED_TEXT[page]('en'));
+    });
+  },
+);
