@@ -9,6 +9,8 @@ import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } fro
  * category: public pages only, never without consent, no cookie and no storage
  * (apps/web/src/metrilark.ts). The IP address and retention statements follow
  * the Metrilark repository: docs/adr/0005 and migrations/clickhouse/0001.
+ * Its location, providers and backup window come from the Metrilark side, which
+ * read them from the production server; that repository's Helsinki note is outdated.
  *
  * 16 December 2026: Documents email-link checks, account retention and retained site addresses.
  *
@@ -467,7 +469,9 @@ function UkrainianPrivacy(): JSX.Element {
             <strong>Metrilark</strong>, наш власний сервіс вебаналітики, лише після вашого дозволу
             аналітики отримує описану вище статистику сторінок. Браузер звертається до нього напряму
             за адресою in.metrilark.com, тому сервіс отримує й технічні дані будь‑якого вебзапиту,
-            зокрема IP‑адресу та версію браузера.
+            зокрема IP‑адресу та версію браузера. Metrilark працює на сервері netcup у Німеччині, а
+            його зашифровані резервні копії зберігаються в Hetzner Object Storage, також у
+            Німеччині.
           </li>
           <li>
             <strong>Plausible</strong> (Plausible Insights OÜ, Естонія) веде описану вище статистику
@@ -532,7 +536,8 @@ function UkrainianPrivacy(): JSX.Element {
           </li>
           <li>
             Статистика сторінок у Metrilark: окремі перегляди до 13 місяців і зведені підсумки до 25
-            місяців у його базі даних.
+            місяців у його базі даних. Видалені дані або дані, строк зберігання яких минув, можуть
+            залишатися в його зашифрованих резервних копіях ще до 35 днів.
           </li>
           <li>
             Зведена статистика відвідувань зберігається у Plausible, доки FluxRadar ним
@@ -549,9 +554,10 @@ function UkrainianPrivacy(): JSX.Element {
         <p>
           Після підтвердженого запиту на видалення акаунта ми видаляємо пов’язані профілі, токени,
           активні сесії, звіти, оформлення звітів та AI records протягом 30 днів, крім мінімальних
-          записів, які необхідні за законом або для fraud/dispute defense. Backups у Hetzner
-          перезаписуються або видаляються протягом 30 днів. Дані в Creem, email‑провайдера чи іншого
-          незалежного провайдера підпорядковуються його власним строкам і правовим обов’язкам.
+          записів, які необхідні за законом або для fraud/dispute defense. Власні backups FluxRadar
+          у Hetzner перезаписуються або видаляються протягом 30 днів. Дані в Creem, email‑провайдера
+          чи іншого незалежного провайдера підпорядковуються його власним строкам і правовим
+          обов’язкам.
         </p>
       </section>
       <section id="privacy-cookies" className="legal-section">
@@ -939,7 +945,8 @@ function EnglishPrivacy(): JSX.Element {
             <strong>Metrilark</strong>, our own web analytics service, only after you allow
             analytics, receives the page statistics described above. Your browser contacts it
             directly at in.metrilark.com, so it also receives the technical data of any web request,
-            including your IP address and browser version.
+            including your IP address and browser version. It runs on a netcup server in Germany,
+            and its encrypted backups are stored in Hetzner Object Storage, also in Germany.
           </li>
           <li>
             <strong>Plausible</strong> (Plausible Insights OÜ, Estonia) keeps the cookieless visit
@@ -1004,7 +1011,8 @@ function EnglishPrivacy(): JSX.Element {
           </li>
           <li>
             Metrilark page statistics: individual page views up to 13 months and aggregated counts
-            up to 25 months in its database.
+            up to 25 months in its database. Deleted or expired data can remain in its encrypted
+            backups for up to 35 days more.
           </li>
           <li>
             The aggregated visit statistics stay in Plausible for as long as FluxRadar uses it, and
@@ -1019,9 +1027,9 @@ function EnglishPrivacy(): JSX.Element {
         <p>
           After a verified account-deletion request, we remove linked profiles, tokens, active
           sessions, reports, report branding and AI records within 30 days, except minimal records
-          required by law or for fraud/dispute defense. Hetzner backups are overwritten or deleted
-          within 30 days. Creem, email-provider and other independent provider records follow their
-          own retention and legal obligations.
+          required by law or for fraud/dispute defense. FluxRadar’s own backups at Hetzner are
+          overwritten or deleted within 30 days. Creem, email-provider and other independent
+          provider records follow their own retention and legal obligations.
         </p>
       </section>
       <section id="privacy-cookies" className="legal-section">

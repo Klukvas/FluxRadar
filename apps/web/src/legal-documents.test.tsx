@@ -740,7 +740,9 @@ describe('public legal documents', () => {
       [
         /Metrilark page statistics, only if you allow analytics:.*Pages of your account and your reports are not counted.*sets no cookies and writes nothing to your browser.*stores neither the IP address nor the full user agent/s,
         /Metrilark, our own web analytics service, only after you allow analytics, receives.*in\.metrilark\.com/s,
-        /Metrilark page statistics: individual page views up to 13 months and aggregated counts up to 25 months/,
+        /Metrilark page statistics: individual page views up to 13 months and aggregated counts up to 25 months in its database\. Deleted or expired data can remain in its encrypted backups for up to 35 days more\./,
+        /netcup server in Germany.*backups are stored in Hetzner Object Storage, also in Germany/,
+        /FluxRadar’s own backups at Hetzner are overwritten or deleted within 30 days/,
       ],
       [
         /Analytics loads Google Analytics 4 and Metrilark, see section 04/,
@@ -752,7 +754,9 @@ describe('public legal documents', () => {
       [
         /Статистика сторінок у Metrilark, лише з вашого дозволу аналітики:.*Сторінки вашого акаунта та ваші звіти не враховуються.*не встановлює cookies і нічого не записує у ваш браузер.*ні IP‑адреса, ні повний user agent не зберігаються/s,
         /Metrilark, наш власний сервіс вебаналітики, лише після вашого дозволу аналітики отримує.*in\.metrilark\.com/s,
-        /Статистика сторінок у Metrilark: окремі перегляди до 13 місяців і зведені підсумки до 25 місяців/,
+        /Статистика сторінок у Metrilark: окремі перегляди до 13 місяців і зведені підсумки до 25 місяців у його базі даних\. Видалені дані або дані, строк зберігання яких минув, можуть залишатися в його зашифрованих резервних копіях ще до 35 днів\./,
+        /сервері netcup у Німеччині.*копії зберігаються в Hetzner Object Storage, також у Німеччині/,
+        /Власні backups FluxRadar у Hetzner/,
       ],
       [
         /Аналітика завантажує Google Analytics 4 і Metrilark, див\. розділ 04/,
@@ -764,7 +768,9 @@ describe('public legal documents', () => {
       [
         /Статистика страниц в Metrilark, только с вашего разрешения аналитики:.*Страницы вашего аккаунта и ваши отчёты не учитываются.*не устанавливает cookies и ничего не записывает в ваш браузер.*ни IP‑адрес, ни полный user agent не сохраняются/s,
         /Metrilark, наш собственный сервис веб‑аналитики, только после вашего разрешения аналитики получает.*in\.metrilark\.com/s,
-        /Статистика страниц в Metrilark: отдельные просмотры до 13 месяцев и сводные итоги до 25 месяцев/,
+        /Статистика страниц в Metrilark: отдельные просмотры до 13 месяцев и сводные итоги до 25 месяцев в его базе данных\. Удалённые данные или данные, срок хранения которых истёк, могут оставаться в его зашифрованных резервных копиях ещё до 35 дней\./,
+        /сервере netcup в Германии.*копии хранятся в Hetzner Object Storage, также в Германии/,
+        /Собственные backups FluxRadar в Hetzner/,
       ],
       [
         /Аналитика загружает Google Analytics 4 и Metrilark, см\. раздел 04/,
