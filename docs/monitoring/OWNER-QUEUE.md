@@ -97,7 +97,7 @@ Found by QA, not introduced here: a request with a malformed JSON body gets a ge
 
 ## 23. One paid capture run before real AI providers in production (recommended: yes, about 10 minutes, at most $1)
 
-Several per-answer cost bounds rest on provider behaviour that cannot be measured with fake engines (Gemini thinking tokens with `thinkingBudget: 0`, Perplexity search steps, Claude multi-step search). Before setting `MONITORING_PROVIDERS=real` in production (D-C41), run `apps/api/scripts/monitoring-capture-fixtures.ts --confirm-paid` once with the real keys. It refuses to start if its total could exceed $1, stops at $1 while running, and prints bound vs actual cost per engine. If any engine's actual is above its bound, keep `MONITORING_PROVIDERS=fake` and send the printout back for a bound fix. Until then monitoring can be enabled only with fake providers (no real answers).
+Several per-answer cost bounds rest on provider behaviour that cannot be measured with fake engines (Gemini thinking tokens with `thinkingBudget: 0`, Perplexity search steps, Claude multi-step search). Before setting `MONITORING_PROVIDERS=real` in production (D-C41), run `apps/api/scripts/monitoring-capture-fixtures.ts --confirm-paid` once with the real keys. It refuses to start if its total could exceed $1, stops at $1 while running, and prints bound vs actual cost per engine. If any engine's actual is above its bound, keep `MONITORING_PROVIDERS=fake` and send the printout back for a bound fix. Until then keep `MONITORING_ENABLED=false`: `MONITORING_PROVIDERS=fake` is refused in production, so there is no fake-provider mode on the live site.
 
 ## 24. Review the local-directories list before launch (recommended: yes, about 15 minutes)
 
@@ -189,7 +189,7 @@ A verified account can add any business's domain as a profile and use that domai
 
 ## 42. Database time zone must stay UTC (recommended: one read-only check, then leave it)
 
-`recoverExpiredJobs` (`queue/job-store.ts:178-193`) and the free-snapshot domain cap (`snapshot/claim.ts:73`) compare times in raw SQL and are correct only while the database session time zone is UTC. Production runs `postgres:17-alpine` with no time zone set, so it should be UTC today. To confirm, run one read-only `SHOW timezone;` on the prod database (expected `UTC` or `Etc/UTC`). Do not change the Postgres, role or connection time zone: east of UTC, jobs on their last attempt fail early; west of UTC, they are retried without limit. A follow-up converts these comparisons the way the snapshot job fence does.
+The timestamp columns hold UTC without a zone. Since INT-8 every raw SQL comparison converts its bound to UTC (`monitoring/db-time.ts`), and the monitoring, subscription and billing DB tests pass on a Europe/Kyiv session too, so a non-UTC session no longer breaks the code. Prisma and reports still assume UTC. Production runs `postgres:17-alpine` with no time zone set, so it should be UTC today. To confirm, run one read-only `SHOW timezone;` on the prod database (expected `UTC` or `Etc/UTC`). Leave the Postgres, role and connection time zone as they are; the code no longer depends on them, but nothing outside monitoring was tested on another zone.
 
 ## 43. `SESSION_SECRET` and the free-snapshot address limit (recommended: set it before enabling the snapshot, then leave it)
 

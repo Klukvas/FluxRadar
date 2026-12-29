@@ -860,3 +860,11 @@ Real-answer parsing stays "not measured" until OWNER-QUEUE 23.
 
 - **D-C109 (orchestrator, 2026-12-29):** round 2 was a one-line change that the round-1 verifier had already written and tested in its own copy (319/319). It was merged without a separate re-verify; the author's full web suite (6765) and e2e (81) passed, and CI checks the merged result. *Reason:* the checker, not the author, wrote and proved the fix.
 - Carry-overs: a retry after a failed Google sign-in loses every deep link (already on main); under StrictMode only, a pending-tour Google return to non-monitoring screens ends on My sites; a Partial scan shows the score verdict "Completed" (already on main); with every ask answered 429, the provider back-off keeps a snapshot running for minutes.
+
+### INT-10 merged after 1 fix round (verify PASS, review approve-with-changes)
+
+- Found while writing the PR description: `MONITORING_SCHEDULER_ENABLED=false` did not stop on-demand question generation or FAQ drafts. Both now refuse with 409 `MONITORING_GENERATION_HELD` before any slot, reservation or call; a foreign site or action still answers 404 first.
+- **D-C110 (orchestrator, 2026-12-29):** the free draft kinds (structured data, llms.txt) are refused under the stop too. *Reason:* one rule for the customer and one message, and no paid kind can slip through a kind check; nothing is lost, as refusals use no allowance.
+- `.env.example` now says the flag is read at boot and that there is no graceful shutdown; downgrade lead default shown as 72.
+- Carry-overs: the actions panel still offers draft buttons while held (the dialog explains); the snapshot hold is 503 while this one is 409; a graceful shutdown handler does not exist (outside monitoring).
+
