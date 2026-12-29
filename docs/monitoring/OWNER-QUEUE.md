@@ -132,17 +132,17 @@ After a per-request bound violation the account's grant-scan budget row is held 
 
 A scan row stores its stop wording when written. If the service month ends (or the subscription lapses) before the customer retries, the row still says "retry later" while retry answers 409 with its own clear reason ("service month is over" / "subscription is not active"). Reports never promise a retry (8b reads such stops as no reason). Optional later fix: hide "retry later" at display time when the grant is no longer current.
 
-## 30. Russian titles of scan issues in the monitoring "What to fix" list (recommended: keep as is)
+## 30. Ukrainian scan-issue titles in Russian digests and monthly PDFs (recommended: keep as is)
 
-On a Russian page, an action that points at a monthly scan issue shows the issue title in Ukrainian ("Пошуковики заблоковані в robots.txt"). This follows the existing rule in `report-language.ts`: Russian chrome, Ukrainian content, and `rule-titles.ts` has only en and uk. Default: keep it, consistent with the scan report itself. Alternative: add ru rule titles and send ru content to ru, which changes the scan report as well (a product decision, not part of this delivery).
+Update 2026-12-29: the on-screen "What to fix" list now shows these titles in Russian (`apps/web/src/rule-titles.ts`). Russian email digests and Russian monthly PDF reports still show them in Ukrainian. Original note: on a Russian page, an action that points at a monthly scan issue showed the issue title in Ukrainian ("Пошуковики заблоковані в robots.txt"). This follows the existing rule in `report-language.ts`: Russian chrome, Ukrainian content, and `rule-titles.ts` has only en and uk. Default: keep it, consistent with the scan report itself. Alternative: add ru rule titles and send ru content to ru, which changes the scan report as well (a product decision, not part of this delivery).
 
 ## 31. Monthly report after a site-profile edit (recommended: accept for launch)
 
 A final month's PDF reads names and competitors from the current site profile. If the brand name or competitor list is edited after the month ends, the "named instead of you" and directory sections of that old month can shift. Snapshotting the profile per month needs a new column; not in this delivery. The PDF says its names are matched against the current profile when the profile changed after the month.
 
-## 32. Unsubscribe tokens in the access log (recommended: add `token` to the Caddy log filter before the first digest email)
+## 32. Unsubscribe links and the Plausible proxy (recommended: add `header_up -Referer` before the first digest email)
 
-Digest and alert emails link to `/unsubscribe?token=…&kind=…`. The Caddyfile access-log filter already strips `reset_token` and `verify_email` but not `token`, so each click would write a working unsubscribe token to the log. The token only turns emails off for one account (no sign-in, no data), but it should not sit in logs. The Caddyfile is outside this delivery; add `token` to the same query filter. The page itself sends no referrer and is marked noindex.
+Digest and alert emails link to `/unsubscribe?token=…&kind=…`. Update 2026-12-29: the Caddyfile access-log filter already deletes `token` (`deploy/Caddyfile`, also on `main`), so that part is done. The page itself sends no referrer and is marked noindex.
 Also for the Caddyfile (same go-ahead): add `header_up -Referer` to the `@plausible` reverse_proxy, so no page's query string (unsubscribe, and the existing reset, verify and sign-in links) is forwarded to plausible.io; and, if wanted, a per-path `Referrer-Policy: no-referrer` for `/unsubscribe` placed after the global header block (Caddy sets that header and replaces nginx's). The web side already starts no analytics on `/unsubscribe` and sets the referrer policy before any request.
 
 ## 33. Telegram bot registration and webhook (owner step; recommended: do it only when enabling Telegram)
