@@ -181,6 +181,28 @@ describe('the next FAQ slot date', () => {
 });
 
 describe('a refusal', () => {
+  it.each([
+    ['en', 'Drafts are paused for now, so nothing was charged. Try again once they resume.'],
+    [
+      'uk',
+      'Чернетки зараз призупинено, тому нічого не списано. Спробуйте ще раз, коли їх відновлять.',
+    ],
+    [
+      'ru',
+      'Черновики сейчас приостановлены, поэтому ничего не списано. Попробуйте ещё раз, когда их возобновят.',
+    ],
+  ] as const)('says drafts are paused when the server holds them (%s)', async (language, said) => {
+    stubDraftApi(() => refusal(409, 'MONITORING_GENERATION_HELD'));
+    const onSlotUsed = vi.fn();
+    render(<Dialog kind="faq" language={language} onSlotUsed={onSlotUsed} />);
+    fireEvent.click(screen.getByRole('button', { name: draftCopy[language].generate }));
+    const alert = await within(screen.getByRole('dialog')).findByRole('alert');
+    expect(alert.textContent).toContain(said);
+    // A held draft takes no FAQ slot.
+    expect(screen.getByText(draftCopy[language].faqLeft(8))).toBeTruthy();
+    expect(onSlotUsed).not.toHaveBeenCalled();
+  });
+
   it('stays inside the dialog as an alert and puts focus back on Generate to try again', async () => {
     let answer = refusal(502, 'BUDGET_STOPPED');
     stubDraftApi(() => answer);

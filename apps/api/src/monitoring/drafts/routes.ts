@@ -62,6 +62,7 @@ export function monitoringDraftsRouter(
     prisma: deps.prisma,
     now: deps.now,
     graceDays: deps.graceDays,
+    schedulerOn: deps.plan.scheduler,
     drafts,
     ...(deps.logger === undefined ? {} : { logger: deps.logger }),
   });

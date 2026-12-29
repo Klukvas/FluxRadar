@@ -1,5 +1,7 @@
 // Making a draft for an action: the free path (schema, llms.txt) and the FAQ path.
 //
+// While the scheduler's emergency stop is on, neither path makes anything.
+//
 // FAQ order, every time: access check -> slot claim -> reserve -> call -> validate -> store.
 // The call goes through the same road question generation uses: `runAiRequest` applies the
 // consent, the redaction and the input cap, and `withSpendGuard` reserves the request's bound on
@@ -21,7 +23,12 @@ import {
   type SpendLimitKind,
   type StoredMonitoringConsent,
 } from '@fluxradar/ai';
-import type { ActionDraftKind, ActionDraftView, ActionKind } from '@fluxradar/contracts';
+import {
+  MONITORING_GENERATION_HELD_CODE,
+  type ActionDraftKind,
+  type ActionDraftView,
+  type ActionKind,
+} from '@fluxradar/contracts';
 
 import { ApiError, conflict } from '../../http/errors.ts';
 import { stdoutLogger, type ApiLogger } from '../../http/logger.ts';
@@ -63,6 +70,8 @@ export interface DraftServiceDeps {
   readonly prisma: PrismaClient;
   readonly now: () => Date;
   readonly graceDays: number;
+  /** False while the emergency stop is on: no draft of any kind is made; reading them works. */
+  readonly schedulerOn: boolean;
   readonly drafts: DraftDeps;
   readonly logger?: ApiLogger;
 }
@@ -491,6 +500,13 @@ export function createDraftService(deps: DraftServiceDeps) {
     }
     const { params } = readItemState(action.paramsJson);
     requireApplicable(action, params, kind);
+    // Before the slot, the reservation and the call.
+    if (!deps.schedulerOn) {
+      throw conflict(
+        MONITORING_GENERATION_HELD_CODE,
+        'drafts are paused for now; nothing was charged, try again once they resume',
+      );
+    }
     const facts = await loadDraftFacts(prisma, site, now);
     if (kind !== 'faq') {
       const built = buildDeterministicDraft(kind, facts, action.kind as ActionKind, params);

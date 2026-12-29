@@ -6,12 +6,22 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { addProfile, buildMonitoringApp, signInWithProfile } from '../test-utils/monitoring-app.ts';
+import { silentLogger } from '../http/logger.ts';
+import { createApp } from '../index.ts';
+import {
+  MONITORING_TEST_NOW,
+  addProfile,
+  buildMonitoringApp,
+  signInWithProfile,
+} from '../test-utils/monitoring-app.ts';
 import { seedSubscription } from '../test-utils/monitoring-seed.ts';
 import { createTestDb, type TestDb } from '../test-utils/test-db.ts';
 import { createMonitoringProvider } from './ai-factory.ts';
 import { DEFAULT_MONITORING_MODELS } from './config.ts';
+import { createQuestionGenerationDeps } from './generation-deps.ts';
+import { GENERATION_JOB_KIND } from './questions/store.ts';
 import { RateLimitedProvider, type ProviderRateLimiter } from './queue/provider-limiter.ts';
+import { monitoringRuntimePlan } from './runtime-plan.ts';
 
 const CONSENT_NOTICE = 'monitoring-processing-notice-v1';
 
@@ -64,6 +74,68 @@ describe('question generation through the API', () => {
     });
     return Number(row?.committedMicroUsd ?? 0n);
   }
+
+  /** The API with its own generation dependencies, watched: what was sent and what was reserved. */
+  function watchedApp(env: Record<string, string>) {
+    const plan = monitoringRuntimePlan({
+      MONITORING_ENABLED: 'true',
+      MONITORING_PROVIDERS: 'fake',
+      ...env,
+    });
+    const deps = createQuestionGenerationDeps({
+      prisma: db.prisma,
+      now: () => MONITORING_TEST_NOW,
+      plan,
+      logger: silentLogger,
+    });
+    if (deps === undefined) throw new Error('no generation dependencies');
+    const send = vi.fn(deps.provider.send.bind(deps.provider));
+    const reserve = vi.fn(deps.ledger.reserve.bind(deps.ledger));
+    const app = createApp({
+      prisma: db.prisma,
+      autoProcess: false,
+      logger: silentLogger,
+      now: () => MONITORING_TEST_NOW,
+      optInAiProviders: [],
+      monitoring: plan,
+      monitoringGeneration: {
+        ...deps,
+        provider: { config: deps.provider.config, send },
+        ledger: {
+          reserve,
+          settle: deps.ledger.settle.bind(deps.ledger),
+          release: deps.ledger.release.bind(deps.ledger),
+        },
+      },
+    });
+    return { app, send, reserve };
+  }
+
+  it('refuses generation under the emergency stop: no slot, no reservation, no provider call', async () => {
+    const { app, send, reserve } = watchedApp({ MONITORING_SCHEDULER_ENABLED: 'false' });
+    const { user, subscription, siteId } = await activeSite(app);
+
+    const response = await generate(app, user.cookie, siteId);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('MONITORING_GENERATION_HELD');
+    expect(send).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
+    expect(await generationCommitted(subscription.id)).toBe(0);
+    expect(await db.prisma.monitoringJob.count({ where: { kind: GENERATION_JOB_KIND } })).toBe(0);
+    expect(await db.prisma.monitoredQuestion.count()).toBe(0);
+  });
+
+  it('generates with one reservation and one call while the scheduler is on', async () => {
+    const { app, send, reserve } = watchedApp({ MONITORING_SCHEDULER_ENABLED: 'true' });
+    const { user, siteId } = await activeSite(app);
+
+    const response = await generate(app, user.cookie, siteId);
+
+    expect(response.body.data.generation).toMatchObject({ source: 'ai', notice: null });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(reserve).toHaveBeenCalledTimes(1);
+  });
 
   it('writes generated questions and books their cost, with MONITORING_PROVIDERS=fake and no keys', async () => {
     const app = buildMonitoringApp(db.prisma, { env: { MONITORING_PROVIDERS: 'fake' } });

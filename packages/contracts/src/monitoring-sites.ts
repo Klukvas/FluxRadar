@@ -24,6 +24,12 @@ export type MonitoredSitePausedReason = (typeof MONITORED_SITE_PAUSED_REASONS)[n
 export const MONITORING_MARKET_LANGUAGES = ['uk', 'en', 'ru', 'pl'] as const;
 export type MonitoringMarketLanguage = (typeof MONITORING_MARKET_LANGUAGES)[number];
 
+/**
+ * The error code of a question generation or draft refused while the scheduler's emergency stop
+ * (MONITORING_SCHEDULER_ENABLED=false) is on: nothing was claimed, reserved or sent.
+ */
+export const MONITORING_GENERATION_HELD_CODE = 'MONITORING_GENERATION_HELD';
+
 export const MONITORING_ACCESS_STATES = ['active', 'grace', 'none'] as const;
 export type MonitoringAccessState = (typeof MONITORING_ACCESS_STATES)[number];
 

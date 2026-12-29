@@ -68,6 +68,8 @@ const EN: DraftCopy = {
     'FAQ drafts stay off because spending on your account is stopped. Contact support.',
   errors: {
     DRAFT_LIMIT: 'All 10 FAQ drafts of this month are used.',
+    MONITORING_GENERATION_HELD:
+      'Drafts are paused for now, so nothing was charged. Try again once they resume.',
     BUDGET_STOPPED: 'Drafts are paused for now because of your plan’s cost limit.',
     BUDGET_BLOCKED:
       'Drafts are paused for your account because spending on it was stopped. Waiting will not change that and nothing was counted. Please contact support.',
@@ -117,6 +119,8 @@ const UK: DraftCopy = {
     'Чернетки FAQ вимкнено, бо витрати на вашому обліковому записі зупинено. Зверніться до підтримки.',
   errors: {
     DRAFT_LIMIT: 'Усі 10 чернеток FAQ цього місяця використано.',
+    MONITORING_GENERATION_HELD:
+      'Чернетки зараз призупинено, тому нічого не списано. Спробуйте ще раз, коли їх відновлять.',
     BUDGET_STOPPED: 'Чернетки поки призупинено через ліміт вартості вашого тарифу.',
     BUDGET_BLOCKED:
       'Чернетки призупинено для вашого облікового запису, бо витрати на ньому зупинено. Очікування цього не змінить, і нічого не зараховано. Зверніться до підтримки.',
@@ -167,6 +171,8 @@ const RU: DraftCopy = {
     'Черновики FAQ отключены, потому что расходы по вашей учётной записи остановлены. Обратитесь в поддержку.',
   errors: {
     DRAFT_LIMIT: 'Все 10 черновиков FAQ этого месяца использованы.',
+    MONITORING_GENERATION_HELD:
+      'Черновики сейчас приостановлены, поэтому ничего не списано. Попробуйте ещё раз, когда их возобновят.',
     BUDGET_STOPPED: 'Черновики пока приостановлены из-за лимита стоимости вашего тарифа.',
     BUDGET_BLOCKED:
       'Черновики приостановлены для вашей учётной записи, потому что расходы по ней остановлены. Ожидание этого не изменит, и ничего не засчитано. Обратитесь в поддержку.',

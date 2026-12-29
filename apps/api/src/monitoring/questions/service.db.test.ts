@@ -152,6 +152,7 @@ describe('question set service', () => {
       prisma: db.prisma,
       now: clock.now,
       graceDays: 7,
+      schedulerOn: true,
       logger: silentLogger,
       ...(options.generation === undefined ? {} : { generation: options.generation }),
     });

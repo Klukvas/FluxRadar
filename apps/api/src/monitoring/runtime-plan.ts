@@ -15,7 +15,10 @@ import {
 export interface MonitoringRuntimePlan {
   /** Customer routes, the pricing block and the navigation entry. */
   readonly enabled: boolean;
-  /** The scheduler and the worker: every paid monitoring call. The emergency stop. */
+  /**
+   * The emergency stop. False: no scheduler, no worker, and no paid monitoring call starts from a
+   * request either (question generation and drafts refuse; free snapshots are paused).
+   */
   readonly scheduler: boolean;
   /** The free visibility snapshot. */
   readonly snapshot: boolean;

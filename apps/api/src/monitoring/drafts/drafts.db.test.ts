@@ -6,6 +6,7 @@ import {
   mockRoutingProvider,
   type AiProvider,
   type NormalizedAiResponse,
+  type SpendLedger,
 } from '@fluxradar/ai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -122,11 +123,12 @@ describeDb('action drafts', () => {
     });
   }
 
-  function service(drafts: DraftDeps) {
+  function service(drafts: DraftDeps, schedulerOn = true) {
     return createDraftService({
       prisma: db.prisma,
       now,
       graceDays: 7,
+      schedulerOn,
       logger: silentLogger,
       drafts,
     });
@@ -145,6 +147,37 @@ describeDb('action drafts', () => {
       domain: seeded.domain,
       serviceMonth: MONTH,
     });
+
+  it.each([
+    ['faq', 'questionAction'],
+    ['schema', 'healthAction'],
+    ['llms-txt', 'llmsAction'],
+  ] as const)(
+    'refuses a %s draft under the emergency stop: no slot, no reservation, no provider call',
+    async (kind, actionKey) => {
+      const seeded = await world();
+      const provider = counted();
+      const reserve = vi.fn<SpendLedger['reserve']>();
+      const drafts = createDraftDeps({
+        prisma: db.prisma,
+        now,
+        plan: FAKE_PLAN,
+        logger: silentLogger,
+        alerter: new RecordingOwnerAlerter(),
+        provider,
+        ledger: { reserve, settle: vi.fn(), release: vi.fn() },
+      });
+
+      await expect(
+        service(drafts, false).create(seeded.accountId, seeded.siteId, seeded[actionKey], kind),
+      ).rejects.toMatchObject({ status: 409, code: 'MONITORING_GENERATION_HELD' });
+
+      expect(provider.calls).toBe(0);
+      expect(reserve).not.toHaveBeenCalled();
+      expect(await slotsOf(seeded)).toBe(0);
+      expect(await db.prisma.actionDraft.count()).toBe(0);
+    },
+  );
 
   it('settles a FAQ draft on the generation row and stores what it cost', async () => {
     const seeded = await world();
@@ -404,6 +437,7 @@ describeDb('action drafts', () => {
       prisma: failingPrisma,
       now,
       graceDays: 7,
+      schedulerOn: true,
       logger,
       drafts: deps(),
     });
@@ -452,6 +486,7 @@ describeDb('action drafts', () => {
       prisma: failingPrisma,
       now,
       graceDays: 7,
+      schedulerOn: true,
       logger,
       drafts: deps(),
     });

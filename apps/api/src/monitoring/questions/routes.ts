@@ -22,6 +22,8 @@ export interface MonitoringQuestionsRouterDeps {
   readonly prisma: PrismaClient;
   readonly now: () => Date;
   readonly graceDays?: number;
+  /** False while the emergency stop is on: generation refuses. */
+  readonly schedulerOn: boolean;
   readonly requestRateLimiter?: RequestRateLimiter;
   /** Provider and budget for AI generation; without them generation uses templates. */
   readonly generation?: QuestionGenerationDeps;
@@ -43,6 +45,7 @@ export function monitoringQuestionsRouter(deps: MonitoringQuestionsRouterDeps): 
     prisma: deps.prisma,
     now: deps.now,
     graceDays: deps.graceDays ?? DEFAULT_GRACE_DAYS,
+    schedulerOn: deps.schedulerOn,
     ...(deps.generation === undefined ? {} : { generation: deps.generation }),
   });
 
