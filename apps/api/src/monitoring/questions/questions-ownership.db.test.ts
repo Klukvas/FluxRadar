@@ -39,8 +39,8 @@ describe('monitored questions routes', () => {
     await db.cleanup();
   });
 
-  async function setup() {
-    const app = await listenOnLoopback(buildMonitoringApp(db.prisma));
+  async function setup(env: Record<string, string> = {}) {
+    const app = await listenOnLoopback(buildMonitoringApp(db.prisma, { env }));
     servers.push(app);
     const owner = await signInWithProfile(asApp(app), 'owner@example.com');
     const intruder = await signInWithProfile(asApp(app), 'intruder@example.com');
@@ -98,6 +98,18 @@ describe('monitored questions routes', () => {
     const unchanged = await request(app).get(p.list).set('Cookie', owner.cookie);
     expect(unchanged.body.data.questions).toHaveLength(1);
     expect(unchanged.body.data.questions[0]).toMatchObject({ status: 'active' });
+  });
+
+  it('answers 404, not the pause, when generating for a foreign site while the stop is on', async () => {
+    const { app, owner, intruder, ownerSite } = await setup({
+      MONITORING_SCHEDULER_ENABLED: 'false',
+    });
+    const generate = (cookie: string) =>
+      request(app).post(paths(ownerSite).generate).set('Cookie', cookie).send({});
+
+    expect((await generate(intruder.cookie)).status).toBe(404);
+    // The stop is on for this app: the owner of the same site meets it.
+    expect((await generate(owner.cookie)).body.error.code).toBe('MONITORING_GENERATION_HELD');
   });
 
   it("answers 404 for another account's question, even through the intruder's own site", async () => {

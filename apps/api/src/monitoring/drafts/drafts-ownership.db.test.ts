@@ -64,9 +64,9 @@ describeDb('draft routes', () => {
     return row.id;
   }
 
-  async function setup() {
+  async function setup(env: Record<string, string> = {}) {
     const server = await listenOnLoopback(
-      buildMonitoringApp(db.prisma, { env: { MONITORING_PROVIDERS: 'fake' } }),
+      buildMonitoringApp(db.prisma, { env: { MONITORING_PROVIDERS: 'fake', ...env } }),
     );
     servers.push(server);
     const owner = await signInWithProfile(asApp(server), 'owner@example.com');
@@ -149,6 +149,50 @@ describeDb('draft routes', () => {
     expect(actionDraftViewSchema.parse(made.body.data).modelId).toBe('gpt-6-luna');
     const row = await db.prisma.monitoringBudget.findFirst({ where: { kind: 'generation' } });
     expect(Number(row?.committedMicroUsd ?? 0n)).toBeGreaterThan(0);
+  });
+
+  it('refuses every draft while MONITORING_SCHEDULER_ENABLED is false, and makes nothing', async () => {
+    const { server, owner, ownerSite, ownerAction } = await setup({
+      MONITORING_SCHEDULER_ENABLED: 'false',
+    });
+    const faqAction = await addAction(owner, ownerSite, 'page-for-question');
+
+    for (const [actionId, kind] of [
+      [ownerAction, 'llms-txt'],
+      [faqAction, 'faq'],
+    ] as const) {
+      const refused = await request(server)
+        .post(draftsPath(ownerSite, actionId))
+        .set('Cookie', owner.cookie)
+        .send({ kind });
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.code).toBe('MONITORING_GENERATION_HELD');
+    }
+
+    expect(await db.prisma.actionDraft.count()).toBe(0);
+    expect(await db.prisma.monitoringBudget.count({ where: { kind: 'generation' } })).toBe(0);
+    const listed = await request(server)
+      .get(draftsPath(ownerSite, ownerAction))
+      .set('Cookie', owner.cookie);
+    expect(listed.status).toBe(200);
+  });
+
+  it('answers 404, not the pause, for a foreign site or action while the stop is on', async () => {
+    const { server, owner, ownerSite, ownerAction, intruderSite, intruderAction } = await setup({
+      MONITORING_SCHEDULER_ENABLED: 'false',
+    });
+
+    for (const [siteId, actionId] of [
+      [intruderSite, intruderAction],
+      [intruderSite, ownerAction],
+      [ownerSite, intruderAction],
+    ] as const) {
+      const response = await request(server)
+        .post(draftsPath(siteId, actionId))
+        .set('Cookie', owner.cookie)
+        .send({ kind: 'llms-txt' });
+      expect(response.status).toBe(404);
+    }
   });
 
   it('answers 404 for a foreign site, a foreign action and an action of another own site', async () => {

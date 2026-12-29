@@ -319,6 +319,30 @@ describe('the question set screen', () => {
     expect(await screen.findByText('Which dentist is best?')).toBeTruthy();
   });
 
+  it.each([
+    [
+      'en',
+      'Question generation is paused for now. Nothing was charged and this month’s generation allowance was not reduced. Try again once it resumes.',
+    ],
+    [
+      'uk',
+      'Генерацію запитань зараз призупинено. Нічого не списано, і це не зменшило ваші місячні генерації. Спробуйте ще раз, коли її відновлять.',
+    ],
+    [
+      'ru',
+      'Генерация вопросов сейчас приостановлена. Ничего не списано, и это не уменьшило ваши месячные генерации. Попробуйте ещё раз, когда её возобновят.',
+    ],
+  ] as const)('says generation is paused when the server holds it (%s)', async (language, said) => {
+    stubApi((call) =>
+      call.method === 'POST'
+        ? refusal(409, 'MONITORING_GENERATION_HELD')
+        : envelope(response({ questions: [] })),
+    );
+    render(<QuestionsScreen language={language} siteId="ms-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: questionsCopy[language].generate }));
+    expect((await screen.findByRole('alert')).textContent).toContain(said);
+  });
+
   it('has the same copy keys in every interface language', () => {
     const shape = (value: unknown): unknown =>
       typeof value === 'function'

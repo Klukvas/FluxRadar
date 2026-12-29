@@ -16,7 +16,10 @@ import type {
   QuestionGenerationResponse,
   UpdateQuestionInput,
 } from '@fluxradar/contracts';
-import { QUESTION_GENERATIONS_PER_SERVICE_MONTH } from '@fluxradar/contracts';
+import {
+  MONITORING_GENERATION_HELD_CODE,
+  QUESTION_GENERATIONS_PER_SERVICE_MONTH,
+} from '@fluxradar/contracts';
 
 import { conflict, forbidden } from '../../http/errors.ts';
 import { stdoutLogger, type ApiLogger } from '../../http/logger.ts';
@@ -61,6 +64,8 @@ export interface QuestionsServiceDeps {
   readonly prisma: PrismaClient;
   readonly now: () => Date;
   readonly graceDays: number;
+  /** False while the emergency stop is on: generation refuses, everything else works. */
+  readonly schedulerOn: boolean;
   /** Absent until the deployment wires a provider and a ledger: generation then uses templates. */
   readonly generation?: QuestionGenerationDeps;
   readonly logger?: ApiLogger;
@@ -270,6 +275,13 @@ export function createQuestionsService(deps: QuestionsServiceDeps) {
     const room = limits.questionLimit - (await countCountedQuestions(prisma, accountId));
     if (room <= 0) {
       throw conflict('QUESTION_LIMIT_REACHED', 'the question limit of this plan is reached');
+    }
+    // Before the slot, the reservation and the call. Templates stay on their own route.
+    if (!deps.schedulerOn) {
+      throw conflict(
+        MONITORING_GENERATION_HELD_CODE,
+        'question generation is paused for now; nothing was charged, try again once it resumes',
+      );
     }
     const ai = await generateWithModel(site, plan, Math.min(room, GENERATION_TARGET_MAX), now);
     if (ai.kind === 'limit') {

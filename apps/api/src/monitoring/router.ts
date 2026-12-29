@@ -55,6 +55,7 @@ export function monitoringRouter(deps: MonitoringRouterDeps): Router {
     monitoringQuestionsRouter({
       ...base,
       graceDays,
+      schedulerOn: deps.plan.scheduler,
       ...limited,
       ...(generation === undefined ? {} : { generation }),
     }),

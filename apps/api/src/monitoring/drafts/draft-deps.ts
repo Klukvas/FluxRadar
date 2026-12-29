@@ -139,7 +139,8 @@ export function faqDraftCheckFor(modelId: string): FaqBoundCheck {
 /**
  * Whether FAQ drafts can spend at all for this process: monitoring is on and the plan's draft model
  * passes the bound check. The one answer the action list and the draft routes both build on, so a
- * button the list offers is never refused by the routes (and the reverse).
+ * button the list offers is never refused by the routes (and the reverse). The one exception is the
+ * scheduler's emergency stop: the button stays, and pressing it says drafts are paused.
  */
 export function faqDraftsEnabledFor(plan: MonitoringRuntimePlan): boolean {
   return plan.enabled && plan.env !== null && faqDraftCheckFor(plan.env.models.draft).ok;

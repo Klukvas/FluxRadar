@@ -94,6 +94,7 @@ describeDb('FAQ draft slots', () => {
       prisma: db.prisma,
       now,
       graceDays: 7,
+      schedulerOn: true,
       logger: silentLogger,
       drafts: createDraftDeps({
         prisma: db.prisma,
