@@ -1,4 +1,5 @@
-// The notice at checkout names every AI service the checkout stores consent to.
+// The notice at checkout names every AI service the checkout stores consent to, on each
+// form that leads to the payment page.
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,10 +8,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Language } from '../i18n';
+import { ExtraSites } from './SubscriptionExtraSites';
 import { PlanPicker } from './SubscriptionPlanPicker';
 import { subscriptionCopy } from './subscription-copy';
 import { NOTICE_PROVIDERS } from './subscription-copy-providers';
-import { offers, terms } from './subscription-test-support';
+import { details, offers, terms } from './subscription-test-support';
 
 const AI_TYPES = resolve(process.cwd(), '../../packages/ai/src/types.ts');
 
@@ -62,6 +64,37 @@ function chooseAPlan(language: Language) {
   fireEvent.click(screen.getByRole('button', { name: `Pro: ${copy.choosePlan}` }));
 }
 
+/** The first purchase of extra sites: an active Agency plan with no add-on yet. */
+function openExtraSitesPurchase(language: Language) {
+  render(
+    <ExtraSites
+      copy={subscriptionCopy[language]}
+      language={language}
+      details={details({ tier: 'Agency' })}
+      offers={offers}
+      busy={false}
+      feedback={{ problem: null, outcome: null, onDismissProblem: () => {} }}
+      actions={{
+        changePlan: () => {},
+        setExtraSites: () => {},
+        buyExtraSites: () => {},
+        continuePayment: () => {},
+        recheck: () => {},
+        abandonCheckout: () => {},
+        cancel: () => {},
+        resume: () => {},
+        refund: () => {},
+        openPortal: () => {},
+      }}
+    />,
+  );
+}
+
+const CHECKOUTS = [
+  { checkout: 'plan', open: chooseAPlan, button: 'subscribe' },
+  { checkout: 'extra sites', open: openExtraSitesPurchase, button: 'extraSitesBuy' },
+] as const;
+
 afterEach(cleanup);
 
 describe('the AI processing notice at checkout', () => {
@@ -77,25 +110,38 @@ describe('the AI processing notice at checkout', () => {
     expect(siteData).not.toMatch(/Gemini|Perplexity/);
   });
 
-  it.each([
-    ['en', '/privacy', 'Privacy policy', 'opens in a new tab'],
-    ['uk', '/uk/privacy', 'Політика приватності', 'відкриється в новій вкладці'],
-    ['ru', '/ru/privacy', 'Политика приватности', 'откроется в новой вкладке'],
-  ] as const)('says the whole notice next to the button (%s)', (language, privacy, label, tab) => {
-    chooseAPlan(language);
-    const copy = subscriptionCopy[language];
-    const linkText = `${label} (${tab})`;
+  describe.each(CHECKOUTS)('on the $checkout checkout', ({ open, button }) => {
+    it.each([
+      ['en', '/privacy', 'Privacy policy', 'opens in a new tab'],
+      ['uk', '/uk/privacy', 'Політика приватності', 'відкриється в новій вкладці'],
+      ['ru', '/ru/privacy', 'Политика приватности', 'откроется в новой вкладке'],
+    ] as const)(
+      'says the whole notice next to the button (%s)',
+      (language, privacy, label, tab) => {
+        open(language);
+        const copy = subscriptionCopy[language];
+        const linkText = `${label} (${tab})`;
 
-    const link = screen.getByRole('link', { name: linkText });
-    const notice = link.closest('p')!;
-    expect(notice.textContent).toBe([...NOTICE_SENTENCES[language], linkText].join(' '));
-    expect(notice.closest('form')).toBe(
-      screen.getByRole('button', { name: copy.subscribe }).closest('form'),
+        const link = screen.getByRole('link', { name: linkText });
+        const notice = link.closest('p')!;
+        expect(notice.textContent).toBe([...NOTICE_SENTENCES[language], linkText].join(' '));
+        expect(notice.closest('form')).toBe(
+          screen.getByRole('button', { name: copy[button] }).closest('form'),
+        );
+        expect(link.getAttribute('href')).toBe(privacy);
+        // A new tab keeps the chosen plan and the tick; only screen readers are told in words.
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+        expect(link.querySelector('.sr-only')?.textContent).toContain(tab);
+      },
     );
-    expect(link.getAttribute('href')).toBe(privacy);
-    // A new tab keeps the chosen plan and the tick; only screen readers are told in words.
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(link.querySelector('.sr-only')?.textContent).toContain(tab);
+
+    it('puts the notice before the button', () => {
+      open('en');
+      const notice = screen.getByRole('link', { name: /Privacy policy/ }).closest('p')!;
+      const buy = screen.getByRole('button', { name: subscriptionCopy.en[button] });
+
+      expect(notice.compareDocumentPosition(buy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
   });
 });
