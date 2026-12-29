@@ -6,9 +6,9 @@ import { useState } from 'react';
 
 import { Checkbox } from '../components';
 import type { Language } from '../i18n';
-import { publicPagePath } from '../public-page-routing';
 import { PLANS_HEADING_ID, controlId } from './subscription-ids';
 import { approximateLocalAmount, formatUsd } from './subscription-money';
+import { AiProcessingNotice } from './SubscriptionAiNotice';
 import { SubscriptionAlert } from './SubscriptionAlert';
 import { SubscriptionButton } from './SubscriptionButton';
 import { SubscriptionPanel } from './SubscriptionPanel';
@@ -20,7 +20,6 @@ import type {
   SubscriptionView,
 } from './subscription-api';
 import type { SubscriptionCopy } from './subscription-copy';
-import { NOTICE_PROVIDERS } from './subscription-copy-providers';
 
 export function offerPrice(
   offer: SubscriptionTierOffer,
@@ -55,26 +54,6 @@ export function PriceLines(props: {
         </span>
       )}
     </>
-  );
-}
-
-/** What continuing to payment sends to which AI service, next to the button that does it. */
-function AiProcessingNotice(props: {
-  readonly copy: SubscriptionCopy;
-  readonly language: Language;
-}) {
-  const { copy, language } = props;
-  const services = new Intl.ListFormat(language).format(
-    NOTICE_PROVIDERS.map((provider) => copy.aiServiceNames[provider]),
-  );
-  return (
-    <p className="subscription-ai-notice">
-      {copy.aiNoticeQuestions(services)} {copy.aiNoticeSiteData}{' '}
-      <a href={publicPagePath('privacy', language)} target="_blank" rel="noopener noreferrer">
-        {copy.aiPrivacyLink}
-        <span className="sr-only"> ({copy.aiPrivacyNewTab})</span>
-      </a>
-    </p>
   );
 }
 

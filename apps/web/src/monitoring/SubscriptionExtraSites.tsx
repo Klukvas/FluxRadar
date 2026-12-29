@@ -25,6 +25,7 @@ import {
   regionId,
 } from './subscription-ids';
 import { formatUsd } from './subscription-money';
+import { AiProcessingNotice } from './SubscriptionAiNotice';
 import { SubscriptionAlert } from './SubscriptionAlert';
 import { SubscriptionButton } from './SubscriptionButton';
 import { SubscriptionPanel } from './SubscriptionPanel';
@@ -225,6 +226,7 @@ function BuyFirstUnits(props: {
         {copy.extraSitesTerms(formatUsd(props.unitCents * units, language), details.billingPeriod)}
       </p>
       <Checkbox label={copy.expressConsent} checked={consented} onChange={setConsented} />
+      <AiProcessingNotice copy={copy} language={language} />
       <div className="button-row">
         <SubscriptionButton
           id={controlId('extra-buy')}
