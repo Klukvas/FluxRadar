@@ -1,9 +1,14 @@
+import { useEffect } from 'react';
+
 import { OperatorFooter } from './OperatorFooter';
 import { BuyerPageLinks } from './BuyerPageLinks';
 import { publicPagePath } from './public-page-routing';
 import { MenuBar, CreatedByFluxLab } from './components';
 import { copy, type Language } from './i18n';
+import { faqAnswer } from './faq-subscription';
+import { applyMonitoringFaqStructuredData } from './seo';
 import { siteChromeCopy } from './site-chrome-copy';
+import { useMonitoringOffers } from './use-monitoring-offers';
 
 // Public FAQ page (/faq). It reuses the document shell of the other public
 // pages, so the reading layout, the sticky index and the responsive rules stay
@@ -17,6 +22,23 @@ import { siteChromeCopy } from './site-chrome-copy';
 // shorter menu. Its workspace tabs follow the reader's session, as they do on
 // every page the app renders and in the static blog header.
 
+/**
+ * The shell writes the one-time structured data in an effect of its own, which React runs
+ * after this one, so the monitoring answers are written in a microtask.
+ */
+function useMonitoringStructuredData(language: Language, isSelling: boolean): void {
+  useEffect(() => {
+    if (!isSelling) return undefined;
+    let isCurrent = true;
+    queueMicrotask(() => {
+      if (isCurrent) applyMonitoringFaqStructuredData(language);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [language, isSelling]);
+}
+
 export function FaqScreen(props: {
   language: Language;
   onLanguageChange: (language: Language) => void;
@@ -24,6 +46,9 @@ export function FaqScreen(props: {
   signedIn?: boolean;
 }) {
   const t = copy[props.language].faq;
+  // Null on the server and on the first client render, so both draw the one-time answers.
+  const sellsMonitoring = useMonitoringOffers() !== null;
+  useMonitoringStructuredData(props.language, sellsMonitoring);
 
   return (
     <div className="app-shell legal-shell">
@@ -79,7 +104,7 @@ export function FaqScreen(props: {
                 {section.entries.map((entry) => (
                   <div className="faq-entry" key={entry.question}>
                     <h3>{entry.question}</h3>
-                    {entry.answer.map((paragraph) => (
+                    {faqAnswer(entry, props.language, sellsMonitoring).map((paragraph) => (
                       <p key={paragraph}>{paragraph}</p>
                     ))}
                   </div>
