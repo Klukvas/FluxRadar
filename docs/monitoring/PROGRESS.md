@@ -38,7 +38,9 @@ Status notes (2026-12-23):
 
 - Package 5 split into 5a–5f after a two-auditor council (money, architecture); decisions D-C34–D-C56 in PLAN, split in PLAN-5.md. Wave 1: 5c and 5f running, 5a next; 5d in the first free slot; 5b after 5a; 5e after 5b and 5c.
 
-Next step (2026-12-29): delivery complete. PR #169 is ready for review with CI green 13/13 on dd8dabcd; the description is docs/monitoring/PR-DESCRIPTION.md. Merging and deploying are the owner's steps (OWNER-QUEUE), then the owner steps in section 5 of the description before any flag is turned on.
+Update (2026-12-29): INT-11 (FAQ subscription answer) and INT-12 (AI provider notice on the extra-sites checkout) merged; production `SHOW timezone` is `UTC` (OWNER-QUEUE 42 closed).
+
+Next step (2026-12-29): delivery complete. PR #169 is ready for review; the description is docs/monitoring/PR-DESCRIPTION.md. Merging and deploying are the owner's steps (OWNER-QUEUE), then the owner steps in section 5 of the description before any flag is turned on.
 
 - 2026-12-28: CI on a459bfe9 red in Test backend: queue/job-store.db.test.ts "never releases a crashed worker's reservation" got job status done instead of pending. The rerun could not start (workspace-dist artifact expired), so the next commit triggers a fresh run; the test is being reproduced locally.
 - 2026-12-28: cause found: since INT-1, opening the generation budget also opens the service month, which writes a finished month-open marker job; the lease test read the first job row. Test-only fix merged (7ed58e6f, lookup by dedupKey). CI GREEN 13/13 on 7ed58e6f.

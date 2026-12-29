@@ -868,3 +868,16 @@ Real-answer parsing stays "not measured" until OWNER-QUEUE 23.
 - `.env.example` now says the flag is read at boot and that there is no graceful shutdown; downgrade lead default shown as 72.
 - Carry-overs: the actions panel still offers draft buttons while held (the dialog explains); the snapshot hold is 503 while this one is 409; a graceful shutdown handler does not exist (outside monitoring).
 
+### INT-11 merged after 2 fix rounds (verify PASS, review approve-with-changes, live QA PASS)
+
+- /faq "Is this a subscription?" uses the /pricing rule (`useMonitoringOffers() !== null`): one-time answer while monitoring cannot be bought, monitoring answer once offers load; FAQPage JSON-LD follows the visible text. All 113 prerendered HTML files are unchanged apart from asset names.
+- **D-C111 (orchestrator, 2026-12-29):** on /faq the monitoring answer's last paragraph points to "Payment terms" on the Pricing page (`faqLastParagraph`), instead of "in the monitoring block", which is not on /faq. *Reason:* a pointer must lead somewhere on the page it is read on; a test keeps both endings on one stem.
+- **D-C112 (orchestrator, 2026-12-29):** round 2 added tests only (language switch, failed prices read, settled negatives, stem check) and was merged without a separate re-verify; the author's mutation of the microtask failed the new test, and live QA ran on the merged result. *Reason:* no production code changed after the PASS verify.
+- Carry-overs: crawlers without JavaScript read the one-time answer; /faq reads /billing/prices with monitoring off too; other FAQ answers about one-time scans do not mention monthly scans.
+
+### INT-12 merged at once (verify PASS, review approve, live QA PASS)
+
+- The extra-sites purchase shows the plan checkout's AI provider notice (shared `SubscriptionAiNotice`), before the payment button, en/uk/ru. The plan checkout renders byte-identically.
+- **D-C113 (orchestrator, 2026-12-29):** the plan's cancel and refund lines are not added to the extra-sites form. *Reason:* add-on refunds follow the plan (refunds.ts, payment-refund.ts), so the plan wording would be wrong there; OWNER-QUEUE 15 carries it.
+- Carry-over: default paragraph gaps in the extra-sites form (25px against 12px); cosmetic, fix suggested in the PR description.
+

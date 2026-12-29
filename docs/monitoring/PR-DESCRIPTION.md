@@ -201,9 +201,9 @@ Item numbers refer to `docs/monitoring/OWNER-QUEUE.md`.
 ### Before `MONITORING_ENABLED=true`, in this order
 
 - [ ] **14.** Review and publish the legal texts. `docs/monitoring/legal/*` are DRAFTs and are not served. The payment screen and the snapshot checkbox link to the current Privacy Policy, which says nothing about monitoring. Each draft ends with open points, several for a lawyer (legal basis, right of withdrawal, international transfers).
-- [ ] **FAQ conflict.** `/faq` still says this is not a subscription and "Nothing renews". Changing it changes pinned prerendered pages; do it as its own change.
+- [x] **FAQ conflict.** Done in INT-11: while monitoring cannot be bought `/faq` keeps the one-time answer (prerendered pages unchanged); once offers load it shows the monitoring answer and points to "Payment terms" on the Pricing page. Crawlers that do not run JavaScript still read the one-time answer (section 9).
 - [ ] **15.** Approve the checkout wording (renewal terms, EU consent, currency, renewal reminder).
-- [ ] **Extra-sites checkout.** It does not show the AI provider notice that the plan checkout shows. Fix before go-live.
+- [x] **Extra-sites checkout.** Done in INT-12: the extra-sites purchase shows the same AI provider notice as the plan checkout. It shows its own renewal line but not the plan's cancel and refund lines, on purpose: add-on refunds follow the plan (OWNER-QUEUE 15).
 - [ ] **3.** After the deploy, create 8 Creem subscription products (test mode first): Monitor, Pro, Agency and the Agency extra site, monthly at $29 / $79 / $249 / $15 and yearly at $290 / $790 / $2,490 / $150. Set their ids in `MONITORING_CREEM_PRODUCT_*`. Subscribe the existing Creem webhook to the `subscription.*` events. Keep refunds and disputes subscribed. Keep bundle self-service off in the customer portal and cancellation at period end.
 - [ ] **4 and 20.** Creem test-mode checks: buy, upgrade, downgrade, extra sites, cancel, resume, failed renewal, refund. A different result blocks enabling.
 - [ ] **23** (covers 9). One paid capture run, at most $1: `apps/api/scripts/monitoring-capture-fixtures.ts --confirm-paid`. If an actual cost is above its bound, do not enable. `fake` providers are refused in production, so enabling there means real calls.
@@ -212,7 +212,7 @@ Item numbers refer to `docs/monitoring/OWNER-QUEUE.md`.
 - [ ] **32.** Before the first digest or alert email, add `header_up -Referer` to the `@plausible` reverse_proxy in `deploy/Caddyfile`, so page query strings are not forwarded to plausible.io. Optional: `Referrer-Policy: no-referrer` for `/unsubscribe`. The other half of item 32 is out of date: the access-log filter already deletes `token`.
 - [ ] **5.** Accept the USD budget per monthly scan ($1.20 Basic, $1.30 Complete). A scan that reaches it is marked Partial.
 - [ ] **24.** Review `apps/api/config/monitoring/local-directories.json`.
-- [ ] **42.** Run one read-only `SHOW timezone;` on the production database. Expect `UTC` or `Etc/UTC`, and leave it as it is. The raw SQL time-zone fix is done in this PR; Prisma and reports still assume UTC.
+- [x] **42.** Checked on 2026-12-29 with one read-only `SHOW timezone;`: `UTC` (log time zone `UTC` too). Leave it as it is. The raw SQL time-zone fix is done in this PR; Prisma and reports still assume UTC.
 - [ ] **10, 11.** Then set `MONITORING_ENABLED=true`, `MONITORING_DAILY_USD_CAP=10` for the first week and `MONITORING_OWNER_ALERT_EMAIL`. Buy one Monitor subscription and watch the first weekly run and monthly scan.
 
 ### Before Telegram
@@ -238,7 +238,7 @@ Item numbers refer to `docs/monitoring/OWNER-QUEUE.md`.
 
 1 (ship the Gemini fix first; merging ships it anyway), 6 (scan credit), 16 (Perplexity for one-time scans), 17 (AI Overviews), 19 (header contrast), 29 ("retry later" text after the month ends), 30 (Ukrainian scan-issue titles for Russian readers, see section 9), 31 (old reports use the current site profile), 37 (landing indexing), 38 (sharing snapshot results), 39 (outbound rate requests), 40 (two UAH figures on `/pricing`), 41 (anyone verified can use a domain's free snapshot).
 
-Item 22 (malformed JSON answered 500) and the raw SQL time-zone fix (item 42) are done in this PR. The read-only check of item 42 is still open.
+Item 22 (malformed JSON answered 500) and the raw SQL time-zone fix (item 42) are done in this PR. The read-only check of item 42 was done on 2026-12-29: `UTC`.
 
 ## 6. Decisions
 
@@ -318,7 +318,7 @@ Local harness, synthetic accounts, fake assistants. Screenshots and queries: `do
 
 ### Before go-live
 
-- The extra-sites checkout shows no AI provider notice (also in section 5). A notice text change after release needs a new notice version.
+- A notice text change after release needs a new notice version.
 - `apps/api/src/index.ts` is 885 lines. Move the timers and sweeps out.
 
 ### Product limits
@@ -343,7 +343,9 @@ Local harness, synthetic accounts, fake assistants. Screenshots and queries: `do
 - The header comment of migration `20261224120000_monitoring_subscription` says this release refuses to delete an account with a live subscription. In fact deletion cancels the subscription at Creem first and refuses only while a checkout is open or the cancel fails (`apps/api/src/subscriptions/account-deletion-guard.ts`). The migration file is left as committed.
 - Focus-ring and contrast issues already on `main`: public menu and language buttons, the "Start with Complete" button on the dark card, older links in light `/checks` panels, header buttons, landing lede and footer (also OWNER-QUEUE 19).
 - The `/pricing` structured-data name keeps the one-time title after load.
-- `/faq` copy (section 5).
+- `/faq` prerenders the one-time answer to "Is this a subscription?" in text and FAQPage data; the monitoring answer replaces it after offers load, so crawlers that do not run JavaScript read only the one-time answer. Changing that needs a build-time flag. `/faq` also reads `/billing/prices` once per load, with monitoring off too.
+- Other FAQ answers about one-time scans (for example "Nothing runs until you press it") do not mention a subscriber's monthly scans.
+- The extra-sites purchase form keeps default paragraph gaps (25px against 12px in the plan form). Cosmetic; fix with a `subscription-extra-buy` class next to `.subscription-terms p` in `monitoring-subscription.css`.
 
 ## 10. How to verify after deploy
 

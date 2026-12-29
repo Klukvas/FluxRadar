@@ -67,6 +67,8 @@ Update (package 9): The three DRAFT files exist. They include the OWNER-QUEUE 1 
 
 Checkout shows the period, price, automatic renewal and how to cancel, and records the customer's consent to start the service at once (EU withdrawal right). Pricing says prices are in USD and the bank or payment page may show local currency, with an indicative ₴/zł amount at the NBU/NBP rate. Annual subscribers get a reminder email 15–45 days before renewal.
 
+Update (INT-12, 2026-12-29): the extra-sites purchase now shows the AI provider notice. It shows its own renewal line ("renew on their own date … until you remove them") but not the plan's refund line, because add-on refunds are not separate: within the plan's 14-day window they are refunded together with the plan and both end, and a yearly estimate uses the plan's dates. If you want refund wording on extra sites, it needs its own text for you to approve.
+
 ## 16. Perplexity for one-time scans (recommended: separate follow-up)
 
 The current Perplexity adapter for one-time scans targets the retired Sonar Chat Completions surface; its billing is unpublished. Monitoring uses the new Agent API adapter. Moving one-time scans onto it is a separate change after this delivery.
@@ -190,6 +192,8 @@ A verified account can add any business's domain as a profile and use that domai
 ## 42. Database time zone must stay UTC (recommended: one read-only check, then leave it)
 
 The timestamp columns hold UTC without a zone. Since INT-8 every raw SQL comparison converts its bound to UTC (`monitoring/db-time.ts`), and the monitoring, subscription and billing DB tests pass on a Europe/Kyiv session too, so a non-UTC session no longer breaks the code. Prisma and reports still assume UTC. Production runs `postgres:17-alpine` with no time zone set, so it should be UTC today. To confirm, run one read-only `SHOW timezone;` on the prod database (expected `UTC` or `Etc/UTC`). Leave the Postgres, role and connection time zone as they are; the code no longer depends on them, but nothing outside monitoring was tested on another zone.
+
+Update (2026-12-29): checked read-only on production: `SHOW timezone` is `UTC`, `log_timezone` is `UTC`. Nothing to do.
 
 ## 43. `SESSION_SECRET` and the free-snapshot address limit (recommended: set it before enabling the snapshot, then leave it)
 

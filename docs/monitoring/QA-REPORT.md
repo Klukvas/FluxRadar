@@ -29,6 +29,7 @@ Each package was allowed at most three fix rounds. Where a package was merged wi
 - **Time comparisons in raw SQL.** On a database session outside UTC, budgets read as spent, live jobs on their last attempt failed early, and some row locks matched nothing. Every Date bound in raw SQL is now converted to UTC. All 1413 monitoring, subscription and billing DB tests pass on UTC and on Europe/Kyiv (INT-8).
 - **Free snapshot routing.** A new account with the tour still pending, or a visitor returning from Google sign-in, was sent away from the free snapshot link. Both now land on the page they asked for. The return address is validated so it cannot leave our monitoring pages: a 60,000-value fuzz test produced no address outside them (INT-9).
 - **The emergency stop.** `MONITORING_SCHEDULER_ENABLED=false` did not stop on-demand question generation or FAQ drafts. Both now refuse before any spend; verified live with fake providers and with the network blocked (INT-10).
+- **The FAQ and the extra-sites checkout.** `/faq` said "Nothing renews" while monitoring is on sale, and the extra-sites purchase showed no AI provider notice. Both fixed and checked live in en/uk/ru at 1280 and 375 (INT-11, INT-12; evidence/int11-12).
 - **Copy that promised more than the code does:** a next-day retry, one search per monthly request, whole-month annual refunds, and directory names in Telegram. All are now corrected and pinned by tests (INT-8).
 
 ## Not measured
