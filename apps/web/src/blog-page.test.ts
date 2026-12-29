@@ -677,7 +677,7 @@ describe('blog cookie choices', () => {
 
   // The static banner carries its own copy of the app's wording, and the
   // analytics hint is the one line that has to match word for word: it names the
-  // permission the banner asks for, and this banner saves the same v4 consent
+  // permission the banner asks for, and this banner saves the same v5 consent
   // and reports the same Google Ads click id as the app. A hint left behind
   // would ask for less than the choice actually grants.
   it.each(['en', 'uk'] as const)(
@@ -712,7 +712,7 @@ describe('blog cookie choices', () => {
     document.querySelector<HTMLElement>('[data-language-filter="uk"]')?.click();
     choose('all');
 
-    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: true, analytics: true });
+    expect(storedConsent()).toMatchObject({ version: 'v5', preferences: true, analytics: true });
     expect(window.localStorage.getItem('fluxradar.language')).toBe('uk');
     expect(document.querySelector('[data-cookie-consent]')).toBeNull();
 
@@ -721,14 +721,14 @@ describe('blog cookie choices', () => {
     choose('necessary');
     expect(window.localStorage.getItem('fluxradar.language')).toBeNull();
     expect(window.localStorage.getItem('fluxradar.pendingCheckout')).toBe('pending-test');
-    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: false, analytics: false });
+    expect(storedConsent()).toMatchObject({ version: 'v5', preferences: false, analytics: false });
   });
 
   it('saves only the categories that were ticked', () => {
     document.querySelector<HTMLElement>('[data-cookie-option="analytics"]')?.click();
     choose('save');
 
-    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: false, analytics: true });
+    expect(storedConsent()).toMatchObject({ version: 'v5', preferences: false, analytics: true });
     expect(window.localStorage.getItem('fluxradar.language')).toBeNull();
   });
 
@@ -745,7 +745,7 @@ describe('blog cookie choices', () => {
       window.localStorage.setItem(
         'fluxradar.cookieConsent',
         JSON.stringify({
-          version: 'v4',
+          version: 'v5',
           preferences: false,
           analytics: true,
           updatedAt,
@@ -773,7 +773,7 @@ describe('blog cookie choices', () => {
       window.localStorage.setItem(
         'fluxradar.cookieConsent',
         JSON.stringify({
-          version: 'v4',
+          version: 'v5',
           preferences: false,
           analytics: true,
           updatedAt,
@@ -800,7 +800,7 @@ describe('blog cookie choices', () => {
     window.localStorage.setItem(
       'fluxradar.cookieConsent',
       JSON.stringify({
-        version: 'v4',
+        version: 'v5',
         preferences: false,
         analytics: true,
         updatedAt,
@@ -832,12 +832,12 @@ describe('blog cookie choices', () => {
     };
     const liveClick = JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() + ttl - 1000 });
     const cases: readonly [string | null, string, boolean][] = [
-      [consent('v4', true), liveClick, true],
+      [consent('v5', true), liveClick, true],
       [null, liveClick, false],
-      [consent('v4', false), liveClick, false],
-      [consent('v3', true), liveClick, false],
-      [consent('v4', true), JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() - 1 }), false],
-      [consent('v4', true), 'not json', false],
+      [consent('v5', false), liveClick, false],
+      [consent('v4', true), liveClick, false],
+      [consent('v5', true), JSON.stringify({ oppref: 'opp_1', expiresAt: Date.now() - 1 }), false],
+      [consent('v5', true), 'not json', false],
     ];
     for (const [stored, click, kept] of cases) {
       window.localStorage.clear();
@@ -1118,7 +1118,7 @@ describe('blog cookie choices', () => {
     document.querySelector<HTMLElement>('[data-cookie-option="analytics"]')?.click();
     choose('save');
 
-    expect(storedConsent()).toMatchObject({ version: 'v4', preferences: true, analytics: false });
+    expect(storedConsent()).toMatchObject({ version: 'v5', preferences: true, analytics: false });
     expect(window.localStorage.getItem('_gcl_ls')).toBeNull();
     expect(window.localStorage.getItem('_gcl_x')).toBeNull();
     expect(window.localStorage.getItem('fluxradar.language')).toBe('en');

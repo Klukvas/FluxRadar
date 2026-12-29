@@ -4,11 +4,12 @@ export const COOKIE_CONSENT_KEY = 'fluxradar.cookieConsent';
 // visit came from a Google Ads click and report that back to Google Ads; v4
 // widened it again, because it now also keeps a ChatGPT ad click id on the
 // device and lets a purchase be reported to OpenAI with it
-// (chatgpt-ad-click.ts). An earlier record answered a narrower question — the
-// v2 banner said "no advertising", the v3 one named no OpenAI — so it no longer
-// counts as a choice and the banner asks again.
-export const COOKIE_CONSENT_VERSION = 'v4';
-const SUPERSEDED_CONSENT_VERSIONS: readonly string[] = ['v1', 'v2', 'v3'];
+// (chatgpt-ad-click.ts); v5 added Metrilark (metrilark.ts) beside Google
+// Analytics. An earlier record answered a narrower question — the v2 banner said
+// "no advertising", the v3 one named no OpenAI, the v4 one no Metrilark — so it
+// no longer counts as a choice and the banner asks again.
+export const COOKIE_CONSENT_VERSION = 'v5';
+const SUPERSEDED_CONSENT_VERSIONS: readonly string[] = ['v1', 'v2', 'v3', 'v4'];
 export const COOKIE_CONSENT_CHANGE_EVENT = 'fluxradar:cookie-consent-change';
 export const COOKIE_CONSENT_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 let saveFailed = false;

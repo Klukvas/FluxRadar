@@ -45,13 +45,13 @@ function visit(url: string): void {
   new Function(source)();
 }
 
-/** A live v4 consent record, so a stored language is allowed to be read. */
+/** A live v5 consent record, so a stored language is allowed to be read. */
 function allowPreferences(): void {
   const updatedAt = Date.now() - 1000;
   localStorage.setItem(
     'fluxradar.cookieConsent',
     JSON.stringify({
-      version: 'v4',
+      version: 'v5',
       preferences: true,
       analytics: false,
       updatedAt,

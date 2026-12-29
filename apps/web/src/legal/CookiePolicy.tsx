@@ -7,6 +7,10 @@ import type { Language } from '../i18n';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
+ * 29 December 2026: Metrilark, the owner's own analytics, joined the analytics
+ * category: public pages only, never without consent, no cookie and no storage
+ * (apps/web/src/metrilark.ts). Section 03 gains no row.
+ *
  * 16 December 2026: Adds the cookieless count of free-check email link requests.
  *
  * 13 December 2026 (effective date deliberately kept at 1 December 2026):
@@ -57,9 +61,9 @@ import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } fro
  * 21 September 2026 added the analytics category and Google Analytics 4.
  */
 const COOKIES_EFFECTIVE: EffectiveDate = {
-  uk: '16 грудня 2026 року',
-  en: '16 December 2026',
-  ru: '16 декабря 2026 года',
+  uk: '29 грудня 2026 року',
+  en: '29 December 2026',
+  ru: '29 декабря 2026 года',
 };
 
 /** The second cookie gtag sets is named after the stream, so the inventory names it exactly. */
@@ -82,7 +86,10 @@ function UkrainianCookiePolicy(): JSX.Element {
         documentName="Політика cookies і browser storage для FluxRadar, що надається під найменуванням FluxLab."
         effectiveOn={COOKIES_EFFECTIVE}
       />
-      <p>Тепер ми рахуємо запити на посилання для безкоштовної перевірки поштою.</p>
+      <p>
+        Тепер, якщо ви дозволите аналітику, ми також рахуємо відвідування публічних сторінок через
+        Metrilark, наш власний сервіс аналітики.
+      </p>
       <section id="cookies-controller" className="legal-section">
         <span className="legal-section__label">01 / ХТО ВІДПОВІДАЄ</span>
         <h2>Оператор і сфера дії</h2>
@@ -105,10 +112,11 @@ function UkrainianCookiePolicy(): JSX.Element {
           Дві інші категорії необов’язкові. «Прийняти все» дозволяє обидві, а «Лише необхідне»
           вимикає їх одним натисканням. «Налаштувати» відкриває окремі параметри та кнопку «Зберегти
           вибір». До вашого рішення необов’язкове сховище й аналітика не діють. Preferences
-          запам’ятовують мову інтерфейсу. Аналітика завантажує Google Analytics 4, див. розділ 04;
-          сюди входить і вимірювання того, чи прийшов ваш візит з реклами Google, а якщо ви прийшли
-          з реклами в ChatGPT, то й збереження її ідентифікатора кліку, щоб приписати їй покупку.
-          FluxRadar не веде remarketing, не персоналізує рекламу й не вмикає Google Signals.
+          запам’ятовують мову інтерфейсу. Аналітика завантажує Google Analytics 4 і Metrilark, див.
+          розділ 04; сюди входить і вимірювання того, чи прийшов ваш візит з реклами Google, а якщо
+          ви прийшли з реклами в ChatGPT, то й збереження її ідентифікатора кліку, щоб приписати їй
+          покупку. FluxRadar не веде remarketing, не персоналізує рекламу й не вмикає Google
+          Signals.
         </p>
         <p>
           Поза цими категоріями ми рахуємо відвідування без cookies через Plausible, див. розділ 05.
@@ -263,6 +271,12 @@ function UkrainianCookiePolicy(): JSX.Element {
           щойно про замовлення повідомлено, або через 30 днів. Див.{' '}
           <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a>.
         </p>
+        <p>
+          Той самий дозвіл завантажує на публічних сторінках Metrilark, наш власний сервіс
+          вебаналітики. Він не встановлює cookies і нічого не записує у ваш браузер, тому в розділі
+          03 для нього немає рядка. Що він отримує і скільки це зберігається, описано в{' '}
+          <a href="/uk/privacy">Політиці приватності</a>.
+        </p>
       </section>
       <section id="cookies-plausible" className="legal-section">
         <span className="legal-section__label">05 / PLAUSIBLE</span>
@@ -321,9 +335,9 @@ function UkrainianCookiePolicy(): JSX.Element {
           Натисніть «Налаштування cookies» нижче, щоб увімкнути або вимкнути preferences і
           аналітику. Поки дозволено не все, ця кнопка також є внизу кожної сторінки. Після
           відкликання FluxRadar видаляє збережену мову й збережений ідентифікатор кліку з реклами в
-          ChatGPT, зупиняє Google Analytics і видаляє його cookies. Ви також можете очистити cookies
-          та site data у браузері; видалення необхідного storage може завершити вхід або перервати
-          відновлення незавершеного checkout.
+          ChatGPT, зупиняє Google Analytics і Metrilark та видаляє cookies Google Analytics. Ви
+          також можете очистити cookies та site data у браузері; видалення необхідного storage може
+          завершити вхід або перервати відновлення незавершеного checkout.
         </p>
         <p>
           Підрахунок відвідувань без cookies у цю кнопку не входить, бо не залежить від згоди.
@@ -358,7 +372,10 @@ function EnglishCookiePolicy(): JSX.Element {
         documentName="Cookie and browser-storage policy for FluxRadar, provided under the FluxLab trade name."
         effectiveOn={COOKIES_EFFECTIVE}
       />
-      <p>We now count requests for free check links by email.</p>
+      <p>
+        We now also count visits to public pages with Metrilark, our own analytics service, if you
+        allow analytics.
+      </p>
       <section id="cookies-controller" className="legal-section">
         <span className="legal-section__label">01 / WHO IS RESPONSIBLE</span>
         <h2>Operator and scope</h2>
@@ -381,10 +398,10 @@ function EnglishCookiePolicy(): JSX.Element {
           The two other categories are optional. “Accept all” allows both, and “Only necessary”
           turns both off in one press. “Customize” opens the individual options and “Save choice”.
           Optional storage and analytics stay off until you decide. Preferences remember the
-          interface language. Analytics loads Google Analytics 4, see section 04, and that includes
-          measuring whether your visit came from a Google Ads click and, if you came from an ad in
-          ChatGPT, keeping its click identifier so a purchase can be credited to it. FluxRadar runs
-          no remarketing, no ad personalisation and no Google Signals.
+          interface language. Analytics loads Google Analytics 4 and Metrilark, see section 04, and
+          that includes measuring whether your visit came from a Google Ads click and, if you came
+          from an ad in ChatGPT, keeping its click identifier so a purchase can be credited to it.
+          FluxRadar runs no remarketing, no ad personalisation and no Google Signals.
         </p>
         <p>
           Outside these categories we count visits without cookies through Plausible, see section
@@ -546,6 +563,12 @@ function EnglishCookiePolicy(): JSX.Element {
           order has been reported, or after 30 days. See the{' '}
           <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a>.
         </p>
+        <p>
+          The same permission loads Metrilark, our own web analytics service, on public pages. It
+          sets no cookies and writes nothing to your browser, so section 03 has no row for it. What
+          it receives and how long that is kept is described in the{' '}
+          <a href="/privacy">Privacy Policy</a>.
+        </p>
       </section>
       <section id="cookies-plausible" className="legal-section">
         <span className="legal-section__label">05 / PLAUSIBLE</span>
@@ -604,9 +627,9 @@ function EnglishCookiePolicy(): JSX.Element {
           Select “Cookie settings” below to turn preferences and analytics on or off. Until
           everything is allowed, the same button also sits at the bottom of every page. When you
           withdraw, FluxRadar removes the saved language and the saved ChatGPT ad click identifier,
-          stops Google Analytics and deletes its cookies. You can also clear cookies and site data
-          in your browser; deleting necessary storage may sign you out or interrupt recovery of an
-          unfinished checkout.
+          stops Google Analytics and Metrilark, and deletes the Google Analytics cookies. You can
+          also clear cookies and site data in your browser; deleting necessary storage may sign you
+          out or interrupt recovery of an unfinished checkout.
         </p>
         <p>
           Counting visits without cookies is not part of that button, because it does not depend on
