@@ -1,0 +1,44 @@
+
+== 7a refund reported by Creem (full refund of the period payment) ends access in one transaction
+PASS refund.created -> 200 processed  -- 200 {"eventId":"evt_7v95knw7hs","eventType":"refund.created","outcome":"processed","reason":"payment fully refunded","scanId":null}
+PASS on the webhook response: subscription canceled (endReason refunded), live slot freed  -- {"tier":"Pro","billingPeriod":"month","status":"canceled","siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingTier":"","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"refunded","live":"f"}
+PASS same moment: site paused with reason refunded  -- paused|refunded
+PASS same moment: the period grant is voided  -- void|refund
+PASS same moment: payment refundedCents = 7900  -- 7900
+PASS API: access none, sites list reports access none  -- none none
+PASS durable cancel request to Creem recorded (D-C29), not only a best-effort call  -- done|refunded
+PASS replay of the refund event is harmless (200, still refunded 7900 once)  -- 200
+
+== 7b dispute ends access the same way
+PASS dispute.created -> 200  -- 200 {"eventId":"evt_dp_my0j0nz1","eventType":"dispute.created","outcome":"processed","reason":"payment disputed","scanId":null}
+PASS subscription canceled (endReason disputed), site paused  -- {"tier":"Pro","billingPeriod":"month","status":"canceled","siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingTier":"","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"disputed","live":"f"} paused|refunded
+PASS access none at once  -- none
+
+== 7c requested 14-day refund then Creem refund.created: bookkeeping, no double effect
+  info: refundedCents right after the customer's refund call, before Creem's refund.created: 0
+PASS refund.created for the requested refund: payment refundedCents 2900, request not duplicated  -- 200 after=2900 requests=1
+PASS subscription stays canceled/refunded  -- {"tier":"Monitor","billingPeriod":"month","status":"canceled","siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingTier":"","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"refunded","live":"f"}
+
+== 7d account deletion cancels subscription and add-on, leaves tombstones
+PASS deletion guard reports a live subscription  -- {"hasSubscription":true,"hasOpenCheckout":false}
+PASS DELETE /account -> 200 deleted  -- 200 {"success":true,"data":{"deleted":true},"error":null}
+PASS Creem cancel (mode immediate) sent for the base subscription  -- [{"mode":"immediate"}]
+PASS Creem cancel (mode immediate) sent for the add-on  -- [{"mode":"immediate"}]
+PASS account row and subscription row erased
+PASS cancel tombstones (reason account-deleted) kept for both ids  -- sub_my0j0nz1_del_4|account-deleted|done;sub_my0j0nz1_del_4_addon|account-deleted|done
+PASS the deleted account cannot sign in  -- 401
+PASS late subscription.paid of the deleted subscription: 200, no refund (it is our own cancellation), nothing recreated  -- 200 {"eventId":"evt_v15eygqcw1q","eventType":"subscription.paid","outcome":"rejected","reason":"subscription of a deleted account; its cancellation was requested","scanId":null} refunds=0
+
+== 7e deletion refused while a checkout is open; late payment for a deleted (abandoned) checkout is cancelled and fully refunded
+PASS deletion with an unexpired open checkout is refused (4xx), account kept  -- 409 ACCOUNT_HAS_OPEN_CHECKOUT this account has an unfinished checkout; finish it, or wait until it expires, before deleting the account
+PASS abandon the checkout -> 200  -- 200
+PASS deletion now succeeds  -- 200 {"success":true,"data":{"deleted":true},"error":null}
+PASS SHA-256 tombstone of the checkout reference stored (reference itself not stored)
+  webhook -> 200 {"eventId":"evt_j4jpbwo2gt","eventType":"checkout.completed","outcome":"rejected","reason":"subscription paid for a checkout whose account no longer exists","scanId":null}; Creem calls: ["GET /v1/subscriptions?subscription_id=sub_late_my0j0nz1 null","GET /v1/subscriptions?subscription_id=sub_late_my0j0nz1 null","POST /v1/subscriptions/sub_late_my0j0nz1/cancel {\"mode\":\"immediate\"}","GET /v1/subscriptions?subscription_id=sub_late_my0j0nz1 null","POST /v1/refunds {\"transaction_id\":\"txn_late_my0j0nz1_1\"}"]
+  durable cancel request: done|orphan-checkout|[]
+PASS late checkout.completed accepted (200) and a cancel + refund is queued/sent for the stranger payment  -- 200 cancelCalls=1 refundCalls=1 cr=done|orphan-checkout|[]
+PASS no subscription row created for the deleted account
+  fake Creem transaction state: status=refunded refundedCents=7900
+  fake Creem subscription state: canceled
+PASS unknown checkout reference without tombstone: never cancelled or refunded automatically (D-C30)  -- 202 {"eventId":"evt_gbv3itk6z4","eventType":"checkout.completed","outcome":"unlinked","reason":"checkout reference is unknown here; nothing was cancelled or refunded","scanId":null} calls=["/v1/subscriptions?subscription_id=sub_unknown_my0j0nz1"]
+== summary: 28 PASS, 0 FAIL

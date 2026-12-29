@@ -1,0 +1,5830 @@
+[
+ {
+  "label": "l",
+  "who": "qa-monitor@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 25,
+     "priorityLimit": 25,
+     "countedPriority": 25,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "make room",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi96m000z9kl0jhdbhrm3",
+  "requestBody": {
+   "status": "disabled"
+  },
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 24,
+     "priorityLimit": 25,
+     "countedPriority": 24,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "make room",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi97g00119kl013tiltp2",
+  "requestBody": {
+   "status": "disabled"
+  },
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 23,
+     "priorityLimit": 25,
+     "countedPriority": 23,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "make room",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bi97r00139kl0tt63gx2x",
+  "requestBody": {
+   "status": "disabled"
+  },
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 22,
+     "priorityLimit": 25,
+     "countedPriority": 22,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "grace read",
+  "who": "qa-monitor@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "grace",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 22,
+     "priorityLimit": 25,
+     "countedPriority": 22,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "grace add",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Access probe question grace lmaqvp2j8g"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "grace",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 23,
+     "priorityLimit": 25,
+     "countedPriority": 22,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugb009d9kl020zotloz",
+      "text": "Access probe question grace lmaqvp2j8g",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:57.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "grace templates",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/templates",
+  "requestBody": {
+   "nicheKey": "car-service"
+  },
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "grace",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 25,
+     "priorityLimit": 25,
+     "countedPriority": 24,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugk009f9kl0c60hy0ne",
+      "text": "How do I choose a trustworthy auto repair shop?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 28,
+      "createdAt": "2026-12-23T16:00:57.909Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugl009h9kl0iopicgkg",
+      "text": "What should I check before leaving my car at a service station?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 29,
+      "createdAt": "2026-12-23T16:00:57.910Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugb009d9kl020zotloz",
+      "text": "Access probe question grace lmaqvp2j8g",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:57.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ],
+    "generation": {
+     "source": "templates",
+     "added": 2,
+     "notice": null
+    }
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "grace generate",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/generate",
+  "requestBody": {},
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_IN_GRACE",
+    "message": "the last payment did not go through yet"
+   }
+  }
+ },
+ {
+  "label": "grace priority",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "grace",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 25,
+     "priorityLimit": 25,
+     "countedPriority": 24,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugk009f9kl0c60hy0ne",
+      "text": "How do I choose a trustworthy auto repair shop?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 28,
+      "createdAt": "2026-12-23T16:00:57.909Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugl009h9kl0iopicgkg",
+      "text": "What should I check before leaving my car at a service station?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 29,
+      "createdAt": "2026-12-23T16:00:57.910Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugb009d9kl020zotloz",
+      "text": "Access probe question grace lmaqvp2j8g",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:57.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "grace disable",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "status": "disabled"
+  },
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "grace",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 24,
+     "priorityLimit": 25,
+     "countedPriority": 23,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugk009f9kl0c60hy0ne",
+      "text": "How do I choose a trustworthy auto repair shop?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 28,
+      "createdAt": "2026-12-23T16:00:57.909Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugl009h9kl0iopicgkg",
+      "text": "What should I check before leaving my car at a service station?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 29,
+      "createdAt": "2026-12-23T16:00:57.910Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugb009d9kl020zotloz",
+      "text": "Access probe question grace lmaqvp2j8g",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:57.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": "2026-12-23T16:00:57.932Z"
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "grace edit",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "text": "Edited wording of the probe question"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_NOT_ACTIVE",
+    "message": "only an active question can be edited"
+   }
+  }
+ },
+ {
+  "label": "unpaid read",
+  "who": "qa-monitor@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "none",
+     "reason": "unpaid"
+    },
+    "limits": null,
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugk009f9kl0c60hy0ne",
+      "text": "How do I choose a trustworthy auto repair shop?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 28,
+      "createdAt": "2026-12-23T16:00:57.909Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugl009h9kl0iopicgkg",
+      "text": "What should I check before leaving my car at a service station?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 29,
+      "createdAt": "2026-12-23T16:00:57.910Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugb009d9kl020zotloz",
+      "text": "Access probe question grace lmaqvp2j8g",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:57.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": "2026-12-23T16:00:57.932Z"
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "unpaid add",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Access probe question unpaid zjgm5xjvbt"
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "unpaid templates",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/templates",
+  "requestBody": {
+   "nicheKey": "car-service"
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "unpaid generate",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/generate",
+  "requestBody": {},
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "unpaid priority",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "unpaid disable",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "status": "disabled"
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "unpaid edit",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "text": "Edited wording of the probe question"
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "canceled read",
+  "who": "qa-monitor@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "none",
+     "reason": "no-subscription"
+    },
+    "limits": null,
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugk009f9kl0c60hy0ne",
+      "text": "How do I choose a trustworthy auto repair shop?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 28,
+      "createdAt": "2026-12-23T16:00:57.909Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugl009h9kl0iopicgkg",
+      "text": "What should I check before leaving my car at a service station?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 29,
+      "createdAt": "2026-12-23T16:00:57.910Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugb009d9kl020zotloz",
+      "text": "Access probe question grace lmaqvp2j8g",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:57.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": "2026-12-23T16:00:57.932Z"
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "canceled add",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Access probe question canceled 7du9g7teups"
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "canceled templates",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/templates",
+  "requestBody": {
+   "nicheKey": "car-service"
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "canceled generate",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/generate",
+  "requestBody": {},
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "canceled priority",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "canceled disable",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "status": "disabled"
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "canceled edit",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "text": "Edited wording of the probe question"
+  },
+  "status": 403,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "MONITORING_NOT_AVAILABLE",
+    "message": "an active monitoring subscription is required"
+   }
+  }
+ },
+ {
+  "label": "restored",
+  "who": "qa-monitor@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 24,
+     "priorityLimit": 25,
+     "countedPriority": 23,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizmp001j9kl0unb372i7",
+      "text": "Custom filler question number 1 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T15:59:31.298Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizpe001l9kl0b24y2vv0",
+      "text": "Custom filler question number 2 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T15:59:31.394Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizs2001n9kl0p6jbsdhb",
+      "text": "Custom filler question number 3 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T15:59:31.490Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizul001p9kl0ib9grfud",
+      "text": "Custom filler question number 4 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T15:59:31.582Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizx6001r9kl0f3u8hhm6",
+      "text": "Custom filler question number 5 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T15:59:31.674Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bizzr001t9kl0z6lp6bpo",
+      "text": "Custom filler question number 6 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T15:59:31.767Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj02m001v9kl024iraqwf",
+      "text": "Custom filler question number 7 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T15:59:31.870Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj05e001x9kl0jt6bnb6r",
+      "text": "Custom filler question number 8 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T15:59:31.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj07y001z9kl0pcduyn2k",
+      "text": "Custom filler question number 9 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T15:59:32.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0av00219kl0316s7qg2",
+      "text": "Custom filler question number 10 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T15:59:32.167Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0dk00239kl0q3vjrygq",
+      "text": "Custom filler question number 11 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T15:59:32.264Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0g600259kl0b9amdvoc",
+      "text": "Custom filler question number 12 about clinics",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T15:59:32.358Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lb002b9kl0exfg27tz",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T15:59:32.543Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0lc002d9kl0nbbopn5c",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T15:59:32.544Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj0ld002f9kl0vkxc2ws1",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T15:59:32.545Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj12z002h9kl0z8demoyp",
+      "text": "A replacement question that fits again",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T15:59:33.179Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bj19d002j9kl07pt7nwbq",
+      "text": "Race for the last slot candidate 0 please",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T15:59:33.409Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugk009f9kl0c60hy0ne",
+      "text": "How do I choose a trustworthy auto repair shop?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 28,
+      "createdAt": "2026-12-23T16:00:57.909Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugl009h9kl0iopicgkg",
+      "text": "What should I check before leaving my car at a service station?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "car-service:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 29,
+      "createdAt": "2026-12-23T16:00:57.910Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bkugb009d9kl020zotloz",
+      "text": "Access probe question grace lmaqvp2j8g",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:57.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": "2026-12-23T16:00:57.932Z"
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": "2026-12-23T16:00:57.803Z"
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": "2026-12-23T16:00:57.793Z"
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": "2026-12-23T16:00:57.785Z"
+     },
+     {
+      "id": "cmy0bj0l900299kl0ncfflpg8",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T15:59:32.542Z",
+      "disabledAt": "2026-12-23T15:59:33.376Z"
+     },
+     {
+      "id": "cmy0bj0l800279kl0arraptlc",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T15:59:32.540Z",
+      "disabledAt": "2026-12-23T15:59:33.142Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "pause site",
+  "who": "qa-pro@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bgwzh000r9khvxv0t5j1u/pause",
+  "requestBody": {},
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "id": "cmy0bgwzh000r9khvxv0t5j1u",
+    "siteProfileId": "cmy0bgwz7000d9khvqikqicgz",
+    "name": "QA site 3",
+    "domain": "https://site-3.qa-pro.example.test",
+    "status": "paused",
+    "pausedReason": "user",
+    "marketLanguage": "en",
+    "activatedAt": "2026-12-23T15:57:54.293Z",
+    "pausedAt": "2026-12-23T16:00:58.509Z"
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "paused read",
+  "who": "qa-pro@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bgwzh000r9khvxv0t5j1u/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bgwzh000r9khvxv0t5j1u",
+     "name": "QA site 3",
+     "domain": "https://site-3.qa-pro.example.test",
+     "status": "paused",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 100,
+     "countedQuestions": 66,
+     "priorityLimit": 50,
+     "countedPriority": 49,
+     "allAskedWeekly": false,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bjlsf002x9kl0jf19tvcs",
+      "text": "Pro filler question 3 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T16:00:00.015Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjm0k00339kl0whslyw7l",
+      "text": "Pro filler question 6 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:00:00.309Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjm8400399kl02exzn1bo",
+      "text": "Pro filler question 9 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:00:00.581Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjmgb003f9kl0wpxytz1p",
+      "text": "Pro filler question 12 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:00:00.876Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjmph003l9kl0f86upmsm",
+      "text": "Pro filler question 15 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:00:01.206Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjmy3003r9kl0w9jqnsuu",
+      "text": "Pro filler question 18 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:00:01.515Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjn5k003x9kl03rlch6em",
+      "text": "Pro filler question 21 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:00:01.784Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjndc00439kl0acddqxfv",
+      "text": "Pro filler question 24 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:00:02.064Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjnlb00499kl037diz47i",
+      "text": "Pro filler question 27 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:00:02.352Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjntm004f9kl0a1vjci6j",
+      "text": "Pro filler question 30 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:00:02.650Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjo1h004l9kl0r5nbvjmu",
+      "text": "Pro filler question 33 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T16:00:02.933Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjo9z004r9kl0ckhmk76y",
+      "text": "Pro filler question 36 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T16:00:03.239Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjohf004x9kl0ehogkcvz",
+      "text": "Pro filler question 39 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T16:00:03.507Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjoou00539kl02vwup327",
+      "text": "Pro filler question 42 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T16:00:03.774Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjowg00599kl0cgd5q5mc",
+      "text": "Pro filler question 45 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T16:00:04.049Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjp5i005f9kl0dt7g0tl7",
+      "text": "Pro filler question 48 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T16:00:04.375Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjpd6005l9kl0b0d2rf4x",
+      "text": "Pro filler question 51 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T16:00:04.651Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjpl1005r9kl0grceldev",
+      "text": "Pro filler question 54 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T16:00:04.934Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjpsv005x9kl0bauwb8fg",
+      "text": "Pro filler question 57 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T16:00:05.215Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjq0x00639kl03wunjs6p",
+      "text": "Pro filler question 60 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T16:00:05.506Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjq8i00699kl0ck7mkata",
+      "text": "Pro filler question 63 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T16:00:05.779Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjqfr006f9kl0kylxopeg",
+      "text": "Pro filler question 66 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T16:00:06.039Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjqnj006l9kl0kh1az1v9",
+      "text": "Pro filler question 69 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T16:00:06.319Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjqv7006r9kl04yjn8djs",
+      "text": "Pro filler question 72 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T16:00:06.595Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjr2w006x9kl0if29n5u0",
+      "text": "Pro filler question 75 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T16:00:06.873Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjrag00739kl0hdae4cnk",
+      "text": "Pro filler question 78 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T16:00:07.145Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjrjj00799kl08z5z69vb",
+      "text": "Pro filler question 81 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:07.472Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjrs7007f9kl00cumbzr6",
+      "text": "Pro filler question 84 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 28,
+      "createdAt": "2026-12-23T16:00:07.784Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjs0b007l9kl0iu90kzz0",
+      "text": "Pro filler question 87 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 29,
+      "createdAt": "2026-12-23T16:00:08.075Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjs8g007r9kl05vabcruz",
+      "text": "Pro filler question 90 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 30,
+      "createdAt": "2026-12-23T16:00:08.369Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjsgc007x9kl0kksloy5c",
+      "text": "Pro filler question 93 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 31,
+      "createdAt": "2026-12-23T16:00:08.652Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjsod00839kl0rajpy2yw",
+      "text": "Pro filler question 96 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 32,
+      "createdAt": "2026-12-23T16:00:08.942Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjswt00899kl0wsq210yl",
+      "text": "Pro filler question 99 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 33,
+      "createdAt": "2026-12-23T16:00:09.246Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "paused-site add",
+  "who": "qa-pro@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bgwzh000r9khvxv0t5j1u/questions",
+  "requestBody": {
+   "text": "Access probe question paused-site 0vkpbcfv51xe"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "SITE_NOT_ACTIVE",
+    "message": "questions can be changed only on a monitored site that is on"
+   }
+  }
+ },
+ {
+  "label": "paused-site templates",
+  "who": "qa-pro@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bgwzh000r9khvxv0t5j1u/questions/templates",
+  "requestBody": {
+   "nicheKey": "car-service"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "SITE_NOT_ACTIVE",
+    "message": "questions can be changed only on a monitored site that is on"
+   }
+  }
+ },
+ {
+  "label": "paused-site generate",
+  "who": "qa-pro@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bgwzh000r9khvxv0t5j1u/questions/generate",
+  "requestBody": {},
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "SITE_NOT_ACTIVE",
+    "message": "questions can be changed only on a monitored site that is on"
+   }
+  }
+ },
+ {
+  "label": "paused-site priority",
+  "who": "qa-pro@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bgwzh000r9khvxv0t5j1u/questions/cmy0bjlsf002x9kl0jf19tvcs",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "SITE_NOT_ACTIVE",
+    "message": "questions can be changed only on a monitored site that is on"
+   }
+  }
+ },
+ {
+  "label": "paused-site disable",
+  "who": "qa-pro@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bgwzh000r9khvxv0t5j1u/questions/cmy0bjlsf002x9kl0jf19tvcs",
+  "requestBody": {
+   "status": "disabled"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "SITE_NOT_ACTIVE",
+    "message": "questions can be changed only on a monitored site that is on"
+   }
+  }
+ },
+ {
+  "label": "paused-site edit",
+  "who": "qa-pro@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bgwzh000r9khvxv0t5j1u/questions/cmy0bjlsf002x9kl0jf19tvcs",
+  "requestBody": {
+   "text": "Edited wording of the probe question"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "SITE_NOT_ACTIVE",
+    "message": "questions can be changed only on a monitored site that is on"
+   }
+  }
+ },
+ {
+  "label": "l",
+  "who": "qa-pro@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bgwzb000j9khv46jzpfcb/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bgwzb000j9khv46jzpfcb",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://site-1.qa-pro.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 100,
+     "countedQuestions": 66,
+     "priorityLimit": 50,
+     "countedPriority": 49,
+     "allAskedWeekly": false,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bjlv9002z9kl0ewlv6a8m",
+      "text": "Pro filler question 4 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:00:00.117Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjm3600359kl0r14w7l7u",
+      "text": "Pro filler question 7 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:00:00.402Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjmax003b9kl0romr9gak",
+      "text": "Pro filler question 10 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:00:00.682Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjmiy003h9kl01ka8rrjp",
+      "text": "Pro filler question 13 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:00:00.971Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjmsq003n9kl046x2b40t",
+      "text": "Pro filler question 16 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:00:01.322Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjn0r003t9kl0jzgr76ro",
+      "text": "Pro filler question 19 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:00:01.611Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjn82003z9kl0i8vhr9pl",
+      "text": "Pro filler question 22 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:00:01.874Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjnft00459kl04iu1r3ah",
+      "text": "Pro filler question 25 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:00:02.154Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjnoa004b9kl04ba6a1iy",
+      "text": "Pro filler question 28 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:00:02.458Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjnw4004h9kl0zq2gxnvm",
+      "text": "Pro filler question 31 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T16:00:02.740Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjo49004n9kl0qjlovz4r",
+      "text": "Pro filler question 34 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T16:00:03.033Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjocn004t9kl06dbkwp8v",
+      "text": "Pro filler question 37 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T16:00:03.335Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjojw004z9kl08fcksxy0",
+      "text": "Pro filler question 40 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T16:00:03.596Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjorf00559kl0yz3jk81f",
+      "text": "Pro filler question 43 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T16:00:03.867Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjoz5005b9kl0wr5ctm06",
+      "text": "Pro filler question 46 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T16:00:04.145Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjp8a005h9kl0xnisnmta",
+      "text": "Pro filler question 49 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T16:00:04.474Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjpfw005n9kl0xemmjaqw",
+      "text": "Pro filler question 52 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T16:00:04.749Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjpnk005t9kl01kzqmphb",
+      "text": "Pro filler question 55 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T16:00:05.024Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjpvc005z9kl0tokrdm04",
+      "text": "Pro filler question 58 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T16:00:05.305Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjq3f00659kl0n7786z6a",
+      "text": "Pro filler question 61 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T16:00:05.595Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjqay006b9kl0f4gmcl93",
+      "text": "Pro filler question 64 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T16:00:05.867Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjqi6006h9kl0c2o8xcj8",
+      "text": "Pro filler question 67 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T16:00:06.127Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjqpv006n9kl0j98ig320",
+      "text": "Pro filler question 70 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T16:00:06.403Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjqxp006t9kl0xtr1e043",
+      "text": "Pro filler question 73 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T16:00:06.685Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjr5l006z9kl0hrya3knr",
+      "text": "Pro filler question 76 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 26,
+      "createdAt": "2026-12-23T16:00:06.970Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjrcz00759kl0jxv64w1i",
+      "text": "Pro filler question 79 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 27,
+      "createdAt": "2026-12-23T16:00:07.236Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjrmv007b9kl0cyruttqj",
+      "text": "Pro filler question 82 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 28,
+      "createdAt": "2026-12-23T16:00:07.591Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjrur007h9kl0galsso7s",
+      "text": "Pro filler question 85 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 29,
+      "createdAt": "2026-12-23T16:00:07.875Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjs2z007n9kl0oa68kx58",
+      "text": "Pro filler question 88 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 30,
+      "createdAt": "2026-12-23T16:00:08.172Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjsb1007t9kl07zf7rlkc",
+      "text": "Pro filler question 91 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 31,
+      "createdAt": "2026-12-23T16:00:08.462Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjsj2007z9kl081f0gcq2",
+      "text": "Pro filler question 94 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 32,
+      "createdAt": "2026-12-23T16:00:08.751Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjsr800859kl0t15u4b2z",
+      "text": "Pro filler question 97 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 33,
+      "createdAt": "2026-12-23T16:00:09.044Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjszi008b9kl0jbfxj66u",
+      "text": "Pro filler question 100 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 34,
+      "createdAt": "2026-12-23T16:00:09.343Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bjln3002t9kl0s2ybczmk",
+      "text": "Pro filler question 1 about the market",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:59:59.824Z",
+      "disabledAt": "2026-12-23T16:00:15.176Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ }
+]

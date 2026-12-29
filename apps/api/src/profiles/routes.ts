@@ -3,7 +3,7 @@
 // БД. Все запросы скоупятся accountId сессии; чужой профиль — 404.
 
 import { Router } from 'express';
-import type { PrismaClient, SiteProfile } from '@prisma/client';
+import type { Prisma, PrismaClient, SiteProfile } from '@prisma/client';
 import {
   competitorsListProblem,
   defaultProfileScanConfig,
@@ -71,6 +71,8 @@ const PROFILE_DELETION_BLOCKED_MESSAGES: Readonly<Record<ProfileDeletionBlocker,
   PROFILE_HAS_ACTIVE_SCAN: 'profile has a scan in progress and cannot be deleted',
   PROFILE_HAS_OPEN_CHECKOUT: 'profile has a checkout in progress and cannot be deleted',
   PROFILE_HAS_OPEN_REFUND: 'profile has a refund in progress and cannot be deleted',
+  PROFILE_IS_MONITORED:
+    'this site is monitored; remove it from monitoring before deleting the profile',
 };
 
 const siteProfilePatchSchema = siteProfilePatchInputSchema;
@@ -337,9 +339,7 @@ export function profilesRouter(deps: ProfilesRouterDeps): Router {
         'The profile changed. Reload it and review the configuration before trying again.',
       );
     }
-    if (input.domain !== undefined && input.domain !== profile.domain) {
-      await assertDomainChangeAllowed(prisma, profile.id, deps.now());
-    }
+    const isDomainChange = input.domain !== undefined && input.domain !== profile.domain;
     // Re-checked whenever the name, domain, or competitors themselves are part
     // of this request (T7-fix F3, narrowed by T7-fix2 N7): a PATCH that only
     // renames the profile or changes its domain can otherwise leave a stored
@@ -416,10 +416,20 @@ export function profilesRouter(deps: ProfilesRouterDeps): Router {
       ...(scanConfigChanged || identityChanged ? { scanConfigVersion: { increment: 1 } } : {}),
     };
     try {
-      const updated = await prisma.siteProfile.update({
-        where: { id: profile.id, accountId, scanConfigVersion: profile.scanConfigVersion },
-        data,
-      });
+      const writeUpdate = (client: Prisma.TransactionClient | PrismaClient) =>
+        client.siteProfile.update({
+          where: { id: profile.id, accountId, scanConfigVersion: profile.scanConfigVersion },
+          data,
+        });
+      const updated = isDomainChange
+        ? await prisma.$transaction(async (tx) => {
+            // Same lock, same order as a site activation: the freeze check and the
+            // write are one step, so an activation cannot slip in between them.
+            await tx.$queryRaw`SELECT id FROM "Account" WHERE id = ${accountId} FOR UPDATE`;
+            await assertDomainChangeAllowed(tx, profile.id, deps.now());
+            return writeUpdate(tx);
+          })
+        : await writeUpdate(prisma);
       sendOk(res, toProfileDto(updated));
     } catch (error) {
       if (
@@ -497,7 +507,7 @@ export function profilesRouter(deps: ProfilesRouterDeps): Router {
  * on, and an expired one freezes nothing.
  */
 async function assertDomainChangeAllowed(
-  prisma: PrismaClient,
+  prisma: Prisma.TransactionClient,
   siteProfileId: string,
   now: Date,
 ): Promise<void> {
@@ -508,6 +518,19 @@ async function assertDomainChangeAllowed(
     throw conflict(
       'PROFILE_HAS_OPEN_CHECKOUT',
       'profile has a checkout in progress; its domain cannot be changed until the checkout completes or expires',
+    );
+  }
+  // The monitored domain is frozen from the first activation on: questions,
+  // history and the grant scans all belong to it, and a changed domain would make
+  // them a lie. A removed site keeps its row (and its history), so removing it and
+  // changing the domain would let the old history be re-attached to a new site.
+  const monitoredSiteCount = await prisma.monitoredSite.count({
+    where: { siteProfileId },
+  });
+  if (monitoredSiteCount > 0) {
+    throw conflict(
+      'PROFILE_IS_MONITORED',
+      'this site has been monitored, so its domain can no longer be changed; add the new domain as a separate site',
     );
   }
 }

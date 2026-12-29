@@ -457,6 +457,8 @@ export function Button(props: {
   'aria-label'?: string;
   /** Points at the text that explains what pressing this button gets you. */
   'aria-describedby'?: string;
+  /** True while the action the button started is still being worked on. */
+  'aria-busy'?: boolean;
   'data-tour-target'?: string;
 }) {
   return (
@@ -469,6 +471,7 @@ export function Button(props: {
       aria-controls={props['aria-controls']}
       aria-label={props['aria-label']}
       aria-describedby={props['aria-describedby']}
+      aria-busy={props['aria-busy']}
       data-tour-target={props['data-tour-target']}
     >
       {props.children}

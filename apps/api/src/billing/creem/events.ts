@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { SUBSCRIPTION_REFERENCE_KEY } from '../../subscriptions/subscription-state.ts';
 import { CREEM_LIVE_MODE } from './client.ts';
 
 // Normalisation of the Creem webhook envelope.
@@ -26,6 +27,25 @@ export const CREEM_EVENT_TYPES = {
 } as const;
 
 export type CreemEventType = (typeof CREEM_EVENT_TYPES)[keyof typeof CREEM_EVENT_TYPES];
+
+/**
+ * Subscription lifecycle events. They are only triggers: what they say is never
+ * trusted, the subscription is fetched from Creem and that state is applied.
+ */
+export const CREEM_SUBSCRIPTION_EVENT_TYPES = [
+  'subscription.active',
+  'subscription.paid',
+  'subscription.update',
+  'subscription.canceled',
+  'subscription.scheduled_cancel',
+  'subscription.past_due',
+  'subscription.expired',
+  'subscription.paused',
+  'subscription.trialing',
+  'subscription.unpaid',
+] as const;
+
+export const CREEM_SUBSCRIPTION_TRIGGER_KIND = 'subscription.trigger' as const;
 
 const rawEventSchema = z.object({
   id: z.string().min(1),
@@ -85,6 +105,17 @@ export interface CreemCheckoutCompletedEvent {
   readonly hasDiscount: boolean;
   readonly orderStatus: string | null;
   readonly customerEmail: string | null;
+  /** The subscription this checkout started, when it was a subscription checkout. */
+  readonly subscriptionId: string | null;
+}
+
+export interface CreemSubscriptionTriggerEvent {
+  readonly kind: typeof CREEM_SUBSCRIPTION_TRIGGER_KIND;
+  readonly eventType: string;
+  readonly subscriptionId: string;
+  /** Our checkout reference, when the subscription object carries it. */
+  readonly metadataReference: string | null;
+  readonly orderId: null;
 }
 
 export interface CreemRefundCreatedEvent {
@@ -94,6 +125,8 @@ export interface CreemRefundCreatedEvent {
   readonly transactionId: string | null;
   /** `refund_amount`, in cents. */
   readonly refundAmount: number | null;
+  /** The transaction's cumulative `refunded_amount`, in cents, when the event nests it. */
+  readonly transactionRefundedAmount: number | null;
   readonly refundCurrency: string | null;
   readonly status: string | null;
   readonly reason: string | null;
@@ -109,7 +142,10 @@ export interface CreemDisputeCreatedEvent {
 }
 
 export type NormalizedCreemEvent =
-  CreemCheckoutCompletedEvent | CreemRefundCreatedEvent | CreemDisputeCreatedEvent;
+  | CreemCheckoutCompletedEvent
+  | CreemRefundCreatedEvent
+  | CreemDisputeCreatedEvent
+  | CreemSubscriptionTriggerEvent;
 
 export type CreemNormalizationResult =
   | { readonly ok: true; readonly event: NormalizedCreemEvent }
@@ -125,6 +161,9 @@ export function normalizeCreemEvent(raw: RawCreemEvent): CreemNormalizationResul
     case CREEM_EVENT_TYPES.disputeCreated:
       return { ok: true, event: normalizeDisputeCreated(object) };
     default:
+      if ((CREEM_SUBSCRIPTION_EVENT_TYPES as readonly string[]).includes(raw.eventType)) {
+        return normalizeSubscriptionTrigger(raw.eventType, object);
+      }
       return { ok: false, reason: `unsupported event type ${raw.eventType}` };
   }
 }
@@ -147,6 +186,27 @@ export function readCreemEventLiveFlag(raw: RawCreemEvent): boolean | null {
 /** Order id an event points at, used to link refunds/disputes to a purchase. */
 export function creemOrderIdOf(event: NormalizedCreemEvent): string | null {
   return event.orderId;
+}
+
+function normalizeSubscriptionTrigger(
+  eventType: string,
+  object: Record<string, unknown>,
+): CreemNormalizationResult {
+  const subscriptionId = readString(object['id']);
+  if (subscriptionId === null) {
+    return { ok: false, reason: `${eventType} payload has no subscription id` };
+  }
+  const metadata = readStringMap(object['metadata']);
+  return {
+    ok: true,
+    event: {
+      kind: CREEM_SUBSCRIPTION_TRIGGER_KIND,
+      eventType,
+      subscriptionId,
+      metadataReference: readString(metadata[SUBSCRIPTION_REFERENCE_KEY]),
+      orderId: null,
+    },
+  };
 }
 
 /**
@@ -179,7 +239,9 @@ function normalizeCheckoutCompleted(object: Record<string, unknown>): CreemNorma
       kind: CREEM_EVENT_TYPES.checkoutCompleted,
       checkoutId,
       requestId: readString(object['request_id']),
-      metadataReference: readString(metadata[CREEM_CHECKOUT_REFERENCE_KEY]),
+      metadataReference:
+        readString(metadata[CREEM_CHECKOUT_REFERENCE_KEY]) ??
+        readString(metadata[SUBSCRIPTION_REFERENCE_KEY]),
       orderId,
       productId:
         readString(product?.['id']) ??
@@ -199,6 +261,8 @@ function normalizeCheckoutCompleted(object: Record<string, unknown>): CreemNorma
         (discountAmount !== null && discountAmount > 0),
       orderStatus: readString(order?.['status']),
       customerEmail: readString(customer?.['email']),
+      subscriptionId:
+        readString(nested(object, 'subscription')?.['id']) ?? readString(object['subscription']),
     },
   };
 }
@@ -215,6 +279,7 @@ function normalizeRefundCreated(object: Record<string, unknown>): CreemRefundCre
       readString(transaction?.['order']),
     transactionId: readString(transaction?.['id']) ?? readString(object['transaction']),
     refundAmount: readInteger(object['refund_amount']),
+    transactionRefundedAmount: readInteger(transaction?.['refunded_amount']),
     refundCurrency: readString(object['refund_currency']),
     status: readString(object['status']),
     reason: readString(object['reason']),

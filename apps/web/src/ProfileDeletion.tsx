@@ -30,6 +30,7 @@ export function profileDeletionErrorMessage(t: WorkspaceCopy, caught: unknown): 
   if (code === 'PROFILE_HAS_ACTIVE_SCAN') return t.deleteProfileActiveScan;
   if (code === 'PROFILE_HAS_OPEN_CHECKOUT') return t.deleteProfileOpenCheckout;
   if (code === 'PROFILE_HAS_OPEN_REFUND') return t.deleteProfileOpenRefund;
+  if (code === 'PROFILE_IS_MONITORED') return t.deleteProfileMonitored;
   return caught instanceof Error && caught.message !== '' ? caught.message : t.deleteProfileFailed;
 }
 

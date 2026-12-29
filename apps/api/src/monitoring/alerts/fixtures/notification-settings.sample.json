@@ -1,0 +1,8 @@
+{
+  "timezone": "Europe/Kyiv",
+  "notificationLanguage": "uk",
+  "digestEnabled": true,
+  "emailAlertsEnabled": true,
+  "telegramAlertsEnabled": true,
+  "telegram": { "configured": true, "status": "linked", "username": "example_owner" }
+}

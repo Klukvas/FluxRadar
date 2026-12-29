@@ -1,0 +1,16 @@
+== monthly PDF sm-2027-01-02 en
+104:Plan: Complete. Partial: some checks did not run. Finished 2026-12-28.
+105-Findings: 60. Critical 0 · High 19 · Medium 24 · Low 17
+== monthly PDF sm-2027-01-02 uk
+105:Тариф: Complete. Частково: деякі перевірки не виконано. Завершено 2026-12-28.
+106-Знахідок: 60. Критичні 0 · Високі 19 · Середні 24 · Низькі 17
+== monthly PDF sm-2027-01-02 ru
+104:Тариф: Complete. Частично: некоторые проверки не выполнены. Завершено 2026-12-28.
+105-Находок: 60. Критичные 0 · Высокие 19 · Средние 24 · Низкие 17
+== '?.' matches in all five PDFs: 0
+== old-offer lines per PDF
+month-sm-2026-11-02-en.txt:4
+month-sm-2026-12-02-en.txt:0
+month-sm-2027-01-02-en.txt:0
+month-sm-2027-01-02-ru.txt:0
+month-sm-2027-01-02-uk.txt:0

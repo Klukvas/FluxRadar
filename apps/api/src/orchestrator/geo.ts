@@ -493,7 +493,14 @@ export function buildGeoRequests(
         // today, which only a searching assistant can answer. A direct question
         // asks what the model already knows, so it gets no search and no tools —
         // an answer produced by reading the site back to us measures nothing.
-        ...(isDirect ? {} : { webSearch: true as const }),
+        // Gemini is the exception: the Gemini API Additional Terms bar caching
+        // or analysing Grounded Results (Google Search grounding) and showing
+        // them to anyone but the requester, and a scan stores and analyses every
+        // answer for a report. Gemini therefore answers discovery questions
+        // without search. The prompt version below keeps the `discovery` purpose
+        // because the question is the same; the row's metadata lists such
+        // providers in `webSearch.discoveryWithoutSearch`.
+        ...(isDirect || provider === 'google' ? {} : { webSearch: true as const }),
         promptVersion: `${GEO_PROMPT_VERSION}-${isDirect ? 'closed-book' : 'discovery'}`,
       };
     }),

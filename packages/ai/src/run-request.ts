@@ -5,7 +5,7 @@
 // ai_request_key квоту повторно не списывает (D-015).
 
 import { ensureConsent } from './consent.js';
-import type { AiConsent } from './consent.js';
+import type { AiConsent, ConsentPolicy } from './consent.js';
 import {
   AiModuleError,
   AiRequestAbortedError,
@@ -63,6 +63,11 @@ export interface RunAiRequestOptions {
   readonly provider: AiProvider;
   readonly quota: AiQuotaTracker;
   readonly consent: AiConsent | null;
+  /**
+   * Which notices authorise this request. Absent means the paid-scan policy;
+   * the monitoring subscription passes its own (monitoring-consent.ts).
+   */
+  readonly consentPolicy?: ConsentPolicy;
   readonly redaction?: RedactionOptions;
   /**
    * Отмена вызывающего (отменённый скан, останов воркера). Уже отменённый
@@ -114,7 +119,7 @@ export async function runAiRequest(
   const consent =
     options.consent !== null && options.consent.scanId === request.scanId ? options.consent : null;
   try {
-    ensureConsent(consent, request.provider);
+    ensureConsent(consent, request.provider, options.consentPolicy);
   } catch (error) {
     if (error instanceof ConsentMissingError) {
       return unavailable(request, options.quota, 'ConsentMissing', error.message);

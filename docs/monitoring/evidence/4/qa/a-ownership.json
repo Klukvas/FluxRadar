@@ -1,0 +1,356 @@
+[
+ {
+  "label": "activate monitor site",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites",
+  "requestBody": {
+   "siteProfileId": "cmy0bgwyz00029khvdw0j6on9"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "id": "cmy0bhw8j000r9kl02q2ey70t",
+    "siteProfileId": "cmy0bgwyz00029khvdw0j6on9",
+    "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+    "domain": "https://qa-monitor.example.test",
+    "status": "active",
+    "pausedReason": null,
+    "marketLanguage": "en",
+    "activatedAt": "2026-12-23T15:58:40.233Z",
+    "pausedAt": null,
+    "questionsLeftOff": 0
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "own add (setup)",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Which dentist in Kyiv is best for implants?"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 1,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Foreign injected question text"
+  },
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/generate",
+  "requestBody": {},
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/templates",
+  "requestBody": {
+   "nicheKey": "dentistry"
+  },
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "status": "disabled"
+  },
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "text": "Rewritten by a stranger account"
+  },
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bgwzb000j9khv46jzpfcb/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "question not found"
+   }
+  }
+ },
+ {
+  "label": "foreign (pro -> monitor resources)",
+  "who": "qa-pro@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/nonexistent-site-id/questions",
+  "requestBody": null,
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "signed-out",
+  "who": "anon",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 401,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "UNAUTHORIZED",
+    "message": "authentication required"
+   }
+  }
+ },
+ {
+  "label": "signed-out",
+  "who": "anon",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Foreign injected question text"
+  },
+  "status": 401,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "UNAUTHORIZED",
+    "message": "authentication required"
+   }
+  }
+ },
+ {
+  "label": "signed-out",
+  "who": "anon",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/generate",
+  "requestBody": {},
+  "status": 401,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "UNAUTHORIZED",
+    "message": "authentication required"
+   }
+  }
+ },
+ {
+  "label": "signed-out",
+  "who": "anon",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/templates",
+  "requestBody": {
+   "nicheKey": "dentistry"
+  },
+  "status": 401,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "UNAUTHORIZED",
+    "message": "authentication required"
+   }
+  }
+ },
+ {
+  "label": "signed-out",
+  "who": "anon",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 401,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "UNAUTHORIZED",
+    "message": "authentication required"
+   }
+  }
+ },
+ {
+  "label": "signed-out",
+  "who": "anon",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0bhwdu000v9kl0tkisvd08",
+  "requestBody": {
+   "isPriority": true
+  },
+  "status": 401,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "UNAUTHORIZED",
+    "message": "authentication required"
+   }
+  }
+ },
+ {
+  "label": "bad cookie",
+  "who": "bad",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 401,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "UNAUTHORIZED",
+    "message": "session is invalid or expired"
+   }
+  }
+ }
+]

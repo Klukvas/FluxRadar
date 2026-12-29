@@ -1,0 +1,19 @@
+== (d) after hourly sweep
+ d1 (grace) active:,active: | d2 (post-grace) paused:unpaid,paused:unpaid | d3 (30min late) active:,active: | d4 (49h) paused:ended,paused:ended
+PASS d1 grace: sites active  -- active:,active:
+PASS d2 after grace: sites paused unpaid  -- paused:unpaid,paused:unpaid
+PASS d3 renewal 30 min late: sites NOT paused  -- active:,active:
+PASS d4 49h without payment: sites paused  -- paused:ended,paused:ended
+ d4 sub: active|  d3 sub: active|
+ d3 paid 200
+PASS d3 after late payment: active, sites still active, never paused
+ d3 period now 2026-12-23 15:50:05.792|2027-01-23 15:50:05.792
+ d4 paid 200 active||2027-01-23 16:21:42.635 active:,active:
+PASS d4 paid after pause: access active again
+PASS d4 paid after pause: sites resumed  -- active:,active:
+ d2 paid 200 active||2027-01-23 16:21:42.939 active:,active:
+PASS d2 paid after pause: access active again
+PASS d2 paid after pause: sites resumed  -- active:,active:
+PASS d1 paid inside grace: active, pastDueSince cleared  -- active|
+
+SUMMARY 10/10 pass

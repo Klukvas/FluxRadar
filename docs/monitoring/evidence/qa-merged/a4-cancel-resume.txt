@@ -1,0 +1,36 @@
+
+== 4a cancel (scheduled) then resume
+PASS cancel -> 200 scheduled_cancel, cancelAtPeriodEnd, access still active, canResume  -- {"tier":"Monitor","billingPeriod":"month","status":"scheduled_cancel","accessState":"active","currentPeriodEnd":"2027-01-22T19:26:26.416Z","graceEndsAt":null,"cancelAtPeriodEnd":true,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":true,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS Creem got cancel mode=scheduled (not immediate)  -- [{"mode":"scheduled","onExecute":"cancel"}]
+PASS repeat cancel is harmless (200 or 409), state unchanged  -- 200 undefined
+PASS plan change while scheduled to cancel -> 409 RESUME_FIRST  -- 409 RESUME_FIRST
+PASS resume -> 200 active, cancelAtPeriodEnd false, no addonResumeFailed flag  -- {"tier":"Monitor","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T19:26:26.416Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS Creem got resume for the base subscription  -- ["/v1/subscriptions/sub_my0ix2vb_cr_1/resume","/v1/subscriptions?subscription_id=sub_my0ix2vb_cr_1"]
+PASS resume on an active subscription refused (4xx), no Creem resume  -- 409 SUBSCRIPTION_NOT_RESUMABLE
+
+== 4b past_due (renewal failed: the last paid period ended 1 day ago): cancel -> access none at once
+  setup: site activation while the paid period just ended -> 403 MONITORING_NOT_AVAILABLE
+PASS past_due webhook -> view past_due, grace access, graceEndsAt = period end + 7 d  -- {"tier":"Pro","billingPeriod":"month","status":"past_due","accessState":"grace","currentPeriodEnd":"2026-12-22T19:26:26.997Z","graceEndsAt":"2026-12-29T19:26:26.997Z","cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+PASS cancel past_due -> 200, accessState none at once  -- 200 {"tier":"Pro","billingPeriod":"month","status":"scheduled_cancel","accessState":"none","currentPeriodEnd":"2026-12-22T19:26:26.997Z","graceEndsAt":null,"cancelAtPeriodEnd":true,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null} {"success":true,"data":{"terms":{"renewalTermsVersion":"monitoring-renewal-terms-v1","noticeVersion":"monitoring-processing-notice-v1"},"openCheckout":null,"subscription":{"tier":"Pro","billingPeriod"
+  info: Creem cancel mode sent: [{"mode":"scheduled","onExecute":"cancel"}]
+PASS GET /monitoring/sites access.state none  -- {"state":"none","reason":"period-ended","accessEndsAt":null}
+  info: monitored site row right after cancel: (no site: activation refused)
+PASS activating a site after the cancel is refused  -- 403 MONITORING_NOT_AVAILABLE
+
+== 4b2 informational: past_due inside a still-running paid period, then cancel
+  info: -> 200; status=scheduled_cancel access=active (paid period runs to 2027-01-22T19:26:27.774Z)
+
+== 4c paused with canResume -> resume works
+PASS paused webhook -> view paused, canResume true  -- {"tier":"Pro","billingPeriod":"month","status":"paused","accessState":"none","currentPeriodEnd":"2027-01-22T19:26:28.242Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":true,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS resume paused -> 200 active, access active  -- 200 {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T19:26:28.242Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS Creem got exactly one resume  -- ["/v1/subscriptions/sub_my0ix2vb_pz_4/resume","/v1/subscriptions?subscription_id=sub_my0ix2vb_pz_4"]
+
+== 4d partial add-on resume failure -> 200 with addonResumeFailed
+PASS cancel Agency with add-on -> 200 scheduled_cancel  -- 200 undefined
+  info: add-on status after base cancel: scheduled_cancel; Creem add-on status scheduled_cancel
+PASS resume -> 200, base active again  -- 200 undefined {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T19:26:28.696Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":12,"questionLimit":300,"extraSiteUnits":2,"pendingExtraSiteUnits":null,"addonStatus":"scheduled_cancel","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS body flags addonResumeFailed: true  -- addonResumeFailed=true
+  info: asking again -> 409 SUBSCRIPTION_NOT_RESUMABLE addonResumeFailed=undefined addonStatus=undefined
+
+== 4e cancel with a scheduled downgrade clears it; no plan change while cancelling
+== summary: 17 PASS, 0 FAIL

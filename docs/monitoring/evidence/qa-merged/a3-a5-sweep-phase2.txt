@@ -1,0 +1,28 @@
+
+== 3e downgrade sweep (hourly pass, 60 s after API boot) -- 72 h window
+PASS period end in 20 days: sweep sent NOTHING to Creem (no upgrade/downgrade call)  -- []
+PASS period end in 20 days: downgrade still pending and unsent  -- Monitor|t
+PASS period end in 1 h: exactly one upgrade call, product Monitor monthly, update_behavior proration-none  -- [{"product_id":"prod_monitor_m","update_behavior":"proration-none"}]
+PASS after sending: planChangeLocked true  -- {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2026-12-23T20:24:19.241Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":"Monitor","pendingChangeAt":"2026-12-20T20:24:19.241Z","planChangeLocked":true,"canResume":false,"refund":null}
+PASS another plan change while locked -> 409 PLAN_CHANGE_LOCKED  -- 409 PLAN_CHANGE_LOCKED
+PASS no refund requested for the downgrade (proration-none)  -- 0
+PASS downgrade + cancel account: sweep skipped it (no upgrade call)  -- []
+PASS 1 h account is still Pro in our DB until the paid period turns over  -- {"tier":"Pro","billingPeriod":"month","status":"active","siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingTier":"Monitor","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"","live":"t"}
+
+== 3f period turns over: renewal at the Monitor price -> keep choice applied
+  webhook subscription.paid -> 200 {"eventId":"evt_ez2nn4f2f7","eventType":"subscription.paid","outcome":"processed","reason":null,"scanId":null}
+PASS tier is Monitor after the renewal; limits 1 / 25; pending cleared  -- {"tier":"Monitor","billingPeriod":"month","status":"active","siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingTier":"","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"","live":"t"}
+PASS exactly the kept site stays active; the other two paused with reason downgrade (not deleted)  -- [["cmy0iudg1002l9kcvxx2cs72z","active",""],["cmy0iudid002p9kcv3xg9er42","paused","downgrade"],["cmy0iudkm002t9kcv1evxi2u9","paused","downgrade"]]
+FAIL questions: 25 active (the kept ones), the rest paused, none deleted (55 total)  -- active|40;paused|15
+PASS the active questions are exactly the customer-chosen ones  -- 25
+PASS view: tier Monitor, accessState active, planChangeLocked false after turnover  -- {"tier":"Monitor","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T20:24:19.241Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+
+== 5h add-on decrease sweep (24 h lead for add-ons)
+PASS add-on due within 24 h: units written 5 -> 3 (items units 3) with proration-none  -- [{"items":[{"id":"item_sub_my0ivn69_exsweep_3_addon","units":5}],"update_behavior":"proration-charge-immediately"},{"items":[{"id":"item_sub_my0ivn69_exsweep_3_addon","units":3}],"update_behavior":"proration-none"}]
+FAIL after the sweep: extraSiteUnits 3, pendingExtraSiteUnits null, siteLimit 13  -- {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:25:20.598Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":15,"questionLimit":300,"extraSiteUnits":5,"pendingExtraSiteUnits":3,"addonStatus":"active","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS add-on 48 h from its period end: decrease NOT sent yet  -- [{"items":[{"id":"item_sub_my0ivn69_ex48_4_addon","units":5}],"update_behavior":"proration-charge-immediately"}] row=5|3
+== summary: 14 PASS, 2 FAIL
+
+NOTE on the 2 FAIL lines above (harness expectation errors, not product defects; re-measured in a3-a5-supplement.txt):
+ - "questions: 25 active ..." counted the questions of the two PAUSED sites (they keep status active but are not counted). Counted questions (active question on an active site) = 25, 15 paused on the kept site, 55 total (supplement 3g).
+ - "after the sweep: extraSiteUnits 3 ..." assumed the add-on decrease applies when it is sent. The design keeps the paid-for units until the add-on's own renewal; after the renewal event extraSiteUnits = 3 and siteLimit = 13 (supplement 5i).

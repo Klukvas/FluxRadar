@@ -219,3 +219,90 @@ export function signedCreemDelivery(
   });
   return { rawBody, signature: signCreemWebhook(rawBody, secret) };
 }
+
+/**
+ * A subscription checkout's checkout.completed: the checkout, its first order and the
+ * subscription it started. Our reference travels as `request_id` and in the metadata.
+ */
+export function subscriptionCheckoutCompletedObject(options: {
+  readonly checkoutId: string;
+  readonly reference: string;
+  readonly subscriptionId: string;
+  readonly productId: string;
+  readonly orderId: string;
+  readonly amountCents: number;
+}): Record<string, unknown> {
+  return {
+    id: options.checkoutId,
+    object: 'checkout',
+    request_id: options.reference,
+    status: 'completed',
+    mode: 'test',
+    order: {
+      object: 'order',
+      id: options.orderId,
+      product: options.productId,
+      amount: options.amountCents,
+      amount_paid: options.amountCents,
+      currency: 'USD',
+      status: 'paid',
+      type: 'recurring',
+      mode: 'test',
+    },
+    product: { id: options.productId, price: options.amountCents, currency: 'USD', mode: 'test' },
+    subscription: {
+      id: options.subscriptionId,
+      object: 'subscription',
+      status: 'active',
+      mode: 'test',
+    },
+    customer: { id: 'cust_fake', email: 'customer@example.test' },
+    metadata: { fluxradarSubscriptionRef: options.reference },
+  };
+}
+
+/** refund.created for a transaction of a subscription (the transaction id is what ties it to us). */
+export function subscriptionRefundCreatedObject(
+  transactionId: string,
+  amountCents: number,
+  refundedTotalCents: number = amountCents,
+  refundId: string | null = `ref_${transactionId}`,
+): Record<string, unknown> {
+  return {
+    ...(refundId === null ? {} : { id: refundId }),
+    object: 'refund',
+    status: 'succeeded',
+    refund_amount: amountCents,
+    refund_currency: 'USD',
+    transaction: {
+      id: transactionId,
+      object: 'transaction',
+      currency: 'USD',
+      status: 'refunded',
+      refunded_amount: refundedTotalCents,
+      order: `ord_${transactionId}`,
+      mode: 'test',
+    },
+    mode: 'test',
+  };
+}
+
+export function subscriptionDisputeCreatedObject(
+  transactionId: string,
+  amountCents: number,
+): Record<string, unknown> {
+  return {
+    id: `disp_${transactionId}`,
+    object: 'dispute',
+    amount: amountCents,
+    currency: 'USD',
+    transaction: {
+      id: transactionId,
+      object: 'transaction',
+      status: 'chargeback',
+      order: `ord_${transactionId}`,
+      mode: 'test',
+    },
+    mode: 'test',
+  };
+}

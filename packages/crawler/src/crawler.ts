@@ -133,6 +133,8 @@ class CrawlRun {
   private siteTwin: URL | undefined;
   private sitemapUrls: readonly string[] = [];
   private readonly rejectedSeeds: CrawlError[] = [];
+  /** Seed-ы на www-двойнике, ждущие ответа стартовой страницы (см. adoptSiteTwin). */
+  private heldTwinSeeds: readonly string[] = [];
   private renderedPages = 0;
   private failedRenderPages = 0;
   private stoppedEarly = false;
@@ -338,7 +340,8 @@ class CrawlRun {
       urlVariants: buildUrlVariants(this.variantsByNormalized),
       ...(robotsTxtRaw !== undefined ? { robotsTxt: robotsTxtRaw } : {}),
       sitemapUrls: this.sitemapUrls,
-      rejectedSeeds: this.rejectedSeeds,
+      // A resume restores the earlier rejections and rejects the same seeds again.
+      rejectedSeeds: onePerUrl([...this.rejectedSeeds, ...this.unadoptedTwinSeeds()]),
       rendering: this.renderingSummary(),
       resources: this.resources,
       pendingQueue: this.queue.map((entry) => ({ url: entry.rawUrl, depth: entry.depth })),
@@ -417,24 +420,49 @@ class CrawlRun {
         this.rejectedSeeds.push({ url: seed, reason: `unsupported scheme "${parsed.protocol}"` });
         continue;
       }
-      if (!this.isHostInScope(parsed.hostname)) {
-        this.rejectedSeeds.push({
-          url: seed,
-          reason: `host "${parsed.hostname}" is outside the scanned site`,
-        });
-        continue;
+      if (this.isHostInScope(parsed.hostname)) {
+        this.enqueueSeed(seed, parsed);
+      } else if (isWwwTwin(parsed.hostname, this.origin.hostname)) {
+        // Станет ли двойник тем же сайтом, скажет только стартовая страница.
+        this.heldTwinSeeds = [...this.heldTwinSeeds, seed];
+      } else {
+        this.rejectedSeeds.push(outsideSite(seed, parsed.hostname));
       }
-      if (!isPathnameAllowedByPatterns(parsed.pathname, this.scope)) {
-        this.rejectedSeeds.push({
-          url: seed,
-          reason: 'path is excluded by the scan’s include/exclude patterns',
-        });
-        continue;
-      }
-      // Seed-ы — корни обхода, поэтому глубина 0: ограничение maxDepth считает
-      // переходы по ссылкам ОТ точки входа, а seed и есть точка входа.
-      this.enqueue(seed, 0);
     }
+  }
+
+  private enqueueSeed(seed: string, parsed: URL): void {
+    if (!isPathnameAllowedByPatterns(parsed.pathname, this.scope)) {
+      this.rejectedSeeds.push({
+        url: seed,
+        reason: 'path is excluded by the scan’s include/exclude patterns',
+      });
+      return;
+    }
+    // Seed-ы — корни обхода, поэтому глубина 0: ограничение maxDepth считает
+    // переходы по ссылкам ОТ точки входа, а seed и есть точка входа.
+    this.enqueue(seed, 0);
+  }
+
+  /**
+   * Ставит отложенные seed-ы принятого двойника впереди найденных адресов
+   * (depth > 0): адресный seed не должен проиграть им лимит страниц.
+   */
+  private enqueueHeldTwinSeeds(): void {
+    const found = this.queue.findIndex((entry) => entry.depth > 0);
+    const discovered = found === -1 ? [] : this.queue.splice(found);
+    for (const seed of this.heldTwinSeeds) this.enqueueSeed(seed, new URL(seed));
+    this.heldTwinSeeds = [];
+    this.queue.push(...discovered);
+  }
+
+  /**
+   * Отложенные seed-ы, чей двойник так и не был принят. Пока стартовая страница
+   * ещё в очереди, ответа нет: следующая попытка отложит их заново.
+   */
+  private unadoptedTwinSeeds(): readonly CrawlError[] {
+    if (this.queue.some((entry) => entry.normalized === this.startKey)) return [];
+    return this.heldTwinSeeds.map((seed) => outsideSite(seed, new URL(seed).hostname));
   }
 
   /** Кандидат в очередь: нормализация → scope-фильтры → варианты → дедуп → глубина. */
@@ -746,6 +774,8 @@ class CrawlRun {
         twin: twin.href,
       },
     );
+    // До проверки остановки: пауза должна унести их в pendingQueue.
+    this.enqueueHeldTwinSeeds();
     if (this.shouldStop()) return;
     await this.addSitemapUrlsOf(twin);
     for (const sitemapPageUrl of this.sitemapUrls) {
@@ -807,6 +837,14 @@ class CrawlRun {
       release();
     }
   }
+}
+
+function onePerUrl(entries: readonly CrawlError[]): readonly CrawlError[] {
+  return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
+}
+
+function outsideSite(seed: string, hostname: string): CrawlError {
+  return { url: seed, reason: `host "${hostname}" is outside the scanned site` };
 }
 
 /**

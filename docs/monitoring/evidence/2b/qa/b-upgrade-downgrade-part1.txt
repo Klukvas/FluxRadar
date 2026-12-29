@@ -1,0 +1,34 @@
+== (b1) upgrade Pro -> Agency mid-period
+ sites active: 3
+PASS Pro: 4th site refused before upgrade  -- 409{"code":"SITE_LIMIT_REACHED","message":"the site limit of this plan is reached"}
+ upgrade response 200 {"success":true,"data":{"terms":{"renewalTermsVersion":"monitoring-renewal-terms-v1","noticeVersion":"monitoring-processing-notice-v1"},"openCheckout":null,"subscription":{"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-23T16:12:53.388Z","
+PASS upgrade 200
+ creem upgrade calls [{"method":"POST","path":"/v1/subscriptions/sub_up1_my0c06j0/upgrade","body":{"product_id":"prod_ag_m","update_behavior":"proration-charge-immediately"}}]
+PASS exactly 1 Creem upgrade call, proration-charge-immediately, Agency product
+ before Pro|3|100|||2027-01-23 16:12:53.388  after Agency|10|300|Pro|2027-01-23 16:12:53.388|2027-01-23 16:12:53.388
+PASS limits raised at once: Agency 10/300  -- Agency|10|300|Pro|2027-01-23 16:12:53.388|2027-01-23 16:12:53.388
+PASS D-C17 monthly items stay on Pro until next service month  -- Agency|10|300|Pro|2027-01-23 16:12:53.388|2027-01-23 16:12:53.388
+PASS period end unchanged by upgrade
+ payments txn_sub_up1_my0c06j0_1|initial|7900|0
+txn_proration_12|proration|1000|0
+PASS proration payment recorded once (2 payments total, kind proration)  -- txn_sub_up1_my0c06j0_1|initial|7900|0
+txn_proration_12|proration|1000|0
+PASS webhook replays after upgrade do not duplicate payment or limits  -- txn_sub_up1_my0c06j0_1|initial|7900|0
+txn_proration_12|proration|1000|0
+PASS second upgrade click refused / not charged again  -- 409{"code":"SAME_PLAN","message":"this is already your plan"}
+PASS 4th site now allowed  -- 201
+PASS SiteActivation counts sane  -- 4
+== (b2) downgrade Agency -> Pro scheduled, no charge, surplus at switch
+ keep candidates sites/questions: 5 120
+PASS downgrade with surplus and no keep choice refused  -- 400{"code":"VALIDATION","message":"choose which sites and questions stay active on the smaller plan"}
+PASS keep choice above Pro limit refused  -- 400
+PASS keep choice with foreign/unknown id refused  -- 400
+ downgrade response 200 {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2026-12-24T12:12:54.314Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":10,"questionLimit":300,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":"Pro","pendingChangeAt":"2026-12-21T12:12:54.314Z","planChangeLocked":false,"canResume":false,"refund":null}
+PASS downgrade stored 200
+ db Agency|Pro|2026-12-21 12:12:54.314||10|300
+PASS downgrade pending, current tier unchanged, nothing sent yet  -- Agency|Pro|2026-12-21 12:12:54.314||10|300
+PASS no Creem upgrade call and no new payment at scheduling
+PASS sites still all active until switch
+DOWNGRADE_ACC {"subId":"sub_down2_my0c07f7","ref":"bbe189b4-4b9c-4132-b3ff-b40552cce91f","accId":"cmy0c07er00499kznjeqxx5x8","keepSites":["cmy0c07pm004s9kznsu93t1ns","cmy0c07pv004w9kznp2cxqmyg","cmy0c07q300509kznes1hdh65"],"seed":{"productId":"prod_ag_m","customerId":"cust_sub_down2_my0c07f7","customerEmail":"qa-down-Agency-month-my0c078q1@example.test","reference":"bbe189b4-4b9c-4132-b3ff-b40552cce91f","periodStart":"2026-11-24T12:12:54.314Z","periodEnd":"2026-12-24T12:12:54.314Z","amountCents":24900,"transactionId":"txn_sub_down2_my0c07f7_1"},"dEnd":1798114374314}
+
+SUMMARY 18/18 pass

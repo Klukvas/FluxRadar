@@ -1,0 +1,392 @@
+/* The site dashboard and the question detail. Builds on monitoring-base.css and
+   the base.css tokens. Phone first: one column, figures in mono, every long name
+   or question wraps instead of pushing the page sideways. */
+
+.dashboard-screen {
+  overflow-wrap: anywhere;
+}
+.dash-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.dash-title {
+  margin: 0 0 var(--sp-2);
+  font-size: 15px;
+}
+.dash-lead {
+  margin: 0 0 var(--sp-1);
+}
+.dash-updated {
+  margin: 0 0 var(--sp-3);
+  font-size: 12px;
+}
+#dashboard-directories {
+  scroll-margin-top: var(--sp-4);
+}
+#dashboard-directories:focus,
+#dashboard-title:focus,
+#question-detail-title:focus,
+#dashboard-load-error:focus {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+.dash-load-error {
+  margin: var(--sp-3) 0;
+}
+
+/* A status note: amber, with words, never a colour on its own. */
+.dash-notice {
+  margin: var(--sp-3) 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-fill);
+  color: var(--warn-text);
+}
+
+.dash-notice__action {
+  margin-top: var(--sp-2);
+}
+.dash-jump,
+.dash-next-step {
+  margin: var(--sp-3) 0 0;
+}
+.dash-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+.dash-panel .dash-next-step {
+  margin-top: var(--sp-2);
+}
+
+/* "How reliable is this?" folds the re-check and exclusion counts away. The
+   flex layout drops the native triangle, so a chevron says the line opens. */
+.dash-reliability {
+  margin-bottom: var(--sp-2);
+}
+.dash-reliability > summary,
+.trend-table > summary {
+  list-style: none;
+}
+.dash-reliability > summary::-webkit-details-marker,
+.trend-table > summary::-webkit-details-marker {
+  display: none;
+}
+.dash-reliability > summary::before,
+.trend-table > summary::before {
+  content: '\25b8';
+  margin-right: var(--sp-1);
+  color: var(--selection);
+}
+.dash-reliability[open] > summary::before,
+.trend-table[open] > summary::before {
+  content: '\25be';
+}
+.dash-reliability > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.dash-reliability > summary:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+.dash-reliability ul {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-5);
+}
+.dash-reliability > * + * {
+  margin-top: var(--sp-1);
+}
+
+.dashboard-screen .dash-panel,
+.dashboard-screen .dash-pair {
+  margin-top: var(--sp-3);
+}
+.dash-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+.monitoring-window.dashboard-screen .dash-pair > .dash-panel {
+  margin-top: 0;
+}
+@media (min-width: 900px) {
+  .dash-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.dash-panel h3.panel__label {
+  margin-top: 0;
+}
+.dash-panel p {
+  margin: 0;
+}
+.dash-panel > * + *,
+.dash-card > * + * {
+  margin-top: var(--sp-2);
+}
+
+/* "Whose number, for which period" sits right above every figure. */
+.dash-scope {
+  display: block;
+  color: var(--plat-600);
+  font: 12px var(--mono-font);
+}
+.dash-figure {
+  margin: var(--sp-1) 0;
+  font: bold 32px/1.1 var(--mono-font);
+}
+.dash-subtitle {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: 13px;
+}
+
+.dash-list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-list__item {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border: 1px solid var(--plat-300);
+  background: #fff;
+}
+.dash-list__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+.dash-list a,
+.dash-jump a,
+.dash-next-step a {
+  display: inline-flex;
+  align-items: center;
+  /* A touch target at every width: a tablet is touched at 641 px and wider too. */
+  min-height: 44px;
+}
+.dash-list a:focus-visible,
+.dash-jump a:focus-visible,
+.dash-next-step a:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+
+.dash-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: var(--sp-3);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-card {
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: #fff;
+}
+.dash-card[data-availability]:not([data-availability='measured']) {
+  background: var(--plat-100);
+}
+.dash-card__title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.dash-facts {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+}
+.dash-facts__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--plat-200);
+}
+.dash-facts dt {
+  min-width: 0;
+}
+.dash-facts dd {
+  margin: 0;
+  font-family: var(--mono-font);
+}
+
+.dash-questions {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-question {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: #fff;
+}
+.dash-question__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin: 0;
+}
+.dash-question__text {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.dash-cells {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-cells > li {
+  display: grid;
+  gap: 2px;
+  padding-left: var(--sp-2);
+  border-left: 3px solid var(--plat-400);
+}
+@media (min-width: 720px) {
+  .dash-cells {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  }
+}
+.dash-question .monitoring-link {
+  justify-self: start;
+}
+
+.dash-question-heading {
+  margin: 0 0 var(--sp-2);
+  font-size: 16px;
+}
+.dash-period {
+  margin-top: var(--sp-3);
+}
+.dash-period > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.dash-period > summary:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+.dash-engines,
+.dash-answers {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-engine {
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--plat-400);
+  background: #fff;
+}
+.dash-engine > * + *,
+.dash-answer > * + * {
+  margin-top: var(--sp-2);
+}
+.dash-engine p,
+.dash-answer p {
+  margin: 0;
+}
+.dash-answer {
+  min-width: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--plat-300);
+  background: var(--plat-50);
+}
+.dash-answer__text {
+  white-space: pre-wrap;
+}
+
+/* The trend chart. */
+.trend__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin: var(--sp-2) 0;
+  padding: 0;
+  list-style: none;
+}
+.trend__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.trend__frame {
+  width: 100%;
+  min-width: 0;
+}
+.trend__frame svg {
+  display: block;
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid var(--plat-300);
+}
+.trend__axis {
+  fill: var(--plat-600);
+  font: 11px var(--mono-font);
+}
+.trend__mark {
+  fill: #fff;
+  font: bold 10px var(--mono-font);
+}
+.trend__note {
+  margin: var(--sp-2) 0 0;
+  font-size: 12px;
+}
+.trend__changes ol {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-5);
+}
+.trend__changes-title {
+  margin: var(--sp-3) 0 0;
+  font-size: 13px;
+}
+.trend-table {
+  margin-top: var(--sp-3);
+}
+.trend-table > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.trend-table > summary:focus-visible {
+  outline: 2px dotted var(--selection);
+  outline-offset: 1px;
+}
+
+/* A status label on the dashboard ("Paused early (cost protection)" in the Recent checks
+   table, a source or directory chip beside a long name) is wider than its cell at 360 px, and
+   the table wrapper clips it. Let it wrap instead of reading as broken. The shared chip is
+   nowrap, so this is scoped to the dashboard panels. */
+.dash-panel .status-chip {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

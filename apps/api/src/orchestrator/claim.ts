@@ -2,7 +2,7 @@
 // атомарный CAS Pending → Claimed. Из N конкурентных воркеров ровно один
 // увидит count === 1; проигравшие идут за следующим job-ом.
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { JOB_STATUSES } from '../billing/constants.ts';
 
@@ -20,16 +20,31 @@ function leaseUntil(now: Date): Date {
   return new Date(now.getTime() + JOB_LEASE_MS);
 }
 
+/**
+ * The jobs a process that holds grant scans may claim: those of scans without a grant marker,
+ * and those of a voided grant, which the worker only ends (no crawl, no spend).
+ */
+export function claimableJobWhere(holdGrantScans: boolean): Prisma.JobWhereInput {
+  if (!holdGrantScans) return {};
+  return {
+    scan: {
+      OR: [{ monitoringGrantKey: null }, { monthlyScanGrant: { is: { status: 'void' } } }],
+    },
+  };
+}
+
 export async function claimNextJob(
   prisma: PrismaClient,
   now: Date,
   excludedScanIds: ReadonlySet<string> = new Set(),
+  holdGrantScans = false,
 ): Promise<ClaimedJob | null> {
   for (;;) {
     const job = await prisma.job.findFirst({
       where: {
         status: JOB_STATUSES.pending,
         ...(excludedScanIds.size > 0 ? { scanId: { notIn: [...excludedScanIds] } } : {}),
+        ...claimableJobWhere(holdGrantScans),
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });

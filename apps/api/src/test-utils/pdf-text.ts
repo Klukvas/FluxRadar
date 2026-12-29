@@ -230,6 +230,95 @@ export function extractPdfPages(bytes: Buffer): readonly string[] {
   });
 }
 
+/** One drawn line of text as it sits on the page: its start, its baseline and its width. */
+export interface PdfRun {
+  readonly page: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly text: string;
+}
+
+interface MeasuredFont {
+  readonly codes: CodeMap;
+  /** Advance per glyph code, in thousandths of the font size. */
+  readonly advances: readonly number[];
+}
+
+function advancesOf(objects: Map<number, PdfObject>, font: PdfObject): readonly number[] {
+  const descendant = /\/DescendantFonts \[\s*(\d+) 0 R/.exec(font.dictionary)?.[1];
+  const dictionary = objects.get(Number(descendant))?.dictionary ?? '';
+  const widths = /\/W \[\s*0 \[([^\]]*)\]/.exec(dictionary)?.[1] ?? '';
+  return widths.trim().split(/\s+/).map(Number);
+}
+
+function measuredFontsOf(
+  objects: Map<number, PdfObject>,
+  page: PdfObject,
+): Map<string, MeasuredFont> {
+  const resourcesRef = referenceIn(page.dictionary, '/Resources');
+  const resources =
+    resourcesRef === null ? page.dictionary : (objects.get(resourcesRef)?.dictionary ?? '');
+  const fontBlock = /\/Font <<([\s\S]*?)>>/.exec(resources)?.[1] ?? '';
+  const codes = fontsOf(objects, page);
+  const fonts = new Map<string, MeasuredFont>();
+  for (const [, name, reference] of fontBlock.matchAll(/\/(\w+) (\d+) 0 R/g)) {
+    const font = objects.get(Number(reference));
+    const map = name === undefined ? undefined : codes.get(name);
+    if (name === undefined || font === undefined || map === undefined) continue;
+    fonts.set(name, { codes: map, advances: advancesOf(objects, font) });
+  }
+  return fonts;
+}
+
+/** The text and width of one `TJ` array: glyph strings, and kerning that pulls them closer. */
+function measureArray(array: string, font: MeasuredFont, size: number) {
+  let text = '';
+  let thousandths = 0;
+  for (const [, hex, adjustment] of array.matchAll(/<([0-9a-fA-F]*)>|(-?[\d.]+)/g)) {
+    if (adjustment !== undefined) {
+      thousandths -= Number(adjustment);
+      continue;
+    }
+    const glyphs = hex ?? '';
+    text += decodeGlyphs(glyphs, font.codes);
+    for (let index = 0; index + 4 <= glyphs.length; index += 4) {
+      thousandths += font.advances[Number.parseInt(glyphs.slice(index, index + 4), 16)] ?? 0;
+    }
+  }
+  return { text, width: (thousandths * size) / 1000 };
+}
+
+/**
+ * Every drawn line with its place on the page. The plain text above puts two cells of a table
+ * row on two lines even when they are printed into each other; this is what tells them apart.
+ */
+export function extractPdfRuns(bytes: Buffer): readonly PdfRun[] {
+  const objects = readObjects(bytes);
+  const token = /1 0 0 1 (-?[\d.]+) (-?[\d.]+) Tm|\/(\w+) ([\d.]+) Tf|\[([^\]]*)\]\s*TJ/g;
+  return pageNumbersOf(objects).flatMap((number, index) => {
+    const page = objects.get(number);
+    const contents = page === undefined ? null : referenceIn(page.dictionary, '/Contents');
+    const stream = contents === null ? null : objects.get(contents)?.stream;
+    if (page === undefined || stream === null || stream === undefined) return [];
+    const fonts = measuredFontsOf(objects, page);
+    const runs: PdfRun[] = [];
+    let origin = { x: 0, y: 0 };
+    let font: MeasuredFont | undefined;
+    let size = 0;
+    for (const [, x, y, name, points, array] of stream.toString('latin1').matchAll(token)) {
+      if (x !== undefined) origin = { x: Number(x), y: Number(y) };
+      else if (name !== undefined) {
+        font = fonts.get(name);
+        size = Number(points);
+      } else if (array !== undefined && font !== undefined) {
+        runs.push({ page: index + 1, ...origin, ...measureArray(array, font, size) });
+      }
+    }
+    return runs;
+  });
+}
+
 /** How many pages the file has, counted from the page tree. */
 export function pdfPageCount(bytes: Buffer): number {
   return pageNumbersOf(readObjects(bytes)).length;

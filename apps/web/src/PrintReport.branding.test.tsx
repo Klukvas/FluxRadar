@@ -24,6 +24,8 @@ function dashboard(plan: Scan['plan'] = 'Complete'): Dashboard {
       id: 'scan-print',
       profileId: 'profile-1',
       plan,
+      // The server's decision (`export/carries-brand.ts`): a one-time Complete scan may be branded.
+      whiteLabel: plan === 'Complete',
       domain: 'https://example.com',
       status: 'Completed',
       statusReason: null,
@@ -328,6 +330,14 @@ it('shows a toolbar failure and renders the original document for a rejected req
   const article = await show();
   expect(article.textContent).toContain('FluxRadar');
   expect(screen.getByText(reportBrandingCopy.uk.brandFailed)).toBeInTheDocument();
+});
+it('stays unbranded when the dashboard sends no white-label decision', async () => {
+  stub({
+    dashboard: { ...dashboard(), scan: { ...dashboard().scan, whiteLabel: undefined } },
+  });
+  const article = await show();
+  expect(article.textContent).toContain('FluxRadar');
+  expect(article).not.toHaveClass('print-document--branded');
 });
 it('keeps Basic unbranded even when account branding is enabled', async () => {
   stub({ dashboard: dashboard('Basic') });

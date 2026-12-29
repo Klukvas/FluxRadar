@@ -1,0 +1,35 @@
+
+== 5a first purchase of extra sites (Agency, 3 units)
+PASS Agency base active
+PASS extra-sites checkout -> 201  -- 201 undefined
+PASS add-on checkout.completed -> processed  -- {"success":true,"data":{"received":1,"results":[{"eventId":"evt_b24v0zhr6m","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS view: extraSiteUnits 3, addon active, siteLimit 13  -- {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:25:19.384Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":13,"questionLimit":300,"extraSiteUnits":3,"pendingExtraSiteUnits":null,"addonStatus":"active","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS payments: base 24900 + add-on 4500 (3 x 15 USD)  -- initial|24900;addon|4500
+PASS a second add-on checkout while one exists -> 409 ADDON_EXISTS  -- 409 ADDON_EXISTS
+
+== 5b increase 3 -> 5: charged immediately
+PASS POST extra-sites {units:5} -> 200, extraSiteUnits 5, siteLimit 15 at once  -- 200 {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:25:19.384Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":15,"questionLimit":300,"extraSiteUnits":5,"pendingExtraSiteUnits":null,"addonStatus":"active","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS one Creem write: items[0].units = 5 with proration-charge-immediately  -- [{"items":[{"id":"item_sub_my0ivn69_ex20_1_addon","units":5}],"update_behavior":"proration-charge-immediately"}]
+PASS newest payment = proration of the increase, (5-3) x 1500 = 3000 cents (fake proration set to that figure)  -- 3000
+PASS repeat {units:5} -> 200 unchanged, no second charge  -- 200 writes=0
+PASS payment rows: base, add-on, one increase = 3  -- 3
+
+== 5c decrease 5 -> 3 stored as pending
+PASS decrease -> 200, pendingExtraSiteUnits 3, extraSiteUnits stays 5, siteLimit stays 15  -- {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:25:19.384Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":15,"questionLimit":300,"extraSiteUnits":5,"pendingExtraSiteUnits":3,"addonStatus":"active","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS no Creem write at request time  -- []
+
+== 5d set to 0 schedules the add-on cancel
+PASS units 0 -> 200, pendingExtraSiteUnits 0, still 5 units until period end  -- {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:25:19.384Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":15,"questionLimit":300,"extraSiteUnits":5,"pendingExtraSiteUnits":0,"addonStatus":"scheduled_cancel","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+PASS Creem cancel of the ADD-ON with mode scheduled (not immediate, base untouched)  -- ["POST /v1/subscriptions/sub_my0ivn69_ex20_1_addon/cancel {\"mode\":\"scheduled\",\"onExecute\":\"cancel\"}","GET /v1/subscriptions?subscription_id=sub_my0ivn69_ex20_1_addon null"]
+PASS base subscription still active and not scheduled to cancel  -- {"tier":"Agency","billingPeriod":"month","status":"active","siteLimit":15,"questionLimit":300,"extraSiteUnits":5,"pendingTier":"","pendingExtra":"0","addonStatus":"scheduled_cancel","cancelAtPeriodEnd":"f","endReason":"","live":"t"}
+PASS units 51 -> 400 VALIDATION  -- 400 VALIDATION
+
+== 5e non-Agency cannot buy extra sites
+PASS Pro account extra-sites checkout refused (409 BASE_PLAN_REQUIRED)  -- 409 BASE_PLAN_REQUIRED
+PASS Pro account extra-sites change refused  -- 409 BASE_PLAN_REQUIRED
+
+== 5f setup for the sweep: add-on whose period ends in 1 h with a pending decrease 5 -> 3 (phase 2 after API restart)
+PASS pending decrease 3 stored  -- {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:25:20.598Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":15,"questionLimit":300,"extraSiteUnits":5,"pendingExtraSiteUnits":3,"addonStatus":"active","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+
+== 5g setup: add-on whose period ends in 48 h, pending decrease (must NOT be sent by the 24 h lead)
+== summary: 20 PASS, 0 FAIL

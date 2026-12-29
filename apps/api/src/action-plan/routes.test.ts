@@ -23,6 +23,8 @@ import { BackgroundRuns } from '../http/background-runs.ts';
 import { silentLogger } from '../http/logger.ts';
 import { createApp } from '../index.ts';
 import { createTestDb, type SeededAccount, type TestDb } from '../test-utils/test-db.ts';
+import { seedGrant, seedMonitoredSite, seedSubscription } from '../test-utils/monitoring-seed.ts';
+import { currentServiceMonthKey } from '../monitoring/service-month.ts';
 import { clearActionPlansForScan } from './service.ts';
 
 const PASSWORD = 'sufficiently-long-password';
@@ -438,6 +440,42 @@ describe('Action Plan routes', () => {
     const { scanId } = await seedPlannableScan(db.prisma, account, {
       plan: 'Free',
       unpaid: true,
+    });
+
+    const response = await generate(scanId);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('ACTION_PLAN_NOT_INCLUDED');
+    expect(await db.prisma.actionPlanAttempt.count({ where: { scanId } })).toBe(0);
+  });
+
+  // A monthly grant scan is paid for by the monitoring subscription. Its AI calls
+  // are guarded by the spend guard and the Action Plan provider is not, so a grant
+  // scan must never start a plan - even one whose grant is perfectly healthy.
+  it.each([
+    ['a marked grant scan', true],
+    ['a grant scan from before the marker existed', false],
+  ])('refuses %s and writes nothing', async (_label, mark) => {
+    const { scanId } = await seedPlannableScan(db.prisma, account, { unpaid: true });
+    const start = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const subscription = await seedSubscription(db.prisma, {
+      accountId: account.accountId,
+      currentPeriodStart: start,
+      currentPeriodEnd: new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const site = await seedMonitoredSite(db.prisma, {
+      accountId: account.accountId,
+      siteProfileId: account.siteProfileId,
+      subscriptionId: subscription.id,
+    });
+    await seedGrant(db.prisma, {
+      accountId: account.accountId,
+      monitoredSiteId: site.id,
+      subscriptionId: subscription.id,
+      scanId,
+      periodKey: currentServiceMonthKey('month', start, new Date()),
+      billingPeriodStart: start,
+      mark,
     });
 
     const response = await generate(scanId);

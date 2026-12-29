@@ -1,0 +1,9 @@
+{
+  "configured": true,
+  "status": "pending",
+  "username": null,
+  "code": {
+    "deepLink": "https://t.me/example_fluxradar_bot?start=Zm9yLXRlc3Qtb25seS1zYW1wbGUtY29kZQ",
+    "expiresAt": "2027-01-12T09:45:00.000Z"
+  }
+}

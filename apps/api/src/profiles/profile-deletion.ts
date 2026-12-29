@@ -40,6 +40,7 @@ export const PROFILE_DELETION_BLOCKERS = {
   activeScan: 'PROFILE_HAS_ACTIVE_SCAN',
   openCheckout: 'PROFILE_HAS_OPEN_CHECKOUT',
   openRefund: 'PROFILE_HAS_OPEN_REFUND',
+  monitoredSite: 'PROFILE_IS_MONITORED',
 } as const;
 
 export type ProfileDeletionBlocker =
@@ -160,6 +161,13 @@ async function findDeletionBlocker(
     where: { siteProfileId, ...openCheckoutSessionWhere(now) },
   });
   if (openCheckouts > 0) return PROFILE_DELETION_BLOCKERS.openCheckout;
+
+  // A site the subscription is watching is deleted by removing it from monitoring
+  // first: deleting the profile would silently drop its history and its slot.
+  const monitored = await tx.monitoredSite.count({
+    where: { siteProfileId, status: { in: ['active', 'paused'] } },
+  });
+  if (monitored > 0) return PROFILE_DELETION_BLOCKERS.monitoredSite;
 
   // A retired provider has no code left that can ever move its refund past
   // 'requested' — that machinery was removed with the provider — so a refund

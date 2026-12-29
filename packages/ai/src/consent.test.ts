@@ -160,3 +160,41 @@ describe('noticeCoversGeoTone', () => {
     expect(noticeCoversGeoTone(LEGACY_NOTICE_VERSION)).toBe(false);
   });
 });
+
+// A policy names which notices authorise work, so the paid-scan list and the
+// monitoring list can never claim each other.
+describe('consent policy argument', () => {
+  const MONITORING_POLICY = {
+    acceptedNoticeVersions: ['monitoring-processing-notice-v1'],
+    noticesNamingOptInProviders: ['monitoring-processing-notice-v1'],
+  };
+
+  it('defaults to the paid-scan policy', () => {
+    expect(() => ensureConsent(consentOf(), 'openai')).not.toThrow();
+    expect(() =>
+      ensureConsent(consentOf({ noticeVersion: 'monitoring-processing-notice-v1' }), 'openai'),
+    ).toThrow(ConsentMissingError);
+  });
+
+  it('refuses a scan notice under the monitoring policy', () => {
+    expect(() => ensureConsent(consentOf(), 'openai', MONITORING_POLICY)).toThrow(
+      ConsentMissingError,
+    );
+  });
+
+  it('accepts a monitoring notice, opt-in recipients included, under the monitoring policy', () => {
+    const monitoring = consentOf({
+      noticeVersion: 'monitoring-processing-notice-v1',
+      providers: ['openai', 'google', 'perplexity'],
+    });
+    expect(() => ensureConsent(monitoring, 'google', MONITORING_POLICY)).not.toThrow();
+    expect(() => ensureConsent(monitoring, 'perplexity', MONITORING_POLICY)).not.toThrow();
+  });
+
+  it('keeps isAcceptedNoticeVersion on the scan list unless told otherwise', () => {
+    expect(isAcceptedNoticeVersion('monitoring-processing-notice-v1')).toBe(false);
+    expect(isAcceptedNoticeVersion('monitoring-processing-notice-v1', MONITORING_POLICY)).toBe(
+      true,
+    );
+  });
+});

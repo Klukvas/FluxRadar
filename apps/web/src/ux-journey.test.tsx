@@ -123,7 +123,11 @@ describe('the free check and paid plan journeys', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Email me the free check' }));
     await screen.findByRole('heading', { name: 'Check your inbox' });
     cleanup();
-    window.history.replaceState(null, '', '/?sign_in_token=single-use&free_check_site=https%3A%2F%2Fshop.example.com');
+    window.history.replaceState(
+      null,
+      '',
+      '/?sign_in_token=single-use&free_check_site=https%3A%2F%2Fshop.example.com',
+    );
     render(<App />);
   }
 
@@ -173,7 +177,8 @@ describe('the free check and paid plan journeys', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe(`/scans/${freeScan.id}`));
     expect(calls(fetchMock, '/auth/free-check-link', 'POST')).toEqual([
-      '|' + JSON.stringify({ email: account.email, site: 'https://shop.example.com', language: 'en' }),
+      '|' +
+        JSON.stringify({ email: account.email, site: 'https://shop.example.com', language: 'en' }),
     ]);
     // Saved, asked whether it answers, and only then started.
     expect(postedPaths(fetchMock)).toEqual([
@@ -283,10 +288,12 @@ describe('the free check and paid plan journeys', () => {
     expect(status).toHaveTextContent('starting the free homepage check');
     expect(status).toHaveTextContent('shop.example.com');
     const heading = within(status).getByRole('heading', { name: 'Checking your site' });
-    expect(heading).toHaveFocus();
+    // Focus and the inert background are set by the dialog's effect, which React
+    // flushes after the commit that put the dialog on screen.
+    await waitFor(() => expect(heading).toHaveFocus());
+    await waitFor(() => expect(submit.closest('[inert]')).not.toBeNull());
     expect(status.closest('[inert]')).toBeNull();
-    const background = submit.closest('[inert]');
-    expect(background).not.toBeNull();
+    const background = submit.closest('[inert]')!;
     for (const shiftKey of [false, true]) {
       expect(fireEvent.keyDown(heading, { key: 'Tab', shiftKey })).toBe(false);
       expect(heading).toHaveFocus();
@@ -299,11 +306,14 @@ describe('the free check and paid plan journeys', () => {
       expect(heading).toHaveFocus();
     }
     await waitFor(() => expect(calls(fetchMock, '/profiles/resolve', 'POST')).toHaveLength(1));
-    expect(calls(fetchMock, '/profiles')).toHaveLength(1);
+    await waitFor(() => expect(calls(fetchMock, '/profiles')).toHaveLength(1));
     release(envelope({ state: 'reachable', canPurchase: true, checkedAt: null }));
     await waitFor(() => expect(window.location.pathname).toBe(`/scans/${freeScan.id}`));
-    expect(screen.queryByRole('dialog', { name: 'Checking your site' })).toBeNull();
-    expect(background).not.toHaveAttribute('inert');
+    // The dialog's cleanup (lifting inert) runs after the commit that removes it.
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Checking your site' })).toBeNull(),
+    );
+    await waitFor(() => expect(background).not.toHaveAttribute('inert'));
     expect(calls(fetchMock, '/profiles/resolve', 'POST')).toHaveLength(1);
     expect(calls(fetchMock, '/profiles/' + profile.id + '/free-check', 'POST')).toHaveLength(1);
     expect(calls(fetchMock, '/auth/free-check-link', 'POST')).toHaveLength(0);

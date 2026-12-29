@@ -1,0 +1,26 @@
+== (b2 cont.) downgrade sweep + switch
+ after sweep Agency|Pro|2026-12-23 16:14:17.487|10|300|active
+PASS sweep sent downgrade (pendingChangeSentAt set); tier unchanged until period end  -- Agency|Pro|2026-12-23 16:14:17.487|10|300|active
+PASS sent once with proration-none and Pro product  -- [{"method":"POST","path":"/v1/subscriptions/sub_down2_my0c07f7/upgrade","body":{"product_id":"prod_pro_m","update_behavior":"proration-none"}}]
+PASS no proration charge: still 1 payment  -- txn_sub_down2_my0c07f7_1|initial|24900|0
+PASS plan changes locked between send and period end  -- 409{"code":"PLAN_CHANGE_LOCKED","message":"a plan change is already on its way; it takes effect at the end of the period"}
+PASS tier stays Agency until the paid new period  -- Agency|10
+ renewal paid -> 200
+ after switch Pro|3|100|||2027-01-23 16:14:47.984
+PASS switched to Pro 3/100, pending cleared  -- Pro|3|100|||2027-01-23 16:14:47.984
+ sites:
+cmy0c07pa004o9kznfjas9fyz|paused|downgrade
+cmy0c07pm004s9kznsu93t1ns|active|
+cmy0c07pv004w9kznp2cxqmyg|active|
+cmy0c07q300509kznes1hdh65|active|
+cmy0c07qc00549kznsaypg8g1|paused|downgrade
+PASS exactly the kept 3 sites active, others paused (reason)  -- cmy0c07pa004o9kznfjas9fyz|paused|downgrade
+cmy0c07pm004s9kznsu93t1ns|active|
+cmy0c07pv004w9kznp2cxqmyg|active|
+cmy0c07q300509kznes1hdh65|active|
+cmy0c07qc00549kznsaypg8g1|paused|downgrade
+ active questions on active sites 60  kept-by-choice still active 100
+PASS questions fitted to Pro limit (<=100) honouring choice  -- active=60 chosen-active=100
+ keepQs count 100  (choice sites hold 60 questions)
+
+SUMMARY 8/8 pass

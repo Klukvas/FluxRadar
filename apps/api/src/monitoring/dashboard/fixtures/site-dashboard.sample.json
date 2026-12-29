@@ -1,0 +1,582 @@
+{
+  "site": {
+    "id": "site_sample_1",
+    "domain": "https://smile-clinic-kyiv.example",
+    "status": "active",
+    "pausedReason": null,
+    "accessState": "active"
+  },
+  "generatedAt": "2027-01-20T10:00:00.000Z",
+  "displayTimeZone": "Europe/Kyiv",
+  "state": "ready",
+  "headline": {
+    "engine": "headline",
+    "searchMode": "web-search",
+    "availability": "measured",
+    "share": 0.3791,
+    "mentioned": 69,
+    "answered": 182,
+    "unconfirmed": 8,
+    "excluded": {
+      "failed": 5,
+      "refused": 1,
+      "budgetSkipped": 8
+    },
+    "window": {
+      "fromWeek": "2026-W53",
+      "toWeek": "2027-W03"
+    },
+    "method": "rolling-4-weeks"
+  },
+  "engines": [
+    {
+      "engine": "chatgpt",
+      "searchMode": "web-search",
+      "availability": "measured",
+      "share": 0.337,
+      "mentioned": 31,
+      "answered": 92,
+      "unconfirmed": 5,
+      "excluded": {
+        "failed": 3,
+        "refused": 1,
+        "budgetSkipped": 4
+      },
+      "window": {
+        "fromWeek": "2026-W53",
+        "toWeek": "2027-W03"
+      },
+      "method": "rolling-4-weeks"
+    },
+    {
+      "engine": "perplexity",
+      "searchMode": "web-search",
+      "availability": "measured",
+      "share": 0.4222,
+      "mentioned": 38,
+      "answered": 90,
+      "unconfirmed": 3,
+      "excluded": {
+        "failed": 2,
+        "refused": 0,
+        "budgetSkipped": 4
+      },
+      "window": {
+        "fromWeek": "2026-W53",
+        "toWeek": "2027-W03"
+      },
+      "method": "rolling-4-weeks"
+    },
+    {
+      "engine": "gemini",
+      "searchMode": "model-knowledge",
+      "availability": "measured",
+      "share": 0.2273,
+      "mentioned": 20,
+      "answered": 88,
+      "unconfirmed": 0,
+      "excluded": {
+        "failed": 1,
+        "refused": 0,
+        "budgetSkipped": 0
+      },
+      "window": {
+        "fromWeek": "2026-W53",
+        "toWeek": "2027-W03"
+      },
+      "method": "rolling-4-weeks"
+    }
+  ],
+  "monthly": [
+    {
+      "engine": "claude",
+      "searchMode": "web-search",
+      "serviceMonth": "sm-2027-01-10",
+      "share": 0.36,
+      "mentioned": 9,
+      "answered": 25,
+      "method": "single-observation"
+    }
+  ],
+  "trend": [
+    {
+      "engine": "headline",
+      "points": [
+        {
+          "periodKey": "2026-W50",
+          "share": 0.3333,
+          "answered": 66
+        },
+        {
+          "periodKey": "2026-W51",
+          "share": null,
+          "answered": 0
+        },
+        {
+          "periodKey": "2026-W52",
+          "share": 0.3039,
+          "answered": 178
+        },
+        {
+          "periodKey": "2026-W53",
+          "share": 0.3434,
+          "answered": 166
+        },
+        {
+          "periodKey": "2027-W01",
+          "share": 0.3571,
+          "answered": 182
+        },
+        {
+          "periodKey": "2027-W02",
+          "share": 0.3736,
+          "answered": 182
+        },
+        {
+          "periodKey": "2027-W03",
+          "share": 0.3791,
+          "answered": 182
+        }
+      ],
+      "direction": "stable",
+      "deltaPp": 7.5
+    },
+    {
+      "engine": "chatgpt",
+      "points": [
+        {
+          "periodKey": "2026-W50",
+          "share": 0.3235,
+          "answered": 34
+        },
+        {
+          "periodKey": "2026-W51",
+          "share": null,
+          "answered": 0
+        },
+        {
+          "periodKey": "2026-W52",
+          "share": 0.3077,
+          "answered": 78
+        },
+        {
+          "periodKey": "2026-W53",
+          "share": 0.3158,
+          "answered": 76
+        },
+        {
+          "periodKey": "2027-W01",
+          "share": 0.326,
+          "answered": 92
+        },
+        {
+          "periodKey": "2027-W02",
+          "share": 0.337,
+          "answered": 92
+        },
+        {
+          "periodKey": "2027-W03",
+          "share": 0.337,
+          "answered": 92
+        }
+      ],
+      "direction": "stable",
+      "deltaPp": 2.9
+    },
+    {
+      "engine": "perplexity",
+      "points": [
+        {
+          "periodKey": "2026-W50",
+          "share": 0.3438,
+          "answered": 32
+        },
+        {
+          "periodKey": "2026-W51",
+          "share": null,
+          "answered": 0
+        },
+        {
+          "periodKey": "2026-W52",
+          "share": 0.301,
+          "answered": 100
+        },
+        {
+          "periodKey": "2026-W53",
+          "share": 0.3667,
+          "answered": 90
+        },
+        {
+          "periodKey": "2027-W01",
+          "share": 0.3889,
+          "answered": 90
+        },
+        {
+          "periodKey": "2027-W02",
+          "share": 0.4111,
+          "answered": 90
+        },
+        {
+          "periodKey": "2027-W03",
+          "share": 0.4222,
+          "answered": 90
+        }
+      ],
+      "direction": "up",
+      "deltaPp": 12.1
+    },
+    {
+      "engine": "gemini",
+      "points": [
+        {
+          "periodKey": "2026-W50",
+          "share": 0.2273,
+          "answered": 44
+        },
+        {
+          "periodKey": "2026-W51",
+          "share": null,
+          "answered": 0
+        },
+        {
+          "periodKey": "2026-W52",
+          "share": 0.2273,
+          "answered": 88
+        },
+        {
+          "periodKey": "2026-W53",
+          "share": 0.2273,
+          "answered": 88
+        },
+        {
+          "periodKey": "2027-W01",
+          "share": 0.2273,
+          "answered": 88
+        },
+        {
+          "periodKey": "2027-W02",
+          "share": 0.2273,
+          "answered": 88
+        },
+        {
+          "periodKey": "2027-W03",
+          "share": 0.2273,
+          "answered": 88
+        }
+      ],
+      "direction": "stable",
+      "deltaPp": 0.0
+    }
+  ],
+  "missingWeeks": ["2026-W51"],
+  "modelChanges": [
+    {
+      "engine": "gemini",
+      "periodKey": "2027-W03",
+      "fromModelId": "gemini-3.7-flash",
+      "toModelId": "gemini-3.8-flash"
+    }
+  ],
+  "positions": [
+    {
+      "engine": "headline",
+      "medianRank": 2,
+      "top3Share": 0.7,
+      "mentionedAnswers": 69,
+      "window": {
+        "fromWeek": "2026-W53",
+        "toWeek": "2027-W03"
+      }
+    },
+    {
+      "engine": "chatgpt",
+      "medianRank": 2,
+      "top3Share": 0.7097,
+      "mentionedAnswers": 31,
+      "window": {
+        "fromWeek": "2026-W53",
+        "toWeek": "2027-W03"
+      }
+    },
+    {
+      "engine": "perplexity",
+      "medianRank": 2.5,
+      "top3Share": 0.6842,
+      "mentionedAnswers": 38,
+      "window": {
+        "fromWeek": "2026-W53",
+        "toWeek": "2027-W03"
+      }
+    },
+    {
+      "engine": "gemini",
+      "medianRank": 3,
+      "top3Share": 0.55,
+      "mentionedAnswers": 20,
+      "window": {
+        "fromWeek": "2026-W53",
+        "toWeek": "2027-W03"
+      }
+    }
+  ],
+  "shareOfVoice": {
+    "share": 0.2846,
+    "brandMentions": 69,
+    "totalMentions": 242,
+    "recommendedInstead": [
+      {
+        "name": "Dentalux",
+        "answers": 41,
+        "tracked": true
+      },
+      {
+        "name": "Stomatolog Plus",
+        "answers": 29,
+        "tracked": true
+      },
+      {
+        "name": "Klinika Dobryi Dentyst",
+        "answers": 18,
+        "tracked": false
+      }
+    ],
+    "engines": ["chatgpt", "perplexity"],
+    "window": {
+      "fromWeek": "2026-W53",
+      "toWeek": "2027-W03"
+    }
+  },
+  "sources": [
+    {
+      "domain": "smile-clinic-kyiv.example",
+      "answers": 52,
+      "citations": 88,
+      "ownSite": true,
+      "competitor": false
+    },
+    {
+      "domain": "dentalux.example",
+      "answers": 33,
+      "citations": 40,
+      "ownSite": false,
+      "competitor": true
+    },
+    {
+      "domain": "doc.example",
+      "answers": 27,
+      "citations": 27,
+      "ownSite": false,
+      "competitor": false
+    }
+  ],
+  "localDirectories": [
+    {
+      "key": "doc-example",
+      "name": "Doc.example",
+      "domain": "doc.example",
+      "origin": "catalog",
+      "presence": "found-in-answers",
+      "evidenceUrl": "https://doc.example/clinics/smile-clinic-kyiv"
+    },
+    {
+      "key": "google-business",
+      "name": "Google Business Profile",
+      "domain": "google.com",
+      "origin": "catalog",
+      "presence": "not-found-in-answers",
+      "evidenceUrl": null
+    },
+    {
+      "key": "clinic-guide-example",
+      "name": "clinic-guide.example",
+      "domain": "clinic-guide.example",
+      "origin": "found-in-answers",
+      "presence": "not-found-in-answers",
+      "evidenceUrl": null
+    },
+    {
+      "key": "facebook",
+      "name": "Facebook",
+      "domain": "facebook.com",
+      "origin": "catalog",
+      "presence": "linked-from-site",
+      "evidenceUrl": null,
+      "siteLinkUrl": "https://facebook.com/smile-clinic-example"
+    }
+  ],
+  "questions": [
+    {
+      "questionId": "q_sample_1",
+      "text": "Which dental clinic in Kyiv would you recommend for an implant?",
+      "isPriority": true,
+      "status": "active",
+      "latest": [
+        {
+          "engine": "chatgpt",
+          "cadence": "weekly",
+          "periodKey": "2027-W03",
+          "mentioned": true,
+          "position": 2,
+          "confirmation": "confirmed"
+        },
+        {
+          "engine": "perplexity",
+          "cadence": "weekly",
+          "periodKey": "2027-W03",
+          "mentioned": true,
+          "position": 1,
+          "confirmation": "single"
+        },
+        {
+          "engine": "gemini",
+          "cadence": "weekly",
+          "periodKey": "2027-W03",
+          "mentioned": false,
+          "position": null,
+          "confirmation": "single"
+        },
+        {
+          "engine": "claude",
+          "cadence": "monthly",
+          "periodKey": "sm-2027-01-10",
+          "mentioned": true,
+          "position": 3,
+          "confirmation": "single"
+        }
+      ]
+    },
+    {
+      "questionId": "q_sample_2",
+      "text": "Яка стоматологічна клініка в Києві має найкращі відгуки щодо відбілювання зубів у центрі міста?",
+      "isPriority": true,
+      "status": "active",
+      "latest": [
+        {
+          "engine": "chatgpt",
+          "cadence": "weekly",
+          "periodKey": "2027-W03",
+          "mentioned": false,
+          "position": null,
+          "confirmation": "unconfirmed"
+        },
+        {
+          "engine": "perplexity",
+          "cadence": "weekly",
+          "periodKey": "2027-W03",
+          "mentioned": true,
+          "position": 4,
+          "confirmation": "reverted"
+        },
+        {
+          "engine": "gemini",
+          "cadence": "weekly",
+          "periodKey": "2027-W03",
+          "mentioned": null,
+          "position": null,
+          "confirmation": "no-answer"
+        }
+      ]
+    },
+    {
+      "questionId": "q_sample_3",
+      "text": "Where can I find a pediatric dentist near Podil?",
+      "isPriority": false,
+      "status": "paused",
+      "latest": []
+    }
+  ],
+  "usage": {
+    "sites": {
+      "used": 2,
+      "limit": 3
+    },
+    "questions": {
+      "used": 41,
+      "limit": 100
+    },
+    "weeklyQuestions": {
+      "used": 25,
+      "limit": 50
+    },
+    "monthlyRotationQuestions": 50,
+    "claudeQuestions": 25,
+    "competitors": {
+      "tracked": 4,
+      "limit": 5
+    },
+    "latestRun": {
+      "cadence": "weekly",
+      "periodKey": "2027-W03",
+      "status": "budget-stopped",
+      "plannedQuestions": 25,
+      "askedQuestions": 21,
+      "stopReason": "allowance",
+      "finishedAt": "2027-01-19T08:12:40.000Z"
+    }
+  },
+  "runs": [
+    {
+      "cadence": "weekly",
+      "periodKey": "2027-W03",
+      "status": "budget-stopped",
+      "plannedQuestions": 25,
+      "askedQuestions": 21,
+      "stopReason": "allowance",
+      "finishedAt": "2027-01-19T08:12:40.000Z"
+    },
+    {
+      "cadence": "monthly",
+      "periodKey": "sm-2027-01-10",
+      "status": "completed",
+      "plannedQuestions": 25,
+      "askedQuestions": 25,
+      "stopReason": null,
+      "finishedAt": "2027-01-12T14:05:02.000Z"
+    },
+    {
+      "cadence": "weekly",
+      "periodKey": "2027-W02",
+      "status": "completed",
+      "plannedQuestions": 25,
+      "askedQuestions": 25,
+      "stopReason": null,
+      "finishedAt": "2027-01-13T09:31:11.000Z"
+    },
+    {
+      "cadence": "weekly",
+      "periodKey": "2027-W01",
+      "status": "partial",
+      "plannedQuestions": 25,
+      "askedQuestions": 25,
+      "stopReason": null,
+      "finishedAt": "2027-01-07T16:44:55.000Z"
+    },
+    {
+      "cadence": "weekly",
+      "periodKey": "2026-W53",
+      "status": "completed",
+      "plannedQuestions": 25,
+      "askedQuestions": 25,
+      "stopReason": null,
+      "finishedAt": "2026-12-31T10:02:19.000Z"
+    },
+    {
+      "cadence": "weekly",
+      "periodKey": "2026-W52",
+      "status": "completed",
+      "plannedQuestions": 25,
+      "askedQuestions": 25,
+      "stopReason": null,
+      "finishedAt": "2026-12-24T11:20:48.000Z"
+    },
+    {
+      "cadence": "weekly",
+      "periodKey": "2026-W50",
+      "status": "completed",
+      "plannedQuestions": 25,
+      "askedQuestions": 25,
+      "stopReason": null,
+      "finishedAt": "2026-12-10T09:15:03.000Z"
+    }
+  ]
+}

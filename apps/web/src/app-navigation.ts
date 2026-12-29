@@ -92,6 +92,7 @@ export function useNavigate(
         'integrations',
         'checks',
         'account',
+        'monitoring',
         'admin-stats',
         'print',
       ].includes(requested)

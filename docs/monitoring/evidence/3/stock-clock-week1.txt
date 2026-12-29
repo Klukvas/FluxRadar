@@ -1,0 +1,1 @@
+{"week":1,"from":"2026-12-14T00:00:00.000Z","ticks":28,"weeklyRunsCreated":0,"monthlyRunsCreated":0,"grantsCreated":0,"healthJobsCreated":0,"digestJobsCreated":0,"jobsProcessed":0}

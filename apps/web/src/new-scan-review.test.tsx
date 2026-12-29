@@ -8,7 +8,7 @@ import { copy, type Language } from './i18n';
 import { freePreviewCopy } from './free-preview-copy';
 import { findingsCopy } from './findings-copy';
 import { newScanCopy } from './new-scan-copy';
-import { choosePlanCard } from './new-scan-test-support';
+import { choosePlanCard, chooseOfferedPlanCard } from './new-scan-test-support';
 import { DEFAULT_SCOPE_FORM, profileScanConfigFromForm } from './scan-scope';
 
 const PROFILE = {
@@ -213,7 +213,7 @@ describe('the Free confirmation summary', () => {
       fireEvent.click(screen.getByLabelText(freePreviewCopy[language].consent.checkbox));
       expect(summary().getByText(label).parentElement).toHaveTextContent(expected);
       for (const plan of ['Basic', 'Complete']) {
-        choosePlanCard(plan);
+        await chooseOfferedPlanCard(plan);
         await waitFor(() => expect(summary().queryByText(label)).toBeNull());
         expect(within(technical).queryByText(label)).toBeNull();
         expect(

@@ -1,0 +1,8 @@
+$ cd apps/api && node -e "import('./src/index.ts')"   # same loader path as the api dev script and the QA scripts
+ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX TypeScript parameter property is not supported in strip-only mode
+files with parameter properties (none on origin/main):
+  apps/api/src/monitoring/monthly/grant-capabilities.ts:85
+  apps/api/src/monitoring/monthly/fake-search-cap-provider.ts:24
+  apps/api/src/monitoring/reports/monthly-pdf.ts:36-39
+$ node scripts/monitoring-qa-clock.ts --now 2026-10-05T09:05:00Z --weeks 3   -> same error, exit 1
+QA continued with --experimental-transform-types (harness only).

@@ -1,0 +1,29 @@
+
+== 6a first subscription: 14-day refund; resubscribe: no 14-day refund
+PASS first subscription view offers refund full-14-day, automatic  -- {"kind":"full-14-day","automatic":true,"requested":false}
+PASS POST refund -> 200  -- 200 undefined {"success":true,"data":{"terms":{"renewalTermsVersion":"monitoring-renewal-terms-v1","noticeVersion":"monitoring-processing-notice-v1"},"openCheckout":null,"subscription":{"tier":"Monitor","billingPer
+PASS exactly one Creem refund for the initial transaction  -- [{"transaction_id":"txn_sub_my0j0vqr_rs_1_1"}]
+PASS subscription cancelled at Creem with mode immediate  -- [{"mode":"immediate"}]
+PASS local subscription canceled, no live slot, access ended in the same step  -- {"tier":"Monitor","billingPeriod":"month","status":"canceled","siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingTier":"","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"refunded","live":"f"}
+PASS view after refund: no live subscription  -- {"tier":"Monitor","billingPeriod":"month","status":"canceled","accessState":"none","currentPeriodEnd":"2026-12-23T19:29:23.820Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+  info: refundedCents before Creem's refund.created: 0
+PASS payment marked refunded in full once Creem reports refund.created  -- 2900|2900
+PASS second refund request on the ended subscription refused (404/409)  -- 404 NOT_FOUND
+PASS resubscribe after refund: checkout allowed (201) and subscription active  -- 201 active
+PASS second subscription: no refund offered (view.refund null)  -- null
+PASS refund of the second subscription -> 409 REFUND_NOT_AVAILABLE, no Creem refund call  -- 409 REFUND_NOT_AVAILABLE refundCalls=0
+PASS second subscription still active after the refused request  -- {"tier":"Monitor","billingPeriod":"month","status":"active","siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingTier":"","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"","live":"t"}
+
+== 6b cancel at period end, subscription ends, resubscribe with a NEW Creem customer id (same e-mail)
+PASS while the first subscription is still live a new checkout is refused (409 SUBSCRIPTION_EXISTS)  -- 409 SUBSCRIPTION_EXISTS
+PASS subscription.canceled -> local canceled, slot free  -- 200 {"tier":"Monitor","billingPeriod":"month","status":"canceled","siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingTier":"","pendingExtra":"","addonStatus":"","cancelAtPeriodEnd":"f","endReason":"","live":"f"}
+PASS resubscribe (Pro) works: active  -- {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-22T19:29:24.773Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+PASS no 14-day refund on the second subscription even with a new Creem customer id (matched by e-mail hash)  -- null
+
+== 6c a different account re-using the same Creem customer id (e.g. delete + re-register) gets no 14-day refund
+PASS second account, same customer id: refund null  -- null
+
+== 6d annual plan: refund is an owner request, not automatic
+PASS annual view: kind annual-prorata, automatic false  -- {"kind":"annual-prorata","automatic":false,"requested":false}
+PASS annual refund request -> 200 and NO automatic Creem refund  -- 200 refundCalls=0 {"kind":"annual-prorata","automatic":false,"requested":true}
+== summary: 19 PASS, 0 FAIL

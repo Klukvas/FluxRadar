@@ -24,6 +24,7 @@ import {
   PAID_ACCESS_INCLUDE,
   assertPaidReportAccess,
   assertPaidWorkAllowed,
+  isGrantScan,
   isPaidAccessActive,
   type PaidAccessScan,
 } from '../billing/report-access.ts';
@@ -56,7 +57,10 @@ import {
 import { assertReportSnapshotReady } from './report-readiness.ts';
 import { overallScoreView } from './free-score-view.ts';
 import { sortModules } from './module-order.ts';
+import { GRANT_PAUSED_REASON } from '../monitoring/monthly/grant-capabilities.ts';
 import { toModuleDto, toScanDto } from './scan-dto.ts';
+import { loadGrantRequestLimit } from '../export/pdf/report-data.ts';
+import { carriesBrand } from '../export/carries-brand.ts';
 import { listScanHistory } from './scan-history.ts';
 import { geoEvidenceFrom, geoObservationsFrom, geoVisibilitySummaryFrom } from './geo-report.ts';
 import { captureExecutionConfig, lockOwnProfile } from '../profiles/execution-config.ts';
@@ -78,6 +82,22 @@ export interface ScansRouterDeps {
   readonly freeCheckAllowedOrigins?: ReadonlySet<string>;
   /** Which egress locations exist here and which are up (D-228). */
   readonly egress: EgressLocationMonitor;
+  /** This process runs no grant scans now (`WorkerDeps.holdGrantScans`). */
+  readonly holdGrantScans?: boolean | undefined;
+}
+
+/**
+ * Refuses a grant scan the worker would leave queued: a retry accepted now would sit as
+ * Running until monitoring is back. Its own code: `MONITORING_GRANT_PAUSED` is the cost
+ * safeguard's hold on one account, and the page says so.
+ */
+function assertGrantScanNotHeld(
+  holdGrantScans: boolean | undefined,
+  scan: Parameters<typeof isGrantScan>[0],
+): void {
+  if (holdGrantScans === true && isGrantScan(scan)) {
+    throw conflict('MONITORING_GRANT_HELD', GRANT_PAUSED_REASON);
+  }
 }
 
 export const freeCheckBodySchema = z
@@ -250,7 +270,12 @@ export function scansRouter(deps: ScansRouterDeps): Router {
   router.get('/scans/:scanId', auth, async (req, res) => {
     const scanId = requiredParam(req.params.scanId, 'scanId');
     const scan = await findOwnReportScan(deps.prisma, accountIdFrom(res), scanId);
-    sendOk(res, toScanDto(scan, scan.modules));
+    sendOk(
+      res,
+      toScanDto(scan, scan.modules, {
+        grantRequestLimit: await loadGrantRequestLimit(deps.prisma, scan),
+      }),
+    );
   });
 
   router.get('/scans/:scanId/dashboard', auth, async (req, res) => {
@@ -295,8 +320,16 @@ export function scansRouter(deps: ScansRouterDeps): Router {
     // The claim validator and the DTO must judge against the same snapshot, so
     // it is parsed once here rather than twice below.
     const geoEvidence = geoEvidenceFrom(geoModule?.metadataJson);
+    const [grantRequestLimit, whiteLabel] = await Promise.all([
+      loadGrantRequestLimit(deps.prisma, scan),
+      carriesBrand(deps.prisma, scan),
+    ]);
     sendOk(res, {
-      scan: toScanDto(scan, scan.modules),
+      scan: toScanDto(scan, scan.modules, {
+        grantRequestLimit,
+        whiteLabel,
+        monthlyScan: isGrantScan(scan),
+      }),
       overall,
       modules: sortModules(scan.modules).map((module) => toModuleDto(module, scan.plan)),
       geoObservations: geoObservationsFrom(geoModule?.metadataJson, geoResponses, geoEvidence),
@@ -320,6 +353,7 @@ export function scansRouter(deps: ScansRouterDeps): Router {
     if (scan.status === 'Completed' || scan.status === 'Cancelled') {
       throw conflict('SCAN_TERMINAL', 'scan is already terminal');
     }
+    assertGrantScanNotHeld(deps.holdGrantScans, scan);
     deps.enqueueScan(scan.id);
     sendOk(res, { scanId: scan.id, status: scan.status }, { status: 202 });
   });
@@ -339,6 +373,7 @@ export function scansRouter(deps: ScansRouterDeps): Router {
     // the two can no longer drift apart.
     assertPaidWorkAllowed(scan, deps.now());
     assertCurrentPlan(scan);
+    assertGrantScanNotHeld(deps.holdGrantScans, scan);
     const input = z
       .object({ module: z.string().min(1).optional() })
       .optional()

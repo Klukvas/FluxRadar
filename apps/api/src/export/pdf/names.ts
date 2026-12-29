@@ -33,7 +33,7 @@ export const RULE_TITLES: Readonly<Record<string, LocalizedName>> = {
   },
   'SEO-TECH-016': {
     en: 'Broken stylesheet, script or font',
-    uk: 'Биті таблиця стилів, скрипт або шрифт',
+    uk: 'Не завантажується таблиця стилів, скрипт або шрифт',
   },
   'SEO-ONPAGE-007': {
     en: 'Page is not configured for mobile screens',
@@ -170,7 +170,7 @@ export const RULE_TITLES: Readonly<Record<string, LocalizedName>> = {
   },
   'SEC-PASSIVE-003': {
     en: 'HTTPS is not enforced (HSTS)',
-    uk: 'HTTPS не закріплено (HSTS)',
+    uk: 'HTTPS не обов’язковий (немає HSTS)',
   },
   'SEC-PASSIVE-005': {
     en: 'Cookies without secure attributes',

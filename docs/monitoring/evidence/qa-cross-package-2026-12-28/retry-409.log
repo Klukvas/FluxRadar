@@ -1,0 +1,4 @@
+{"success":false,"data":null,"error":{"code":"MONITORING_GRANT_UNAVAILABLE","message":"this monthly scan cannot be run again: its service month is over, its budget is spent or the subscription is not active"}}
+HTTP 409
+{"success":false,"data":null,"error":{"code":"MONITORING_GRANT_PAUSED","message":"this monthly scan is paused by our cost safeguard while we review it; it can run again this month once the review is done"}}
+HTTP 409

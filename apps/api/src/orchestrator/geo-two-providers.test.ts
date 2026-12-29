@@ -102,7 +102,11 @@ describe('a paid scan asked of two providers', () => {
     const metadata = JSON.parse(module.metadataJson ?? '{}') as {
       providerVisibility: {
         providers: readonly string[];
-        webSearch: { discovery: boolean; closedBook: boolean };
+        webSearch: {
+          discovery: boolean;
+          closedBook: boolean;
+          discoveryWithoutSearch: readonly string[];
+        };
         requests: readonly {
           provider: string;
           status: string;
@@ -128,7 +132,11 @@ describe('a paid scan asked of two providers', () => {
     expect(module.runtimeStatus).toBe('Completed');
     expect(visibility.providers).toEqual([...GEO_VISIBILITY_PROVIDERS]);
     // A direct question is asked closed-book; only the discovery ones search.
-    expect(visibility.webSearch).toEqual({ discovery: true, closedBook: false });
+    expect(visibility.webSearch).toEqual({
+      discovery: true,
+      closedBook: false,
+      discoveryWithoutSearch: [],
+    });
 
     const responses = await db.prisma.aiResponseRecord.findMany({ where: { scanId } });
     // The same questions twice over, once per vendor, and every one answered.

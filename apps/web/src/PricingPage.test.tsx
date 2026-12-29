@@ -2,14 +2,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { renderToString } from 'react-dom/server';
 import { GeoAuditPage } from './GeoAuditPage';
 import { afterEach, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { App } from './App';
 import { freeCheckLinkCopy } from './free-check-link';
 import { copy } from './i18n';
 import { PricingPage } from './PricingPage';
+import { resetPublicPrices } from './public-prices';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  resetPublicPrices();
   window.history.replaceState(null, '', '/');
 });
 
@@ -87,6 +91,11 @@ it.each([
 it.each([PricingPage, GeoAuditPage])(
   'hydrates the public plan buttons before the session is known',
   (Page) => {
+    // The pricing page also asks for the prices, to know whether monitoring is sold.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ success: true, data: null, error: null })),
+    );
     const component = (
       <Page
         language="ru"
@@ -154,4 +163,29 @@ it('clears the previous normalized site on Back followed by a fresh free check',
   fireEvent.change(field, { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: hero.submit }));
   expect(await screen.findByLabelText('Website address')).toHaveValue('');
+});
+
+const SAMPLE_PATH = '../api/src/billing-http/fixtures/prices-monitoring.sample.json';
+
+it.each([
+  ['on', true],
+  ['off', false],
+])('adds the monitoring block after the prices resolve when monitoring is %s', async (_, isOn) => {
+  const sample = JSON.parse(readFileSync(resolve(process.cwd(), SAMPLE_PATH), 'utf8')) as object;
+  const data = isOn ? sample : { ...sample, monitoringEnabled: false, subscriptions: null };
+  const fetchMock = vi.fn(async () => Response.json({ success: true, data, error: null }));
+  vi.stubGlobal('fetch', fetchMock);
+  render(
+    <PricingPage
+      language="en"
+      signedIn={false}
+      onLanguageChange={vi.fn()}
+      planActions={{ onChoosePlan: vi.fn() }}
+    />,
+  );
+  const name = 'AI visibility monitoring';
+  expect(screen.queryByRole('heading', { name })).toBeNull();
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+  expect(screen.queryByRole('heading', { name }) !== null).toBe(isOn);
+  expect(screen.getByRole('button', { name: copy.en.pricing.chooseBasic })).toBeInTheDocument();
 });

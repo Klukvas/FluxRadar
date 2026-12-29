@@ -1,0 +1,56 @@
+Ваш щотижневий дайджест видимості в ШІ
+
+Тиждень 2026-W49 (30 листопада 2026 р. – 6 грудня 2026 р.).
+
+https://site-1.qa-pro.example.test
+Згадки у 60% відповідей (ChatGPT, Perplexity; відповідей: 80; тижні 2026-W46 – 2026-W49).
+0 в. п. порівняно з попереднім тижнем.
+Тренд: стабільно.
+Найкращі запитання:
+- Which provider is best for need 1-2 of a growing business?: 100% (8 з 8 відповідей)
+- Яка компанія найкраще підходить для комплексного розвитку малого та середнього бізнесу в Україні, якщо потрібні аналітика, маркетинг і підтримка команди протяг…: 100% (8 з 8 відповідей)
+- Which provider is best for need 1-7 of a growing business?: 100% (8 з 8 відповідей)
+Запитань без згадок: 2
+Відкриті сповіщення:
+- 1 грудня 2026 р.: Нашу щотижневу перевірку заблоковано (HTTP 403). Відвідувачі можуть заходити без проблем, але краулери асистентів теж можуть бути заблоковані.
+- 17 листопада 2026 р.: Ваш robots.txt блокує краулери асистентів: OAI-SearchBot, PerplexityBot. Цю проблему вже виправляли, і вона повернулася.
+Відкрити цей сайт у FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab0zx00219kcgztf1968j
+
+https://site-2.qa-pro.example.test
+Згадки у 30% відповідей (ChatGPT, Perplexity; відповідей: 80; тижні 2026-W46 – 2026-W49).
+0 в. п. порівняно з попереднім тижнем.
+Тренд: стабільно.
+Найкращі запитання:
+- Which provider is best for need 2-3 of a growing business?: 100% (8 з 8 відповідей)
+- Which provider is best for need 2-1 of a growing business?: 50% (4 з 8 відповідей)
+- Which provider is best for need 2-2 of a growing business?: 50% (4 з 8 відповідей)
+Запитань без згадок: 5
+Відкриті сповіщення:
+- 4 грудня 2026 р.: Нашу щотижневу перевірку заблоковано (HTTP 403). Відвідувачі можуть заходити без проблем, але краулери асистентів теж можуть бути заблоковані.
+- 20 листопада 2026 р.: Ваш robots.txt блокує краулери асистентів: OAI-SearchBot, PerplexityBot. Цю проблему вже виправляли, і вона повернулася.
+Відкрити цей сайт у FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab10200259kcgxcagrkh7
+
+https://site-3.qa-pro.example.test
+Згадки у 30% відповідей (ChatGPT, Perplexity; відповідей: 80; тижні 2026-W46 – 2026-W49).
+0 в. п. порівняно з попереднім тижнем.
+Тренд: стабільно.
+Найкращі запитання:
+- Which provider is best for need 3-1 of a growing business?: 100% (8 з 8 відповідей)
+- Which provider is best for need 3-6 of a growing business?: 100% (8 з 8 відповідей)
+- Which provider is best for need 3-3 of a growing business?: 50% (4 з 8 відповідей)
+Запитань без згадок: 6
+Відкриті сповіщення:
+- 1 грудня 2026 р.: Нашу щотижневу перевірку заблоковано (HTTP 403). Відвідувачі можуть заходити без проблем, але краулери асистентів теж можуть бути заблоковані.
+- 17 листопада 2026 р.: Ваш robots.txt блокує краулери асистентів: OAI-SearchBot, PerplexityBot. Цю проблему вже виправляли, і вона повернулася.
+Відкрити цей сайт у FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab10a00299kcgyamq22ql
+
+Що зробити спочатку
+- З’явіться на сайті, який відповіді часто цитують (нове)
+Відкрити цей сайт у FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab0zx00219kcgztf1968j
+- Ваш сайт заблокував нашу перевірку (нове)
+Відкрити цей сайт у FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab10a00299kcgyamq22ql
+- Ваш сайт заблокував нашу перевірку (нове)
+Відкрити цей сайт у FluxRadar: http://localhost:5287/monitoring/sites/cmy7ab0zx00219kcgztf1968j
+
+Налаштування сповіщень: http://localhost:5287/monitoring/notifications
+Відписатися від щотижневого дайджесту: http://localhost:5287/unsubscribe?token=<redacted>&kind=digest

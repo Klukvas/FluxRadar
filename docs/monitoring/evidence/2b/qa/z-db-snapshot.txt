@@ -1,0 +1,44 @@
+# final DB snapshot (throwaway mon2b-qa-pg)
+      status      |  tier   | billingPeriod | endReason | count 
+------------------+---------+---------------+-----------+-------
+ active           | Agency  | month         |           |     4
+ active           | Agency  | year          |           |     1
+ active           | Monitor | month         |           |     4
+ active           | Monitor | year          |           |     2
+ active           | Pro     | month         |           |    12
+ active           | Pro     | year          |           |     2
+ canceled         | Pro     | month         | refunded  |     3
+ canceled         | Pro     | month         | duplicate |     1
+ incomplete       | Pro     | month         |           |     1
+ past_due         | Pro     | month         |           |     1
+ scheduled_cancel | Monitor | month         |           |     2
+(11 rows)
+
+   kind    | count |  sum   
+-----------+-------+--------
+ addon     |     2 |   5500
+ initial   |    32 | 701300
+ proration |     4 |   4000
+ renewal   |     8 |  63200
+(4 rows)
+
+    status    |      kind      | count 
+--------------+----------------+-------
+ owner-action | annual-prorata |     1
+ sent         | full-14-day    |     4
+(2 rows)
+
+      reason       | status  | count 
+-------------------+---------+-------
+ orphan-checkout   | done    |     4
+ duplicate         | done    |     1
+ unknown-reference | ignored |     2
+ account-deleted   | done    |     3
+ refunded          | done    |     3
+(5 rows)
+
+ tombstones 
+------------
+          7
+(1 row)
+

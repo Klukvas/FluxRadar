@@ -12,3 +12,9 @@ export const WORKSPACE_PATHS = {
 } as const;
 
 export type WorkspaceTabScreen = keyof typeof WORKSPACE_PATHS;
+
+/**
+ * The monitoring area. Not one of the workspace tabs: it is offered only where
+ * the server says monitoring exists, and it owns every address beneath it.
+ */
+export const MONITORING_PATH = '/monitoring';

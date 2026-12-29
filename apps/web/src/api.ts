@@ -93,7 +93,7 @@ export function subscribeNetworkStatus(listener: (offline: boolean) => void): ()
   };
 }
 
-function reportNetworkStatus(offline: boolean): void {
+export function reportNetworkStatus(offline: boolean): void {
   for (const listener of networkStatusListeners) listener(offline);
 }
 
@@ -427,6 +427,21 @@ export interface Scan {
    * (`moduleRetryCount < 1` on the server); absent from an older API.
    */
   readonly retry?: { readonly platform: number; readonly module: number };
+  /**
+   * The assistant requests a subscription's monthly scan was limited to (D-C66); null for a
+   * one-time scan, absent from an older API. The report says so wherever it names the plan.
+   */
+  readonly grantRequestLimit?: number | null;
+  /**
+   * Whether the printed report may carry the account's brand: the server's decision, the same one
+   * its PDF applies. Sent with the dashboard only; without it the print stays unbranded.
+   */
+  readonly whiteLabel?: boolean;
+  /**
+   * True for a subscription's monthly scan, which never gets an Action Plan. Sent with the
+   * dashboard only; absent from an older API.
+   */
+  readonly monthlyScan?: boolean;
   readonly startedAt: string | null;
   readonly completedAt: string | null;
   readonly createdAt: string;

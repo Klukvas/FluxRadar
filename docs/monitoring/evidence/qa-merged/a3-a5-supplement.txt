@@ -1,0 +1,10 @@
+
+== 3g (corrects the question count of 3f, which counted questions of paused sites): counted questions after the downgrade
+PASS counted (active question on active site) = 25 = Monitor limit; 15 surplus of the kept site paused; none deleted  -- counted=25 paused=15
+PASS GET /monitoring/sites: 1 active site, limits 1 / 25  -- {"tier":"Monitor","siteLimit":1,"activeSites":1,"activationsUsed":0,"activationsAllowed":2,"questionLimit":25,"competitorLimit":3}
+
+== 5i add-on decrease takes effect at the add-on renewal (units kept until then)
+PASS before renewal: still 5 units + pending 3 (paid-for sites kept to period end)  -- {"tier":"Agency","billingPeriod":"month","status":"active","siteLimit":15,"questionLimit":300,"extraSiteUnits":5,"pendingTier":"","pendingExtra":"3","addonStatus":"active","cancelAtPeriodEnd":"f","endReason":"","live":"t"}
+  add-on subscription.paid -> 200 {"eventId":"evt_7n4k3psbw1n","eventType":"subscription.paid","outcome":"processed","reason":null,"scanId":null}
+PASS after renewal: extraSiteUnits 3, pending null, siteLimit 13  -- {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-12T19:25:20.598Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":13,"questionLimit":300,"extraSiteUnits":3,"pendingExtraSiteUnits":null,"addonStatus":"active","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+== summary: 4 PASS, 0 FAIL

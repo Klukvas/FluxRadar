@@ -1,0 +1,23 @@
+== mail-i/0002.txt subject=Еженедельный дайджест FluxRadar, 2027-W01
+Что сделать в первую очередь
+- Появитесь на 3 сайтах, которые ответы часто цитируют (новое)
+Открыть этот сайт в FluxRadar: http://127.0.0.1:5391/monitoring
+- Content-Security-Policy відсутня або слабка (/about) (новое)
+Открыть этот сайт в FluxRadar: http://127.0.0.1:5391/monitoring/sites/cmy7fbjn600259ka64sfer3c8
+- Сторінка не налаштована для мобільних екранів (/services/dental-implantation-and-bone-g…-with-complex-clinical-histories/all-on-four-full-arch-restoration-consultation) (новое)
+Открыть этот сайт в FluxRadar: http://127.0.0.1:5391/monitoring/sites/cmy7fbjn600259ka64sfer3c8
+
+Настройки уведомлений: http://127.0.0.1:5391/monitoring/notifications
+Отписаться от еженедельного дайджеста: http://127.0.0.1:5391/unsubscribe?token=<redacted>&kind=digest
+
+== mail-g/0002.txt subject=Еженедельный дайджест FluxRadar, 2026-W52
+Что сделать в первую очередь
+- Появитесь на сайте, который ответы часто цитируют (открыто с 2 ноября 2026 г.)
+Открыть этот сайт в FluxRadar: http://127.0.0.1:5391/monitoring
+- Появитесь на Bing Places (открыто с 2 ноября 2026 г.)
+Открыть этот сайт в FluxRadar: http://127.0.0.1:5391/monitoring/sites/cmy7fbjn400219ka69dm1oee9
+- Появитесь на Facebook business page (открыто с 2 ноября 2026 г.)
+Открыть этот сайт в FluxRadar: http://127.0.0.1:5391/monitoring/sites/cmy7fbjn400219ka69dm1oee9
+
+Настройки уведомлений: http://127.0.0.1:5391/monitoring/notifications
+Отписаться от еженедельного дайджеста: http://127.0.0.1:5391/unsubscribe?token=<redacted>&kind=digest

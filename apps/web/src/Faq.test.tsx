@@ -49,12 +49,12 @@ describe('/faq route', () => {
       await screen.findByRole('heading', { name: 'Every check, explained in plain language' }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/faq');
-    // The only requests are the session read the header follows and the support
-    // launcher asking whether to show itself — neither answers here, and the
-    // document rendered anyway.
+    // The only requests are the session read the header follows, the public prices
+    // (is monitoring on sale?) and the support launcher asking whether to show
+    // itself — none answers here, and the document rendered anyway.
     expect(
-      fetchMock.mock.calls.map((call) => new URL(String((call as unknown[])[0])).pathname),
-    ).toEqual(['/auth/me', '/support/status']);
+      fetchMock.mock.calls.map((call) => new URL(String((call as unknown[])[0])).pathname).sort(),
+    ).toEqual(['/auth/me', '/billing/prices', '/support/status']);
   });
 
   it('links every index entry to a section that exists on the page', async () => {

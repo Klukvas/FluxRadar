@@ -27,8 +27,13 @@ const REGISTRY = readFileSync(
   'utf8',
 );
 
-/** `'SEO-TECH-001': {\n en: '…',\n uk: '…',\n },` — how the browser writes a title. */
-const BROWSER_RULE = /^ {2}'([A-Z0-9-]+)': \{\n {4}en: '(.*)',\n {4}uk: '(.*)',\n {2}\},$/gm;
+/**
+ * `'SEO-TECH-001': {\n en: '…',\n uk: '…',\n ru: '…',\n },` — how the browser writes a title.
+ * The Russian line is the interface's own (a report is Ukrainian or English), so it is matched and
+ * dropped rather than read.
+ */
+const BROWSER_RULE =
+  /^ {2}'([A-Z0-9-]+)': \{\n {4}en: '(.*)',\n {4}uk: '(.*)',\n(?: {4}ru: '.*',\n)? {2}\},$/gm;
 
 /**
  * `Security: { en: 'Security', uk: 'Безпека', ru: 'Безопасность' },` — quoted

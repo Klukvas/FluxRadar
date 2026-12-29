@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Dashboard, Scan, ScanModule } from './api';
 import { copy, fillCopy, type Language } from './i18n';
 import { ResultsScreen } from './Report';
+import { OBJECT_URL_LIFETIME_MS } from './save-blob';
 
 const SCAN: Scan = {
   id: 'scan-platform-1',
@@ -615,6 +616,34 @@ describe('the PDF download', () => {
     await waitFor(() =>
       expect(fetched.urls.some((url) => url.includes('/report.pdf?language=en'))).toBe(true),
     );
+  });
+
+  it('keeps the object URL for a minute, because iOS Safari reads it after the click returns', async () => {
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    const revoked: string[] = [];
+    URL.createObjectURL = vi.fn(() => 'blob:scan-pdf');
+    URL.revokeObjectURL = vi.fn((url: string) => {
+      revoked.push(url);
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      await openReport(dashboardOf([moduleOf({})]));
+      const timers = vi.spyOn(globalThis, 'setTimeout');
+      fireEvent.click(screen.getByRole('button', { name: 'Download full report (PDF)' }));
+      await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+      // The URL is not released as the click returns; a timer a minute long does it later.
+      expect(revoked).toEqual([]);
+      const release = timers.mock.calls.find(([, delay]) => delay === OBJECT_URL_LIFETIME_MS);
+      expect(release).toBeDefined();
+      (release?.[0] as () => void)();
+      expect(revoked).toEqual(['blob:scan-pdf']);
+    } finally {
+      vi.restoreAllMocks();
+      click.mockRestore();
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
   });
 
   it('keeps the printable page beside it as the fallback', async () => {

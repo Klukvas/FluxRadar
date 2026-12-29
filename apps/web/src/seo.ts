@@ -2,6 +2,7 @@
 import { PUBLIC_LOCALES, publicPagePath, type PublicPageId } from './public-page-routing';
 export { PUBLIC_PAGE_PATHS, type PublicPageId } from './public-page-routing';
 import { TARIFF_PRICES_USD } from './tariff-prices';
+import { faqAnswer } from './faq-subscription';
 import { geoAuditCopy } from './geo-audit-copy';
 import { pricingPageCopy } from './pricing-page-copy';
 import { copy, type Language } from './i18n';
@@ -113,13 +114,16 @@ export function pageStructuredData(page: SeoPageId, language: Language): object 
   return null;
 }
 
-function faqPageStructuredData(language: Language): object {
+function faqPageStructuredData(language: Language, sellsMonitoring = false): object {
   const t = copy[language].faq;
   const questions = t.sections.flatMap((section) =>
     section.entries.map((entry) => ({
       '@type': 'Question',
       name: entry.question,
-      acceptedAnswer: { '@type': 'Answer', text: entry.answer.join(' ') },
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faqAnswer(entry, language, sellsMonitoring).join(' '),
+      },
     })),
   );
   return {
@@ -192,15 +196,25 @@ export function applyPageMetadata(page: SeoPageId, language: Language): void {
     document.head.append(link);
   }
 
+  writeStructuredData(pageStructuredData(page, language));
+}
+
+/**
+ * Restates the FAQ's structured data once the page shows the answers for a deployment that
+ * sells monitoring. The prerender and `applyPageMetadata` write the one-time answers.
+ */
+export function applyMonitoringFaqStructuredData(language: Language): void {
+  writeStructuredData(faqPageStructuredData(language, true));
+}
+
+function writeStructuredData(structuredData: object | null): void {
   removeManaged('script[type="application/ld+json"]');
-  const structuredData = pageStructuredData(page, language);
-  if (structuredData !== null) {
-    const script = document.createElement('script');
-    script.setAttribute('type', 'application/ld+json');
-    script.setAttribute(MANAGED_ATTRIBUTE, 'structured-data');
-    script.textContent = JSON.stringify(structuredData);
-    document.head.append(script);
-  }
+  if (structuredData === null) return;
+  const script = document.createElement('script');
+  script.setAttribute('type', 'application/ld+json');
+  script.setAttribute(MANAGED_ATTRIBUTE, 'structured-data');
+  script.textContent = JSON.stringify(structuredData);
+  document.head.append(script);
 }
 
 function upsertMeta(keyAttribute: 'name' | 'property', key: string, value: string): void {

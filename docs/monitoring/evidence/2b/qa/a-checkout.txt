@@ -1,0 +1,76 @@
+== (a) checkout monthly/annual per tier
+PASS checkout Monitor/month created 201 with https url  -- {"reference":"f587af01-e8a4-4c0e-9fc1-f63f53f7a24a","checkoutUrl":"https://checkout.example.test/pay/ch_3","expiresAt":"2026-12-24T16:12:05.898Z"}
+PASS checkout.completed Monitor/month -> 200  -- 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_brh1l6n8zxr","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Monitor/month active, tier+period right, accessState  -- {"tier":"Monitor","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-23T16:12:05.615Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+  db: active|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615|1|25
+  payments: txn_sub_a1_my0bz5wi_1|initial|2900|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615
+PASS Monitor/month one payment recorded with right amount  -- txn_sub_a1_my0bz5wi_1|initial|2900|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615
+PASS Monitor/month period end == covering payment period end  -- active|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615|1|25
+PASS Monitor/month checkout row completed
+PASS checkout Monitor/year created 201 with https url  -- {"reference":"1b7d110c-2159-4177-96d7-dfd90f3d93e9","checkoutUrl":"https://checkout.example.test/pay/ch_4","expiresAt":"2026-12-24T16:12:06.444Z"}
+PASS checkout.completed Monitor/year -> 200  -- 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_4kgyf6g7fdi","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Monitor/year active, tier+period right, accessState  -- {"tier":"Monitor","billingPeriod":"year","status":"active","accessState":"active","currentPeriodEnd":"2027-12-23T16:12:05.615Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":1,"questionLimit":25,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"annual-prorata","automatic":false,"requested":false}}
+  db: active|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615|1|25
+  payments: txn_sub_a2_my0bz6bd_1|initial|29000|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615
+PASS Monitor/year one payment recorded with right amount  -- txn_sub_a2_my0bz6bd_1|initial|29000|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615
+PASS Monitor/year period end == covering payment period end  -- active|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615|1|25
+PASS Monitor/year checkout row completed
+PASS checkout Pro/month created 201 with https url  -- {"reference":"cdf31e5c-c97a-4432-b1fc-9ed8bfe9f4d6","checkoutUrl":"https://checkout.example.test/pay/ch_5","expiresAt":"2026-12-24T16:12:06.945Z"}
+PASS checkout.completed Pro/month -> 200  -- 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_dznbl0d037r","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Pro/month active, tier+period right, accessState  -- {"tier":"Pro","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-23T16:12:05.615Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+  db: active|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615|3|100
+  payments: txn_sub_a3_my0bz6p7_1|initial|7900|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615
+PASS Pro/month one payment recorded with right amount  -- txn_sub_a3_my0bz6p7_1|initial|7900|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615
+PASS Pro/month period end == covering payment period end  -- active|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615|3|100
+PASS Pro/month checkout row completed
+PASS checkout Pro/year created 201 with https url  -- {"reference":"90bf115f-e92a-4b2a-b1ce-57d3bf979623","checkoutUrl":"https://checkout.example.test/pay/ch_6","expiresAt":"2026-12-24T16:12:07.480Z"}
+PASS checkout.completed Pro/year -> 200  -- 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_8upv44eihbg","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Pro/year active, tier+period right, accessState  -- {"tier":"Pro","billingPeriod":"year","status":"active","accessState":"active","currentPeriodEnd":"2027-12-23T16:12:05.615Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"annual-prorata","automatic":false,"requested":false}}
+  db: active|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615|3|100
+  payments: txn_sub_a4_my0bz742_1|initial|79000|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615
+PASS Pro/year one payment recorded with right amount  -- txn_sub_a4_my0bz742_1|initial|79000|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615
+PASS Pro/year period end == covering payment period end  -- active|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615|3|100
+PASS Pro/year checkout row completed
+PASS checkout Agency/month created 201 with https url  -- {"reference":"aa9f5833-c03d-4f53-8cfe-71fddc48cb85","checkoutUrl":"https://checkout.example.test/pay/ch_7","expiresAt":"2026-12-24T16:12:07.964Z"}
+PASS checkout.completed Agency/month -> 200  -- 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_ugu8ekvax8f","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Agency/month active, tier+period right, accessState  -- {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-23T16:12:05.615Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":10,"questionLimit":300,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+  db: active|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615|10|300
+  payments: txn_sub_a5_my0bz7hg_1|initial|24900|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615
+PASS Agency/month one payment recorded with right amount  -- txn_sub_a5_my0bz7hg_1|initial|24900|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615
+PASS Agency/month period end == covering payment period end  -- active|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615|10|300
+PASS Agency/month checkout row completed
+PASS checkout Agency/year created 201 with https url  -- {"reference":"ebe091ce-c6d1-4df9-a7f8-780b00fe5a5b","checkoutUrl":"https://checkout.example.test/pay/ch_8","expiresAt":"2026-12-24T16:12:08.480Z"}
+PASS checkout.completed Agency/year -> 200  -- 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_spqzhxrlbo","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+PASS Agency/year active, tier+period right, accessState  -- {"tier":"Agency","billingPeriod":"year","status":"active","accessState":"active","currentPeriodEnd":"2027-12-23T16:12:05.615Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":10,"questionLimit":300,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"annual-prorata","automatic":false,"requested":false}}
+  db: active|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615|10|300
+  payments: txn_sub_a6_my0bz7vv_1|initial|249000|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615
+PASS Agency/year one payment recorded with right amount  -- txn_sub_a6_my0bz7vv_1|initial|249000|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615
+PASS Agency/year period end == covering payment period end  -- active|2026-12-23 15:12:05.615|2027-12-23 16:12:05.615|10|300
+PASS Agency/year checkout row completed
+== D-C28: no covering payment => no period dates / not active
+ checkout.completed w/o transaction in fake -> 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_ekhad951xn8","eventType":"checkout.completed","outcome":"deduplicated","reason":null,"scanId":null}]},"error":null}
+  db: incomplete|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615  view.subscription: {"tier":"Pro","billingPeriod":"month","status":"incomplete","accessState":"none","currentPeriodEnd":"2027-01-23T16:12:05.615Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+PASS D-C28 unpaid checkout grants no active access  -- {"tier":"Pro","billingPeriod":"month","status":"incomplete","accessState":"none","currentPeriodEnd":"2027-01-23T16:12:05.615Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":3,"questionLimit":100,"extraSiteUnits":0,"pendingExtraSiteUnits":null,"addonStatus":null,"pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":null}
+  payments 0
+== D-C28: past_due with moved period dates keeps last paid period
+ past_due delivery -> 200 {"success":true,"data":{"received":1,"results":[{"eventId":"evt_xf6dm8k9uca","eventType":"subscription.past_due","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+  before: 2026-12-23 15:12:05.615|2027-01-23 16:12:05.615  after: past_due|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615|2026-12-23 16:12:09.29
+PASS D-C28 past_due snapshot keeps last paid period dates  -- past_due|2026-12-23 15:12:05.615|2027-01-23 16:12:05.615|2026-12-23 16:12:09.29
+== replay / duplicates / out-of-order
+ statuses [200,200,200,200,200]
+PASS replays all 200
+PASS replay/new-id: exactly 1 payment, 1 subscription  -- payments=1 subs=1
+ WebhookEvent rows for replayed id: 1
+  newer applied: past_due|2026-12-23 16:22:09.942  then older snapshot: past_due|2026-12-23 16:22:09.942
+PASS out-of-order: older snapshot (by updated_at) ignored  -- past_due|2026-12-23 16:22:09.942
+  newest active applied: active|
+PASS newer snapshot after past_due applied (recovers)  -- active|
+== forged signatures
+PASS forged (wrong secret) refused  -- 400 {"success":false,"data":null,"error":{"code":"INVALID_SIGNATURE","message":"Creem webhook signature verification failed"}}
+PASS forged (tampered body) refused  -- 400 {"success":false,"data":null,"error":{"code":"INVALID_SIGNATURE","message":"Creem webhook signature verification failed"}}
+PASS forged (empty signature) refused  -- 400 {"success":false,"data":null,"error":{"code":"INVALID_SIGNATURE","message":"Creem webhook signature verification failed"}}
+PASS forged (garbage signature) refused  -- 400 {"success":false,"data":null,"error":{"code":"INVALID_SIGNATURE","message":"Creem webhook signature verification failed"}}
+PASS no signature header refused  -- 400
+PASS forged canceled did not change state  -- active
+
+SUMMARY 48/48 pass

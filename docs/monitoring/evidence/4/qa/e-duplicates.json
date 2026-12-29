@@ -1,0 +1,938 @@
+[
+ {
+  "label": "dup base",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Яка стоматологія у Харкові найкраща для дітей?"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 6,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "ЯКА СТОМАТОЛОГІЯ У ХАРКОВІ НАЙКРАЩА ДЛЯ ДІТЕЙ?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "яка стоматологія у харкові найкраща для дітей?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "  Яка стоматологія у Харкові найкраща для дітей?  "
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Яка   стоматологія   у   Харкові   найкраща   для   дітей?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Яка\nстоматологія\nу\nХаркові\nнайкраща\nдля\nдітей?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Яка\tстоматологія\tу\tХаркові\tнайкраща\tдля\tдітей?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Яка стоматологія у Харкові найкраща для дітей ?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Яка стоматологія у Харкові найкраща для дітей"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "dup variant",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "Яка стоматологія У Харкові найкраща для дітей?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "parallel double submit",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 7,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "parallel double submit",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "parallel double submit",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "parallel double submit",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "parallel double submit",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "parallel double submit",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "parallel double submit",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "parallel double submit",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "list",
+  "who": "qa-monitor@example.test",
+  "method": "GET",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": null,
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 7,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "edit to duplicate",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0biq2y001d9kl06np1uib6",
+  "requestBody": {
+   "text": "ЯКА СТОМАТОЛОГІЯ У ХАРКОВІ НАЙКРАЩА ДЛЯ ДІТЕЙ?"
+  },
+  "status": 409,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "QUESTION_DUPLICATE",
+    "message": "this question is already in the set"
+   }
+  }
+ },
+ {
+  "label": "edit",
+  "who": "qa-monitor@example.test",
+  "method": "PATCH",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions/cmy0biq2y001d9kl06np1uib6",
+  "requestBody": {
+   "text": "How do I choose a reliable orthodontist for adults?"
+  },
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 7,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "disabled",
+      "isPriority": false,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": "2026-12-23T15:59:19.074Z"
+     }
+    ]
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "readd disabled",
+  "who": "qa-monitor@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bhw8j000r9kl02q2ey70t/questions",
+  "requestBody": {
+   "text": "How do I choose a reliable dental clinic for braces?"
+  },
+  "status": 201,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bhw8j000r9kl02q2ey70t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-monitor.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 8,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 0,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": null,
+    "questions": [
+     {
+      "id": "cmy0bhwdu000v9kl0tkisvd08",
+      "text": "Which dentist in Kyiv is best for implants?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T15:58:40.435Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi96m000z9kl0jhdbhrm3",
+      "text": "What is the best dentist in Kyiv?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T15:58:57.023Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97g00119kl013tiltp2",
+      "text": "aaaaaa",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T15:58:57.052Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi97r00139kl0tt63gx2x",
+      "text": "бббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббббб",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T15:58:57.063Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bi98100159kl0720s11y7",
+      "text": "Як вибрати стоматолога у Львові?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T15:58:57.073Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bipyh001b9kl06r2fvzk1",
+      "text": "Яка стоматологія у Харкові найкраща для дітей?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T15:59:18.762Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq2y001d9kl06np1uib6",
+      "text": "How do I choose a reliable dental clinic for braces?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:18.922Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0biq79001f9kl0w8r1nxjm",
+      "text": "How do I choose a reliable orthodontist for adults?",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T15:59:19.078Z",
+      "disabledAt": null
+     }
+    ]
+   },
+   "error": null
+  }
+ }
+]

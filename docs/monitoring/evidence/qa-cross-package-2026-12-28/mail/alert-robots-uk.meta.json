@@ -1,0 +1,8 @@
+{
+  "to": "qa-monitor@example.test",
+  "subject": "FluxRadar weekly digest, 2026-W43",
+  "headers": {
+    "List-Unsubscribe": "<http://localhost:5287/api/monitoring/unsubscribe?token=<redacted>&kind=digest>",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+  }
+}

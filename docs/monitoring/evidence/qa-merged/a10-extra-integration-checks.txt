@@ -1,0 +1,15 @@
+
+== X1 subscription write rate limit (shared limiter wired by the integration step): 20 writes / 10 min / account
+  statuses: 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 429 429 429 429
+PASS writes up to the limit pass; later ones answer 429  -- first 429 at request #20
+  info: the checkout (a write) and 19 portal calls = 20 writes before the first 429
+PASS reads are not limited by the write bucket  -- 200
+
+== X2 add-on past due: units dropped after the grace window, extra sites paused with reason unpaid
+  info: after buying an add-on whose paid period ended 12 days ago: extraSiteUnits=2 addonStatus=active siteLimit=12
+  info: activations of 12 sites: 201 201 201 201 201 201 201 201 201 201 201 201
+  add-on past_due webhook -> 200 {"eventId":"evt_x5p6ui79mej","eventType":"subscription.past_due","outcome":"processed","reason":null,"scanId":null}
+  view: extraSiteUnits=0 addonStatus=past_due siteLimit=10 accessState=active
+  sites: active||10;paused|unpaid|2
+PASS units dropped; surplus sites paused with reason unpaid (not downgrade)  -- active||10;paused|unpaid|2
+== summary: 3 PASS, 0 FAIL

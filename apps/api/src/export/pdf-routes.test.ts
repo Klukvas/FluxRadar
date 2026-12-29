@@ -39,6 +39,8 @@ function makeScan(overrides: Record<string, unknown> = {}): Record<string, unkno
     statusReason: null,
     rulesetVersion: '1',
     purchaseId: 'purchase_1',
+    // The grant marker is part of the paid-access snapshot; a real row always has it.
+    monitoringGrantKey: null,
     purchase: {
       status: 'paid',
       entitlement: { suspended: false, expiresAt: new Date('2099-01-01T00:00:00Z') },

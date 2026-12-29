@@ -330,6 +330,9 @@ describe('SiteProfile competitors (T7)', () => {
       checkoutSession: {
         count: vi.fn().mockResolvedValue(0),
       } as unknown as PrismaClient['checkoutSession'],
+      monitoredSite: {
+        count: vi.fn().mockResolvedValue(0),
+      } as unknown as PrismaClient['monitoredSite'],
       session: { findUnique: sessionMock() } as unknown as PrismaClient['session'],
     });
 

@@ -5,11 +5,15 @@
 
 import type { ScanRuntimeStatus } from '@fluxradar/contracts';
 import { isPlan, parsePlan } from '@fluxradar/contracts';
-import type { PrismaClient, Scan } from '@prisma/client';
+import { Prisma, type PrismaClient, type Scan } from '@prisma/client';
 
 import { InvalidTransitionError } from '../billing/errors.ts';
 import { requestRefund } from '../billing/refund.ts';
-import { paidAccessDenial } from '../billing/report-access.ts';
+import {
+  PAID_ACCESS_INCLUDE,
+  paidAccessDenial,
+  type PaidAccessDenial,
+} from '../billing/report-access.ts';
 import { resolveScanOutcome } from '../billing/resolve-outcome.ts';
 import { transitionScan } from '../billing/state-machine.ts';
 import { persistAnalyticsModule } from './analytics-module.ts';
@@ -30,10 +34,12 @@ import type { WorkerDeps } from './deps.ts';
 import {
   JOB_LEASE_MS,
   claimNextJob,
+  claimableJobWhere,
   finishJob,
   refreshJobLease,
   requeueAndClaimJob,
 } from './claim.ts';
+import { recordGrantRequestLimit } from '../monitoring/monthly/grant-request-limit-record.ts';
 import { runScanAttempt } from './run-attempt.ts';
 import { LATE_FREE_PREVIEW_JOB_TYPE } from './late-free-preview-job.ts';
 import { runLateFreePreview } from './late-free-preview.ts';
@@ -73,7 +79,7 @@ export async function processScan(deps: WorkerDeps, scanId: string): Promise<Sca
     }
     return resultFromExisting(scanId, activeScan.status as ScanRuntimeStatus);
   }
-  const job = await claimJobForScan(deps.prisma, scanId, new Date());
+  const job = await claimJobForScan(deps, scanId, new Date());
   if (job === null) {
     const scan = await deps.prisma.scan.findUnique({ where: { id: scanId } });
     if (scan === null) {
@@ -86,7 +92,7 @@ export async function processScan(deps: WorkerDeps, scanId: string): Promise<Sca
 
 /** Claims the oldest pending job and executes it; null means the queue is idle. */
 export async function processNextJob(deps: WorkerDeps): Promise<ScanProcessResult | null> {
-  const job = await claimNextJob(deps.prisma, new Date(), activeScanIds);
+  const job = await claimNextJob(deps.prisma, new Date(), activeScanIds, deps.holdGrantScans);
   return job === null ? null : processClaimedJob(deps, job.jobId, job.scanId, job.type);
 }
 
@@ -109,7 +115,7 @@ interface ClaimedScanJob {
 }
 
 async function claimJobForScan(
-  prisma: PrismaClient,
+  { prisma, holdGrantScans }: WorkerDeps,
   scanId: string,
   now: Date,
 ): Promise<ClaimedScanJob | null> {
@@ -118,7 +124,7 @@ async function claimJobForScan(
     throw new Error(`processScan: scan ${scanId} has no job`);
   }
   const { count } = await prisma.job.updateMany({
-    where: { id: job.id, status: 'Pending' },
+    where: { id: job.id, status: 'Pending', ...claimableJobWhere(holdGrantScans === true) },
     data: {
       status: 'Claimed',
       claimedAt: now,
@@ -162,8 +168,14 @@ async function processClaimedJob(
       if (scan === null) {
         throw new Error(`worker: scan ${scanId} not found`);
       }
-      if (await isBillingBlocked(prisma, scan.purchaseId, deps.now?.() ?? new Date())) {
-        // A refund/dispute overlay must not consume the paid job. The scan is
+      const blocked = await billingDenialOf(prisma, scan.id, deps.now?.() ?? new Date());
+      if (blocked === 'grant-void') {
+        // A voided grant has no purchase to reconcile: nothing will ever pay for this scan,
+        // so it ends here instead of staying queued for ever.
+        return await finishVoidGrantScan(prisma, scan, activeJobId, deps.now?.());
+      }
+      if (blocked !== null) {
+        // A refund/dispute/void overlay must not consume the paid job. The scan is
         // left in its current state for the billing/admin reconciliation flow.
         await finishJob(prisma, activeJobId);
         return resultFromExisting(scanId, scan.status as ScanRuntimeStatus);
@@ -258,6 +270,22 @@ async function processClaimedJob(
           // is what used to throw and leave the job unfinished.
           return await finishCancelledScan(prisma, scanId, activeJobId);
         }
+        // The limit this attempt ran with, written down before any report can work it out again.
+        // A failed write must not turn a finished scan into a platform failure that crawls again;
+        // the readers fall back to the limit computed today.
+        try {
+          await recordGrantRequestLimit(prisma, scan, {
+            operatorAiRequestLimit: deps.grantSpend?.requestLimit ?? null,
+            targetsGeo: facts.targetsGeo === true,
+            targetsUx: facts.targetsUx === true,
+          });
+        } catch (error) {
+          logger.warn('grant request limit not recorded', {
+            scanId,
+            error: error instanceof Error ? error.name : 'UnknownError',
+            ...(error instanceof Prisma.PrismaClientKnownRequestError ? { code: error.code } : {}),
+          });
+        }
         const outcome = await resolveScanOutcome(prisma, scanId);
         if (outcome.kind === 'ExternalRetryGranted') {
           // The retry is represented as a real Partial→Running budget in the
@@ -286,6 +314,7 @@ async function processClaimedJob(
           await pruneOldCoverageProofs(deps, completed);
         }
         await finishJob(prisma, activeJobId);
+        await markGrantCompleted(prisma, scan.monitoringGrantKey);
         // The refund record is the whole outcome here. Creem mails the buyer
         // when the refund it was issued from actually moves money, so a second
         // message from us only announced a payout we had not made yet.
@@ -584,19 +613,82 @@ function moduleFromRetryJob(jobType: string): string | undefined {
  * scan. The rule itself lives in billing/report-access.ts, next to the one the
  * read paths apply, so the worker and the API can no longer drift apart.
  */
-async function isBillingBlocked(
+async function billingDenialOf(
   prisma: PrismaClient,
-  purchaseId: string | null,
+  scanId: string,
   now: Date,
-): Promise<boolean> {
-  if (purchaseId === null) {
-    return false;
-  }
-  const purchase = await prisma.purchase.findUnique({
-    where: { id: purchaseId },
-    include: { entitlement: true },
+): Promise<PaidAccessDenial | null> {
+  const scan = await prisma.scan.findUnique({
+    where: { id: scanId },
+    include: PAID_ACCESS_INCLUDE,
   });
-  return paidAccessDenial({ purchaseId, purchase }, { now }) !== null;
+  if (scan === null) {
+    return null;
+  }
+  const denial = paidAccessDenial(scan, { now });
+  // A grant scan that is merely out of month, budget or subscription is NOT
+  // blocked here: leaving it queued would strand it non-terminal forever. It runs
+  // its attempt and the normal outcome path ends it Partial. The ledger does not
+  // check the period or the subscription, so what the scan may spend is bounded by
+  // the grant's own budget (and the account's row): once that is used up the spend
+  // guard refuses every paid call. The same goes for one the cost safeguard holds.
+  // Refunds, suspension and a voided grant still stop it.
+  return denial === 'grant-inactive' || denial === 'grant-paused' ? null : denial;
+}
+
+/**
+ * `scan-created` becomes `completed` when the scan's attempt is finalized. Only that move: a
+ * grant that was voided meanwhile stays void. Readers judge the scan's own terminal status,
+ * so this is bookkeeping for the grant's own state, never an access decision.
+ */
+async function markGrantCompleted(prisma: PrismaClient, grantId: string | null): Promise<void> {
+  if (grantId === null) return;
+  await prisma.monthlyScanGrant.updateMany({
+    where: { id: grantId, status: 'scan-created' },
+    data: { status: 'completed' },
+  });
+}
+
+/** What a scan of a voided grant says when it is ended without a result. */
+export const GRANT_VOID_STATUS_REASON = 'grant-void';
+
+/**
+ * Ends the scan of a voided grant: Cancelled, no refund (there is no purchase), no work.
+ * A scan that is already terminal keeps its state; only its job is closed. The moves are
+ * compare-and-sets, so a user's cancel that lands first wins and the result is the same.
+ */
+async function finishVoidGrantScan(
+  prisma: PrismaClient,
+  scan: Scan,
+  jobId: string,
+  now: Date | undefined,
+): Promise<ScanProcessResult> {
+  for (const from of ['Pending', 'Queued', 'Running'] as const) {
+    if (await tryCancelForVoidGrant(prisma, scan.id, from, now)) {
+      return await finishCancelledScan(prisma, scan.id, jobId);
+    }
+  }
+  await finishJob(prisma, jobId);
+  const current = await prisma.scan.findUniqueOrThrow({ where: { id: scan.id } });
+  return resultFromExisting(scan.id, current.status as ScanRuntimeStatus);
+}
+
+async function tryCancelForVoidGrant(
+  prisma: PrismaClient,
+  scanId: string,
+  from: 'Pending' | 'Queued' | 'Running',
+  now: Date | undefined,
+): Promise<boolean> {
+  try {
+    await transitionScan(prisma, scanId, from, 'Cancelled', {
+      statusReason: GRANT_VOID_STATUS_REASON,
+      ...(now === undefined ? {} : { now }),
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof InvalidTransitionError) return false;
+    throw error;
+  }
 }
 
 async function persistUnavailableModules(prisma: PrismaClient, scanId: string): Promise<void> {

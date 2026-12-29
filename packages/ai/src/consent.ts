@@ -56,7 +56,7 @@ export const ACCEPTED_AI_PROCESSING_NOTICE_VERSIONS: readonly string[] = [
  * otherwise every later bump would silently revoke an entitlement a v4 customer
  * paid for and was told about.
  */
-const NOTICES_NAMING_OPT_IN_PROVIDERS: readonly string[] = [
+export const NOTICES_NAMING_OPT_IN_PROVIDERS: readonly string[] = [
   'core-ai-processing-notice-v4',
   'core-ai-processing-notice-v5',
   CURRENT_AI_PROCESSING_NOTICE_VERSION,
@@ -81,8 +81,32 @@ const NOTICES_COVERING_GEO_TONE: readonly string[] = [
   CURRENT_AI_PROCESSING_NOTICE_VERSION,
 ];
 
-export function isAcceptedNoticeVersion(version: string): boolean {
-  return ACCEPTED_AI_PROCESSING_NOTICE_VERSIONS.includes(version);
+/**
+ * Which notices authorise processing, and which of them disclosed the opt-in
+ * recipients, for one kind of work.
+ *
+ * Paid scans and the monitoring subscription are different disclosures with
+ * different lists, and neither list can claim the other: a record written under
+ * a scan notice never authorises a monitoring request, and the reverse. A
+ * caller that names no policy gets the scan one, which is what every existing
+ * call site means.
+ */
+export interface ConsentPolicy {
+  readonly acceptedNoticeVersions: readonly string[];
+  /** The accepted notices whose text named Google and Perplexity as recipients. */
+  readonly noticesNamingOptInProviders: readonly string[];
+}
+
+export const SCAN_CONSENT_POLICY: ConsentPolicy = {
+  acceptedNoticeVersions: ACCEPTED_AI_PROCESSING_NOTICE_VERSIONS,
+  noticesNamingOptInProviders: NOTICES_NAMING_OPT_IN_PROVIDERS,
+};
+
+export function isAcceptedNoticeVersion(
+  version: string,
+  policy: ConsentPolicy = SCAN_CONSENT_POLICY,
+): boolean {
+  return policy.acceptedNoticeVersions.includes(version);
 }
 
 /**
@@ -148,11 +172,15 @@ export interface AiConsent {
  * is the only thing that lets a single byte reach them, and a record written
  * under an older notice can never have named them.
  */
-export function ensureConsent(consent: AiConsent | null, provider: AiProviderName): void {
+export function ensureConsent(
+  consent: AiConsent | null,
+  provider: AiProviderName,
+  policy: ConsentPolicy = SCAN_CONSENT_POLICY,
+): void {
   if (consent === null) {
     throw new ConsentMissingError(provider, 'no consent record for this scan');
   }
-  if (!isAcceptedNoticeVersion(consent.noticeVersion)) {
+  if (!isAcceptedNoticeVersion(consent.noticeVersion, policy)) {
     throw new ConsentMissingError(
       provider,
       `notice ${consent.noticeVersion} is not a processing notice this release honours`,
@@ -166,7 +194,7 @@ export function ensureConsent(consent: AiConsent | null, provider: AiProviderNam
   }
   if (
     isOptInProvider(provider) &&
-    !NOTICES_NAMING_OPT_IN_PROVIDERS.includes(consent.noticeVersion)
+    !policy.noticesNamingOptInProviders.includes(consent.noticeVersion)
   ) {
     throw new ConsentMissingError(
       provider,

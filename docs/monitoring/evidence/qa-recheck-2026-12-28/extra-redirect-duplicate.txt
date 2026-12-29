@@ -1,0 +1,19 @@
+== one crawl with /old-offer answering 301 to / : [final path, status, redirect hops]
+[
+  [ '/', 200, 0 ],
+  [ '/services', 200, 0 ],
+  [ '/about', 200, 0 ],
+  [ '/team', 200, 0 ],
+  [ '/', 200, 1 ],
+  [ '/services/dental-implantation-', 200, 0 ]
+]
+== monthly scan issues counted twice for the home page (scan cmy7fyfj0003l9kjwiku7vc6a)
+A11Y-010|http://127.0.0.1:4391/|2
+CONTENT-003|http://127.0.0.1:4391/|2
+SEC-ASVS-001|http://127.0.0.1:4391/|2
+SEC-ASVS-002|http://127.0.0.1:4391/|2
+SEC-PASSIVE-002|http://127.0.0.1:4391/|2
+SEO-ONPAGE-002|http://127.0.0.1:4391/|2
+SEO-ONPAGE-007|http://127.0.0.1:4391/|2
+SEO-SOCIAL-001|http://127.0.0.1:4391/|2
+SEO-TECH-004|http://127.0.0.1:4391/|2

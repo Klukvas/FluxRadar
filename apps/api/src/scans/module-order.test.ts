@@ -85,3 +85,11 @@ describe('toScanDto module order', () => {
     expect(modules[0]?.scoreMax).toBe(40);
   });
 });
+
+describe('toScanDto grant request limit (D-C66)', () => {
+  it('says null for a one-time scan and the limit the caller resolved for a grant scan', () => {
+    expect(toScanDto(FREE_SCAN, []).grantRequestLimit).toBeNull();
+    expect(toScanDto(FREE_SCAN, [], { grantRequestLimit: 50 }).grantRequestLimit).toBe(50);
+    expect(toScanDto(FREE_SCAN, [], { grantRequestLimit: null }).grantRequestLimit).toBeNull();
+  });
+});

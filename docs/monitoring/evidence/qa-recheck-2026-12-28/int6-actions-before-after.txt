@@ -1,0 +1,27 @@
+== week of 2026-12-07 (before the redirect): items=22 open=22 mentioning /old-offer=4 (open 4)
+   open fix-health 
+   open fix-health 
+   open fix-health 
+   open fix-health 
+== week of 2026-12-14 (/old-offer answers 301 to /): items=18 open=15 mentioning /old-offer=0 (open 0)
+digest mails of that week mentioning old-offer: 0
+health-run log, site-1 (cmy7fbjn400219ka69dm1oee9):
+{"time":"2026-12-28T15:34:10.275Z","level":"info","message":"monitoring.health-run","siteId":"cmy7fbjn400219ka69dm1oee9","healthRunId":"cmy7ftmui00909k2arr84dkjk","status":"completed","requests":13,"opened":0,"resolved":2,"retired":4,"returned":0}
+== key page replacement, qa-monitor site (periodKey | size | keyPages | retiredPages | change)
+2027-W03|7|["/about", "/services", "/team", "/services/LONG", "/contacts", "/old-offer", "/pricing"]|[]|{"reason": "sitemap-changed"}
+2027-W04|5|["/about", "/services", "/services/LONG", "/contacts", "/pricing"]|["/old-offer", "/team"]|{"reason": "page-failed"}
+2027-W05|10|["/about", "/services", "/services/LONG", "/contacts", "/pricing", "/extra-1", "/extra-2", "/extra-3", "/extra-4", "/extra-5"]|[]|{"reason": "sitemap-changed"}
+2027-W06|10|["/services", "/services/LONG", "/contacts", "/pricing", "/extra-1", "/extra-2", "/extra-3", "/extra-4", "/extra-5", "/extra-6"]|["/about"]|{"reason": "page-failed"}
+== actions for /team, /old-offer after /team started to 301 (W04; API clock 2027-01-31). Scan issues come from the monthly scan taken while /team was live.
+qa-monitor@example.test items 32 open 25
+   open fix-scan-issue SEO-ONPAGE-001 /team
+   open fix-scan-issue SEO-ONPAGE-007 /team
+   resolved fix-health SEO-SOCIAL-001 /team
+   resolved fix-health SEO-ONPAGE-001 /team
+   resolved fix-health SEO-ONPAGE-002 /team
+qa-pro@example.test items 34 open 19
+   open fix-scan-issue SEO-ONPAGE-001 /team
+   open fix-scan-issue SEO-ONPAGE-007 /team
+   dismissed fix-health SEO-ONPAGE-002 /team
+   dismissed fix-health SEO-SOCIAL-001 /team
+   dismissed fix-health SEO-ONPAGE-001 /team

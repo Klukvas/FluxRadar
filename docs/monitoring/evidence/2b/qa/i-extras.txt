@@ -1,0 +1,12 @@
+== (i) extras: unpaid-then-paid, duplicate base subscription
+PASS no payment yet: status incomplete, access none, no payment rows, no refund option  -- ["incomplete","none"]
+PASS cannot activate a site while unpaid  -- 403
+ after payment active|2026-12-23 15:27:25.944|2027-01-23 16:27:25.944|2026-12-23 15:27:25.944 txn_sub_lp_my0civso|initial|7900|0
+PASS payment recorded later: active, one payment, access active
+ duplicate calls ["GET /v1/subscriptions?subscription_id=sub_dupA_my0ciwal null","GET /v1/subscriptions?subscription_id=sub_dupA_my0ciwal null","POST /v1/subscriptions/sub_dupA_my0ciwal/cancel {\"mode\":\"immediate\"}","GET /v1/subscriptions?subscription_id=sub_dupA_my0ciwal null","GET /v1/subscriptions?subscription_id=sub_dupA_my0ciwal null","GET /v1/subscriptions?subscription_id=sub_dupA_my0ciwal null"]  alerts ["Duplicate subscription cancelled | Account cmy0ciw9n00699kj2a977jvpg paid for a second subscription (sub_dupA_my0ciwal). Its cancellation and a full refund have been requested."]
+PASS duplicate paid base subscription cancelled immediately at Creem and fully refunded
+PASS one owner alert for the duplicate; first subscription still the only live one  -- 1
+ rows sub_dupB_my0ciwal|active|
+sub_dupA_my0ciwal|canceled|duplicate
+
+SUMMARY 5/5 pass

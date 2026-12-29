@@ -23,7 +23,8 @@ traffic-reports/
 # and test reports, task boards. It stays in the local checkout and never ships,
 # so the whole directory is ignored rather than a list of name patterns that the
 # next report is one filename away from escaping.
-docs/
+docs/*
+!docs/monitoring/
 
 # Marketing working material: video and carousel compositions, storyboards,
 # covers, captions and the posted-status README. Editable sources live in

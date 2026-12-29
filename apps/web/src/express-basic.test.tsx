@@ -16,6 +16,7 @@ import { storePendingCheckout } from './checkout-storage';
 import { expressBasicCopy } from './express-basic-copy';
 import { freeAiLanguageCopy } from './free-ai-language-copy';
 import { copy } from './i18n';
+import { resetPublicPrices } from './public-prices';
 import { DEFAULT_SCOPE_FORM, profileScanConfigFromForm } from './scan-scope';
 
 const t = expressBasicCopy.en;
@@ -132,6 +133,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // The pricing page reads the prices on load; one test's read must not serve the next.
+  resetPublicPrices();
   window.localStorage.clear();
   window.history.replaceState(null, '', '/');
 });

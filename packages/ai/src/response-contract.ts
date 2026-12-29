@@ -30,6 +30,23 @@ function isMemberOf(values: readonly string[], value: unknown): boolean {
 }
 
 /**
+ * Per-request exceptions to the shared §5 limits. Absent (every one-time scan)
+ * means the limits as they always were.
+ */
+export interface ResponseContractOptions {
+  /**
+   * The input tokens one request may be billed across ALL of its model steps.
+   * The shared allowance counts one step (prompt plus the search content one
+   * search adds), which is right for a scan but too low for a request whose
+   * every step re-reads the prompt and the results gathered so far. The caller
+   * that passes it computes it from the same caps it priced the request with,
+   * so the allowance can never be wider than the bound the money was reserved
+   * for. It replaces, not adds to, the single-step allowance.
+   */
+  readonly inputAllowanceTokens?: number;
+}
+
+/**
  * Возвращает список нарушений контракта §5 (пустой — ответ валиден).
  * Проверяются runtime-значения, а не только типы: negative-ветки строят
  * заведомо битые объекты, и валидатор обязан их отклонить.
@@ -37,6 +54,7 @@ function isMemberOf(values: readonly string[], value: unknown): boolean {
 export function validateNormalizedResponse(
   response: NormalizedAiResponse,
   requestCaps: Partial<AiRequestCapsShape> = {},
+  options: ResponseContractOptions = {},
 ): readonly string[] {
   // A request may raise or lower the caps it is held to, and it may name only
   // the ones it cares about: an unnamed cap is the shared §5 one, never absent.
@@ -68,13 +86,14 @@ export function validateNormalizedResponse(
     violations.push(`finishReason "${String(response.finishReason)}" is invalid`);
   }
 
-  violations.push(...validateUsage(response, caps));
+  violations.push(...validateUsage(response, caps, options));
   return violations;
 }
 
 function validateUsage(
   response: NormalizedAiResponse,
   caps: AiRequestCapsShape,
+  options: ResponseContractOptions,
 ): readonly string[] {
   const violations: string[] = [];
   const usage: unknown = response.usage;
@@ -118,7 +137,11 @@ function validateUsage(
   // truth instead of clamping the number and under-reporting spend.
   const searchAllowance =
     (isCountValue(searchUnits) ? searchUnits : 0) * caps.maxSearchContentTokens;
-  const inputAllowance = caps.maxInputTokens + searchAllowance;
+  // A value that is not a count is ignored rather than trusted: a wider allowance
+  // than the caller meant would let a response through that should be refused.
+  const inputAllowance = isCountValue(options.inputAllowanceTokens)
+    ? options.inputAllowanceTokens
+    : caps.maxInputTokens + searchAllowance;
   if (isCountValue(inputTokens) && inputTokens > inputAllowance) {
     violations.push(`usage.inputTokens ${inputTokens} exceeds cap ${inputAllowance}`);
   }

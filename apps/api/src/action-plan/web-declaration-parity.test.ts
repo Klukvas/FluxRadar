@@ -23,14 +23,17 @@ function webSource(file: string): string {
   return readFileSync(resolve(process.cwd(), '..', 'web', 'src', file), 'utf8');
 }
 
-/** The `'ID': { en: '…', uk: '…' }` entries of the web RULE_TITLES literal. */
+/**
+ * The `'ID': { en: '…', uk: '…' }` entries of the web RULE_TITLES literal. The entry's Russian
+ * line (`ru`) is the interface's own: the plan is written in two languages, so it is skipped.
+ */
 function webRuleTitles(): Map<string, { en: string; uk: string }> {
   const source = webSource('rule-titles.ts');
   const start = source.indexOf('export const RULE_TITLES');
   const body = source.slice(start, source.indexOf('\n};', start));
   const entries = new Map<string, { en: string; uk: string }>();
   const pattern =
-    /'([A-Z0-9-]+)':\s*\{\s*en:\s*'((?:[^'\\]|\\.)*)',\s*uk:\s*'((?:[^'\\]|\\.)*)',?\s*\}/g;
+    /'([A-Z0-9-]+)':\s*\{\s*en:\s*'((?:[^'\\]|\\.)*)',\s*uk:\s*'((?:[^'\\]|\\.)*)',?\s*(?:ru:\s*'(?:[^'\\]|\\.)*',?\s*)?\}/g;
   for (const match of body.matchAll(pattern)) {
     entries.set(match[1] ?? '', { en: match[2] ?? '', uk: match[3] ?? '' });
   }

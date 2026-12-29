@@ -21,9 +21,9 @@ import {
   RequestRateLimiter,
 } from '../auth/rate-limit.ts';
 import type { RateLimitRule } from '../auth/rate-limit.ts';
-import { assertPaidWorkAllowed } from '../billing/report-access.ts';
+import { assertPaidWorkAllowed, isGrantScan } from '../billing/report-access.ts';
 import { BackgroundRuns } from '../http/background-runs.ts';
-import { ApiError } from '../http/errors.ts';
+import { ApiError, forbidden } from '../http/errors.ts';
 import { sendOk } from '../http/envelope.ts';
 import type { ApiLogger } from '../http/logger.ts';
 import { requiredParam } from '../http/params.ts';
@@ -130,6 +130,15 @@ export function actionPlanRouter(deps: ActionPlanRouterDeps): Router {
     const accountId = accountIdFrom(res);
     const now = deps.now();
     const scan = await findOwnReportScan(deps.prisma, accountId, scanId);
+    // A monthly grant scan never starts a plan, whatever the health of its grant:
+    // say so before the grant judgement below, which would otherwise answer a
+    // paused or exhausted grant with a 409 about the monitoring subscription.
+    if (isGrantScan(scan)) {
+      throw forbidden(
+        'ACTION_PLAN_NOT_INCLUDED',
+        'the AI Action Plan is not included in this plan',
+      );
+    }
     // Generating a plan is new paid work, not reading what the purchase already
     // produced (D-194), so the stricter guard applies.
     assertPaidWorkAllowed(scan, now);

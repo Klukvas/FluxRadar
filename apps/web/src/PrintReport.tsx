@@ -34,11 +34,12 @@ import { formatDate } from './format-date';
 import { ownNameOnlyCount, percentOf } from './GeoVisibility';
 import { geoVisibilitySummaryOf } from './geo-visibility';
 import { copy, fillCopy, type Language } from './i18n';
-import { planIncludesIssueHistory, planIncludesWhiteLabel, planName } from './plan-modules';
+import { planIncludesIssueHistory, planName } from './plan-modules';
 import { nothingWasChecked, siteReadFailureOf } from './report-failure-copy';
 import { ComparisonPrintBlock } from './ScanComparisonPrint';
 import { moduleLabel } from './rule-titles';
 import { FULL_SCORE_MAX, freeDialProps, freeScoreCopy } from './free-score-copy';
+import { GrantScanLimitNote } from './GrantScanLimitNote';
 import { displayDomain, moduleResultLabel, moduleScoreLabel } from './scan-status';
 import { useDelayedFlag } from './use-delayed-flag';
 import './styles/print-report.css';
@@ -117,7 +118,7 @@ async function loadPrintData(scanId: string, planLanguage: string | null): Promi
       branding !== 'invalid' &&
       branding !== 'failed' &&
       branding?.enabled &&
-      planIncludesWhiteLabel(dashboard.scan.plan)
+      dashboard.scan.whiteLabel === true
         ? branding
         : null,
     brandFailed: branding === 'failed',
@@ -354,6 +355,7 @@ function PrintCover(props: {
           <dd>{scored ? `${(overall.weightedCoverage * 100).toFixed(0)}%` : '—'}</dd>
         </div>
       </dl>
+      <GrantScanLimitNote scan={scan} language={props.language} isBranded={props.brand !== null} />
       {/* A Free score is a quick check out of 40; the page says so beside the number (D-237). */}
       {freeNote === undefined ? null : <p className="muted">{freeNote}</p>}
     </header>

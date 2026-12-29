@@ -21,9 +21,10 @@
 import { Router } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { FINDING_LANGUAGES, type FindingLanguage } from '@fluxradar/rules';
-import { planSupports, type ScanExportStatus } from '@fluxradar/contracts';
+import type { ScanExportStatus } from '@fluxradar/contracts';
 import { loadReportBrand, type ReportBrand } from '../branding/load.ts';
 import { brandedFilename } from './pdf/branding.ts';
+import { carriesBrand } from './carries-brand.ts';
 import { z } from 'zod';
 
 import { accountIdFrom, requireAuth } from '../auth/middleware.ts';
@@ -164,7 +165,7 @@ export function reportPdfRouter(deps: PdfRouterDeps): Router {
       );
     }
 
-    const brand = planSupports(scan.plan, 'whiteLabel')
+    const brand = (await carriesBrand(deps.prisma, scan))
       ? await (deps.loadBrand ?? ((id: string) => loadReportBrand(deps.prisma, id)))(accountId)
       : null;
     const filename = attachmentName(scan.domain, scan.id);

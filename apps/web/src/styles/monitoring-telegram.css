@@ -1,0 +1,46 @@
+/* The Telegram link panel inside the notification settings. Builds on monitoring-base.css and the
+   base.css tokens. Phone first: one column, a long @username wraps instead of pushing the page
+   sideways (the same overflow-wrap the alerts panel uses), every control is at least 44px. */
+
+.telegram-link {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.telegram-link > * {
+  margin: 0;
+}
+
+/* The status line reads like the hint under the checkbox above it: same indent, same weight. */
+.telegram-link__status {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) calc(44px + var(--sp-2) - 1px);
+  border: 1px solid transparent;
+}
+.telegram-link__status p {
+  margin: 0;
+}
+/* A focus target the script moves to when the control that had focus goes away. The box is the
+   same size with and without focus, so nothing moves; only keyboard users see it marked. */
+.telegram-link__status:focus-visible {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+  border-color: var(--plat-300);
+  background: var(--plat-50);
+}
+
+/* Focus that a mouse user did not steer here gets no ring. The extra class outweighs the screen's
+   rule for every focusable heading and line (monitoring-alerts.css). */
+.telegram-link .telegram-link__status:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.telegram-link__hint,
+.telegram-link__note {
+  font-size: 12px;
+}
+.telegram-link__confirm p {
+  margin: 0 0 var(--sp-2);
+}

@@ -1,0 +1,34 @@
+
+== 9 baseline: monitoring on
+  on: GET /monitoring/subscription -> 200
+  on: GET /monitoring/subscription/keep-candidates -> 200
+  on: POST /monitoring/subscription/checkout -> 400
+PASS baseline: prices endpoint shows monitoringEnabled true and a subscriptions block  -- true
+
+== 9 MONITORING_ENABLED=false: restart the API
+PASS boot line: monitoring disabled  -- {"time":"2026-12-23T19:35:21.333Z","level":"info","message":"monitoring configuration","enabled":false,"scheduler":false,"snapshot":false,"providers":"fake"}
+PASS boot warns about live subscriptions while monitoring is off
+PASS off: GET /monitoring/subscription -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: GET /monitoring/subscription/keep-candidates -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/subscription/checkout -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/subscription/plan -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/subscription/cancel -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/subscription/resume -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/subscription/extra-sites -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/subscription/refund -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/subscription/portal -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: GET /monitoring/sites -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/sites -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: GET /monitoring/sites/cmy0j8h8g000f9kp2hbbzb1h0/questions -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/sites/cmy0j8h8g000f9kp2hbbzb1h0/questions/generate -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: POST /monitoring/sites/cmy0j8h8g000f9kp2hbbzb1h0/questions -> 404 (route not mounted, session valid)  -- 404 NOT_FOUND
+PASS off: /billing/prices has no subscription block and monitoringEnabled false  -- false null
+PASS off: the rest of the app still works (GET /auth/me 200)  -- 200
+PASS off: deletion guard still tells about the live subscription  -- {"hasSubscription":true,"hasOpenCheckout":false}
+PASS off: webhooks still processed (renewal recorded: money truth)  -- 200 {"eventId":"evt_155jveq81od","eventType":"subscription.paid","outcome":"processed","reason":null,"scanId":null} payments 1 -> 2
+  info: MonitoringJob rows created in the last 2 minutes while off: 0
+
+== 9 restore: MONITORING_ENABLED=true again
+PASS restored: monitoring routes answer again (401 without session / 200 with session)
+PASS restored: prices show subscriptions again
+== summary: 23 PASS, 0 FAIL

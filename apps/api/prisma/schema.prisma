@@ -47,6 +47,28 @@ model Account {
   crawlPages         ScanCrawlPage[]
   crawlResourceSets  ScanCrawlResourceSet[]
   domainVerifications DomainVerification[]
+
+  // AI visibility monitoring (additive; no column on this table).
+  subscriptions         Subscription[]
+  subscriptionCheckouts SubscriptionCheckout[]
+  monitoringConsents    MonitoringConsent[]
+  monitoringSettings    MonitoringSettings?
+  monitoredSites        MonitoredSite[]
+  siteActivations       SiteActivation[]
+  monitoredQuestions    MonitoredQuestion[]
+  monitoringJobs        MonitoringJob[]
+  visibilityRuns        VisibilityRun[]
+  visibilityAnswers     VisibilityAnswer[]
+  extractionCache       ExtractionCache[]
+  monitoringBudgets     MonitoringBudget[]
+  monthlyScanGrants     MonthlyScanGrant[]
+  monitoringAlerts      Alert[]
+  telegramLink          TelegramLink?
+  telegramNotifications TelegramNotification[]
+  actionItems           ActionItem[]
+  actionDrafts          ActionDraft[]
+  visibilitySnapshots   VisibilitySnapshot[]
+  snapshotAccountClaim  VisibilitySnapshotAccountClaim?
 }
 
 // Short-lived login attempts; no Google access/refresh tokens are retained.
@@ -162,6 +184,7 @@ model SiteProfile {
   bingBinding      SiteBingBinding?
   domainVerification DomainVerification?
   reachabilityProbe SiteReachabilityProbe?
+  monitoredSites    MonitoredSite[]
 
   // T-12: one profile per (account, domain) — a second profile for the same
   // origin would split scan history and break Resolved/Reopened comparison.
@@ -366,6 +389,11 @@ model Scan {
   actionPlanRunStartedAt DateTime?
   actionPlanRunAttemptId String?
   actionPlanRunLanguage  String?
+  /// Set only on a scan made by the monitoring subscription (a monthly grant scan),
+  /// in the same transaction that creates its MonthlyScanGrant. A scan carrying it
+  /// is never a free scan: if its grant row is missing, work, spend and reads are
+  /// refused rather than falling back to "no purchase means free".
+  monitoringGrantKey     String?
   startedAt              DateTime?
   completedAt            DateTime?
   createdAt              DateTime  @default(now())
@@ -385,6 +413,7 @@ model Scan {
   checkpoint           ScanCheckpoint?
   crawlPages           ScanCrawlPage[]
   crawlResourceSet     ScanCrawlResourceSet?
+  monthlyScanGrant     MonthlyScanGrant?
 
   /// Scan history is read one page at a time, newest first, for one account —
   /// with and without a site-profile filter. Both list endpoints order by
@@ -1173,4 +1202,693 @@ model Job {
   /// scan forever, so without this index both are a sequential scan that grows
   /// with the product's history rather than with the queue's depth.
   @@index([status, createdAt, id])
+}
+
+// ---------------------------------------------------------------------------
+// AI visibility monitoring subscription (package 2a, additive).
+//
+// Every table below is new; no existing column changes. Status columns are
+// strings holding literals owned by @fluxradar/contracts (subscription.ts and
+// the monitoring-*.ts files). Money is integer micro-USD: per-row costs are Int,
+// budget aggregates are BigInt. Every foreign key to an existing table cascades
+// (or sets null where the row must outlive the parent), so a release that does
+// not know these tables can still delete an account, profile or scan.
+// ---------------------------------------------------------------------------
+
+model Subscription {
+  id                          String    @id @default(cuid())
+  accountId                   String
+  provider                    String
+  providerSubscriptionId      String    @unique
+  providerCustomerId          String
+  customerEmailHash           String
+  tier                        String
+  billingPeriod               String
+  status                      String
+  currentPeriodStart          DateTime
+  currentPeriodEnd            DateTime
+  cancelAtPeriodEnd           Boolean   @default(false)
+  canceledAt                  DateTime?
+  pastDueSince                DateTime?
+  pendingTier                 String?
+  pendingKeepJson             String?
+  pendingChangeAt             DateTime?
+  pendingChangeSentAt         DateTime?
+  extraSiteUnits              Int       @default(0)
+  pendingExtraSiteUnits       Int?
+  addonProviderSubscriptionId String?   @unique
+  addonStatus                 String?
+  siteLimit                   Int
+  questionLimit               Int
+  /// The provider's `updated_at` of the last snapshot applied; an older snapshot is ignored.
+  snapshotUpdatedAt           DateTime?
+  liveMode                    Boolean   @default(true)
+  firstPaidAt                 DateTime?
+  /// D-C17: after a mid-period upgrade or added add-on units the per-service-month
+  /// items (monthly runs, grant scans, generation) still follow these until
+  /// `monthlyItemsFrom`, the start of the next service month. Null = they follow
+  /// `tier` and `extraSiteUnits` already.
+  monthlyItemsTier            String?
+  monthlyItemsExtraSiteUnits  Int?
+  monthlyItemsFrom            DateTime?
+  /// The add-on is its own Creem subscription with its own period and ordering.
+  addonCurrentPeriodEnd       DateTime?
+  addonSnapshotUpdatedAt      DateTime?
+  /// Why the subscription ended locally when it did not simply run out
+  /// (`duplicate`, `refunded`, `disputed`, `creem-unknown`, `creem-other-mode`).
+  endReason                   String?
+  /// The owner was told this downgrade is still unsent shortly before the period ends.
+  pendingChangeAlertedAt      DateTime?
+  /// A plan change is being sent to Creem right now (stale after a minute): one at a time per subscription.
+  planChangeStartedAt         DateTime?
+  /// The add-on's scheduled end was set by a stored downgrade, so withdrawing it restores the add-on.
+  addonEndForDowngrade        Boolean   @default(false)
+  /// When the add-on went past due (never later than the end of its last paid period): its units are kept for the grace window only.
+  addonPastDueSince           DateTime?
+  /// Equals accountId while the subscription is not terminal, NULL afterwards:
+  /// the unique index admits one live subscription per account.
+  accountActiveKey            String?   @unique
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  account        Account                     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  checkouts      SubscriptionCheckout[]
+  payments       SubscriptionPayment[]
+  refundRequests SubscriptionRefundRequest[]
+  consents       MonitoringConsent[]
+  sites          MonitoredSite[]
+  activations    SiteActivation[]
+  budgets        MonitoringBudget[]
+  grants         MonthlyScanGrant[]
+
+  /// The renewal sweep and the access check read subscriptions by state and period end.
+  @@index([status, currentPeriodEnd])
+  /// The downgrade sweep reads pending changes that are due.
+  @@index([pendingChangeAt])
+  @@index([providerCustomerId])
+  @@index([accountId])
+}
+
+model SubscriptionCheckout {
+  id                    String   @id @default(cuid())
+  reference             String   @unique
+  accountId             String
+  tier                  String
+  billingPeriod         String
+  kind                  String
+  units                 Int      @default(1)
+  productId             String
+  liveMode              Boolean  @default(true)
+  status                String   @default("created")
+  statusReason          String?
+  clientKey             String?
+  requestHash           String?
+  checkoutUrl           String?
+  providerSessionId     String?
+  consentProvidersJson  String
+  consentNoticeVersion  String
+  renewalTermsVersion   String
+  expressStartConsentAt DateTime
+  subscriptionId        String?
+  expiresAt             DateTime
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, clientKey])
+  @@index([accountId, status])
+  @@index([subscriptionId])
+}
+
+model SubscriptionPayment {
+  id                    String   @id @default(cuid())
+  subscriptionId        String
+  provider              String
+  providerTransactionId String
+  providerOrderId       String?
+  kind                  String
+  amountCents           Int
+  currency              String
+  fxCurrency            String?
+  fxAmountPaid          Int?
+  periodStart           DateTime
+  periodEnd             DateTime
+  paidAt                DateTime
+  refundedCents         Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerTransactionId])
+  @@index([subscriptionId, paidAt])
+  @@index([providerOrderId])
+}
+
+model SubscriptionRefundRequest {
+  id                    String    @id @default(cuid())
+  subscriptionId        String
+  kind                  String
+  paymentIdsJson        String
+  amountCents           Int
+  status                String    @default("requested")
+  providerRefundIdsJson String?
+  resolvedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, kind])
+  @@index([status])
+}
+
+/// Every cancellation of a Creem subscription that must happen however many
+/// calls fail (decision D-C29): a duplicate, a refunded or disputed payment, an
+/// add-on that ended with its base plan, a checkout paid after its account was
+/// deleted. It has no foreign key on purpose: the last case outlives the account.
+/// `refundTransactionIdsJson` lists the Creem transactions still to be refunded
+/// once the cancellation is confirmed.
+model SubscriptionCancelRequest {
+  id                       String    @id @default(cuid())
+  providerSubscriptionId   String    @unique
+  reason                   String
+  refundTransactionIdsJson String    @default("[]")
+  status                   String    @default("pending")
+  attemptCount             Int       @default(0)
+  lastError                String?
+  alertedAt                DateTime?
+  resolvedAt               DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// What an erased account leaves behind so that a payment arriving later is recognised
+/// (decision D-C30): the SHA-256 of each of its checkout references, no personal data,
+/// kept 30 days. It has no foreign key on purpose: it outlives the account.
+model DeletedCheckoutReference {
+  id            String   @id @default(cuid())
+  referenceHash String   @unique
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model MonitoringConsent {
+  id             String   @id @default(cuid())
+  accountId      String
+  subscriptionId String?
+  providersJson  String
+  noticeVersion  String
+  acceptedAt     DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, acceptedAt])
+  @@index([subscriptionId])
+}
+
+model MonitoringSettings {
+  id                    String   @id @default(cuid())
+  accountId             String   @unique
+  timezone              String   @default("UTC")
+  notificationLanguage  String   @default("en")
+  digestEnabled         Boolean  @default(true)
+  emailAlertsEnabled    Boolean  @default(true)
+  telegramAlertsEnabled Boolean  @default(true)
+  unsubscribeToken      String   @unique
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model MonitoredSite {
+  id             String    @id @default(cuid())
+  accountId      String
+  subscriptionId String?
+  siteProfileId  String
+  /// Frozen at activation: the profile domain cannot change while monitored.
+  domain         String
+  status         String    @default("active")
+  pausedReason   String?
+  marketLanguage String
+  activatedAt    DateTime
+  pausedAt       DateTime?
+  removedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  account        Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  siteProfile    SiteProfile         @relation(fields: [siteProfileId], references: [id], onDelete: Cascade)
+  subscription   Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  activations    SiteActivation[]
+  questions      MonitoredQuestion[]
+  jobs           MonitoringJob[]
+  runs           VisibilityRun[]
+  results        VisibilityResult[]
+  grants         MonthlyScanGrant[]
+  healthRuns     HealthRun[]
+  healthFindings HealthFinding[]
+  alerts         Alert[]
+  actionItems    ActionItem[]
+
+  @@unique([accountId, siteProfileId])
+  @@index([accountId, status])
+  @@index([status])
+  @@index([subscriptionId])
+}
+
+model SiteActivation {
+  id                 String   @id @default(cuid())
+  accountId          String
+  subscriptionId     String
+  monitoredSiteId    String
+  billingPeriodStart DateTime
+  serviceMonth       Int
+  activatedAt        DateTime
+  createdAt          DateTime @default(now())
+
+  account       Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  monitoredSite MonitoredSite @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+  subscription  Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  /// The swap limit counts activations of one subscription in one billing period / service month.
+  @@index([subscriptionId, billingPeriodStart, serviceMonth])
+  @@index([accountId])
+  @@index([monitoredSiteId])
+}
+
+model MonitoredQuestion {
+  id              String    @id @default(cuid())
+  monitoredSiteId String
+  accountId       String
+  text            String
+  normalizedHash  String
+  language        String
+  source          String
+  templateKey     String?
+  status          String    @default("active")
+  isPriority      Boolean   @default(false)
+  priorityRank    Int       @default(0)
+  disabledAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  monitoredSite MonitoredSite       @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+  account       Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  answers       VisibilityAnswer[]
+  results       VisibilityResult[]
+
+  /// Re-adding a disabled text re-enables this row (and its history).
+  @@unique([monitoredSiteId, normalizedHash])
+  @@index([accountId, status])
+  @@index([monitoredSiteId, status, priorityRank])
+}
+
+model MonitoringJob {
+  id              String    @id @default(cuid())
+  kind            String
+  dedupKey        String    @unique
+  accountId       String?
+  monitoredSiteId String?
+  refId           String?
+  payloadJson     String    @default("{}")
+  status          String    @default("pending")
+  statusReason    String?
+  attempts        Int       @default(0)
+  notBefore       DateTime  @default(now())
+  claimedAt       DateTime?
+  leaseUntil      DateTime?
+  lastError       String?
+  finishedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  account       Account?       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  monitoredSite MonitoredSite? @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+
+  /// The worker claims the oldest due pending job.
+  @@index([status, notBefore, createdAt])
+  /// Lease recovery.
+  @@index([status, leaseUntil])
+  /// Retention sweep of finished jobs.
+  @@index([status, finishedAt])
+  @@index([accountId])
+  @@index([monitoredSiteId])
+}
+
+model VisibilityRun {
+  id                 String    @id @default(cuid())
+  monitoredSiteId    String
+  accountId          String
+  subscriptionId     String?
+  cadence            String
+  periodKey          String
+  billingPeriodStart DateTime
+  scheduledFor       DateTime
+  status             String    @default("pending")
+  statusReason       String?
+  plannedAnswers     Int       @default(0)
+  /// The plan's distinct questions, written with plannedAnswers; null on runs written before it existed.
+  plannedQuestions   Int?
+  completedAnswers   Int       @default(0)
+  extraRequestsUsed  Int       @default(0)
+  extraRequestsCap   Int       @default(0)
+  costMicroUsd       Int       @default(0)
+  modelIdsJson       String    @default("{}")
+  startedAt          DateTime?
+  finishedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  monitoredSite MonitoredSite      @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+  account       Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  answers       VisibilityAnswer[]
+  results       VisibilityResult[]
+
+  @@unique([monitoredSiteId, cadence, periodKey])
+  @@index([accountId, billingPeriodStart, cadence])
+  @@index([status, scheduledFor])
+}
+
+model VisibilityAnswer {
+  id                String   @id @default(cuid())
+  runId             String
+  questionId        String
+  accountId         String
+  engine            String
+  provider          String
+  modelId           String
+  /// 1 = first answer, 2 = the single re-ask.
+  attempt           Int      @default(1)
+  webSearch         Boolean  @default(false)
+  status            String
+  rawText           String?
+  answerHash        String
+  citationsJson     String?
+  citationCount     Int      @default(0)
+  brandMentioned    Boolean?
+  position          Int?
+  positionKind      String?
+  competitorsJson   String?
+  competitorCount   Int      @default(0)
+  sourceDomainsJson String?
+  inputTokens       Int      @default(0)
+  outputTokens      Int      @default(0)
+  reasoningTokens   Int      @default(0)
+  searchUnits       Int      @default(0)
+  costMicroUsd      Int      @default(0)
+  askedAt           DateTime
+  createdAt         DateTime @default(now())
+
+  run      VisibilityRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  question MonitoredQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  account  Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, questionId, engine, attempt])
+  @@index([questionId, engine, askedAt])
+  @@index([accountId, askedAt])
+  /// Retention purge of raw text and derived JSON.
+  @@index([askedAt])
+}
+
+model VisibilityResult {
+  id              String   @id @default(cuid())
+  runId           String
+  questionId      String
+  monitoredSiteId String
+  engine          String
+  cadence         String
+  periodKey       String
+  mentioned       Boolean?
+  position        Int?
+  confirmation    String
+  chosenAnswerId  String?
+  modelId         String
+  createdAt       DateTime @default(now())
+
+  run           VisibilityRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  question      MonitoredQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  monitoredSite MonitoredSite     @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, questionId, engine])
+  @@index([monitoredSiteId, engine, periodKey])
+  @@index([questionId, engine, periodKey])
+}
+
+model ExtractionCache {
+  id               String   @id @default(cuid())
+  accountId        String
+  answerHash       String
+  extractorVersion String
+  resultJson       String?
+  modelId          String
+  costMicroUsd     Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, answerHash])
+  @@index([createdAt])
+}
+
+model MonitoringBudget {
+  id                 String    @id @default(cuid())
+  accountId          String
+  subscriptionId     String
+  billingPeriodStart DateTime
+  kind               String
+  capMicroUsd        BigInt
+  committedMicroUsd  BigInt    @default(0)
+  boundViolationAt   DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  account      Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, billingPeriodStart, kind])
+  @@index([accountId])
+}
+
+/// Service-wide spend per UTC day ('all' = every monitoring call, 'snapshot' = the free snapshot sub-cap).
+model ServiceBudgetDay {
+  day               String
+  kind              String
+  capMicroUsd       BigInt
+  committedMicroUsd BigInt    @default(0)
+  ownerAlertedAt    DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@id([day, kind])
+}
+
+model MonthlyScanGrant {
+  id                 String    @id @default(cuid())
+  accountId          String
+  subscriptionId     String?
+  monitoredSiteId    String
+  periodKey          String
+  billingPeriodStart DateTime
+  plan               String
+  status             String    @default("granted")
+  scanId             String?   @unique
+  budgetMicroUsd     BigInt
+  committedMicroUsd  BigInt    @default(0)
+  aiRequestLimit     Int
+  whiteLabel         Boolean   @default(false)
+  voidReason         String?
+  voidedAt           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  account       Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  monitoredSite MonitoredSite @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+  subscription  Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  scan          Scan?         @relation(fields: [scanId], references: [id], onDelete: SetNull)
+
+  @@unique([monitoredSiteId, periodKey])
+  @@index([accountId])
+  @@index([subscriptionId])
+}
+
+model HealthRun {
+  id              String    @id @default(cuid())
+  monitoredSiteId String
+  periodKey       String
+  status          String
+  pagesChecked    Int       @default(0)
+  summaryJson     String    @default("{}")
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  monitoredSite MonitoredSite @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+  findings      HealthFinding[]
+
+  @@unique([monitoredSiteId, periodKey])
+  @@index([createdAt])
+}
+
+model HealthFinding {
+  id              String   @id @default(cuid())
+  healthRunId     String
+  monitoredSiteId String
+  kind            String
+  ruleId          String?
+  url             String
+  severity        String
+  fingerprint     String
+  detailJson      String   @default("{}")
+  createdAt       DateTime @default(now())
+
+  healthRun     HealthRun     @relation(fields: [healthRunId], references: [id], onDelete: Cascade)
+  monitoredSite MonitoredSite @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+
+  @@index([monitoredSiteId, fingerprint])
+  @@index([healthRunId])
+}
+
+model Alert {
+  id              String    @id @default(cuid())
+  accountId       String
+  monitoredSiteId String?
+  kind            String
+  dedupKey        String    @unique
+  severity        String
+  /// Metrics and links into the app only; never raw answer text.
+  payloadJson     String    @default("{}")
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  account       Account        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  monitoredSite MonitoredSite? @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@index([monitoredSiteId, kind, resolvedAt])
+}
+
+model TelegramLink {
+  id               String    @id @default(cuid())
+  accountId        String    @unique
+  status           String    @default("pending")
+  linkCodeHash     String?   @unique
+  codeExpiresAt    DateTime?
+  chatId           String?
+  telegramUsername String?
+  linkedAt         DateTime?
+  unlinkedAt       DateTime?
+  unlinkedReason   String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  account       Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  notifications TelegramNotification[]
+
+  @@index([chatId])
+}
+
+model TelegramNotification {
+  id             String    @id @default(cuid())
+  accountId      String
+  telegramLinkId String
+  eventKey       String    @unique
+  kind           String
+  payloadJson    String    @default("{}")
+  status         String    @default("pending")
+  attemptCount   Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  leaseUntil     DateTime?
+  sentAt         DateTime?
+  lastError      String?
+  createdAt      DateTime  @default(now())
+
+  account      Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  telegramLink TelegramLink @relation(fields: [telegramLinkId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([accountId])
+  @@index([telegramLinkId])
+}
+
+model ActionItem {
+  id              String    @id @default(cuid())
+  monitoredSiteId String
+  accountId       String
+  kind            String
+  sourceRef       String
+  titleKey        String
+  paramsJson      String    @default("{}")
+  status          String    @default("open")
+  doneAt          DateTime?
+  baselineJson    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  monitoredSite MonitoredSite @relation(fields: [monitoredSiteId], references: [id], onDelete: Cascade)
+  account       Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  drafts        ActionDraft[]
+
+  @@unique([monitoredSiteId, kind, sourceRef])
+  @@index([accountId, status])
+}
+
+model ActionDraft {
+  id           String   @id @default(cuid())
+  actionItemId String
+  accountId    String
+  kind         String
+  contentText  String
+  modelId      String
+  costMicroUsd Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  actionItem ActionItem @relation(fields: [actionItemId], references: [id], onDelete: Cascade)
+  account    Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([actionItemId, createdAt])
+  @@index([accountId])
+}
+
+model VisibilitySnapshot {
+  id            String   @id @default(cuid())
+  accountId     String
+  domain        String
+  status        String
+  questionsJson String?
+  resultsJson   String?
+  costMicroUsd  Int      @default(0)
+  ipHash        String
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([domain])
+  @@index([accountId])
+}
+
+/// Survives the 30-day snapshot purge: one snapshot per account, ever.
+model VisibilitySnapshotAccountClaim {
+  accountId String   @id
+  claimedAt DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+/// Global per-domain claim; deliberately has no account relation (like FreeCheckClaim).
+model VisibilitySnapshotClaim {
+  domain     String   @id
+  snapshotId String?
+  claimedAt  DateTime @default(now())
 }

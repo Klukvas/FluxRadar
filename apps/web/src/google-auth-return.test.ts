@@ -57,6 +57,87 @@ describe('navigation across Google login', () => {
     });
   });
 
+  /** What the return reads back when storage holds this as the monitoring address. */
+  function restoredRoute(monitoringAddress: unknown) {
+    sessionStorage.setItem(
+      'fluxradar.google-return',
+      JSON.stringify({
+        expiresAt: Date.now() + 60_000,
+        intent: null,
+        route: { screen: 'monitoring', scanId: null, profileId: null, monitoringAddress },
+      }),
+    );
+    window.history.replaceState(null, '', '/profiles?google_auth=success');
+    return consumeGoogleReturn()?.route;
+  }
+
+  it.each(['/monitoring/snapshot', '/monitoring/sites/site-1/questions/q%202?tab=a&n=1'])(
+    'keeps the monitoring address %s',
+    (address) => {
+      window.history.replaceState(null, '', address);
+      prepareGoogleReturn({ ...route, screen: 'monitoring' });
+      window.history.replaceState(null, '', '/profiles?google_auth=success');
+      expect(consumeGoogleReturn()?.route.monitoringAddress).toBe(address);
+    },
+  );
+
+  it.each([
+    ['another host', '//evil.example/monitoring/snapshot'],
+    ['an absolute URL', 'https://evil.example/monitoring/snapshot'],
+    ['a script URL', 'javascript:alert(1)'],
+    ['a dot segment out of the area', '/monitoring/../account'],
+    ['an encoded dot segment', '/monitoring/%2e%2e/account'],
+    ['a double slash inside', '/monitoring//evil.example'],
+    ['a double slash in the query', '/monitoring/snapshot?next=//evil.example'],
+    ['a backslash in the path', '/monitoring/\\evil.example'],
+    ['a backslash in the query', '/monitoring/snapshot?next=\\evil'],
+    ['a lookalike prefix', '/monitoring-evil/snapshot'],
+    ['another screen', '/account'],
+    ['a fragment', '/monitoring/snapshot#top'],
+    ['an overlong address', `/monitoring/sites/${'a'.repeat(600)}`],
+    ['a value that is no text', ['/monitoring/snapshot']],
+    ['a tab the browser would strip', '/monitoring/snap\tshot'],
+    ['a line break the browser would strip', '/monitoring/a\nb'],
+    ['an upper-case encoded dot segment', '/monitoring/%2E%2E/account'],
+    ['a query the browser would encode', '/monitoring/snapshot?x="<a>'],
+    ['the public landing', '/monitoring/ai-visibility'],
+    ['the public landing with a query', '/monitoring/ai-visibility?lang=uk'],
+    ['a path below the public landing', '/monitoring/ai-visibility/more'],
+  ])('drops a stored address that is %s', (_name, address) => {
+    expect(restoredRoute(address)).toEqual({ screen: 'monitoring', scanId: null, profileId: null });
+    expect(restoredRoute(address)?.monitoringAddress).toBeUndefined();
+  });
+
+  // An encoded slash is no separator: the router reads "%2F..%2F" as one segment, a site id,
+  // and the API calls encode that id again, so it never climbs out of /monitoring/sites/.
+  it('keeps encoded slashes inside one segment', () => {
+    const address = '/monitoring/sites/%2F..%2F';
+    expect(restoredRoute(address)?.monitoringAddress).toBe(address);
+  });
+
+  // Read from storage itself: the reading side validates again and would hide a lax save.
+  it.each([
+    '/monitoring/snapshot?next=//evil.example',
+    '/monitoring/ai-visibility',
+    `/monitoring/sites/${'a'.repeat(600)}`,
+    '/reports',
+  ])('stores no monitoring address when leaving from %s', (address) => {
+    window.history.replaceState(null, '', address);
+    prepareGoogleReturn({ ...route, screen: 'monitoring' });
+    const stored = JSON.parse(sessionStorage.getItem('fluxradar.google-return') ?? '') as {
+      readonly route: Record<string, unknown>;
+    };
+    expect(stored.route).toEqual({ screen: 'monitoring', scanId: null, profileId: null });
+  });
+
+  it('reads a value stored before monitoring addresses were kept', () => {
+    expect(restoredRoute(undefined)).toEqual({
+      screen: 'monitoring',
+      scanId: null,
+      profileId: null,
+    });
+  });
+
   it('rejects expired hints and malformed storage', () => {
     vi.useFakeTimers();
     rememberGoogleIntent({ site: 'example.com', plan: null });
@@ -357,6 +438,49 @@ describe('Google return preserves production selected-profile navigation', () =>
     expect(new URLSearchParams(window.location.search).get('profile')).toBe('second-site');
     expect(new URLSearchParams(window.location.search).get('lang')).toBe('uk');
     hook.unmount();
+  });
+});
+
+describe('Google return to a stored monitoring address', () => {
+  async function bootFrom(screen: string, monitoringAddress: string) {
+    sessionStorage.setItem(
+      'fluxradar.google-return',
+      JSON.stringify({
+        expiresAt: Date.now() + 60_000,
+        intent: null,
+        route: { screen, scanId: null, profileId: null, monitoringAddress },
+      }),
+    );
+    window.history.replaceState(null, '', '/profiles?google_auth=success&lang=uk');
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/auth/me') return { accountId: 'qa-account', email: 'owner@gmail.com' };
+      if (path === '/profiles') return [];
+      throw new Error(`Unexpected local test request ${path}`);
+    });
+    const confirmEmailSignedIn = vi.fn();
+    const hook = renderHook(() => {
+      const state = useAppState();
+      const openScanById = useOpenScanById(state);
+      useSessionBoot({ ...state, language: 'en', openScanById, confirmEmailSignedIn });
+      return state;
+    });
+    await waitFor(() => expect(hook.result.current.booting).toBe(false));
+    hook.unmount();
+    return window.location.pathname + window.location.search;
+  }
+
+  it('adds the sign-in language to the address it kept', async () => {
+    expect(await bootFrom('monitoring', '/monitoring/snapshot?from=pricing')).toBe(
+      '/monitoring/snapshot?from=pricing&lang=uk',
+    );
+  });
+
+  it('opens the monitoring home for a tampered address', async () => {
+    expect(await bootFrom('monitoring', '//evil.example')).toBe('/monitoring?lang=uk');
+  });
+
+  it('leaves a return to another screen where that screen is', async () => {
+    expect(await bootFrom('reports', '/monitoring/snapshot')).toBe('/reports?lang=uk');
   });
 });
 

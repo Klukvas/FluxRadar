@@ -19,7 +19,9 @@ import {
 } from './app-routes';
 import type { AppState, VisitorIntent } from './app-state';
 import { startFreeCheckForSite } from './auto-free-check';
+import { navigateToMonitoringKeepingAddress } from './monitoring/navigate-keeping-address';
 import type { Language } from './i18n';
+import { retryErrorMessage } from './retry-errors';
 
 /** What the actions act on: the shell's state, its language, and the two ways it moves. */
 export type ActionContext = AppState & {
@@ -64,6 +66,7 @@ function scanProfileAddress() {
 
 /** Opening a scan the owner created or picked, and retrying one that came back Partial. */
 function scanActions({
+  language,
   navigate,
   openScanById,
   setAccount,
@@ -73,8 +76,9 @@ function scanActions({
 }: ActionContext) {
   /**
    * Runs a Partial scan's unfinished section once more and follows it on the
-   * progress screen. The API refuses a second retry and one after the purchase
-   * window, in words the alert can show as they are.
+   * progress screen. The API refuses, among others, a second retry and one after
+   * the purchase window; the alert says why in the page's language, by the
+   * refusal's code and not in the API's English (retry-errors.ts).
    */
   const retryScan = async (scanId: string): Promise<void> => {
     try {
@@ -84,7 +88,7 @@ function scanActions({
       );
       await openScanById(scanId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The retry could not start');
+      setError(retryErrorMessage(caught, language));
     }
   };
 
@@ -261,7 +265,8 @@ function onAuthedFor(
     if (pending !== null && (await followIntent(pending, value))) return;
     // Sign-in is a detour, not a destination: whoever followed a workspace link
     // gets that screen, and everyone else gets the workspace they signed in for.
-    navigate(isWorkspaceScreen(entryRoute.screen) ? entryRoute.screen : 'desktop');
+    if (entryRoute.screen === 'monitoring') navigateToMonitoringKeepingAddress(navigate);
+    else navigate(isWorkspaceScreen(entryRoute.screen) ? entryRoute.screen : 'desktop');
     if (value.onboarding?.status === 'pending') setTourOpen(true);
   };
 }

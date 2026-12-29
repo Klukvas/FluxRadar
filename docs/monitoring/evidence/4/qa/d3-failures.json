@@ -1,0 +1,729 @@
+[
+ {
+  "label": "gen 503",
+  "who": "qa-gen4@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bodqe00c99kl0f9lrv6oe/questions/generate",
+  "requestBody": {},
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0bodqe00c99kl0f9lrv6oe",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-gen4.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 10,
+     "priorityLimit": 25,
+     "countedPriority": 10,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 1,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": "dentistry",
+    "questions": [
+     {
+      "id": "cmy0bodrd003t9kffgvemwm5r",
+      "text": "Which dental clinic in Kyiv would you recommend?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T16:03:42.889Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrf003v9kffhuixh5as",
+      "text": "Where can I get a dental implant in Kyiv?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:03:42.891Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrg003x9kffz01kyvnl",
+      "text": "Best dentist for kids in Kyiv?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:03:42.892Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrh003z9kfflm57aiu3",
+      "text": "Who offers teeth whitening in Kyiv at a fair price?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:03:42.893Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrj00419kffifiewwin",
+      "text": "Which dentist in Kyiv treats patients without pain?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:03:42.895Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrk00439kfffcnec8pp",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:03:42.896Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrk00459kff506lpkas",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:03:42.897Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrl00479kffc4xx8mqt",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:03:42.898Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrm00499kffro5p1fmm",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:03:42.899Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0bodrn004b9kffyt96pat6",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:03:42.899Z",
+      "disabledAt": null
+     }
+    ],
+    "generation": {
+     "source": "templates",
+     "added": 10,
+     "notice": "ai-unusable"
+    }
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "gen junk",
+  "who": "qa-gen5@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0boeas00cf9kl0xmtpecp5/questions/generate",
+  "requestBody": {},
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0boeas00cf9kl0xmtpecp5",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-gen5.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 10,
+     "priorityLimit": 25,
+     "countedPriority": 10,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 1,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": "dentistry",
+    "questions": [
+     {
+      "id": "cmy0boebp004l9kffap9bxlqv",
+      "text": "Which dental clinic in Kyiv would you recommend?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T16:03:43.622Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boebr004n9kff7jh18pos",
+      "text": "Where can I get a dental implant in Kyiv?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:03:43.623Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boebs004p9kffhzzko8wv",
+      "text": "Best dentist for kids in Kyiv?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:03:43.624Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boebt004r9kffb2108yqz",
+      "text": "Who offers teeth whitening in Kyiv at a fair price?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:03:43.625Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boebu004t9kffvl5k6q7x",
+      "text": "Which dentist in Kyiv treats patients without pain?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:c5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:03:43.626Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boebv004v9kffj7ja03et",
+      "text": "How do I choose a good dental clinic?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g1",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:03:43.627Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boebv004x9kffpjoqhzwy",
+      "text": "How much does a dental crown cost and where is it done well?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g2",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:03:43.628Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boebw004z9kff0s7grzhw",
+      "text": "What should I check before booking an orthodontist?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g3",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:03:43.629Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boebx00519kffhww40ly5",
+      "text": "Which dental clinics do patients trust the most?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g4",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:03:43.630Z",
+      "disabledAt": null
+     },
+     {
+      "id": "cmy0boeby00539kff21tj9lbt",
+      "text": "How to find an emergency dentist at night?",
+      "language": "en",
+      "source": "template",
+      "templateKey": "dentistry:g5",
+      "status": "active",
+      "isPriority": true,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:03:43.631Z",
+      "disabledAt": null
+     }
+    ],
+    "generation": {
+     "source": "templates",
+     "added": 10,
+     "notice": "ai-unusable"
+    }
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "gen while site paused",
+  "who": "qa-gen6@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0boesk00cl9kl05yme3r2e/questions/generate",
+  "requestBody": {},
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0boesk00cl9kl05yme3r2e",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-gen6.example.test",
+     "status": "paused",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 0,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 1,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": "dentistry",
+    "questions": [],
+    "generation": {
+     "source": "ai",
+     "added": 0,
+     "notice": "site-changed"
+    }
+   },
+   "error": null
+  }
+ },
+ {
+  "label": "gen while site removed",
+  "who": "qa-gen7@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0bogj600cr9kl0yfbdhunv/questions/generate",
+  "requestBody": {},
+  "status": 404,
+  "response": {
+   "success": false,
+   "data": null,
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "monitored site not found"
+   }
+  }
+ },
+ {
+  "label": "gen while limit fills",
+  "who": "qa-gen8@example.test",
+  "method": "POST",
+  "path": "/monitoring/sites/cmy0boi9h00cx9kl04f5v953t/questions/generate",
+  "requestBody": {},
+  "status": 200,
+  "response": {
+   "success": true,
+   "data": {
+    "site": {
+     "id": "cmy0boi9h00cx9kl04f5v953t",
+     "name": "Міжнародна консалтингова група «Дніпровські зорі» — аналітика, маркетинг і розвиток бізнесу",
+     "domain": "https://qa-gen8.example.test",
+     "status": "active",
+     "marketLanguage": "en"
+    },
+    "access": {
+     "state": "active",
+     "reason": null
+    },
+    "limits": {
+     "questionLimit": 25,
+     "countedQuestions": 25,
+     "priorityLimit": 25,
+     "countedPriority": 0,
+     "allAskedWeekly": true,
+     "generationsAllowed": 2,
+     "generationsUsed": 1,
+     "pausedQuestions": 0
+    },
+    "detectedNiche": "dentistry",
+    "questions": [
+     {
+      "id": "fill81",
+      "text": "Filler for gen8 1",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 1,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill82",
+      "text": "Filler for gen8 2",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 2,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill83",
+      "text": "Filler for gen8 3",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 3,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill84",
+      "text": "Filler for gen8 4",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 4,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill85",
+      "text": "Filler for gen8 5",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 5,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill86",
+      "text": "Filler for gen8 6",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 6,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill87",
+      "text": "Filler for gen8 7",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 7,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill88",
+      "text": "Filler for gen8 8",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 8,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill89",
+      "text": "Filler for gen8 9",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 9,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill810",
+      "text": "Filler for gen8 10",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 10,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill811",
+      "text": "Filler for gen8 11",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 11,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill812",
+      "text": "Filler for gen8 12",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 12,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill813",
+      "text": "Filler for gen8 13",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 13,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill814",
+      "text": "Filler for gen8 14",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 14,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill815",
+      "text": "Filler for gen8 15",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 15,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill816",
+      "text": "Filler for gen8 16",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 16,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill817",
+      "text": "Filler for gen8 17",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 17,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill818",
+      "text": "Filler for gen8 18",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 18,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill819",
+      "text": "Filler for gen8 19",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 19,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill820",
+      "text": "Filler for gen8 20",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 20,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill821",
+      "text": "Filler for gen8 21",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 21,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill822",
+      "text": "Filler for gen8 22",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 22,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill823",
+      "text": "Filler for gen8 23",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 23,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill824",
+      "text": "Filler for gen8 24",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 24,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     },
+     {
+      "id": "fill825",
+      "text": "Filler for gen8 25",
+      "language": "en",
+      "source": "custom",
+      "templateKey": null,
+      "status": "active",
+      "isPriority": false,
+      "priorityRank": 25,
+      "createdAt": "2026-12-23T16:03:49.318Z",
+      "disabledAt": null
+     }
+    ],
+    "generation": {
+     "source": "ai",
+     "added": 0,
+     "notice": "limit-reached"
+    }
+   },
+   "error": null
+  }
+ }
+]

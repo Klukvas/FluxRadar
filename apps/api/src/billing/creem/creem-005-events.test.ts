@@ -235,10 +235,38 @@ describe('CREEM-005 payload normalisation', () => {
       reason: 'checkout.completed payload has no order id',
     });
     expect(
-      normalizeCreemEvent({ id: 'e', eventType: 'subscription.active', object: { id: 'sub_1' } }),
-    ).toEqual({ ok: false, reason: 'unsupported event type subscription.active' });
+      normalizeCreemEvent({ id: 'e', eventType: 'customer.updated', object: { id: 'cust_1' } }),
+    ).toEqual({ ok: false, reason: 'unsupported event type customer.updated' });
+    expect(normalizeCreemEvent({ id: 'e', eventType: 'subscription.paid', object: {} })).toEqual({
+      ok: false,
+      reason: 'subscription.paid payload has no subscription id',
+    });
     // An event with no object at all is read as an empty one, not a crash.
     expect(normalizeCreemEvent({ id: 'e', eventType: 'checkout.completed' }).ok).toBe(false);
+  });
+
+  // Subscription events are only triggers: the id and our reference are all they are read for.
+  it('reads a subscription event as a trigger carrying the subscription id and our reference', () => {
+    expect(
+      normalizeCreemEvent({
+        id: 'e',
+        eventType: 'subscription.paid',
+        object: {
+          id: 'sub_1',
+          metadata: { fluxradarSubscriptionRef: 'ref-1' },
+          status: 'ignored-by-us',
+        },
+      }),
+    ).toEqual({
+      ok: true,
+      event: {
+        kind: 'subscription.trigger',
+        eventType: 'subscription.paid',
+        subscriptionId: 'sub_1',
+        metadataReference: 'ref-1',
+        orderId: null,
+      },
+    });
   });
 
   // Creem money is integer cents: a fractional, negative or textual figure is no

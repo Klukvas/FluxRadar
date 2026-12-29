@@ -1,0 +1,24 @@
+== (e) extra-site add-on
+PASS add-on checkout refused for a non-Agency account  -- 409{"code":"BASE_PLAN_REQUIRED","message":"extra sites need an active Agency plan"}
+PASS Agency add-on checkout 201  -- 201{"success":true,"data":{"reference":"2743ac51-ce77-4865-86ea-69da2ac5302d","checkoutUrl":"https://checkout.example.test/pay/ch_39","expiresAt":"2026-12-24T16:22:10.506Z"},"error":null}
+ creem checkout body {"product_id":"prod_x_m","request_id":"2743ac51-ce77-4865-86ea-69da2ac5302d","success_url":"http://localhost:5174/monitoring/subscription?checkout=return","units":3,"metadata":{"fluxradarSubscriptionRef":"2743ac51-ce77-4865-86ea-69da2ac5302d"},"customer":{"email":"qa-ad-agency-month-my0cc3lb1@example.test"}}
+PASS add-on checkout sends the extra-site product with units 3  -- {"product_id":"prod_x_m","request_id":"2743ac51-ce77-4865-86ea-69da2ac5302d","success_url":"http://localhost:5174/monitoring/subscription?checkout=return","units":3,"metadata":{"fluxradarSubscriptionRef":"2743ac51-ce77-4865-86ea-69da2ac5302d"},"customer":{"email":"qa-ad-agency-month-my0cc3lb1@example.test"}}
+PASS add-on checkout.completed 200  -- {"success":true,"data":{"received":1,"results":[{"eventId":"evt_uwd0wgu77dd","eventType":"checkout.completed","outcome":"processed","reason":null,"scanId":null}]},"error":null}
+ base row Agency|13|3|sub_addon_my0cc4eq|active|2027-01-23 16:22:09.688|2027-01-23 16:22:09.688
+ payments txn_sub_ad2_my0cc3rs_1|initial|24900|0
+txn_sub_addon_my0cc4eq|addon|4500|0
+PASS units applied: extraSiteUnits 3, siteLimit 13, add-on active  -- 13|3|active
+PASS add-on payment recorded 4500 (3 x $15)  -- txn_sub_ad2_my0cc3rs_1|initial|24900|0
+txn_sub_addon_my0cc4eq|addon|4500|0
+PASS add-on is separate: only one live Subscription row for account
+PASS sites 11-13 allowed, 14th refused  -- [201,201,201,409]
+PASS replay of add-on paid event: units not doubled  -- 13|3
+ increase -> 200 [{"method":"GET","path":"/v1/subscriptions?subscription_id=sub_addon_my0cc4eq","body":null},{"method":"POST","path":"/v1/subscriptions/sub_addon_my0cc4eq","body":{"items":[{"id":"item_sub_addon_my0cc4eq","units":5}],"update_behavior":"proration-charge-immediately"}},{"method":"GET","path":"/v1/subscriptions?subscription_id=sub_addon_my0cc4eq","body":null}]
+PASS increase to 5: immediate proration charge on Creem, siteLimit 15  -- 15|5
+PASS decrease to 4 scheduled for add-on period end, nothing sent now, limit unchanged  -- {"p":4,"l":15}
+PASS zod refuses units -1
+ add-on past_due -> 200 Agency|active|15|5|past_due|2026-12-23 16:22:11.697
+ base view {"tier":"Agency","billingPeriod":"month","status":"active","accessState":"active","currentPeriodEnd":"2027-01-23T16:22:09.688Z","graceEndsAt":null,"cancelAtPeriodEnd":false,"siteLimit":15,"questionLimit":300,"extraSiteUnits":5,"pendingExtraSiteUnits":4,"addonStatus":"past_due","pendingTier":null,"pendingChangeAt":null,"planChangeLocked":false,"canResume":false,"refund":{"kind":"full-14-day","automatic":true,"requested":false}}
+ sites active:,active:,active:,active:,active:,active:,active:,active:,active:,active:,active:,active:,active:
+
+SUMMARY 12/12 pass
