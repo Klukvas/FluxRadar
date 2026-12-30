@@ -27,6 +27,7 @@ import {
   freeGeoRequests,
   freePreviewAlreadyRequested,
   runFreeGeoPreview,
+  type StoredGeoRow,
   skippedQuestionGeneration,
 } from './free-geo.ts';
 import { buildScanEvidence } from './geo-evidence.ts';
@@ -319,6 +320,58 @@ describe('runFreeGeoPreview', () => {
     const { result, sent } = await preview(facts);
     expect(sent).toEqual([]);
     expect(result).toEqual({ kind: 'skipped', reason });
+  });
+
+  async function capped(facts: Parameters<typeof decideFreeGeo>[0], granted: boolean) {
+    const { provider, sent } = recordingProvider();
+    const sentWhenReserved: number[] = [];
+    const result = await runFreeGeoPreview({
+      scanId: SCAN_ID,
+      brand: BRAND,
+      siteOrigin: `https://${HOST}`,
+      siteHostname: HOST,
+      language: 'en',
+      facts,
+      buildEvidence: () => buildScanEvidence(siteContext(), PROFILE, HOST),
+      provider,
+      quota: AiQuotaTracker.forPlan('Free'),
+      reserve: () => {
+        sentWhenReserved.push(sent.length);
+        return Promise.resolve(granted);
+      },
+    });
+    return { result, sent, sentWhenReserved };
+  }
+
+  it('takes one slot for one preview, before anything is sent', async () => {
+    const { result, sent, sentWhenReserved } = await capped(consented, true);
+    expect(result.kind).toBe('asked');
+    expect(sent).toHaveLength(2);
+    expect(sentWhenReserved).toEqual([0]);
+  });
+
+  it('sends nothing when the daily ceiling refuses the slot', async () => {
+    const { result, sent } = await capped(consented, false);
+    expect(sent).toEqual([]);
+    expect(result).toEqual({ kind: 'skipped', reason: 'FreePreviewDailyLimit' });
+    const row = freePreviewSkippedRow('FreePreviewDailyLimit', READINESS);
+    expect(row).toMatchObject({
+      runtimeStatus: 'Not applicable',
+      statusReason: 'FreePreviewDailyLimit',
+      usableOutput: false,
+      score: null,
+    });
+    // Nothing was sent, so a later attempt of the same scan decides afresh.
+    expect(geoStageReached(row as StoredGeoRow, 0, undefined)).toBe(false);
+  });
+
+  it.each([
+    ['no consent', { ...consented, consent: null }],
+    ['an allowlisted origin', { ...consented, allowlistedOrigin: true }],
+    ['an earlier attempt that asked', { ...consented, alreadyRequested: true }],
+  ] as const)('takes no slot for %s', async (_label, facts) => {
+    const { sentWhenReserved } = await capped(facts, true);
+    expect(sentWhenReserved).toEqual([]);
   });
 
   // Pinned order: allowlisted origin > missing consent > already requested.

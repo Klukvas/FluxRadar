@@ -255,6 +255,26 @@ describe('a scored Free report', () => {
     expect(screen.getByRole('meter', { name: 'Homepage score' })).toHaveTextContent('35 / 40');
   });
 
+  it('says the daily limit left the AI answer out', async () => {
+    const limited = geoModule({
+      status: 'Not applicable',
+      statusReason: 'FreePreviewDailyLimit',
+      coverage: 0,
+      applicableChecks: 0,
+      completedApplicableChecks: 0,
+      usableOutput: false,
+    });
+    renderDashboard(freeDashboard([SEO, limited], []));
+    const c = freePreviewCopy.en.preview;
+    const block = await screen.findByRole('region', { name: c.heading });
+    expect(within(block).getByRole('note')).toHaveTextContent(c.notRunDailyLimit);
+    expect(within(block).getByRole('note')).toHaveTextContent(
+      'will not be added to this check later',
+    );
+    // The launch run was consented, so there is nothing to add later.
+    expect(within(block).queryByRole('button')).toBeNull();
+  });
+
   it('shows no blurred teaser or unlock action for results that do not exist', async () => {
     renderDashboard(freeDashboard([SEO, geoModule()], [ANSWERED]));
     await screen.findByRole('region', { name: 'What AI says about your business' });

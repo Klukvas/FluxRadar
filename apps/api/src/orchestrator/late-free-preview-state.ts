@@ -3,6 +3,7 @@
 //
 //   Pending  ── release ──▶ Not applicable / ConsentMissing   (nothing was sent)
 //   Pending  ── start ────▶ Running                           (late-free-preview.ts)
+//                           (with the daily-ceiling slot, or not at all)
 //   Running  ── refuse ───▶ Not applicable / FreePreviewAlreadyRequested
 //   Running  ── fail ─────▶ Unavailable / PlatformFailure
 //
@@ -10,7 +11,7 @@
 // it is only reachable from Pending: once a row has been Running, the sticky
 // `previewRequested` marker is on it and nothing is ever asked again.
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { JOB_STATUSES } from '../billing/constants.ts';
 import { freePreviewSkippedRowWith, storedReadinessFacts } from './geo-module-row.ts';
@@ -58,6 +59,10 @@ export async function lateGeoRow(prisma: PrismaClient, scanId: string): Promise<
  *  - the job is closed here, not by the worker afterwards, so a press that
  *    lands right after this commit cannot have its new job closed for it.
  *
+ * `spendsAttempt: false` leaves the attempt count where it was, for a refusal
+ * that says nothing about this scan (the product's daily ceiling): the button
+ * has to work again once the ceiling resets.
+ *
  * False when the row was no longer Pending: another attempt has taken the
  * provider step (or the row is settled or gone), and this attempt leaves it
  * alone. Only the attempt that won the step ever settles a Running row.
@@ -69,9 +74,10 @@ export async function releaseLatePreview(
     readonly jobId: string;
     readonly reason: string;
     readonly now: Date;
+    readonly spendsAttempt?: boolean;
   },
 ): Promise<boolean> {
-  const { scanId, jobId, reason, now } = params;
+  const { scanId, jobId, reason, now, spendsAttempt = true } = params;
   return prisma.$transaction(async (tx) => {
     const row = await tx.scanModule.findUnique({
       where: { scanId_module: { scanId, module: LATE_PREVIEW_MODULE } },
@@ -82,7 +88,7 @@ export async function releaseLatePreview(
       'ConsentMissing',
       storedReadinessFacts(skippedRowMetadata(row.metadataJson)),
     );
-    const released = releasedAttemptsOf(metadataRecord(row.metadataJson)) + 1;
+    const released = releasedAttemptsOf(metadataRecord(row.metadataJson)) + (spendsAttempt ? 1 : 0);
     const metadataJson = JSON.stringify({
       ...metadataRecord(skipped.metadataJson),
       // `at` tells a report that is waiting for this attempt that it ended;
@@ -111,23 +117,46 @@ export async function releaseLatePreview(
   });
 }
 
-/** Pending → Running, the claim on the provider step. False: someone else has it. */
+/**
+ * `started`: this attempt holds the provider step. `lost`: another one has it,
+ * or the row is gone. `limited`: no slot was left, and the row is still Pending.
+ */
+export type ProviderStepStart = 'started' | 'lost' | 'limited';
+
+/** Thrown inside the transaction so the Running write is rolled back with it. */
+class NoSlotLeft extends Error {}
+
+/**
+ * Pending → Running, the claim on the provider step. `takeSlot` reserves the
+ * paid call in the same transaction and only for the attempt that won the row,
+ * so a duplicate or resumed job never counts one preview twice.
+ */
 export async function startProviderStep(
   prisma: PrismaClient,
   scanId: string,
   queuedMetadataJson: string | null,
-): Promise<boolean> {
-  const { count } = await prisma.scanModule.updateMany({
-    where: { scanId, module: LATE_PREVIEW_MODULE, runtimeStatus: 'Pending' },
-    data: {
-      runtimeStatus: 'Running',
-      metadataJson: JSON.stringify({
-        ...metadataRecord(queuedMetadataJson),
-        ...LATE_PREVIEW_STARTED_METADATA,
-      }),
-    },
-  });
-  return count === 1;
+  takeSlot?: (tx: Prisma.TransactionClient) => Promise<boolean>,
+): Promise<ProviderStepStart> {
+  try {
+    return await prisma.$transaction(async (tx): Promise<ProviderStepStart> => {
+      const { count } = await tx.scanModule.updateMany({
+        where: { scanId, module: LATE_PREVIEW_MODULE, runtimeStatus: 'Pending' },
+        data: {
+          runtimeStatus: 'Running',
+          metadataJson: JSON.stringify({
+            ...metadataRecord(queuedMetadataJson),
+            ...LATE_PREVIEW_STARTED_METADATA,
+          }),
+        },
+      });
+      if (count !== 1) return 'lost';
+      if (takeSlot !== undefined && !(await takeSlot(tx))) throw new NoSlotLeft();
+      return 'started';
+    });
+  } catch (error) {
+    if (error instanceof NoSlotLeft) return 'limited';
+    throw error;
+  }
 }
 
 /**

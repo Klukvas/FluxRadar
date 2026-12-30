@@ -3,6 +3,7 @@ import type { AiProvider } from '@fluxradar/ai';
 import { siteProfileInputSchema } from '@fluxradar/contracts';
 import { z } from 'zod';
 
+import type { DailyLimitScope } from '../ai-budget/daily-usage.ts';
 import { readAnthropicConfig } from '../integrations/anthropic-config.ts';
 import { readIntegrationConfig } from '../integrations/config.ts';
 
@@ -18,6 +19,20 @@ const contextSchema = siteProfileInputSchema
   .strict();
 
 export type SuggestedHumanContext = z.infer<typeof contextSchema>;
+
+export type SuggestContext = (
+  targetLanguage: 'en' | 'uk',
+  evidence: string,
+  signal?: AbortSignal,
+) => Promise<SuggestedHumanContext>;
+
+export interface ProfileSuggestionsAi {
+  readonly modelId: string;
+  readonly suggest: SuggestContext;
+}
+
+/** Part of the cache key: bump it whenever the instructions or the schema change. */
+export const PROMPT_VERSION = 'profile-suggestions-v1';
 
 const responseSchema = {
   type: 'object',
@@ -49,9 +64,27 @@ export class ProfileSuggestionsAiUnavailableError extends Error {
   }
 }
 
+/** A daily ceiling refused the call; the owner is told which one. */
+export class ProfileSuggestionsAiLimitedError extends ProfileSuggestionsAiUnavailableError {
+  readonly scope: DailyLimitScope;
+
+  constructor(scope: DailyLimitScope) {
+    super();
+    this.scope = scope;
+  }
+}
+
+function serializePrompt(targetLanguage: 'en' | 'uk', evidence: string): string {
+  return JSON.stringify({ targetLanguage, evidence });
+}
+
+/** False when this evidence is too long to be sent at all. */
+export function fitsPrompt(targetLanguage: 'en' | 'uk', evidence: string): boolean {
+  return serializePrompt(targetLanguage, evidence).length <= MAX_USER_PROMPT_CHARS;
+}
+
 function prompt(targetLanguage: 'en' | 'uk', evidence: string): string {
-  const serialized = JSON.stringify({ targetLanguage, evidence });
-  if (serialized.length <= MAX_USER_PROMPT_CHARS) return serialized;
+  if (fitsPrompt(targetLanguage, evidence)) return serializePrompt(targetLanguage, evidence);
   throw new ProfileSuggestionsAiUnavailableError();
 }
 
@@ -92,7 +125,7 @@ export async function suggestHumanContextWithProvider(
       {
         scanId: 'profile-suggestions',
         provider: 'anthropic',
-        promptVersion: 'profile-suggestions-v1',
+        promptVersion: PROMPT_VERSION,
         sequence: 1,
         question: 'Extract only stated site context.',
         brandFacts: [],
@@ -112,11 +145,7 @@ export async function suggestHumanContextWithProvider(
   }
 }
 
-export function createProfileSuggestionsAi(): (
-  targetLanguage: 'en' | 'uk',
-  evidence: string,
-  signal?: AbortSignal,
-) => Promise<SuggestedHumanContext> {
+export function createProfileSuggestionsAi(): ProfileSuggestionsAi {
   const anthropic = readAnthropicConfig();
   const config = readIntegrationConfig();
   if (anthropic.state !== 'configured' || config.anthropicApiKey === null)
@@ -127,6 +156,9 @@ export function createProfileSuggestionsAi(): (
     apiVersion: config.anthropicApiVersion,
     timeoutMs: 30_000,
   });
-  return (targetLanguage, evidence, signal) =>
-    suggestHumanContextWithProvider(targetLanguage, evidence, provider, signal);
+  return {
+    modelId: anthropic.model,
+    suggest: (targetLanguage, evidence, signal) =>
+      suggestHumanContextWithProvider(targetLanguage, evidence, provider, signal),
+  };
 }

@@ -1799,6 +1799,11 @@ code,
     transform: scale(0.72);
   }
 }
+/* A long reason wraps; the status word beside it stays whole. */
+.section-status__label {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .section-status__reason {
   color: var(--plat-600);
   font-weight: 400;

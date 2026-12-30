@@ -60,6 +60,7 @@ import type { WorkerDeps } from './deps.ts';
 import { resolveScanEgress, type ScanEgress } from './egress.ts';
 import { runFreeCheck } from './free-check.ts';
 import { freePreviewFacts, runFreeGeoPreview } from './free-geo.ts';
+import { reserveFreeGeoPreview } from './free-geo-budget.ts';
 import { FREE_PREVIEW_REQUESTED_METADATA, prepareModuleRows } from './module-rows.ts';
 import {
   buildGeoRequests,
@@ -786,6 +787,7 @@ export async function runScanAttempt(
             buildEvidence: () => buildScanEvidence(ctx, profile, siteHostname),
             provider,
             quota: aiQuota,
+            reserve: () => reserveFreeGeoPreview(deps, scanId),
             ...(signal !== undefined ? { signal } : {}),
           })
         : null;

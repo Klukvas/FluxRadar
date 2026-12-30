@@ -106,6 +106,7 @@ const REASONS: readonly ReasonCase[] = [
   },
   { key: 'aiFreePreviewAllowlisted', reason: 'FreePreviewAllowlistedOrigin', blame: null },
   { key: 'aiFreePreviewAlreadyRequested', reason: 'FreePreviewAlreadyRequested', blame: null },
+  { key: 'aiFreePreviewDailyLimit', reason: 'FreePreviewDailyLimit', blame: null },
   { key: 'aiRedactionBlocked', reason: 'RedactionBlocked', blame: 'ours' },
   { key: 'aiQuotaExceeded', reason: 'QuotaExceeded', blame: 'byPlan' },
   { key: 'aiProviderUnavailable', reason: 'ProviderUnavailable', blame: 'oursRetry' },

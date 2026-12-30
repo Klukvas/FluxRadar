@@ -96,6 +96,7 @@ const REASON_KEYS: Readonly<Record<string, ReasonKey>> = {
   // The Free GEO preview's own skips (D-236; apps/api/src/orchestrator/free-geo.ts).
   FreePreviewAllowlistedOrigin: 'aiFreePreviewAllowlisted',
   FreePreviewAlreadyRequested: 'aiFreePreviewAlreadyRequested',
+  FreePreviewDailyLimit: 'aiFreePreviewDailyLimit',
   RedactionBlocked: 'aiRedactionBlocked',
   QuotaExceeded: 'aiQuotaExceeded',
   ProviderUnavailable: 'aiProviderUnavailable',
@@ -170,6 +171,7 @@ const REASON_BLAME: Readonly<Record<ReasonKey, ReasonBlame | null>> = {
   aiFreeConsentNotGiven: null,
   aiFreePreviewAllowlisted: null,
   aiFreePreviewAlreadyRequested: null,
+  aiFreePreviewDailyLimit: null,
   aiFreePreviewProviderUnavailable: null,
   aiFreePreviewPlatformFailure: null,
   aiRedactionBlocked: 'ours',

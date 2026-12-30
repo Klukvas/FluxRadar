@@ -306,6 +306,23 @@ describe('unbound webhook event retention', () => {
     expect(completed?.context.expiredCheckoutSessionCount).toBe(0);
   });
 
+  it('purges old AI call counters as part of the scheduled retention sweep', async () => {
+    const days = ['2026-08-01', '2026-09-06'];
+    await db.prisma.aiDailyUsage.createMany({
+      data: days.map((day) => ({
+        feature: 'profile-suggestions',
+        subject: 'product',
+        day,
+        count: 1,
+      })),
+    });
+
+    const result = await runRetentionSweep(db.prisma, NOW);
+
+    expect(result.deletedAiDailyUsageCount).toBe(1);
+    expect(await db.prisma.aiDailyUsage.count()).toBe(1);
+  });
+
   // Housekeeping must never take down the boot path or the timer that calls it.
   it('reports a failed sweep instead of rejecting', async () => {
     const failures: string[] = [];

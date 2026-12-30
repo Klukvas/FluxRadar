@@ -390,6 +390,10 @@ const BILINGUAL = {
         'Could not read public details from this site. You can still save it manually.',
       suggestProfileSourceLanguage:
         'AI context suggestions are unavailable, so source-language public details are shown. Review and edit them before saving.',
+      suggestProfileAiAccountLimit:
+        'You’ve used today’s AI suggestions for this account, so public details are shown in the site’s own language. Review them before saving. You can try again later; the daily limit resets every day.',
+      suggestProfileAiPaused:
+        'AI suggestions are paused for today, so public details are shown in the site’s own language. Review them before saving.',
       // The form reads the address it was given on its own, so it says so while
       // it happens: an owner who did not press anything is owed an explanation
       // for fields filling themselves, and a screen reader is owed the same.
@@ -1515,6 +1519,10 @@ const BILINGUAL = {
         'Не вдалося прочитати публічні дані цього сайту. Його все одно можна зберегти вручну.',
       suggestProfileSourceLanguage:
         'AI-підказки контексту недоступні, тому показано публічні дані мовою джерела. Перевірте й відредагуйте їх перед збереженням.',
+      suggestProfileAiAccountLimit:
+        'AI-підказки для цього акаунта на сьогодні вичерпано, тому публічні дані показано мовою сайту. Перевірте їх перед збереженням. Можна спробувати ще раз пізніше: денний ліміт оновлюється щодня.',
+      suggestProfileAiPaused:
+        'AI-підказки на сьогодні призупинено, тому публічні дані показано мовою сайту. Перевірте їх перед збереженням.',
       autofillChecking:
         'Перевіряємо, чи можемо прочитати цей сайт, і заповнюємо те, що він вказує…',
       autofillFilled:
@@ -2366,6 +2374,8 @@ const BILINGUAL = {
           'Питання ШІ не ставилося: цей сайт у списку оператора для повторних безкоштовних перевірок, а вони ніколи не містять відповіді ШІ. Жоден ШІ-сервіс нічого не отримав.',
         aiFreePreviewAlreadyRequested:
           'Цього разу питання ШІ не ставилося: попередній запуск цієї перевірки вже дійшов до кроку ШІ, а для однієї безкоштовної перевірки відповідь ШІ двічі не запитують. Цього разу нічого не надсилалося.',
+        aiFreePreviewDailyLimit:
+          'Питання ШІ не ставилося: під час цієї перевірки денний ліміт безкоштовних відповідей ШІ було вичерпано, тож жоден ШІ-сервіс нічого не отримав, і пізніше відповідь ШІ до цієї перевірки не додадуть. Перевірка головної сторінки та її оцінка повні й не змінилися.',
         aiFreePreviewProviderUnavailable:
           'ШІ-сервіс цього разу не відповів, тож у цій безкоштовній перевірці немає відповіді ШІ. Перевірка головної сторінки та її оцінка повні й не змінилися; від вас нічого не потрібно.',
         aiFreePreviewPlatformFailure:
