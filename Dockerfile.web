@@ -32,6 +32,10 @@ ARG VITE_SENTRY_DSN=
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
 ARG VITE_SENTRY_RELEASE=
 ENV VITE_SENTRY_RELEASE=$VITE_SENTRY_RELEASE
+# Metrilark web analytics. The project id is public by design; empty, the
+# default, builds a site that never requests it (apps/web/src/metrilark.ts).
+ARG VITE_METRILARK_PROJECT_ID=
+ENV VITE_METRILARK_PROJECT_ID=$VITE_METRILARK_PROJECT_ID
 
 RUN pnpm --filter @fluxradar/web build
 

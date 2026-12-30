@@ -53,9 +53,12 @@ fluxradar.net {
         # Sentry error reports go to its EU ingest hosts, and only from a
         # build given a DSN (apps/web/src/error-monitoring.ts): connect-src
         # alone, because the SDK is bundled and served from this origin.
+        # Metrilark: its script and its events, both on exactly in.metrilark.com,
+        # and only from a build given a project id, on public pages, once a
+        # visitor allows analytics (apps/web/src/metrilark.ts).
         # No wildcard script source, no inline script, no frame source at all,
         # and `frame-ancestors 'none'` still forbids framing FluxRadar.
-        Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self' data:; connect-src 'self' https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com https://*.ingest.de.sentry.io; frame-src 'none'"
+        Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://www.googletagmanager.com https://in.metrilark.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self' data:; connect-src 'self' https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com https://*.ingest.de.sentry.io https://in.metrilark.com; frame-src 'none'"
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
         -Server
     }

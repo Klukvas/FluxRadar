@@ -38,12 +38,12 @@
   var CHATGPT_AD_CLICK_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   // The app's click id rule (src/analytics-attribution.ts, OPENAI_CLICK_ID).
   var OPENAI_CLICK_ID = /^[\x21-\x7E]{1,512}$/;
-  var CONSENT_VERSION = 'v4';
+  var CONSENT_VERSION = 'v5';
   // v1 predates the analytics category, v2 predates the Google Ads click
-  // measurement inside it and v3 predates the ChatGPT ad click it now also
-  // covers. None is an answer any more, but the language permission each gave
-  // still stands for the rest of its 180 days.
-  var SUPERSEDED_CONSENT_VERSIONS = ['v1', 'v2', 'v3'];
+  // measurement inside it, v3 predates the ChatGPT ad click it now also covers
+  // and v4 predates Metrilark. None is an answer any more, but the language
+  // permission each gave still stands for the rest of its 180 days.
+  var SUPERSEDED_CONSENT_VERSIONS = ['v1', 'v2', 'v3', 'v4'];
   var CONSENT_TTL_MS = 180 * 24 * 60 * 60 * 1000;
   var MAX_TIMEOUT_MS = 2147483647;
   var cookieSaveFailed = false;
@@ -73,6 +73,16 @@
   var PLAUSIBLE_SCRIPT_PATH = '/js/script.js';
   var PLAUSIBLE_EVENT_PATH = '/js/event';
   var PLAUSIBLE_SCRIPT_ID = 'fluxradar-plausible';
+
+  // Metrilark, as in src/metrilark-config.ts; metrilark-blog.test.ts keeps the
+  // copies equal. The project id stays empty here, which means off: the build
+  // writes VITE_METRILARK_PROJECT_ID into the served copy (vite.config.ts).
+  var METRILARK_PROJECT_ID = '';
+  var METRILARK_SCRIPT_URL = 'https://in.metrilark.com/js/v0.2.1/script.js';
+  var METRILARK_SCRIPT_INTEGRITY =
+    'sha384-wPzAEGFzqxyC574UQ/m0XgWvsNsFYADMLzr0nHD6xdBLpXp+QgRVDqp6kemTGf4g';
+  var METRILARK_ENDPOINT = 'https://in.metrilark.com/v1/events';
+  var METRILARK_SCRIPT_ID = 'fluxradar-metrilark';
 
   var TEXT = {
     'nav.navigate': { en: 'Navigate', uk: 'Навігація' },
@@ -155,7 +165,7 @@
       preferencesHint: 'Remember your interface language on this device.',
       analytics: 'Analytics',
       analyticsHint:
-        'Count visits with Google Analytics 4 so we can see which pages help, and measure whether a visit came from a Google Ads click so ads can be credited for sign-ups and purchases. If you came from an ad in ChatGPT, keep its ad-click id on this device for up to 30 days and, if you buy, send OpenAI the order amount and that id so the ad can be credited. No email or other contact details are sent. No remarketing, no ad personalisation, no Google Signals.',
+        'Count visits with Google Analytics 4 and Metrilark so we can see which pages help, and measure whether a visit came from a Google Ads click so ads can be credited for sign-ups and purchases. If you came from an ad in ChatGPT, keep its ad-click id on this device for up to 30 days and, if you buy, send OpenAI the order amount and that id so the ad can be credited. No email or other contact details are sent. No remarketing, no ad personalisation, no Google Signals.',
       necessary: 'Only necessary',
       save: 'Save choice',
       allow: 'Allow all',
@@ -177,7 +187,7 @@
       preferencesHint: 'Запам’ятовувати мову інтерфейсу на цьому пристрої.',
       analytics: 'Аналітика',
       analyticsHint:
-        'Рахувати відвідування через Google Analytics 4, щоб ми бачили, які сторінки корисні, і визначати, чи прийшов візит з реклами Google, щоб приписати рекламі реєстрації та покупки. Якщо ви прийшли з реклами в ChatGPT, зберігати її ідентифікатор кліку на цьому пристрої до 30 днів і, якщо ви купите, передати OpenAI суму замовлення й цей ідентифікатор, щоб приписати рекламі покупку. Email та інші контактні дані не передаються. Без ремаркетингу, без персоналізації реклами, без Google Signals.',
+        'Рахувати відвідування через Google Analytics 4 і Metrilark, щоб ми бачили, які сторінки корисні, і визначати, чи прийшов візит з реклами Google, щоб приписати рекламі реєстрації та покупки. Якщо ви прийшли з реклами в ChatGPT, зберігати її ідентифікатор кліку на цьому пристрої до 30 днів і, якщо ви купите, передати OpenAI суму замовлення й цей ідентифікатор, щоб приписати рекламі покупку. Email та інші контактні дані не передаються. Без ремаркетингу, без персоналізації реклами, без Google Signals.',
       necessary: 'Лише необхідні',
       save: 'Зберегти вибір',
       allow: 'Дозволити все',
@@ -884,6 +894,7 @@
   }
 
   function syncAnalytics() {
+    syncMetrilark();
     var onProduction = window.location.hostname === ANALYTICS_HOSTNAME;
     if (!onProduction || !analyticsAllowed()) {
       // A withdrawal ends the visit as GA sees it, and takes gtag's cookies
@@ -916,6 +927,41 @@
     analyticsActive = true;
     loadAnalytics();
     sendPageView();
+  }
+
+  // ── Metrilark ───────────────────────────────────────────────────────────
+  // The blog's half of src/metrilark.ts: the same permission as GA4, one page
+  // view per page load. Manual mode, because the language filter rewrites the
+  // query string and the SDK would count each rewrite as another page.
+  var metrilarkCounted = false;
+
+  function syncMetrilark() {
+    if (METRILARK_PROJECT_ID === '' || window.location.hostname !== ANALYTICS_HOSTNAME) return;
+    var script = document.getElementById(METRILARK_SCRIPT_ID);
+    if (!analyticsAllowed()) {
+      metrilarkCounted = false;
+      window.metrilark?.destroy();
+      delete window.metrilark;
+      script?.remove();
+      return;
+    }
+    if (script === null) {
+      script = document.createElement('script');
+      script.id = METRILARK_SCRIPT_ID;
+      script.async = true;
+      script.src = METRILARK_SCRIPT_URL;
+      script.integrity = METRILARK_SCRIPT_INTEGRITY;
+      script.crossOrigin = 'anonymous';
+      script.dataset.project = METRILARK_PROJECT_ID;
+      script.dataset.endpoint = METRILARK_ENDPOINT;
+      script.dataset.mode = 'manual';
+      script.addEventListener('load', syncMetrilark);
+      document.head.appendChild(script);
+      return;
+    }
+    if (window.metrilark === undefined || metrilarkCounted) return;
+    metrilarkCounted = true;
+    window.metrilark.pageview();
   }
 
   // ── Plausible ───────────────────────────────────────────────────────────

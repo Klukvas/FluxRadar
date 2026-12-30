@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { cookieCopy } from './cookie-copy';
 import { LegalDocumentScreen } from './LegalDocuments';
 import { copy, type Language } from './i18n';
 import { PLAUSIBLE_GOALS } from './plausible';
@@ -154,7 +155,7 @@ describe('public legal documents', () => {
     );
     expect(policy).toHaveTextContent(/Google OAuth tokens are never sent to an AI provider/i);
     expect(policy).toHaveTextContent(/Disconnecting Google deletes the stored tokens/i);
-    expect(policy).toHaveTextContent(/Effective 16 December 2026/);
+    expect(policy).toHaveTextContent(/Effective 30 December 2026/);
     // The merchant of record is Creem, and the policy says what FluxRadar sends
     // it before the buyer ever sees Creem's page — the account email, product
     // and checkout reference — as well as what comes back by webhook.
@@ -207,17 +208,17 @@ describe('public legal documents', () => {
     [
       'en',
       /Free homepage check asks Anthropic one closed-book question.*ticked by default\. If you untick it, the Free check sends nothing to an AI provider\..*add that answer later from the finished report, with a button.*reads your homepage again to check the answer.*No other AI provider receives anything from a Free check/is,
-      /Effective 16 December 2026/,
+      /Effective 30 December 2026/,
     ],
     [
       'uk',
       /Безкоштовна перевірка головної сторінки ставить Anthropic одне питання.*поставлено за замовчуванням\. Якщо ви її знімете, безкоштовна перевірка нічого не надсилає AI‑провайдеру\..*додати й пізніше з готового звіту окремою кнопкою.*ще раз читає вашу головну сторінку.*Жоден інший AI‑провайдер нічого не отримує від безкоштовної перевірки/is,
-      /Чинна з 16 грудня 2026 року/,
+      /Чинна з 30 грудня 2026 року/,
     ],
     [
       'ru',
       /Проверка главной страницы по тарифу Free задаёт Anthropic один вопрос.*стоит по умолчанию\. Если вы её снимете, проверка Free ничего не отправляет ИИ‑провайдеру\..*добавить и позже из готового отчёта отдельной кнопкой.*ещё раз читает вашу главную страницу.*Ни один другой ИИ‑провайдер ничего не получает от проверки Free/is,
-      /16 декабря 2026 года/,
+      /30 декабря 2026 года/,
     ],
   ])('discloses the Free check’s optional AI question (%s)', (language, disclosure, effective) => {
     render(<LegalDocumentScreen kind="privacy" language={language} onLanguageChange={() => {}} />);
@@ -370,7 +371,7 @@ describe('public legal documents', () => {
       'https://creem.io/privacy',
     );
     expect(document.body).not.toHaveTextContent(/FastSpring/i);
-    expect(policy).toHaveTextContent(/Effective 16 December 2026/);
+    expect(policy).toHaveTextContent(/Effective 30 December 2026/);
     const sections = screen.getByRole('navigation', { name: 'Document sections' });
     expect(sections).toHaveTextContent('Storage inventory');
     expect(sections).toHaveTextContent('Google Analytics');
@@ -463,7 +464,7 @@ describe('public legal documents', () => {
   // Plausible Cloud has no automatic retention window, so the retention
   // wording may not promise a fixed period: both documents say the statistics
   // live as long as we use Plausible, and `noFixedPeriod` keeps the old
-  // 25-month promise from creeping back in either language.
+  // 25-month promise from being made for Plausible in any language.
   //
   // The cookieless measurement also counts eight product steps
   // (plausible.ts), so both documents have to name all eight and say that a
@@ -558,7 +559,15 @@ describe('public legal documents', () => {
     expect(privacy).toHaveTextContent(expected.basis);
     expect(privacy).toHaveTextContent(expected.retention);
     expect(privacy).toHaveTextContent(expected.notPersonal);
-    expect(privacy).not.toHaveTextContent(expected.noFixedPeriod);
+    // Metrilark does have a 25-month window, so the promise may appear once, in
+    // its own retention item, and never beside Plausible.
+    const fixedPeriods = within(privacy)
+      .getAllByRole('listitem')
+      .filter((item) => expected.noFixedPeriod.test(item.textContent ?? ''));
+    expect(fixedPeriods).toHaveLength(1);
+    expect(fixedPeriods[0]).toHaveTextContent('Metrilark');
+    expect(fixedPeriods[0]).not.toHaveTextContent('Plausible');
+    expect(privacy.textContent?.match(new RegExp(expected.noFixedPeriod, 'g'))).toHaveLength(1);
     expect(privacy).toHaveTextContent(expected.noStorage);
     expect(privacy).toHaveTextContent(expected.eu);
     expect(privacy).toHaveTextContent(expected.steps);
@@ -722,6 +731,63 @@ describe('public legal documents', () => {
 
   // The Ukrainian text is the controlling one, so the analytics disclosure is
   // pinned there as well as in the translation.
+  // Metrilark runs behind the same analytics choice as Google Analytics. The
+  // policy has to say what it receives, that the IP address is used but not
+  // stored, and for how long the rest is kept — in every language it is read in.
+  it.each<[Language, readonly RegExp[], readonly RegExp[]]>([
+    [
+      'en',
+      [
+        /Metrilark page statistics, only if you allow analytics:.*Pages of your account and your reports are not counted.*sets no cookies and writes nothing to your browser.*stores neither the IP address nor the full user agent/s,
+        /Metrilark, our own web analytics service, only after you allow analytics, receives.*in\.metrilark\.com/s,
+        /Metrilark page statistics: individual page views up to 13 months and aggregated counts up to 25 months in its database\. Deleted or expired data can remain in its encrypted backups for up to 35 days more\./,
+        /netcup server in Germany.*backups are stored in Hetzner Object Storage, also in Germany/,
+        /FluxRadar’s own backups at Hetzner are overwritten or deleted within 30 days/,
+      ],
+      [
+        /Analytics loads Google Analytics 4 and Metrilark, see section 04/,
+        /stops Google Analytics and Metrilark, and deletes the Google Analytics cookies/,
+      ],
+    ],
+    [
+      'uk',
+      [
+        /Статистика сторінок у Metrilark, лише з вашого дозволу аналітики:.*Сторінки вашого акаунта та ваші звіти не враховуються.*не встановлює cookies і нічого не записує у ваш браузер.*ні IP‑адреса, ні повний user agent не зберігаються/s,
+        /Metrilark, наш власний сервіс вебаналітики, лише після вашого дозволу аналітики отримує.*in\.metrilark\.com/s,
+        /Статистика сторінок у Metrilark: окремі перегляди до 13 місяців і зведені підсумки до 25 місяців у його базі даних\. Видалені дані або дані, строк зберігання яких минув, можуть залишатися в його зашифрованих резервних копіях ще до 35 днів\./,
+        /сервері netcup у Німеччині.*копії зберігаються в Hetzner Object Storage, також у Німеччині/,
+        /Власні backups FluxRadar у Hetzner/,
+      ],
+      [
+        /Аналітика завантажує Google Analytics 4 і Metrilark, див\. розділ 04/,
+        /зупиняє Google Analytics і Metrilark та видаляє cookies Google Analytics/,
+      ],
+    ],
+    [
+      'ru',
+      [
+        /Статистика страниц в Metrilark, только с вашего разрешения аналитики:.*Страницы вашего аккаунта и ваши отчёты не учитываются.*не устанавливает cookies и ничего не записывает в ваш браузер.*ни IP‑адрес, ни полный user agent не сохраняются/s,
+        /Metrilark, наш собственный сервис веб‑аналитики, только после вашего разрешения аналитики получает.*in\.metrilark\.com/s,
+        /Статистика страниц в Metrilark: отдельные просмотры до 13 месяцев и сводные итоги до 25 месяцев в его базе данных\. Удалённые данные или данные, срок хранения которых истёк, могут оставаться в его зашифрованных резервных копиях ещё до 35 дней\./,
+        /сервере netcup в Германии.*копии хранятся в Hetzner Object Storage, также в Германии/,
+        /Собственные backups FluxRadar в Hetzner/,
+      ],
+      [
+        /Аналитика загружает Google Analytics 4 и Metrilark, см\. раздел 04/,
+        /останавливает Google Analytics и Metrilark и удаляет cookies Google Analytics/,
+      ],
+    ],
+  ])('discloses Metrilark behind the analytics choice (%s)', (language, inPrivacy, inCookies) => {
+    const { unmount } = render(
+      <LegalDocumentScreen kind="privacy" language={language} onLanguageChange={() => {}} />,
+    );
+    for (const claim of inPrivacy) expect(screen.getByRole('article')).toHaveTextContent(claim);
+    unmount();
+    render(<LegalDocumentScreen kind="cookies" language={language} onLanguageChange={() => {}} />);
+    for (const claim of inCookies) expect(screen.getByRole('article')).toHaveTextContent(claim);
+    expect(cookieCopy[language].analyticsHint).toContain('Metrilark');
+  });
+
   it('discloses consent-based Google Analytics in the controlling Ukrainian text', () => {
     render(<LegalDocumentScreen kind="cookies" language="uk" onLanguageChange={() => {}} />);
     const cookies = screen.getByRole('article');
@@ -733,7 +799,7 @@ describe('public legal documents', () => {
     expect(cookies).toHaveTextContent(
       /На сторінках FluxRadar Creem не завантажує скриптів і не встановлює cookies/,
     );
-    expect(cookies).toHaveTextContent(/Чинна з 16 грудня 2026 року/);
+    expect(cookies).toHaveTextContent(/Чинна з 30 грудня 2026 року/);
     expect(screen.getByRole('navigation', { name: 'Розділи документа' })).toHaveTextContent(
       'Checkout Creem',
     );
@@ -744,7 +810,7 @@ describe('public legal documents', () => {
     const privacy = screen.getByRole('article');
     expect(privacy).toHaveTextContent(/Аналітика сайту — лише з вашого дозволу/);
     expect(privacy).toHaveTextContent(/Google \(Google Analytics 4\).*як наш обробник/s);
-    expect(privacy).toHaveTextContent(/Чинна з 16 грудня 2026 року/);
+    expect(privacy).toHaveTextContent(/Чинна з 30 грудня 2026 року/);
     expect(privacy).toHaveTextContent(
       /Creem \(Armitage Labs OÜ, Rotermanni 14, Tallinn 10111, Естонія\) — merchant of record і checkout provider/,
     );

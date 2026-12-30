@@ -197,6 +197,7 @@ jobs:
             build-args: >-
               --build-arg VITE_API_URL=/api --build-arg VITE_SENTRY_DSN
               --build-arg VITE_SENTRY_RELEASE
+              --build-arg VITE_METRILARK_PROJECT_ID
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -224,6 +225,10 @@ jobs:
           # Addresses" (Project Settings → Security & Privacy) on both Sentry
           # projects before setting the DSN; the Privacy Policy relies on it.
           VITE_SENTRY_DSN: ${{ vars.PRODUCTION_SENTRY_WEB_DSN }}
+          # Metrilark's project id is public too, so it is a VARIABLE as well.
+          # Empty builds a site that never requests Metrilark; a malformed one
+          # fails this build by name (apps/web/src/metrilark-config.ts).
+          VITE_METRILARK_PROJECT_ID: ${{ vars.PRODUCTION_METRILARK_PROJECT_ID }}
         run: |
           set -euo pipefail
           # BUILD_ARGS is deliberately unquoted: it is zero or more flags.

@@ -5,6 +5,13 @@ import { RussianPrivacy } from './PrivacyPolicy.ru';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
+ * 30 December 2026: Metrilark, the owner's own analytics, joined the analytics
+ * category: public pages only, never without consent, no cookie and no storage
+ * (apps/web/src/metrilark.ts). The IP address and retention statements follow
+ * the Metrilark repository: docs/adr/0005 and migrations/clickhouse/0001.
+ * Its location, providers and backup window come from the Metrilark side, which
+ * read them from the production server; that repository's Helsinki note is outdated.
+ *
  * 16 December 2026: Documents email-link checks, account retention and retained site addresses.
  *
  * 13 December 2026 (effective date deliberately kept at 1 December 2026):
@@ -106,9 +113,9 @@ import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } fro
  * Plan as an AI purpose, and consent-based Google Analytics 4.
  */
 const PRIVACY_EFFECTIVE: EffectiveDate = {
-  uk: '16 грудня 2026 року',
-  en: '16 December 2026',
-  ru: '16 декабря 2026 года',
+  uk: '30 грудня 2026 року',
+  en: '30 December 2026',
+  ru: '30 декабря 2026 года',
 };
 
 export function PrivacyPolicy({ language }: { readonly language: Language }): JSX.Element {
@@ -126,8 +133,8 @@ function UkrainianPrivacy(): JSX.Element {
         effectiveOn={PRIVACY_EFFECTIVE}
       />
       <p>
-        Ми пояснили, як працює безкоштовна перевірка поштою та як довго зберігаємо дані акаунта й
-        сайту.
+        Тепер, якщо ви дозволите аналітику, ми також рахуємо відвідування публічних сторінок через
+        Metrilark, наш власний сервіс аналітики.
       </p>
       <section id="privacy-controller" className="legal-section">
         <span className="legal-section__label">01 / КОНТРОЛЕР</span>
@@ -192,6 +199,16 @@ function UkrainianPrivacy(): JSX.Element {
             наш сервер, коли ви починаєте оплату; якщо оплату підтверджено, наш сервер повідомляє
             OpenAI суму, валюту, тариф, номер і час замовлення разом із цим ідентифікатором, щоб
             приписати покупку рекламі.
+          </li>
+          <li>
+            <strong>Статистика сторінок у Metrilark, лише з вашого дозволу аналітики:</strong>{' '}
+            адреса переглянутої публічної сторінки fluxradar.net (з query string лише параметри
+            кампанії <code>utm_*</code> і <code>ref</code>), домен сайту, з якого ви перейшли, час
+            візиту, скільки часу сторінка була видимою, а також браузер, операційна система й тип
+            пристрою. Сторінки вашого акаунта та ваші звіти не враховуються. Metrilark не встановлює
+            cookies і нічого не записує у ваш браузер. IP‑адресу та user agent він використовує в
+            пам’яті, щоб обчислити ідентифікатор відвідувача, який змінюється щодня, і обмежити
+            частоту запитів; ні IP‑адреса, ні повний user agent не зберігаються.
           </li>
           <li>
             <strong>Статистика відвідувань без cookies, для всіх відвідувачів:</strong> переглянута
@@ -449,6 +466,14 @@ function UkrainianPrivacy(): JSX.Element {
             <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a>.
           </li>
           <li>
+            <strong>Metrilark</strong>, наш власний сервіс вебаналітики, лише після вашого дозволу
+            аналітики отримує описану вище статистику сторінок. Браузер звертається до нього напряму
+            за адресою in.metrilark.com, тому сервіс отримує й технічні дані будь‑якого вебзапиту,
+            зокрема IP‑адресу та версію браузера. Metrilark працює на сервері netcup у Німеччині, а
+            його зашифровані резервні копії зберігаються в Hetzner Object Storage, також у
+            Німеччині.
+          </li>
+          <li>
             <strong>Plausible</strong> (Plausible Insights OÜ, Естонія) веде описану вище статистику
             відвідувань без cookies як наш обробник. Дані обробляються й зберігаються лише в ЄС і
             межі ЄС не покидають. Plausible не встановлює cookies, нічого не записує у браузер, не
@@ -510,6 +535,11 @@ function UkrainianPrivacy(): JSX.Element {
             сервері — доки покупку не повідомлено OpenAI, і не довше 30 днів від початку оплати.
           </li>
           <li>
+            Статистика сторінок у Metrilark: окремі перегляди до 13 місяців і зведені підсумки до 25
+            місяців у його базі даних. Видалені дані або дані, строк зберігання яких минув, можуть
+            залишатися в його зашифрованих резервних копіях ще до 35 днів.
+          </li>
+          <li>
             Зведена статистика відвідувань зберігається у Plausible, доки FluxRadar ним
             користується, і ми видаляємо її, коли припиняємо користуватися сервісом або на запит. У
             ній немає ні IP‑адрес, ні cookies, ні ідентифікаторів, тому пов’язати її з людиною
@@ -524,9 +554,10 @@ function UkrainianPrivacy(): JSX.Element {
         <p>
           Після підтвердженого запиту на видалення акаунта ми видаляємо пов’язані профілі, токени,
           активні сесії, звіти, оформлення звітів та AI records протягом 30 днів, крім мінімальних
-          записів, які необхідні за законом або для fraud/dispute defense. Backups у Hetzner
-          перезаписуються або видаляються протягом 30 днів. Дані в Creem, email‑провайдера чи іншого
-          незалежного провайдера підпорядковуються його власним строкам і правовим обов’язкам.
+          записів, які необхідні за законом або для fraud/dispute defense. Власні backups FluxRadar
+          у Hetzner перезаписуються або видаляються протягом 30 днів. Дані в Creem, email‑провайдера
+          чи іншого незалежного провайдера підпорядковуються його власним строкам і правовим
+          обов’язкам.
         </p>
       </section>
       <section id="privacy-cookies" className="legal-section">
@@ -541,7 +572,9 @@ function UkrainianPrivacy(): JSX.Element {
           реклами Google, і повідомляє про це Google Ads; рекламного тега Google Ads та інших
           рекламних trackers FluxRadar не завантажує. Той самий дозвіл також зберігає на пристрої
           ідентифікатор кліку OpenAI до 30 днів, якщо ви прийшли з реклами в ChatGPT; про покупку
-          OpenAI повідомляє наш сервер, а не скрипт на сайті. Окремо від цього вибору працює
+          OpenAI повідомляє наш сервер, а не скрипт на сайті. Той самий дозвіл також завантажує на
+          публічних сторінках Metrilark, наш власний сервіс вебаналітики; він не встановлює cookies
+          і нічого не записує у браузер, а відкликання його зупиняє. Окремо від цього вибору працює
           Plausible: статистику відвідувань без cookies ми ведемо для всіх, бо вона нічого не
           зберігає у браузері, тож вимикати її в налаштуваннях cookies нема чого. Як заперечити
           проти неї, сказано в Політиці cookies. Повний перелік, строки й керування наведено в{' '}
@@ -576,7 +609,10 @@ function EnglishPrivacy(): JSX.Element {
         documentName="Privacy Policy for FluxRadar, provided under the FluxLab trade name."
         effectiveOn={PRIVACY_EFFECTIVE}
       />
-      <p>We explain how free checks by email work and how long we keep account and site data.</p>
+      <p>
+        We now also count visits to public pages with Metrilark, our own analytics service, if you
+        allow analytics.
+      </p>
       <section id="privacy-controller" className="legal-section">
         <span className="legal-section__label">01 / CONTROLLER</span>
         <h2>Who is responsible for data</h2>
@@ -639,6 +675,16 @@ function EnglishPrivacy(): JSX.Element {
             checkout; if the payment is confirmed, our server reports the order’s amount, currency,
             plan, order number and time of purchase to OpenAI with that identifier, so the ad can be
             credited with the purchase.
+          </li>
+          <li>
+            <strong>Metrilark page statistics, only if you allow analytics:</strong> the address of
+            the public page viewed on fluxradar.net (of the query string, only the campaign
+            parameters <code>utm_*</code> and <code>ref</code>), the domain of the referring site,
+            the time of the visit, how long the page was visible, and the browser, operating system
+            and device type. Pages of your account and your reports are not counted. Metrilark sets
+            no cookies and writes nothing to your browser. It uses your IP address and user agent in
+            memory to compute a visitor identifier that changes every day and to limit the rate of
+            requests, and stores neither the IP address nor the full user agent.
           </li>
           <li>
             <strong>Cookieless visit statistics, for every visitor:</strong> the page viewed on
@@ -896,6 +942,13 @@ function EnglishPrivacy(): JSX.Element {
             <a href="https://openai.com/policies/privacy-policy/">OpenAI Privacy Policy</a>.
           </li>
           <li>
+            <strong>Metrilark</strong>, our own web analytics service, only after you allow
+            analytics, receives the page statistics described above. Your browser contacts it
+            directly at in.metrilark.com, so it also receives the technical data of any web request,
+            including your IP address and browser version. It runs on a netcup server in Germany,
+            and its encrypted backups are stored in Hetzner Object Storage, also in Germany.
+          </li>
+          <li>
             <strong>Plausible</strong> (Plausible Insights OÜ, Estonia) keeps the cookieless visit
             statistics described above as our processor. The data is processed and stored in the EU
             only and does not leave it. Plausible sets no cookies, writes nothing to the browser,
@@ -957,6 +1010,11 @@ function EnglishPrivacy(): JSX.Element {
             checkout.
           </li>
           <li>
+            Metrilark page statistics: individual page views up to 13 months and aggregated counts
+            up to 25 months in its database. Deleted or expired data can remain in its encrypted
+            backups for up to 35 days more.
+          </li>
+          <li>
             The aggregated visit statistics stay in Plausible for as long as FluxRadar uses it, and
             we delete them when we stop using the service or on request. They hold no IP addresses,
             no cookies and no identifiers, so they cannot be tied to a person.
@@ -969,9 +1027,9 @@ function EnglishPrivacy(): JSX.Element {
         <p>
           After a verified account-deletion request, we remove linked profiles, tokens, active
           sessions, reports, report branding and AI records within 30 days, except minimal records
-          required by law or for fraud/dispute defense. Hetzner backups are overwritten or deleted
-          within 30 days. Creem, email-provider and other independent provider records follow their
-          own retention and legal obligations.
+          required by law or for fraud/dispute defense. FluxRadar’s own backups at Hetzner are
+          overwritten or deleted within 30 days. Creem, email-provider and other independent
+          provider records follow their own retention and legal obligations.
         </p>
       </section>
       <section id="privacy-cookies" className="legal-section">
@@ -986,8 +1044,10 @@ function EnglishPrivacy(): JSX.Element {
           visit came from a Google Ads click and reports that to Google Ads; FluxRadar loads no
           Google Ads tag and no other advertising tracker. The same permission also keeps OpenAI’s
           ad click identifier on the device for up to 30 days when you arrive from an ad in ChatGPT;
-          the purchase is reported to OpenAI by our server, not by a script on the site. Plausible
-          works independently of that choice: we keep its cookieless visit statistics for everyone,
+          the purchase is reported to OpenAI by our server, not by a script on the site. The same
+          permission also loads Metrilark, our own web analytics service, on public pages; it sets
+          no cookies and writes nothing to your browser, and withdrawing stops it. Plausible works
+          independently of that choice: we keep its cookieless visit statistics for everyone,
           because it stores nothing in the browser and so there is nothing for cookie settings to
           switch off. The Cookie Policy explains how to object to it. See the full inventory,
           durations and controls in the <a href="/cookies">Cookie Policy</a>.
