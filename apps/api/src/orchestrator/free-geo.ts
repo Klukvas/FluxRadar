@@ -102,9 +102,15 @@ export function skippedQuestionGeneration(quota: AiQuotaTracker): GeoQuestionGen
  *   reached the provider stage. The aiRequestLimit tracker lives in memory per
  *   attempt; this is what makes "at most two Anthropic requests" hold per scan
  *   across a platform retry or the external retry as well.
+ * - `FreePreviewDailyLimit` — the product-wide daily ceiling on previews is
+ *   spent (free-geo-budget.ts). Decided only once the preview would otherwise
+ *   be asked, so a skip for any other reason costs no slot.
  */
 export type FreeGeoSkipReason =
-  'ConsentMissing' | 'FreePreviewAllowlistedOrigin' | 'FreePreviewAlreadyRequested';
+  | 'ConsentMissing'
+  | 'FreePreviewAllowlistedOrigin'
+  | 'FreePreviewAlreadyRequested'
+  | 'FreePreviewDailyLimit';
 
 export type FreeGeoDecision =
   | { readonly kind: 'ask'; readonly consent: AiConsent }
@@ -164,8 +170,8 @@ function metadataOf(metadataJson: string | null): Record<string, unknown> | null
  *  - the row is Running — the stage sets it before the first request leaves;
  *  - the row carries `freePreview: true` and is not Not applicable — written
  *    only by geoModuleRow(scope 'free-preview') after the provider step ran
- *    (a skipped ConsentMissing / allowlisted row is Not applicable without the
- *    marker: nothing was sent, so a retry decides afresh);
+ *    (a skipped ConsentMissing / allowlisted / daily-limit row is Not applicable
+ *    without the marker: nothing was sent, so a retry decides afresh);
  *  - an answer from this scan is in the ledger;
  *  - this is a module retry, which the preview never answers twice.
  *
@@ -243,6 +249,12 @@ export interface FreeGeoPreviewInput {
   readonly provider: AiProvider;
   readonly quota: AiQuotaTracker;
   readonly signal?: AbortSignal;
+  /**
+   * Takes one slot of the daily ceiling, just before the provider step; false
+   * skips the preview. Absent where the caller reserved already (the late run)
+   * or is not capped (an operator's prospect scan).
+   */
+  readonly reserve?: () => Promise<boolean>;
 }
 
 export type FreeGeoPreviewResult =
@@ -261,6 +273,9 @@ export type FreeGeoPreviewResult =
 export async function runFreeGeoPreview(input: FreeGeoPreviewInput): Promise<FreeGeoPreviewResult> {
   const decision = decideFreeGeo(input.facts);
   if (decision.kind === 'skip') return { kind: 'skipped', reason: decision.reason };
+  if (input.reserve !== undefined && !(await input.reserve())) {
+    return { kind: 'skipped', reason: 'FreePreviewDailyLimit' };
+  }
   const generation = skippedQuestionGeneration(input.quota);
   const geo = await runGeoModule(
     {

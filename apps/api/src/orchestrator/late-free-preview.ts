@@ -14,7 +14,9 @@
 // provider step. Any later attempt — a lease recovery after a crash, a
 // duplicate job — finds Running and asks nothing (`lateRunDecision`). A failure
 // while the row is still Pending hands the claim back instead, because nothing
-// was sent (late-free-preview-state.ts `releaseLatePreview`).
+// was sent (late-free-preview-state.ts `releaseLatePreview`). So does a spent
+// daily ceiling (free-geo-budget.ts), whose slot is taken by that same
+// compare-and-set.
 
 import type { Plan } from '@fluxradar/contracts';
 import { AiQuotaTracker } from '@fluxradar/ai';
@@ -25,7 +27,12 @@ import { readFreeCheckAllowlist } from '../billing/free-check-allowlist.ts';
 import { competitorsFromJson } from '../profiles/competitors.ts';
 import { executionProfile, storedExecutionConfig } from '../profiles/execution-config.ts';
 import type { WorkerDeps } from './deps.ts';
-import { freePreviewFacts, runFreeGeoPreview } from './free-geo.ts';
+import { decideFreeGeo, freePreviewFacts, runFreeGeoPreview } from './free-geo.ts';
+import {
+  freeGeoPreviewSlot,
+  isFreeGeoPreviewCapReached,
+  logFreeGeoRefusal,
+} from './free-geo-budget.ts';
 import { buildScanEvidence } from './geo-evidence.ts';
 import { readFreeHomepage, type HomepageRead } from './homepage-read.ts';
 import { freePreviewSkippedRow } from './geo-module-row.ts';
@@ -50,6 +57,16 @@ type LateScan = Scan & {
   readonly aiConsent: { providersJson: string; noticeVersion: string } | null;
 };
 
+function latePreviewFacts(deps: WorkerDeps, scan: LateScan) {
+  return freePreviewFacts({
+    consent: loadConsent(scan),
+    profileDomain: executionProfile(scan, scan.siteProfile).domain,
+    allowedOrigins: deps.freeCheckAllowedOrigins ?? readFreeCheckAllowlist().origins,
+    // The row was Pending a moment ago: no attempt has sent anything.
+    alreadyRequested: false,
+  });
+}
+
 async function askAndPersist(deps: WorkerDeps, scan: LateScan, read: HomepageRead): Promise<void> {
   const profile = executionProfile(scan, scan.siteProfile);
   const ctx = createSiteContext({ origin: read.origin, crawl: read.crawl, plan: FREE });
@@ -63,13 +80,7 @@ async function askAndPersist(deps: WorkerDeps, scan: LateScan, read: HomepageRea
     siteHostname,
     language: config?.aiLanguage ?? config?.language ?? 'en',
     explicitLanguage: config?.aiLanguage !== undefined,
-    facts: freePreviewFacts({
-      consent: loadConsent(scan),
-      profileDomain: profile.domain,
-      allowedOrigins: deps.freeCheckAllowedOrigins ?? readFreeCheckAllowlist().origins,
-      // The row was Pending a moment ago: no attempt has sent anything.
-      alreadyRequested: false,
-    }),
+    facts: latePreviewFacts(deps, scan),
     buildEvidence: () => buildScanEvidence(ctx, profile, siteHostname),
     provider: deps.createAiProvider(scan, profile),
     quota: AiQuotaTracker.forPlan(FREE),
@@ -95,6 +106,48 @@ async function askAndPersist(deps: WorkerDeps, scan: LateScan, read: HomepageRea
     competitorsFromJson(profile.competitorsJson) ?? [],
     'free-preview',
   );
+}
+
+/** Hands the claim back without spending an attempt: a later day may ask. */
+async function releaseForDailyLimit(
+  deps: WorkerDeps,
+  scanId: string,
+  jobId: string,
+): Promise<LateOutcome> {
+  logFreeGeoRefusal(deps, scanId);
+  const released = await releaseLatePreview(deps.prisma, {
+    scanId,
+    jobId,
+    reason: 'FreePreviewDailyLimit',
+    now: deps.now?.() ?? new Date(),
+    spendsAttempt: false,
+  });
+  return released ? 'released' : outcomeWhenNotPending(deps.prisma, scanId);
+}
+
+/**
+ * Claims the provider step, with its slot of the daily ceiling, and asks. A
+ * preview that will ask nothing takes no slot.
+ */
+async function startAndAsk(
+  deps: WorkerDeps,
+  scan: LateScan,
+  read: HomepageRead,
+  claim: { readonly jobId: string; readonly queuedMetadataJson: string | null },
+): Promise<LateOutcome> {
+  const willAsk = decideFreeGeo(latePreviewFacts(deps, scan)).kind === 'ask';
+  // Loses when the scan was deleted during the read, or another attempt
+  // already took the step: either way, this one sends nothing and leaves the
+  // row and the job to whoever holds them.
+  const step = await startProviderStep(
+    deps.prisma,
+    scan.id,
+    claim.queuedMetadataJson,
+    willAsk ? freeGeoPreviewSlot(deps) : undefined,
+  );
+  if (step === 'limited') return releaseForDailyLimit(deps, scan.id, claim.jobId);
+  if (step === 'lost') return outcomeWhenNotPending(deps.prisma, scan.id);
+  return askAsWinner(deps, scan, read);
 }
 
 /**
@@ -128,6 +181,7 @@ export async function runLateFreePreview(
   })) as LateScan | null;
   // Deleted by retention or with its profile while queued: nothing to ask about.
   if (scan === null) return 'settled';
+  if (await isFreeGeoPreviewCapReached(deps)) return releaseForDailyLimit(deps, scanId, jobId);
   const origin =
     deps.crawl?.originOverride?.(scan) ?? executionProfile(scan, scan.siteProfile).domain;
   const read = await readFreeHomepage(deps, origin, scanScopeOf(scan));
@@ -140,13 +194,7 @@ export async function runLateFreePreview(
     });
     return released ? 'released' : outcomeWhenNotPending(prisma, scanId);
   }
-  // Loses when the scan was deleted during the read, or another attempt
-  // already took the step: either way, this one sends nothing and leaves the
-  // row and the job to whoever holds them.
-  if (!(await startProviderStep(prisma, scanId, row.metadataJson))) {
-    return outcomeWhenNotPending(prisma, scanId);
-  }
-  return askAsWinner(deps, scan, read);
+  return startAndAsk(deps, scan, read, { jobId, queuedMetadataJson: row.metadataJson });
 }
 
 /**

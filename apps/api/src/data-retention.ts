@@ -9,6 +9,7 @@ import {
 } from './billing/checkout-lifecycle.ts';
 import { CHECKOUT_SESSION_STATUSES } from './billing/constants.ts';
 import { WEBHOOK_OUTCOMES } from './billing/webhook-outcomes.ts';
+import { purgeOldAiDailyUsage } from './ai-budget/daily-usage.ts';
 import type { ApiLogger } from './http/logger.ts';
 import { sweepExpiredCheckpoints } from './orchestrator/checkpoint.ts';
 import { sweepExpiredCrawlEvidence } from './orchestrator/crawl-store.ts';
@@ -411,6 +412,8 @@ export interface RetentionSweepResult {
   readonly expiredCrawlPageCount: number;
   /** Spend-log rows that outlived their scan and stopped counting. */
   readonly deletedActionPlanAttemptCount: number;
+  /** Daily AI-call counters past their retention window. */
+  readonly deletedAiDailyUsageCount: number;
   /** Guest accounts that bought nothing and never proved their address. */
   readonly deletedGuestAccountCount: number;
 }
@@ -436,6 +439,7 @@ export async function runRetentionSweep(
   // checkpoint never existed.
   const expiredCrawlPageCount = await sweepExpiredCrawlEvidence(prisma, now);
   const deletedActionPlanAttemptCount = await purgeDetachedActionPlanAttempts(prisma, now);
+  const deletedAiDailyUsageCount = await purgeOldAiDailyUsage(prisma, now);
   // Last: it erases whole accounts, one transaction each, and a failure here
   // must not hold back the cheaper rules above.
   const guests = await purgeUnpaidGuests(prisma, now, objectStore);
@@ -448,6 +452,7 @@ export async function runRetentionSweep(
     expiredCheckpointCount,
     expiredCrawlPageCount,
     deletedActionPlanAttemptCount,
+    deletedAiDailyUsageCount,
     deletedGuestAccountCount: guests.deletedGuestAccountCount,
   };
 }

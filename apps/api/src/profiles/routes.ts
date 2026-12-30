@@ -37,12 +37,19 @@ import { scopeTargetMessage, scopeTargetProblems } from '../scans/scope-targets.
 import { competitorsFromJson } from './competitors.ts';
 import { deleteSiteProfileData, type ProfileDeletionBlocker } from './profile-deletion.ts';
 import { resolveOwnProfile } from './resolve.ts';
+import type { ProfileSuggestionsAi } from './profile-suggestions-ai.ts';
 import { suggestProfileFromSite, type ProfileSuggestions } from './profile-suggestions.ts';
+import { createBudgetedSuggestionContext } from './suggestion-ai-budget.ts';
+import { SuggestionAiCache } from './suggestion-ai-cache.ts';
 import {
   InFlightReads,
   SUGGESTION_ALREADY_RUNNING_MESSAGE,
   SUGGESTION_RETRY_AFTER_SECONDS,
 } from './suggestion-in-flight.ts';
+import {
+  readProfileSuggestionLimits,
+  type ProfileSuggestionLimits,
+} from './suggestion-limits-config.ts';
 import { assertSiteReadable } from './suggestion-preflight.ts';
 
 export interface ProfilesRouterDeps {
@@ -65,6 +72,11 @@ export interface ProfilesRouterDeps {
    * unset and the probe goes out over `safeFetch`.
    */
   readonly probe?: SiteReachabilityOptions;
+  /** Daily ceilings of the paid AI step. Production leaves it to the environment. */
+  readonly suggestionLimits?: ProfileSuggestionLimits;
+  readonly suggestionAiCache?: SuggestionAiCache;
+  /** Test seam for the paid provider behind those ceilings. */
+  readonly createSuggestionAi?: () => ProfileSuggestionsAi;
 }
 
 const PROFILE_DELETION_BLOCKED_MESSAGES: Readonly<Record<ProfileDeletionBlocker, string>> = {
@@ -158,6 +170,17 @@ export function profilesRouter(deps: ProfilesRouterDeps): Router {
   const auth = requireAuth(prisma, deps.now);
   const requestRateLimiter = deps.requestRateLimiter ?? new RequestRateLimiter();
   const suggestionReads = new InFlightReads();
+  const clock = (): number => deps.now().getTime();
+  const suggestionContextFor = createBudgetedSuggestionContext({
+    prisma,
+    now: deps.now,
+    limits: deps.suggestionLimits ?? readProfileSuggestionLimits(),
+    cache: deps.suggestionAiCache ?? new SuggestionAiCache(clock),
+    // Its own store: a flood of other actions must not evict a day-long count.
+    ipLimiter: new RequestRateLimiter(clock),
+    logger: deps.logger,
+    createAi: deps.createSuggestionAi,
+  });
 
   /**
    * The profile for a site address, created only if this account has none.
@@ -191,10 +214,13 @@ export function profilesRouter(deps: ProfilesRouterDeps): Router {
    *   1. the account+IP ceiling for scan-shaped actions, unchanged;
    *   2. one read per account and address at a time (`suggestion-in-flight.ts`);
    *   3. the reachability preflight, which decides whether the homepage may be
-   *      fetched at all — robots.txt included — before anything fetches it.
+   *      fetched at all — robots.txt included — before anything fetches it;
+   *   4. the cache and the daily ceilings of the paid AI step
+   *      (`suggestion-ai-budget.ts`), which drop to the homepage's own words
+   *      rather than refusing the request.
    *
-   * Nothing here writes: no profile is created, no scan is started, and the
-   * proposal is handed back for the owner to review and save themselves.
+   * Nothing of the owner's is written: no profile is created, no scan is
+   * started, and the proposal is handed back for them to review and save.
    */
   router.post('/profiles/suggestions', auth, async (req, res) => {
     const input = parseInput(profileSuggestionsInputSchema, req.body);
@@ -230,7 +256,7 @@ export function profilesRouter(deps: ProfilesRouterDeps): Router {
           ? await suggestProfileFromSite(
               input.domain,
               input.targetLanguage,
-              undefined,
+              suggestionContextFor({ accountId, ip: req.ip ?? 'unknown', origin: input.domain }),
               aborted.signal,
             )
           : await deps.suggestProfile(input.domain, input.targetLanguage, aborted.signal),

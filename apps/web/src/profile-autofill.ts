@@ -79,6 +79,20 @@ export interface ProfileSuggestionsResponse {
   readonly targetAudience?: string;
   readonly targetLanguages?: string;
   readonly contextLanguage?: 'target' | 'source';
+  /** Present when a daily ceiling, not an outage, left the fields untranslated. */
+  readonly contextLimit?: 'account' | 'product';
+}
+
+/** Why the fields came back in the site's own language, or null when they did not. */
+export function sourceLanguageNotice(
+  suggestions: ProfileSuggestionsResponse,
+  language: Language,
+): string | null {
+  if (suggestions.contextLanguage !== 'source') return null;
+  const workspace = copy[language].workspace;
+  if (suggestions.contextLimit === 'account') return workspace.suggestProfileAiAccountLimit;
+  if (suggestions.contextLimit === 'product') return workspace.suggestProfileAiPaused;
+  return workspace.suggestProfileSourceLanguage;
 }
 
 /**

@@ -249,6 +249,21 @@ describe('a Free report whose AI answer was left out at launch', () => {
   });
 
   it.each(['en', 'uk', 'ru'] as const)(
+    'says the daily limit held the last attempt back and offers the button (%s)',
+    async (language) => {
+      serve([dashboard(released('FreePreviewDailyLimit', '2026-11-17T09:00:00.000Z', false, 3))]);
+      renderReport(language);
+      const block = await aiBlock(language);
+      const c = freePreviewCopy[language].addAnswer;
+      expect(within(block).getByText(c.lastAttemptDailyLimit)).toBeVisible();
+      // The reset is at 00:00 UTC, so no particular day is promised to the reader.
+      expect(c.lastAttemptDailyLimit).not.toMatch(/tomorrow|завтра/i);
+      expect(within(block).queryByText(c.lastAttemptPlatform)).toBeNull();
+      expect(within(block).getByRole('button', { name: c.button })).toBeEnabled();
+    },
+  );
+
+  it.each(['en', 'uk', 'ru'] as const)(
     'says one attempt is left when the next press is the last (%s)',
     async (language) => {
       serve([dashboard(released('SiteUnreachable', '2026-11-17T09:00:00.000Z', false, 1))]);
