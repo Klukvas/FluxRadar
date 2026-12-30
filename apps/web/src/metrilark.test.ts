@@ -98,7 +98,7 @@ describe('loading the script', () => {
       [...(script()?.attributes ?? [])].map(({ name, value }) => [name, value]),
     );
     expect(attributes).toMatchObject({
-      src: 'https://in.metrilark.com/js/v0.2.0/script.js',
+      src: 'https://in.metrilark.com/js/v0.2.1/script.js',
       integrity: METRILARK_SCRIPT_INTEGRITY,
       crossorigin: 'anonymous',
       'data-project': PROJECT_ID,

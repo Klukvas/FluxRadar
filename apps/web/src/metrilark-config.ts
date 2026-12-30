@@ -4,7 +4,7 @@
  * variable PRODUCTION_METRILARK_PROJECT_ID). The id is public by design: it is
  * in the tag of every page that counts.
  *
- * The script path and its hash are the browser SDK release 0.2.0 as the
+ * The script path and its hash are the browser SDK release 0.2.1 as the
  * Metrilark repository publishes them (frontend/src/lib/integration/
  * sdk-release.ts there). They change together or not at all: the browser
  * refuses a script that does not match the hash, which is also what makes the
@@ -14,9 +14,9 @@
  * these values; metrilark-blog.test.ts keeps the two equal.
  */
 export const METRILARK_ORIGIN = 'https://in.metrilark.com';
-export const METRILARK_SCRIPT_URL = `${METRILARK_ORIGIN}/js/v0.2.0/script.js`;
+export const METRILARK_SCRIPT_URL = `${METRILARK_ORIGIN}/js/v0.2.1/script.js`;
 export const METRILARK_SCRIPT_INTEGRITY =
-  'sha384-Xbdm0QSKmP+HpNeh0h6m7EgSl+O6nGuaBn9MExl+2ncNlQfhpCgp7fUwLNbIGBm7';
+  'sha384-wPzAEGFzqxyC574UQ/m0XgWvsNsFYADMLzr0nHD6xdBLpXp+QgRVDqp6kemTGf4g';
 export const METRILARK_ENDPOINT = `${METRILARK_ORIGIN}/v1/events`;
 
 /** The form the SDK accepts; it stays silent about anything else. */

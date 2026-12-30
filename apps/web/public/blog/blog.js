@@ -78,9 +78,9 @@
   // copies equal. The project id stays empty here, which means off: the build
   // writes VITE_METRILARK_PROJECT_ID into the served copy (vite.config.ts).
   var METRILARK_PROJECT_ID = '';
-  var METRILARK_SCRIPT_URL = 'https://in.metrilark.com/js/v0.2.0/script.js';
+  var METRILARK_SCRIPT_URL = 'https://in.metrilark.com/js/v0.2.1/script.js';
   var METRILARK_SCRIPT_INTEGRITY =
-    'sha384-Xbdm0QSKmP+HpNeh0h6m7EgSl+O6nGuaBn9MExl+2ncNlQfhpCgp7fUwLNbIGBm7';
+    'sha384-wPzAEGFzqxyC574UQ/m0XgWvsNsFYADMLzr0nHD6xdBLpXp+QgRVDqp6kemTGf4g';
   var METRILARK_ENDPOINT = 'https://in.metrilark.com/v1/events';
   var METRILARK_SCRIPT_ID = 'fluxradar-metrilark';
 

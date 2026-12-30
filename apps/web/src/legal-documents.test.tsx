@@ -155,7 +155,7 @@ describe('public legal documents', () => {
     );
     expect(policy).toHaveTextContent(/Google OAuth tokens are never sent to an AI provider/i);
     expect(policy).toHaveTextContent(/Disconnecting Google deletes the stored tokens/i);
-    expect(policy).toHaveTextContent(/Effective 29 December 2026/);
+    expect(policy).toHaveTextContent(/Effective 30 December 2026/);
     // The merchant of record is Creem, and the policy says what FluxRadar sends
     // it before the buyer ever sees Creem's page — the account email, product
     // and checkout reference — as well as what comes back by webhook.
@@ -208,17 +208,17 @@ describe('public legal documents', () => {
     [
       'en',
       /Free homepage check asks Anthropic one closed-book question.*ticked by default\. If you untick it, the Free check sends nothing to an AI provider\..*add that answer later from the finished report, with a button.*reads your homepage again to check the answer.*No other AI provider receives anything from a Free check/is,
-      /Effective 29 December 2026/,
+      /Effective 30 December 2026/,
     ],
     [
       'uk',
       /Безкоштовна перевірка головної сторінки ставить Anthropic одне питання.*поставлено за замовчуванням\. Якщо ви її знімете, безкоштовна перевірка нічого не надсилає AI‑провайдеру\..*додати й пізніше з готового звіту окремою кнопкою.*ще раз читає вашу головну сторінку.*Жоден інший AI‑провайдер нічого не отримує від безкоштовної перевірки/is,
-      /Чинна з 29 грудня 2026 року/,
+      /Чинна з 30 грудня 2026 року/,
     ],
     [
       'ru',
       /Проверка главной страницы по тарифу Free задаёт Anthropic один вопрос.*стоит по умолчанию\. Если вы её снимете, проверка Free ничего не отправляет ИИ‑провайдеру\..*добавить и позже из готового отчёта отдельной кнопкой.*ещё раз читает вашу главную страницу.*Ни один другой ИИ‑провайдер ничего не получает от проверки Free/is,
-      /29 декабря 2026 года/,
+      /30 декабря 2026 года/,
     ],
   ])('discloses the Free check’s optional AI question (%s)', (language, disclosure, effective) => {
     render(<LegalDocumentScreen kind="privacy" language={language} onLanguageChange={() => {}} />);
@@ -371,7 +371,7 @@ describe('public legal documents', () => {
       'https://creem.io/privacy',
     );
     expect(document.body).not.toHaveTextContent(/FastSpring/i);
-    expect(policy).toHaveTextContent(/Effective 29 December 2026/);
+    expect(policy).toHaveTextContent(/Effective 30 December 2026/);
     const sections = screen.getByRole('navigation', { name: 'Document sections' });
     expect(sections).toHaveTextContent('Storage inventory');
     expect(sections).toHaveTextContent('Google Analytics');
@@ -799,7 +799,7 @@ describe('public legal documents', () => {
     expect(cookies).toHaveTextContent(
       /На сторінках FluxRadar Creem не завантажує скриптів і не встановлює cookies/,
     );
-    expect(cookies).toHaveTextContent(/Чинна з 29 грудня 2026 року/);
+    expect(cookies).toHaveTextContent(/Чинна з 30 грудня 2026 року/);
     expect(screen.getByRole('navigation', { name: 'Розділи документа' })).toHaveTextContent(
       'Checkout Creem',
     );
@@ -810,7 +810,7 @@ describe('public legal documents', () => {
     const privacy = screen.getByRole('article');
     expect(privacy).toHaveTextContent(/Аналітика сайту — лише з вашого дозволу/);
     expect(privacy).toHaveTextContent(/Google \(Google Analytics 4\).*як наш обробник/s);
-    expect(privacy).toHaveTextContent(/Чинна з 29 грудня 2026 року/);
+    expect(privacy).toHaveTextContent(/Чинна з 30 грудня 2026 року/);
     expect(privacy).toHaveTextContent(
       /Creem \(Armitage Labs OÜ, Rotermanni 14, Tallinn 10111, Естонія\) — merchant of record і checkout provider/,
     );

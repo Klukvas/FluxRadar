@@ -7,7 +7,7 @@ import type { Language } from '../i18n';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
- * 29 December 2026: Metrilark, the owner's own analytics, joined the analytics
+ * 30 December 2026: Metrilark, the owner's own analytics, joined the analytics
  * category: public pages only, never without consent, no cookie and no storage
  * (apps/web/src/metrilark.ts). Section 03 gains no row.
  *
@@ -61,9 +61,9 @@ import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } fro
  * 21 September 2026 added the analytics category and Google Analytics 4.
  */
 const COOKIES_EFFECTIVE: EffectiveDate = {
-  uk: '29 грудня 2026 року',
-  en: '29 December 2026',
-  ru: '29 декабря 2026 года',
+  uk: '30 грудня 2026 року',
+  en: '30 December 2026',
+  ru: '30 декабря 2026 года',
 };
 
 /** The second cookie gtag sets is named after the stream, so the inventory names it exactly. */

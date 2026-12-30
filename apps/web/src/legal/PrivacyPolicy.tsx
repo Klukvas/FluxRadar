@@ -5,7 +5,7 @@ import { RussianPrivacy } from './PrivacyPolicy.ru';
 import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } from './SharedLegal';
 
 /**
- * 29 December 2026: Metrilark, the owner's own analytics, joined the analytics
+ * 30 December 2026: Metrilark, the owner's own analytics, joined the analytics
  * category: public pages only, never without consent, no cookie and no storage
  * (apps/web/src/metrilark.ts). The IP address and retention statements follow
  * the Metrilark repository: docs/adr/0005 and migrations/clickhouse/0001.
@@ -113,9 +113,9 @@ import { EffectiveNotice, OperatorDetails, SupportLink, type EffectiveDate } fro
  * Plan as an AI purpose, and consent-based Google Analytics 4.
  */
 const PRIVACY_EFFECTIVE: EffectiveDate = {
-  uk: '29 грудня 2026 року',
-  en: '29 December 2026',
-  ru: '29 декабря 2026 года',
+  uk: '30 грудня 2026 року',
+  en: '30 December 2026',
+  ru: '30 декабря 2026 года',
 };
 
 export function PrivacyPolicy({ language }: { readonly language: Language }): JSX.Element {
