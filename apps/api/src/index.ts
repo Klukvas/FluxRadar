@@ -199,6 +199,7 @@ export function createApp(options: CreateAppOptions): Express {
   const logger = options.logger ?? stdoutLogger;
   const now = options.now ?? (() => new Date());
   const internalFreeEmails = options.internalFreeEmails ?? getInternalFreeEmails();
+  const adminEmails = options.adminEmails ?? readAdminEmails();
   const freeCheckAllowedOrigins =
     options.freeCheckAllowedOrigins ?? resolveFreeCheckAllowedOrigins(logger);
   const requestRateLimiter = options.requestRateLimiter ?? new RequestRateLimiter();
@@ -313,6 +314,7 @@ export function createApp(options: CreateAppOptions): Express {
       frontendOrigin: options.corsOrigin ?? process.env.FRONTEND_ORIGIN,
       now,
       internalFreeEmails,
+      adminEmails,
       objectStore,
       logger,
     }),
@@ -447,7 +449,6 @@ export function createApp(options: CreateAppOptions): Express {
   );
   // Last before the 404: a request it refuses falls through to notFoundHandler,
   // which is what makes a refusal indistinguishable from an unknown route.
-  const adminEmails = options.adminEmails ?? readAdminEmails();
   app.use(
     prospectRouter({
       prisma: options.prisma,

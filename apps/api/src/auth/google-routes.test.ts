@@ -65,6 +65,7 @@ function fixture(options: { prefix?: string; origin?: string } = {}) {
         frontendOrigin: origin,
         now: () => clock,
         internalFreeEmails: new Set(),
+        adminEmails: new Set(),
         loginRateLimiter: new LoginRateLimiter(),
       },
       attachSession,

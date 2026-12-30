@@ -17,6 +17,7 @@ import {
 } from './app-routes';
 import type { AppState, VisitorIntent } from './app-state';
 import { authCopy } from './auth-copy';
+import type { EmailConfirmation } from './AuthScreen';
 import { startFreeCheckForSite } from './auto-free-check';
 import { freeCheckLinkCopy } from './free-check-link';
 import { consumeGoogleReturn } from './google-auth-return';
@@ -57,17 +58,29 @@ type SessionBoot = Pick<
 
 /**
  * Confirms the address in a verification link opened in a browser that is
- * already signed in, and shows the owner their workspace.
+ * already signed in, and shows the owner their workspace. When the confirmation
+ * ended that session, the sign-in dialog opens instead.
  */
 export function useConfirmEmailSignedIn(
   language: Language,
   {
+    resetProfiles,
     setAccount,
     setEmailAction,
     setError,
     setNotice,
     setScreen,
-  }: Pick<AppState, 'setAccount' | 'setEmailAction' | 'setError' | 'setNotice' | 'setScreen'>,
+    setSelectedProfile,
+  }: Pick<
+    AppState,
+    | 'resetProfiles'
+    | 'setAccount'
+    | 'setEmailAction'
+    | 'setError'
+    | 'setNotice'
+    | 'setScreen'
+    | 'setSelectedProfile'
+  >,
 ): ConfirmEmailSignedIn {
   // Read by the boot effect, which runs once and must not re-run on a language switch.
   const languageRef = useRef(language);
@@ -80,13 +93,39 @@ export function useConfirmEmailSignedIn(
     setScreen('desktop');
     window.history.replaceState(null, '', pathForScreen('desktop', null));
     try {
-      await apiRequest<{ status: string }>(`/auth/verify-email?token=${encodeURIComponent(token)}`);
-      setAccount({ ...current, emailVerified: true });
+      const { signInRequired } = await apiRequest<EmailConfirmation>(
+        `/auth/verify-email?token=${encodeURIComponent(token)}`,
+      );
+      // The link may belong to another account than the one signed in here, so
+      // the session itself says whether it survived.
+      const account = signInRequired
+        ? await readSessionAccount()
+        : { ...current, emailVerified: true };
+      if (account === null) {
+        setAccount(null);
+        resetProfiles();
+        setSelectedProfile(null);
+        setEmailAction({ kind: 'verify', token, isSignInRequired: true });
+        setScreen('auth');
+        window.history.replaceState(null, '', pathForScreen('auth', null));
+        return;
+      }
+      setAccount(account);
       setNotice(authCopy[languageRef.current].leads.verified);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Verification failed');
     }
   }, []);
+}
+
+/** Who this browser is signed in as, or null once the session is gone. */
+async function readSessionAccount(): Promise<Account | null> {
+  try {
+    return await apiRequest<Account>('/auth/me');
+  } catch (caught) {
+    if (caught instanceof ApiRequestError && caught.status === 401) return null;
+    throw caught;
+  }
 }
 
 /**

@@ -63,24 +63,41 @@ export async function resetPasswordAndRevokeTokens(
   });
 }
 
+export interface EmailProofRules {
+  /** Addresses that carry extra rights: internal free access or admin. */
+  readonly isPrivileged: (email: string) => boolean;
+  /** Whether the first proof also ends the earlier sessions of every other address. */
+  readonly endsEverySession: boolean;
+}
+
 /**
- * Records that the account's owner has just proven the address (a mailed link
- * or Google), under the same account lock issuance uses. The first proof also
- * ends every session opened before it: a guest account takes an email on trust,
- * so until now anyone could have typed this address, and whoever did must not
- * keep a session in the owner's account. Later proofs end nothing.
+ * Records that the account's owner has just proven the address with a mailed
+ * link, under the same account lock issuance uses. Later proofs change nothing.
+ *
+ * Sessions and a password set before the first proof were set on an unproven
+ * address. A privileged address keeps neither, so its rights are reachable only
+ * through the mailbox (a sign-in or reset link) or Google. Returns true when
+ * they were removed, which means the caller has to sign in again.
  */
 export async function recordEmailProof(
   prisma: PrismaClient,
   accountId: string,
   now: Date,
-): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    const [locked] = await tx.$queryRaw<{ emailVerifiedAt: Date | null }[]>`
-      SELECT "emailVerifiedAt" FROM "Account" WHERE "id" = ${accountId} FOR UPDATE`;
-    if (locked === undefined || locked.emailVerifiedAt !== null) return;
-    await tx.account.update({ where: { id: accountId }, data: { emailVerifiedAt: now } });
-    await tx.session.deleteMany({ where: { accountId } });
+  rules: EmailProofRules,
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<{ email: string; emailVerifiedAt: Date | null }[]>`
+      SELECT "email", "emailVerifiedAt" FROM "Account" WHERE "id" = ${accountId} FOR UPDATE`;
+    if (locked === undefined || locked.emailVerifiedAt !== null) return false;
+    const isPrivileged = rules.isPrivileged(locked.email);
+    await tx.account.update({
+      where: { id: accountId },
+      data: { emailVerifiedAt: now, ...(isPrivileged ? { passwordHash: null } : {}) },
+    });
+    if (isPrivileged || rules.endsEverySession) {
+      await tx.session.deleteMany({ where: { accountId } });
+    }
+    return isPrivileged;
   });
 }
 

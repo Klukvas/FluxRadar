@@ -121,7 +121,10 @@ without a signed Creem order, in every environment (D-229):
 
 1. In `.env`, set `FLUXRADAR_INTERNAL_FREE_EMAILS` to the email you register with locally
    (comma-separated for several; matching ignores case).
-2. Restart the API, then register or sign in with that email.
+2. Restart the API, then register or sign in with that email. The address must be confirmed:
+   sign in with Google, or open the verification link (sending it needs Resend configured).
+   Confirming a listed address by link removes its password and sessions, so set a new password
+   through "Forgot password?" afterwards.
 3. The new-scan screen now offers **Basic · internal free** and **Complete · internal free**
    Launching one calls `POST /billing/internal-checkout`,
    which queues the scan straight away.

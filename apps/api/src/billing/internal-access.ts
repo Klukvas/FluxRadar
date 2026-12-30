@@ -18,6 +18,23 @@ export function getInternalFreeEmails(env: NodeJS.ProcessEnv = process.env): Rea
   );
 }
 
-export function isInternalFreeEmail(email: string, allowlist: ReadonlySet<string>): boolean {
+export interface InternalAccessAccount {
+  readonly email: string;
+  readonly emailVerifiedAt: Date | null;
+}
+
+/** Whether the allowlist names this address, confirmed or not. */
+export function isInternalFreeListed(email: string, allowlist: ReadonlySet<string>): boolean {
   return allowlist.has(normalizeEmail(email));
+}
+
+/**
+ * Whether this account runs paid plans for free: its address is listed and has
+ * been confirmed. The one rule behind the checkout route and the account DTO.
+ */
+export function hasInternalFreeAccess(
+  account: InternalAccessAccount,
+  allowlist: ReadonlySet<string>,
+): boolean {
+  return account.emailVerifiedAt !== null && isInternalFreeListed(account.email, allowlist);
 }

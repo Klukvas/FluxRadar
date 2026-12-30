@@ -14,6 +14,7 @@ import {
 } from './public-page-routing';
 import { ADMIN_STATS_PATH } from './admin-stats';
 import { isReportReady, type Scan } from './api';
+import type { EmailAction } from './AuthScreen';
 import { isTerminalScanStatus } from './scan-status';
 import type { SeoPageId } from './seo';
 import { WORKSPACE_PATHS, type WorkspaceTabScreen } from './workspace-paths';
@@ -191,7 +192,7 @@ export interface InitialRoute {
    * matched against the account's own profiles before anything is selected.
    */
   readonly profileId: string | null;
-  readonly emailAction: { readonly kind: 'verify' | 'reset'; readonly token: string } | null;
+  readonly emailAction: EmailAction | null;
   /** Home section to scroll to on entry, used by legacy links such as /plans. */
   readonly scrollTo: 'pricing' | null;
   /**
