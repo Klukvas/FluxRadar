@@ -347,8 +347,9 @@ export const UNPAID_GUEST_PURGE_BATCH_LIMIT = 100;
  * A guest account that is past its retention and has nothing to keep it.
  *
  * "Guest" is no password, no Google and no proven address: nothing else
- * creates such an account, and nothing ever clears a password or a Google
- * subject, so a customer who registered or signed in with Google never matches.
+ * creates such an account. A Google subject is never cleared, and a password
+ * only in the same step that records a proven address, so a customer who
+ * registered or signed in with Google never matches.
  * Any purchase keeps the account, refunded or not — its records are kept for
  * accounting anyway. The open-checkout and live-session clauses are what the
  * 14 days already imply, stated so a change to either lifetime cannot make

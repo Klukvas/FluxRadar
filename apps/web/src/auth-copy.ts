@@ -27,6 +27,8 @@ export type AuthCopy = {
     readonly resetDone: string;
     readonly verifying: string;
     readonly verified: string;
+    /** The confirmation ended the session and the password: how to get back in. */
+    readonly verifiedSignInAgain: string;
     readonly verifyPending: string;
     readonly verifyFailed: string;
   };
@@ -96,6 +98,8 @@ export const authCopy: Record<Language, AuthCopy> = {
       resetDone: 'Your password was changed. Sign in again with the new password.',
       verifying: 'Checking your one-time link…',
       verified: 'Your email is verified. You can return to FluxRadar.',
+      verifiedSignInAgain:
+        'Your email is verified. To sign in again, set a new password through “Forgot password?” on the sign-in screen.',
       verifyPending: 'The verification link is being checked.',
       verifyFailed:
         'This link did not work: it may have expired or already been used. Sign in and send yourself a new one from your account page.',
@@ -172,6 +176,8 @@ export const authCopy: Record<Language, AuthCopy> = {
       resetDone: 'Пароль змінено. Увійдіть знову з новим паролем.',
       verifying: 'Перевіряємо одноразове посилання…',
       verified: 'Ваш email підтверджено. Можна повертатися до FluxRadar.',
+      verifiedSignInAgain:
+        'Ваш email підтверджено. Щоб увійти знову, встановіть новий пароль через «Забули пароль?» на екрані входу.',
       verifyPending: 'Посилання підтвердження перевіряється.',
       verifyFailed:
         'Це посилання не спрацювало: можливо, воно застаріло або вже використане. Увійдіть і надішліть собі нове на сторінці акаунта.',
@@ -250,6 +256,8 @@ export const authCopy: Record<Language, AuthCopy> = {
       resetDone: 'Пароль изменён. Войдите снова с новым паролем.',
       verifying: 'Проверяем одноразовую ссылку…',
       verified: 'Ваш email подтверждён. Можно возвращаться в FluxRadar.',
+      verifiedSignInAgain:
+        'Ваш email подтверждён. Чтобы войти снова, установите новый пароль через «Забыли пароль?» на экране входа.',
       verifyPending: 'Ссылка подтверждения проверяется.',
       verifyFailed:
         'Эта ссылка не сработала: возможно, она устарела или уже использована. Войдите и отправьте себе новую на странице аккаунта.',

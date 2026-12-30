@@ -1,10 +1,11 @@
 // The internal free-access checkout: `/billing/internal-checkout`.
 //
 // It runs a paid plan without a payment, and only for a named internal account
-// — the FLUXRADAR_INTERNAL_FREE_EMAILS allowlist, which fails closed when unset
-// (billing/internal-access.ts). Everyone else answers 402 and buys through the
-// provider (billing-http/creem-routes.ts). There is no simulated payment
-// here: nothing but a signed Creem order grants a purchase (D-229).
+// with a confirmed address — the FLUXRADAR_INTERNAL_FREE_EMAILS allowlist, which
+// fails closed when unset (billing/internal-access.ts). Everyone else answers
+// 402 and buys through the provider (billing-http/creem-routes.ts). There is no
+// simulated payment here: nothing but a signed Creem order grants a purchase
+// (D-229).
 
 import { Router } from 'express';
 import type { PrismaClient } from '@prisma/client';
@@ -13,12 +14,14 @@ import type { AiProviderName } from '@fluxradar/ai';
 import { z } from 'zod';
 
 import { accountIdFrom, requireAuth } from '../auth/middleware.ts';
-import { isInternalFreeEmail } from '../billing/internal-access.ts';
+import { SESSION_COOKIE_NAME, findSessionAccount } from '../auth/sessions.ts';
+import { hasInternalFreeAccess } from '../billing/internal-access.ts';
 import { createInternalFreeScan } from '../billing/internal-checkout.ts';
 import { aiConsentSchema } from '../billing/checkout-metadata.ts';
 import { assertOptInProvidersAvailable } from '../billing/opt-in-consent.ts';
 import { availableOptInAiProviders } from '../integrations/opt-in-ai-config.ts';
 import { PAID_PLANS } from '../billing/plans.ts';
+import { readCookie } from '../http/cookies.ts';
 import { sendOk } from '../http/envelope.ts';
 import { paymentRequired, unauthorized } from '../http/errors.ts';
 import { parseInput } from '../http/validate.ts';
@@ -75,16 +78,16 @@ export function internalCheckoutRouter(deps: InternalCheckoutRouterDeps): Router
     requestRateLimiter.assertAllowedAll(
       scanActionRules('checkout', accountId, req.ip ?? 'unknown'),
     );
-    const account = await deps.prisma.account.findUnique({
-      where: { id: accountId },
-      select: { email: true },
-    });
+    // Session and account together, not the account alone: the session may have
+    // ended since `auth` read it.
+    const sessionToken = readCookie(req.headers.cookie, SESSION_COOKIE_NAME) ?? '';
+    const account = await findSessionAccount(deps.prisma, sessionToken, deps.now());
     if (account === null) {
-      throw unauthorized('session account no longer exists');
+      throw unauthorized('session is invalid or expired');
     }
-    // The one way in, and it does not depend on NODE_ENV: a named internal
-    // account. Everyone else pays the provider.
-    if (!isInternalFreeEmail(account.email, deps.internalFreeEmails)) {
+    // The one way in, and it does not depend on NODE_ENV: a named, confirmed
+    // internal account. Everyone else pays the provider.
+    if (!hasInternalFreeAccess(account, deps.internalFreeEmails)) {
       throw paymentRequired(
         'paid scans must be purchased through /billing/checkout-session; this route serves internal accounts only',
       );

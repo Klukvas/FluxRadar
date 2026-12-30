@@ -29,7 +29,18 @@ import { publicPagePath } from './public-page-routing';
 import { siteChromeCopy } from './site-chrome-copy';
 
 export type AuthMode = 'login' | 'register';
-export type EmailAction = { readonly kind: 'verify' | 'reset'; readonly token: string };
+export type EmailAction = {
+  readonly kind: 'verify' | 'reset';
+  readonly token: string;
+  /** The confirmation link was already answered: it ended the session. */
+  readonly isSignInRequired?: boolean;
+};
+/** The answer to a confirmation link. */
+export type EmailConfirmation = {
+  readonly status: 'verified';
+  /** Set when the confirmation ended the account's sessions and password. */
+  readonly signInRequired?: boolean;
+};
 
 export function AuthScreen(props: {
   language: Language;
@@ -48,9 +59,10 @@ export function AuthScreen(props: {
   const [forgotPassword, setForgotPassword] = useState(false);
   const [resetDone, setResetDone] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState<
-    'idle' | 'working' | 'verified' | 'failed'
+    'idle' | 'working' | 'verified' | 'sign-in-again' | 'failed'
   >('idle');
   const verificationStarted = useRef(false);
+  const [isSigningInAgain, setIsSigningInAgain] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -60,24 +72,29 @@ export function AuthScreen(props: {
   const [googleStatus, setGoogleStatus] = useState<'loading' | 'ready'>('loading');
   const googleErrorHandled = useRef(false);
   const isReset = props.emailAction?.kind === 'reset';
-  const isVerification = props.emailAction?.kind === 'verify';
+  const isVerification = props.emailAction?.kind === 'verify' && !isSigningInAgain;
+  const isAlreadyAnswered = props.emailAction?.isSignInRequired === true;
+  const confirmation = isAlreadyAnswered ? 'sign-in-again' : verificationStatus;
   const { onError } = props;
 
   useEffect(() => {
-    if (!isVerification || props.emailAction === null || verificationStarted.current) return;
+    if (!isVerification || isAlreadyAnswered) return;
+    if (props.emailAction === null || verificationStarted.current) return;
     verificationStarted.current = true;
     setVerificationStatus('working');
-    void apiRequest<{ status: string }>(
+    void apiRequest<EmailConfirmation>(
       `/auth/verify-email?token=${encodeURIComponent(props.emailAction.token)}`,
     )
-      .then(() => setVerificationStatus('verified'))
+      .then(({ signInRequired }) =>
+        setVerificationStatus(signInRequired ? 'sign-in-again' : 'verified'),
+      )
       .catch((caught) => {
         // Without an end state the page kept saying "checking…" forever after
         // the error dialog was closed, with nothing left to do.
         setVerificationStatus('failed');
         onError(caught instanceof Error ? caught.message : t.verificationFailed);
       });
-  }, [isVerification, props.emailAction, onError, t.verificationFailed]);
+  }, [isVerification, isAlreadyAnswered, props.emailAction, onError, t.verificationFailed]);
 
   useEffect(() => {
     let active = true;
@@ -196,8 +213,9 @@ export function AuthScreen(props: {
       : forgotPassword
         ? t.titles.forgot
         : t.titles[mode];
+  const isConfirmed = confirmation === 'verified' || confirmation === 'sign-in-again';
   const heading = isVerification
-    ? verificationStatus === 'verified'
+    ? isConfirmed
       ? t.headings.verified
       : t.headings.verify
     : isReset
@@ -208,13 +226,15 @@ export function AuthScreen(props: {
         ? t.headings.forgot
         : t.headings[mode];
   const lead = isVerification
-    ? verificationStatus === 'working'
+    ? confirmation === 'working'
       ? t.leads.verifying
-      : verificationStatus === 'verified'
+      : confirmation === 'verified'
         ? t.leads.verified
-        : verificationStatus === 'failed'
-          ? t.leads.verifyFailed
-          : t.leads.verifyPending
+        : confirmation === 'sign-in-again'
+          ? t.leads.verifiedSignInAgain
+          : confirmation === 'failed'
+            ? t.leads.verifyFailed
+            : t.leads.verifyPending
     : isReset
       ? resetDone
         ? t.leads.resetDone
@@ -252,7 +272,11 @@ export function AuthScreen(props: {
           >
             {heading}
           </h1>
-          {lead === null ? null : <p className="muted">{lead}</p>}
+          {lead === null ? null : (
+            <p className="muted" role={isVerification ? 'status' : undefined}>
+              {lead}
+            </p>
+          )}
         </div>
         {signingIn ? (
           <div className="stack">
@@ -317,6 +341,17 @@ export function AuthScreen(props: {
                     : t.submit[mode]}
             </Button>
           ) : null}
+          {isVerification && confirmation === 'sign-in-again' ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setMode('login');
+                setIsSigningInAgain(true);
+              }}
+            >
+              {t.submit.login}
+            </Button>
+          ) : null}
           {isVerification || isReset || resetDone ? null : !forgotPassword ? (
             <Button onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
               {mode === 'login' ? t.toRegister : t.toLogin}
@@ -332,7 +367,7 @@ export function AuthScreen(props: {
             </Button>
           )}
           <Button onClick={props.onBack}>
-            {isVerification && verificationStatus === 'verified' ? t.toWorkspace : t.toHome}
+            {isVerification && confirmation === 'verified' ? t.toWorkspace : t.toHome}
           </Button>
         </div>
         {mode === 'login' && !forgotPassword && !isVerification && !isReset ? (

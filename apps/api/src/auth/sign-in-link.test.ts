@@ -176,6 +176,7 @@ describe('Google sign-in into a guest account', () => {
         loginRateLimiter: new LoginRateLimiter(),
         now: () => NOW,
         internalFreeEmails: new Set(),
+        adminEmails: new Set(),
         frontendOrigin: ORIGIN,
         mailer: new MockMailer(),
         googleProvider: {

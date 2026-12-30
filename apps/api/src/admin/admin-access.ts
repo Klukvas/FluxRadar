@@ -7,7 +7,7 @@
 import type { Request } from 'express';
 import type { PrismaClient } from '@prisma/client';
 
-import { SESSION_COOKIE_NAME, findSessionAccountId } from '../auth/sessions.ts';
+import { SESSION_COOKIE_NAME, findSessionAccount } from '../auth/sessions.ts';
 import { readCookie } from '../http/cookies.ts';
 import { isAdminEmail } from './admin-emails.ts';
 
@@ -30,19 +30,14 @@ export async function adminAccountId(deps: AdminAccessDeps, req: Request): Promi
   if (deps.adminEmails.size === 0) return null;
   const token = readCookie(req.headers.cookie, SESSION_COOKIE_NAME);
   if (token === null) return null;
-  const accountId = await findSessionAccountId(deps.prisma, token, deps.now());
-  if (accountId === null) return null;
-  const account = await deps.prisma.account.findUnique({
-    where: { id: accountId },
-    select: { email: true, emailVerifiedAt: true },
-  });
+  const account = await findSessionAccount(deps.prisma, token, deps.now());
   if (
     account === null ||
     account.emailVerifiedAt === null ||
     !isAdminEmail(account.email, deps.adminEmails)
   )
     return null;
-  return accountId;
+  return account.accountId;
 }
 
 /** Whether this session belongs to a confirmed, allowlisted admin. */

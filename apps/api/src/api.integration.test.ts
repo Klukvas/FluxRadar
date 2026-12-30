@@ -382,6 +382,10 @@ describe('T-12 API happy paths', () => {
       });
       const agent = request.agent(app);
       const account = await register(agent, 'PAVLENKOANDREY56@GMAIL.COM');
+      await db.prisma.account.update({
+        where: { id: account.id },
+        data: { emailVerifiedAt: new Date() },
+      });
       const profile = await createProfile(agent, account.cookie);
 
       const checkout = await agent
