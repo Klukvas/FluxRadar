@@ -9,7 +9,8 @@ import { loginInputSchema, registerInputSchema } from '@fluxradar/contracts';
 import { z } from 'zod';
 
 import { isUniqueViolation } from '../billing/prisma-errors.ts';
-import { isInternalFreeEmail } from '../billing/internal-access.ts';
+import { isAdminEmail } from '../admin/admin-emails.ts';
+import { hasInternalFreeAccess, isInternalFreeListed } from '../billing/internal-access.ts';
 import { readCookie } from '../http/cookies.ts';
 import { conflict, unauthorized, validationError } from '../http/errors.ts';
 import { sendOk } from '../http/envelope.ts';
@@ -31,7 +32,13 @@ import {
   type LoginRateLimiter,
   RequestRateLimiter,
 } from './rate-limit.ts';
-import { SESSION_COOKIE_NAME, createSession, deleteSessionByToken } from './sessions.ts';
+import { createPasswordSession } from './password-sessions.ts';
+import {
+  SESSION_COOKIE_NAME,
+  createSession,
+  deleteSessionByToken,
+  type CreatedSession,
+} from './sessions.ts';
 import {
   consumeEmailToken,
   issueEmailToken,
@@ -51,6 +58,7 @@ export interface AuthRouterDeps {
   readonly loginRateLimiter: LoginRateLimiter;
   readonly now: () => Date;
   readonly internalFreeEmails: ReadonlySet<string>;
+  readonly adminEmails: ReadonlySet<string>;
   readonly requestRateLimiter?: RequestRateLimiter;
   readonly mailer?: Mailer;
   readonly freeCheckAllowedOrigins?: ReadonlySet<string>;
@@ -63,7 +71,7 @@ function accountDto(
   account: {
     readonly id: string;
     readonly email: string;
-    readonly emailVerifiedAt?: Date | null;
+    readonly emailVerifiedAt: Date | null;
     readonly freeCheckUsedAt?: Date | null;
     readonly onboardingCompletedAt?: Date | null;
     readonly onboardingSkippedAt?: Date | null;
@@ -73,7 +81,7 @@ function accountDto(
   return {
     accountId: account.id,
     email: account.email,
-    internalFreeAccess: isInternalFreeEmail(account.email, internalFreeEmails),
+    internalFreeAccess: hasInternalFreeAccess(account, internalFreeEmails),
     emailVerified: account.emailVerifiedAt !== null,
     // The new-scan screen marks Free as spent beforehand instead of refusing it after Run.
     freeCheckUsed: account.freeCheckUsedAt != null,
@@ -150,13 +158,13 @@ async function deliverSignInLink(
   }
 }
 
-async function attachSessionCookie(
-  deps: AuthRouterDeps,
-  res: Response,
-  accountId: string,
-  rememberMe: boolean,
-): Promise<void> {
-  const session = await createSession(deps.prisma, accountId, deps.now());
+function isPrivilegedEmail(deps: AuthRouterDeps, email: string): boolean {
+  return (
+    isInternalFreeListed(email, deps.internalFreeEmails) || isAdminEmail(email, deps.adminEmails)
+  );
+}
+
+function setSessionCookie(res: Response, session: CreatedSession, rememberMe: boolean): void {
   // Browser persistence is a per-login choice; server-side sessions still
   // expire after seven days even when the browser keeps a session cookie.
   res.cookie(SESSION_COOKIE_NAME, session.token, {
@@ -166,6 +174,15 @@ async function attachSessionCookie(
     path: '/',
     ...(rememberMe ? { expires: session.expiresAt } : {}),
   });
+}
+
+async function attachSessionCookie(
+  deps: AuthRouterDeps,
+  res: Response,
+  accountId: string,
+  rememberMe: boolean,
+): Promise<void> {
+  setSessionCookie(res, await createSession(deps.prisma, accountId, deps.now()), rememberMe);
 }
 
 export function authRouter(deps: AuthRouterDeps): Router {
@@ -199,8 +216,10 @@ export function authRouter(deps: AuthRouterDeps): Router {
     const passwordHash = await hashPassword(input.password);
     try {
       const account = await prisma.account.create({ data: { email, passwordHash } });
-      const verificationStatus = await deliverVerification(deps, account, deps.now());
+      // Before the mail leaves: a confirmation can only follow it, and then
+      // finds this session to end.
       await attachSessionCookie(deps, res, account.id, input.rememberMe);
+      const verificationStatus = await deliverVerification(deps, account, deps.now());
       sendOk(
         res,
         {
@@ -258,14 +277,20 @@ export function authRouter(deps: AuthRouterDeps): Router {
     deps.loginRateLimiter.assertAllowed(email, ip);
 
     const account = await prisma.account.findUnique({ where: { email } });
-    const passwordOk =
-      account !== null && (await verifyPassword(input.password, account.passwordHash));
-    if (account === null || !passwordOk) {
+    const passwordHash = account?.passwordHash ?? null;
+    // No session either when the password changed while bcrypt was comparing it.
+    const session =
+      account !== null &&
+      passwordHash !== null &&
+      (await verifyPassword(input.password, passwordHash))
+        ? await createPasswordSession(prisma, account.id, passwordHash, deps.now())
+        : null;
+    if (account === null || session === null) {
       throw unauthorized('Invalid email or password');
     }
 
     deps.loginRateLimiter.reset(email, ip);
-    await attachSessionCookie(deps, res, account.id, input.rememberMe);
+    setSessionCookie(res, session, input.rememberMe);
     sendOk(res, accountDto(account, deps.internalFreeEmails));
   });
 
@@ -304,11 +329,13 @@ export function authRouter(deps: AuthRouterDeps): Router {
     const consumed = await consumeEmailToken(prisma, token, 'verification', deps.now());
     if (consumed === null)
       throw conflict('EMAIL_TOKEN_INVALID', 'verification link is invalid or expired');
-    await prisma.account.update({
-      where: { id: consumed.accountId },
-      data: { emailVerifiedAt: deps.now() },
+    // The link confirms the address without signing anyone in, so an ordinary
+    // account keeps the sessions it has.
+    const signInRequired = await recordEmailProof(prisma, consumed.accountId, deps.now(), {
+      isPrivileged: (email) => isPrivilegedEmail(deps, email),
+      endsEverySession: false,
     });
-    sendOk(res, { status: 'verified' });
+    sendOk(res, { status: 'verified', ...(signInRequired ? { signInRequired } : {}) });
   });
 
   router.post('/auth/password-reset/request', async (req, res) => {
@@ -388,7 +415,10 @@ export function authRouter(deps: AuthRouterDeps): Router {
       throw conflict('SIGN_IN_LINK_INVALID', 'sign-in link is invalid or expired');
     // Before the new session, so ending the sessions opened before the first
     // proof cannot end this one.
-    await recordEmailProof(prisma, consumed.accountId, deps.now());
+    await recordEmailProof(prisma, consumed.accountId, deps.now(), {
+      isPrivileged: (email) => isPrivilegedEmail(deps, email),
+      endsEverySession: true,
+    });
     const account = await prisma.account.findUnique({ where: { id: consumed.accountId } });
     if (account === null) throw unauthorized('account no longer exists');
     await attachSessionCookie(deps, res, account.id, true);

@@ -75,6 +75,7 @@ describe('a scan crawls from the location it recorded', () => {
     });
     const agent = request.agent(app);
     await agent.post('/auth/register').send({ email: OWNER, password: 'correct-horse-1' });
+    await db.prisma.account.update({ where: { email: OWNER }, data: { emailVerifiedAt: NOW } });
     const profile = await agent
       .post('/profiles')
       .send({ name: 'Example', domain: 'https://example.com' });

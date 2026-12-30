@@ -912,6 +912,25 @@ model CrawlEgressLocationUsage {
   @@id([location, month])
 }
 
+/// Paid AI calls reserved per UTC calendar day, per feature and subject.
+/// A reservation is taken right before the provider is asked and never handed
+/// back: a timed-out call can still be billed. No foreign key, so deleting an
+/// account does not touch the spend record; rows older than the retention
+/// window are swept (data-retention.ts).
+model AiDailyUsage {
+  /// 'profile-suggestions' | 'free-geo-preview'
+  feature   String
+  /// 'product', or 'account:<accountId>'
+  subject   String
+  /// `YYYY-MM-DD` in UTC, computed by the API from its clock (not CURRENT_DATE).
+  day       String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([feature, subject, day])
+  @@index([day])
+}
+
 // One-time OAuth state prevents callback CSRF and replay. Only a SHA-256 hash
 // of the state value is stored; the raw value exists in the browser redirect.
 model IntegrationOAuthState {

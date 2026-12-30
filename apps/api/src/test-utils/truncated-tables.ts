@@ -28,6 +28,7 @@ export const TRUNCATED_TABLES = [
   'SiteReachabilityProbe',
   'CrawlEgressUsage',
   'CrawlEgressLocationUsage',
+  'AiDailyUsage',
   'Issue',
   'RuleCoverageProof',
   'AiResponseRecord',

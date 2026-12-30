@@ -29,6 +29,23 @@ describe('request rate limiter', () => {
     expect(() => limiter.assertAllowed('scan:account:ip', 2, 100)).not.toThrow();
   });
 
+  it('hands back only the newest attempt of a released key', () => {
+    let now = 1_000;
+    const limiter = new RequestRateLimiter(() => now);
+    limiter.assertAllowed('key', 2, 100);
+    now += 50;
+    limiter.assertAllowed('key', 2, 100);
+
+    limiter.release('key');
+    limiter.release('never-seen');
+
+    limiter.assertAllowed('key', 2, 100);
+    expect(() => limiter.assertAllowed('key', 2, 100)).toThrow(ApiError);
+    // The attempt that stayed is the first one, so it is the first to expire.
+    now += 51;
+    expect(() => limiter.assertAllowed('key', 2, 100)).not.toThrow();
+  });
+
   it('evicts expired attacker-controlled keys before reaching the cap', () => {
     let now = 1_000;
     const limiter = new RequestRateLimiter(() => now);

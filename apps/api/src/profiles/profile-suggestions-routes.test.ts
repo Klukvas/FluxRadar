@@ -1,18 +1,28 @@
-import type { SafeFetchResult } from '@fluxradar/safe-fetch';
+import { safeFetch, type SafeFetchResult } from '@fluxradar/safe-fetch';
 import express from 'express';
 import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestRateLimiter } from '../auth/rate-limit.ts';
 import { errorHandler } from '../http/error-handler.ts';
 import { silentLogger } from '../http/logger.ts';
+import { closeLoopbackServers, serveOnLoopback } from '../test-utils/loopback-server.ts';
 import { profilesRouter } from './routes.ts';
 import type { ProfileSuggestions } from './profile-suggestions.ts';
+import type { ProfileSuggestionLimits } from './suggestion-limits-config.ts';
+
+// Only the homepage read is replaced: the preflight takes its own fetcher.
+vi.mock('@fluxradar/safe-fetch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@fluxradar/safe-fetch')>()),
+  safeFetch: vi.fn(),
+}));
 
 const SESSION_COOKIE = 'fluxradar_session=test-token-00000000000000000000000000000000';
 
 type Fetcher = (url: string) => Promise<SafeFetchResult>;
+
+afterEach(closeLoopbackServers);
 
 function response(url: string, status: number, body: string, extraHeaders = {}): SafeFetchResult {
   return {
@@ -74,13 +84,13 @@ function appWith(options: {
     }),
     errorHandler(silentLogger),
   );
-  return app;
+  return serveOnLoopback(app);
 }
 
 describe('POST /profiles/suggestions', () => {
   it('requires a session before reading a public page', async () => {
     const suggest = vi.fn();
-    const response = await request(appWith({ authenticated: false, suggest }))
+    const response = await request(await appWith({ authenticated: false, suggest }))
       .post('/profiles/suggestions')
       .send({ domain: 'https://example.test' });
     expect(response.status).toBe(401);
@@ -89,7 +99,7 @@ describe('POST /profiles/suggestions', () => {
 
   it('accepts only a valid https origin and returns the bounded proposal', async () => {
     const suggest = vi.fn().mockResolvedValue({ name: 'Example', targetLanguages: 'en' });
-    const response = await request(appWith({ suggest }))
+    const response = await request(await appWith({ suggest }))
       .post('/profiles/suggestions')
       .set('Cookie', SESSION_COOKIE)
       .send({ domain: 'https://example.test' });
@@ -100,7 +110,7 @@ describe('POST /profiles/suggestions', () => {
 
   it('passes the requested UI locale to the single suggestion operation', async () => {
     const suggest = vi.fn().mockResolvedValue({ industry: 'Продуктова студія' });
-    const response = await request(appWith({ suggest }))
+    const response = await request(await appWith({ suggest }))
       .post('/profiles/suggestions')
       .set('Cookie', SESSION_COOKIE)
       .send({ domain: 'https://example.test', targetLanguage: 'uk' });
@@ -120,7 +130,7 @@ describe('POST /profiles/suggestions', () => {
       region: 'United States, Ukraine',
       targetLanguages: 'en, uk',
     });
-    const response = await request(appWith({ suggest }))
+    const response = await request(await appWith({ suggest }))
       .post('/profiles/suggestions')
       .set('Cookie', SESSION_COOKIE)
       .send({ domain: 'https://flux-lab.test' });
@@ -138,7 +148,7 @@ describe('POST /profiles/suggestions', () => {
 
   it('returns a stated business type and audience when the page has them', async () => {
     const response = await request(
-      appWith({
+      await appWith({
         suggest: vi
           .fn()
           .mockResolvedValue({ industry: 'Dentist', targetAudience: 'Families with children' }),
@@ -156,7 +166,7 @@ describe('POST /profiles/suggestions', () => {
 
   it('rejects non-origin input before calling the public fetcher', async () => {
     const suggest = vi.fn();
-    const response = await request(appWith({ suggest }))
+    const response = await request(await appWith({ suggest }))
       .post('/profiles/suggestions')
       .set('Cookie', SESSION_COOKIE)
       .send({ domain: 'http://127.0.0.1/private' });
@@ -166,7 +176,7 @@ describe('POST /profiles/suggestions', () => {
 
   it('does not expose a fetch failure and leaves manual saving possible', async () => {
     const response = await request(
-      appWith({ suggest: vi.fn().mockRejectedValue(new Error('dns secret detail')) }),
+      await appWith({ suggest: vi.fn().mockRejectedValue(new Error('dns secret detail')) }),
     )
       .post('/profiles/suggestions')
       .set('Cookie', SESSION_COOKIE)
@@ -179,7 +189,7 @@ describe('POST /profiles/suggestions', () => {
   });
 
   it('limits reads by both account and IP', async () => {
-    const app = appWith({
+    const app = await appWith({
       suggest: vi.fn().mockResolvedValue({}),
       limiter: new RequestRateLimiter(() => 1_000),
     });
@@ -201,7 +211,7 @@ describe('POST /profiles/suggestions', () => {
     const limiter = new RequestRateLimiter(() => 1_000);
     for (let attempt = 0; attempt < 40; attempt += 1) {
       const response = await request(
-        appWith({
+        await appWith({
           accountId: `owner-${attempt}`,
           suggest: vi.fn().mockResolvedValue({}),
           limiter,
@@ -213,12 +223,72 @@ describe('POST /profiles/suggestions', () => {
       expect(response.status).toBe(200);
     }
     const response = await request(
-      appWith({ accountId: 'owner-new', suggest: vi.fn().mockResolvedValue({}), limiter }),
+      await appWith({ accountId: 'owner-new', suggest: vi.fn().mockResolvedValue({}), limiter }),
     )
       .post('/profiles/suggestions')
       .set('Cookie', SESSION_COOKIE)
       .send({ domain: 'https://example.test' });
     expect(response.status).toBe(429);
+  });
+});
+
+describe('POST /profiles/suggestions past a daily ceiling', () => {
+  const HOMEPAGE = '<html lang="en"><head><title>Clinic</title></head><body>Care</body></html>';
+
+  function appWithLimits(suggestionLimits: ProfileSuggestionLimits, suggest: () => never) {
+    const app = express();
+    app.use(
+      express.json(),
+      profilesRouter({
+        prisma: {
+          session: {
+            findUnique: vi
+              .fn()
+              .mockResolvedValue({ accountId: 'owner', expiresAt: new Date('2099-01-01') }),
+          },
+        } as unknown as PrismaClient,
+        now: () => new Date(),
+        probe: { fetcher: reachableSite() },
+        suggestionLimits,
+        createSuggestionAi: () => ({ modelId: 'test-model', suggest }),
+      }),
+      errorHandler(silentLogger),
+    );
+    return serveOnLoopback(app);
+  }
+
+  it.each([
+    { limits: { account: 0, ip: 40, product: 200 }, contextLimit: 'account' },
+    { limits: { account: 20, ip: 0, product: 200 }, contextLimit: 'account' },
+    { limits: { account: 20, ip: 40, product: 0 }, contextLimit: 'product' },
+  ])('answers 200 with the homepage’s own words: $limits', async ({ limits, contextLimit }) => {
+    vi.mocked(safeFetch).mockResolvedValue(response('https://clinic.test', 200, HOMEPAGE));
+    const suggest = vi.fn<() => never>();
+
+    const result = await request(await appWithLimits(limits, suggest))
+      .post('/profiles/suggestions')
+      .set('Cookie', SESSION_COOKIE)
+      .send({ domain: 'https://clinic.test' });
+
+    expect(result.status).toBe(200);
+    expect(result.body.data).toEqual({
+      name: 'Clinic',
+      targetLanguages: 'en',
+      contextLanguage: 'source',
+      contextLimit,
+    });
+    expect(suggest).not.toHaveBeenCalled();
+  });
+
+  it('does not start with a ceiling it cannot read', () => {
+    vi.stubEnv('PROFILE_SUGGESTIONS_AI_PRODUCT_DAILY_LIMIT', 'plenty');
+    try {
+      expect(() => profilesRouter({ prisma: {} as PrismaClient, now: () => new Date() })).toThrow(
+        'PROFILE_SUGGESTIONS_AI_PRODUCT_DAILY_LIMIT',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
@@ -238,7 +308,7 @@ describe('reachability preflight before a public read', () => {
 
   it('asks the site whether we may read it before reading anything', async () => {
     const order: string[] = [];
-    const app = appWith({
+    const app = await appWith({
       fetcher: async (url) => {
         order.push(url.endsWith('/robots.txt') ? 'robots' : 'probe');
         return url.endsWith('/robots.txt')
@@ -262,7 +332,7 @@ describe('reachability preflight before a public read', () => {
   it('honours a robots.txt that disallows our crawler and never reads the homepage', async () => {
     const suggest = vi.fn();
     const result = await request(
-      appWith({
+      await appWith({
         suggest,
         fetcher: async (url) =>
           url.endsWith('/robots.txt')
@@ -282,7 +352,7 @@ describe('reachability preflight before a public read', () => {
   it('names a site that refuses our crawler instead of blaming the reader', async () => {
     const suggest = vi.fn();
     const result = await request(
-      appWith({
+      await appWith({
         suggest,
         fetcher: async (url) =>
           url.endsWith('/robots.txt')
@@ -302,7 +372,7 @@ describe('reachability preflight before a public read', () => {
   it('reports a site that does not answer at all', async () => {
     const suggest = vi.fn();
     const result = await request(
-      appWith({
+      await appWith({
         suggest,
         fetcher: async (url) => {
           if (url.endsWith('/robots.txt')) return response(url, 404, 'not found');
@@ -324,7 +394,7 @@ describe('reachability preflight before a public read', () => {
   it('reports a site that answers without a readable page', async () => {
     const suggest = vi.fn();
     const result = await request(
-      appWith({
+      await appWith({
         suggest,
         fetcher: async (url) =>
           url.endsWith('/robots.txt')
@@ -344,7 +414,7 @@ describe('reachability preflight before a public read', () => {
   it('refuses a duplicate read of the same address while the first is running', async () => {
     const reached = deferred<void>();
     const held = deferred<ProfileSuggestions>();
-    const app = appWith({
+    const app = await appWith({
       suggest: () => {
         reached.resolve();
         return held.promise;
@@ -370,7 +440,7 @@ describe('reachability preflight before a public read', () => {
   });
 
   it('frees the address again once its read has finished', async () => {
-    const app = appWith({ suggest: vi.fn().mockResolvedValue({ name: 'Example' }) });
+    const app = await appWith({ suggest: vi.fn().mockResolvedValue({ name: 'Example' }) });
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const result = await request(app).post(PATH).set('Cookie', SESSION_COOKIE).send({
         domain: 'https://example.test',
@@ -382,7 +452,7 @@ describe('reachability preflight before a public read', () => {
   it('lets two different addresses be read at the same time', async () => {
     const held = deferred<ProfileSuggestions>();
     const reached = deferred<void>();
-    const app = appWith({
+    const app = await appWith({
       suggest: (domain) => {
         if (domain === 'https://first.test') {
           reached.resolve();

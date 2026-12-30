@@ -93,6 +93,10 @@ describe('launching a scan from a chosen egress location', () => {
     });
     const agent = request.agent(app);
     await agent.post('/auth/register').send({ email: OWNER, password: 'correct-horse-1' });
+    await db.prisma.account.update({
+      where: { email: OWNER },
+      data: { emailVerifiedAt: new Date() },
+    });
     const profile = await agent
       .post('/profiles')
       .send({ name: 'Example', domain: 'https://example.com' });

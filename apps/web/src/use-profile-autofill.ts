@@ -18,11 +18,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { apiRequest, ApiRequestError } from './api';
-import { copy, type Language } from './i18n';
+import type { Language } from './i18n';
 import {
   autofillOriginFor,
   autofillProblemMessage,
   contextProposalFor,
+  sourceLanguageNotice,
   untouchedAutoValues,
   useAutofillTimer,
   AUTOFILL_TIMEOUT_MS,
@@ -332,8 +333,8 @@ export function useProfileAutofill(options: ProfileAutofillOptions): ProfileAuto
       if (expired) return;
       apply(suggestions, origin);
       setCompletions((previous) => previous + 1);
-      if (suggestions.contextLanguage === 'source')
-        latest.current.onNotice(copy[languageAtSubmit].workspace.suggestProfileSourceLanguage);
+      const notice = sourceLanguageNotice(suggestions, languageAtSubmit);
+      if (notice !== null) latest.current.onNotice(notice);
     } catch (caught) {
       if (generation.current !== version) return;
       // Checked before the signal, not after it: the timeout aborts the request

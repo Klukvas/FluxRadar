@@ -1,7 +1,7 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import type { PrismaClient, Scan, SiteProfile } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 import type { AiProviderName } from '@fluxradar/ai';
 
 import { actionPlanRouter } from './action-plan/routes.ts';
@@ -50,11 +50,11 @@ import {
 import { withErrorReporting } from './observability/reporting-logger.ts';
 import { issuesRouter } from './issues/routes.ts';
 import { bingIntegrationRouter } from './integrations/bing/routes.ts';
-import { createBingDataRunner } from './integrations/bing/runner.ts';
 import { googleIntegrationRouter } from './integrations/google/routes.ts';
-import { createGoogleDataRunner } from './integrations/google/runner.ts';
 import { integrationsRouter } from './integrations/routes.ts';
 import { validateRuntimeConfig } from './integrations/config.ts';
+import { buildWorkerDeps } from './orchestrator/app-worker-deps.ts';
+import { readFreeGeoPreviewDailyLimit } from './orchestrator/free-geo-budget.ts';
 import { logIntegrationStatuses, logPerformanceAuditMode } from './integrations/diagnostics.ts';
 import { availableOptInAiProviders } from './integrations/opt-in-ai-config.ts';
 import { readCrawlEgressLocations } from './integrations/crawl-egress-config.ts';
@@ -66,9 +66,7 @@ import {
 import { logEgressUsage, readEgressUsage } from './integrations/crawl-egress-usage.ts';
 import { createMailer, type Mailer } from './email/mailer.ts';
 import { createPurchaseAccessMailer } from './billing/purchase-access.ts';
-import { createDefaultPerformanceRunner } from './integrations/performance/index.ts';
 import { createDefaultAiProvider } from './orchestrator/geo.ts';
-import { createRenderRuntime } from './orchestrator/render-config.ts';
 import { sweepRetention } from './data-retention.ts';
 import type { DomainVerificationDeps } from './profiles/domain-verification.ts';
 import type { WorkerCrawlOptions, WorkerDeps } from './orchestrator/deps.ts';
@@ -136,6 +134,8 @@ export interface CreateAppOptions {
   readonly internalFreeEmails?: ReadonlySet<string>;
   /** Test seam; production reads FLUXRADAR_FREE_CHECK_ALLOWED_ORIGINS. */
   readonly freeCheckAllowedOrigins?: ReadonlySet<string>;
+  /** Absent reads the environment; `startServer` passes the value it parsed. */
+  readonly freeGeoPreviewDailyLimit?: number;
   /** Test seam; production reads FLUXRADAR_ADMIN_EMAILS. */
   readonly adminEmails?: ReadonlySet<string>;
   /** Test seam; production uses READINESS_TIMEOUT_MS. */
@@ -199,6 +199,7 @@ export function createApp(options: CreateAppOptions): Express {
   const logger = options.logger ?? stdoutLogger;
   const now = options.now ?? (() => new Date());
   const internalFreeEmails = options.internalFreeEmails ?? getInternalFreeEmails();
+  const adminEmails = options.adminEmails ?? readAdminEmails();
   const freeCheckAllowedOrigins =
     options.freeCheckAllowedOrigins ?? resolveFreeCheckAllowedOrigins(logger);
   const requestRateLimiter = options.requestRateLimiter ?? new RequestRateLimiter();
@@ -219,29 +220,17 @@ export function createApp(options: CreateAppOptions): Express {
   // Names and statuses only; see integrations/diagnostics.ts.
   logIntegrationStatuses(logger);
   logPerformanceAuditMode(logger);
-  const workerDeps: WorkerDeps = {
+  const workerDeps = buildWorkerDeps({
     prisma: options.prisma,
     logger,
     now,
     freeCheckAllowedOrigins,
-    createAiProvider:
-      options.createAiProvider ??
-      ((scan: Scan, profile: SiteProfile) =>
-        createDefaultAiProvider(profile.name, new URL(scan.domain).hostname)),
-    createPerformanceRunner:
-      options.createPerformanceRunner ?? (() => createDefaultPerformanceRunner()),
-    createGoogleDataRunner:
-      options.createGoogleDataRunner ??
-      (() => createGoogleDataRunner({ prisma: options.prisma, now, requestOptions: { logger } })),
-    createRenderRuntime: options.createRenderRuntime ?? (() => createRenderRuntime()),
-    createBingDataRunner:
-      options.createBingDataRunner ??
-      (() => createBingDataRunner({ prisma: options.prisma, now, requestOptions: { logger } })),
-    ...(options.crawl !== undefined ? { crawl: options.crawl } : {}),
+    freeGeoPreviewDailyLimit: options.freeGeoPreviewDailyLimit ?? readFreeGeoPreviewDailyLimit(),
     // The same locations the launch was checked against, so a scan cannot be
     // accepted for a location its worker does not know.
     egressLocations: egress.configured,
-  };
+    overrides: options,
+  });
   void sweepRetention(options.prisma, now(), logger, objectStore);
   const scheduled = new Set<string>();
   const enqueueScan = (scanId: string): void => {
@@ -325,6 +314,7 @@ export function createApp(options: CreateAppOptions): Express {
       frontendOrigin: options.corsOrigin ?? process.env.FRONTEND_ORIGIN,
       now,
       internalFreeEmails,
+      adminEmails,
       objectStore,
       logger,
     }),
@@ -459,7 +449,6 @@ export function createApp(options: CreateAppOptions): Express {
   );
   // Last before the 404: a request it refuses falls through to notFoundHandler,
   // which is what makes a refusal indistinguishable from an unknown route.
-  const adminEmails = options.adminEmails ?? readAdminEmails();
   app.use(
     prospectRouter({
       prisma: options.prisma,
@@ -514,6 +503,8 @@ export async function startServer(
   // Read once: the routes waive the Free limits for these origins and the worker
   // skips their Free GEO preview (D-236), so both must see the same set.
   const freeCheckAllowedOrigins = resolveFreeCheckAllowedOrigins(logger);
+  // Parsed once: a bad value stops the boot, never a scan in progress.
+  const freeGeoPreviewDailyLimit = readFreeGeoPreviewDailyLimit();
   const app = createApp({
     prisma,
     logger,
@@ -523,6 +514,7 @@ export async function startServer(
     conversionRuns,
     egress,
     freeCheckAllowedOrigins,
+    freeGeoPreviewDailyLimit,
   });
   // Recover before listen so a newly submitted scan cannot be claimed by the
   // HTTP path while startup is requeueing jobs left by the previous process.
@@ -533,18 +525,14 @@ export async function startServer(
     server.once('listening', resolveReady);
     server.once('error', reject);
   });
-  const workerDeps: WorkerDeps = {
+  const workerDeps = buildWorkerDeps({
     prisma,
     logger,
-    createAiProvider: (scan, profile) =>
-      createDefaultAiProvider(profile.name, new URL(scan.domain).hostname),
-    createPerformanceRunner: () => createDefaultPerformanceRunner(),
-    createGoogleDataRunner: () => createGoogleDataRunner({ prisma, requestOptions: { logger } }),
-    createRenderRuntime: () => createRenderRuntime(),
-    createBingDataRunner: () => createBingDataRunner({ prisma, requestOptions: { logger } }),
-    egressLocations: egress.configured,
+    now: () => new Date(),
     freeCheckAllowedOrigins,
-  };
+    freeGeoPreviewDailyLimit,
+    egressLocations: egress.configured,
+  });
   let queueDrainRunning = false;
   const drainQueue = async (): Promise<void> => {
     if (queueDrainRunning) return;

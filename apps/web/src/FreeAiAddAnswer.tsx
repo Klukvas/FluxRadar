@@ -39,13 +39,16 @@ function LastAttemptNote(props: { module: ScanModule; language: Language }) {
   const c = freePreviewCopy[props.language].addAnswer;
   // The homepage-read reasons are the scan's own (SiteUnreachable,
   // SiteDeniedAccess, SiteBlockedByRobots, SiteReturnedNoReadablePage). A
-  // robots.txt refusal will not clear by pressing again, so it says what will.
+  // robots.txt refusal will not clear by pressing again, so it says what will,
+  // and so does the product's daily ceiling (FreePreviewDailyLimit).
   const robots = note.reason === 'SiteBlockedByRobots';
   const text = robots
     ? c.lastAttemptRobots
-    : note.reason.startsWith('Site')
-      ? c.lastAttemptSiteUnread
-      : c.lastAttemptPlatform;
+    : note.reason === 'FreePreviewDailyLimit'
+      ? c.lastAttemptDailyLimit
+      : note.reason.startsWith('Site')
+        ? c.lastAttemptSiteUnread
+        : c.lastAttemptPlatform;
   // The API says how many presses are left; the bound itself lives there.
   const lastOne =
     note.remaining === 1 ? (robots ? c.oneAttemptLeftRobots : c.oneAttemptLeft) : null;

@@ -223,7 +223,9 @@ export function ScanScreen(props: {
                           : 'section-status'
                     }
                   >
-                    {sectionStatusLabel(module.status, props.language)}
+                    <span className="section-status__label">
+                      {sectionStatusLabel(module.status, props.language)}
+                    </span>
                     <SectionReasons module={module} language={props.language} />
                   </span>
                 }

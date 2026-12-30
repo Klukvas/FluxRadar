@@ -1457,6 +1457,34 @@ describe('localized profile context', () => {
     ).toHaveLength(1);
     expect(screen.getByText(/2 chosen: English, Russian/)).toBeInTheDocument();
   });
+  it.each([
+    { contextLimit: 'account', expected: 'You’ve used today’s AI suggestions for this account' },
+    { contextLimit: 'product', expected: 'AI suggestions are paused for today' },
+  ])(
+    'says which daily ceiling left the fields untranslated: $contextLimit',
+    async ({ contextLimit, expected }) => {
+      const notice = vi.fn();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) =>
+          Promise.resolve(
+            new URL(String(input)).pathname === '/profiles/suggestions'
+              ? success({ name: 'Public clinic', contextLanguage: 'source', contextLimit })
+              : success([]),
+          ),
+        ),
+      );
+      renderForm({ onNotice: notice });
+      fireEvent.change(screen.getByPlaceholderText('mysalon.com'), {
+        target: { value: 'clinic.example' },
+      });
+      fireEvent.click(screen.getByText(/What your business does/));
+      fireEvent.click(screen.getByRole('button', { name: 'Fill from site' }));
+
+      await waitFor(() => expect(notice).toHaveBeenCalledWith(expect.stringContaining(expected)));
+      expect(screen.getByPlaceholderText('My salon')).toHaveValue('Public clinic');
+    },
+  );
   it('warns when the one response contains deterministic source-language fallback', async () => {
     const notice = vi.fn();
     vi.stubGlobal(

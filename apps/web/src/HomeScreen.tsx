@@ -5,7 +5,7 @@ import { BuyerPageLinks } from './BuyerPageLinks';
 import { Button, CreatedByFluxLab, MenuBar } from './components';
 import type { Account } from './api';
 import { FreeCheckLinkForm } from './FreeCheckLinkForm';
-import { AuthScreen } from './AuthScreen';
+import { AuthScreen, type EmailAction } from './AuthScreen';
 import { publicPagePath } from './public-page-routing';
 import { ExampleReport } from './ExampleReport';
 import { ExpressBasicDialog } from './ExpressBasicDialog';
@@ -21,7 +21,7 @@ interface AuthDialogProps {
   signedIn: boolean;
   language: Language;
   pendingSite?: string | null;
-  authAction: { readonly kind: 'verify' | 'reset'; readonly token: string } | null;
+  authAction: EmailAction | null;
   authMode: 'login' | 'register' | 'free-check';
   authError: string | null;
   onAuthError: (value: string | null) => void;

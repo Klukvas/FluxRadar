@@ -9,6 +9,7 @@ import {
 } from './billing/checkout-lifecycle.ts';
 import { CHECKOUT_SESSION_STATUSES } from './billing/constants.ts';
 import { WEBHOOK_OUTCOMES } from './billing/webhook-outcomes.ts';
+import { purgeOldAiDailyUsage } from './ai-budget/daily-usage.ts';
 import type { ApiLogger } from './http/logger.ts';
 import { sweepExpiredCheckpoints } from './orchestrator/checkpoint.ts';
 import { sweepExpiredCrawlEvidence } from './orchestrator/crawl-store.ts';
@@ -346,8 +347,9 @@ export const UNPAID_GUEST_PURGE_BATCH_LIMIT = 100;
  * A guest account that is past its retention and has nothing to keep it.
  *
  * "Guest" is no password, no Google and no proven address: nothing else
- * creates such an account, and nothing ever clears a password or a Google
- * subject, so a customer who registered or signed in with Google never matches.
+ * creates such an account. A Google subject is never cleared, and a password
+ * only in the same step that records a proven address, so a customer who
+ * registered or signed in with Google never matches.
  * Any purchase keeps the account, refunded or not — its records are kept for
  * accounting anyway. The open-checkout and live-session clauses are what the
  * 14 days already imply, stated so a change to either lifetime cannot make
@@ -411,6 +413,8 @@ export interface RetentionSweepResult {
   readonly expiredCrawlPageCount: number;
   /** Spend-log rows that outlived their scan and stopped counting. */
   readonly deletedActionPlanAttemptCount: number;
+  /** Daily AI-call counters past their retention window. */
+  readonly deletedAiDailyUsageCount: number;
   /** Guest accounts that bought nothing and never proved their address. */
   readonly deletedGuestAccountCount: number;
 }
@@ -436,6 +440,7 @@ export async function runRetentionSweep(
   // checkpoint never existed.
   const expiredCrawlPageCount = await sweepExpiredCrawlEvidence(prisma, now);
   const deletedActionPlanAttemptCount = await purgeDetachedActionPlanAttempts(prisma, now);
+  const deletedAiDailyUsageCount = await purgeOldAiDailyUsage(prisma, now);
   // Last: it erases whole accounts, one transaction each, and a failure here
   // must not hold back the cheaper rules above.
   const guests = await purgeUnpaidGuests(prisma, now, objectStore);
@@ -448,6 +453,7 @@ export async function runRetentionSweep(
     expiredCheckpointCount,
     expiredCrawlPageCount,
     deletedActionPlanAttemptCount,
+    deletedAiDailyUsageCount,
     deletedGuestAccountCount: guests.deletedGuestAccountCount,
   };
 }

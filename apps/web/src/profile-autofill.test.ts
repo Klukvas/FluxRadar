@@ -8,7 +8,9 @@ import {
   untouchedAutoValues,
   type AutofillFormState,
   type ProfileContextLabel,
+  sourceLanguageNotice,
 } from './profile-autofill';
+import { copy } from './i18n';
 
 const NOTHING_WRITTEN: Readonly<Record<ProfileContextLabel, string>> = {
   businessType: '',
@@ -194,5 +196,37 @@ describe('the status line of an automatic read', () => {
       autofillProblemMessage('SITE_ACCESS_DENIED', 'uk'),
     );
     expect(autofillStatusMessage(status, 'en')).not.toBe(autofillStatusMessage(status, 'uk'));
+  });
+});
+
+describe('why the fields came back in the site’s own language', () => {
+  it.each(['en', 'uk', 'ru'] as const)('names the reason in %s', (language) => {
+    const workspace = copy[language].workspace;
+    const source = { contextLanguage: 'source' } as const;
+
+    expect(sourceLanguageNotice(source, language)).toBe(workspace.suggestProfileSourceLanguage);
+    expect(sourceLanguageNotice({ ...source, contextLimit: 'account' }, language)).toBe(
+      workspace.suggestProfileAiAccountLimit,
+    );
+    expect(sourceLanguageNotice({ ...source, contextLimit: 'product' }, language)).toBe(
+      workspace.suggestProfileAiPaused,
+    );
+  });
+
+  it.each(['en', 'uk', 'ru'] as const)(
+    'promises no particular day for the account limit in %s',
+    (language) => {
+      const notice = sourceLanguageNotice(
+        { contextLanguage: 'source', contextLimit: 'account' },
+        language,
+      );
+
+      expect(notice).not.toMatch(/tomorrow|завтра/i);
+    },
+  );
+
+  it('says nothing when the AI wrote the fields', () => {
+    expect(sourceLanguageNotice({ contextLanguage: 'target' }, 'en')).toBeNull();
+    expect(sourceLanguageNotice({}, 'en')).toBeNull();
   });
 });

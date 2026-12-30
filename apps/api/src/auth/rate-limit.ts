@@ -182,6 +182,13 @@ export class RequestRateLimiter {
     this.attempts.delete(key);
   }
 
+  /** Hands back the newest attempt of a key, for an action that never happened. */
+  release(key: string): void {
+    const tracked = this.attempts.get(key);
+    if (tracked === undefined) return;
+    this.attempts.set(key, { ...tracked, timestamps: tracked.timestamps.slice(0, -1) });
+  }
+
   private recentFor(rule: RateLimitRule, current: number): readonly number[] {
     const cutoff = current - rule.windowMs;
     return (this.attempts.get(rule.key)?.timestamps ?? []).filter(

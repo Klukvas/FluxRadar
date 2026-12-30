@@ -18,7 +18,7 @@ export interface CreatedSession {
 }
 
 export async function createSession(
-  prisma: PrismaClient,
+  prisma: Pick<PrismaClient, 'session'>,
   accountId: string,
   now: Date,
 ): Promise<CreatedSession> {
@@ -32,7 +32,7 @@ export async function createSession(
 
 /** null — кука отсутствует/невалидна/просрочена; различие наружу не отдаём. */
 export async function findSessionAccountId(
-  prisma: PrismaClient,
+  prisma: Pick<PrismaClient, 'session'>,
   token: string,
   now: Date,
 ): Promise<string | null> {
@@ -41,6 +41,32 @@ export async function findSessionAccountId(
     return null;
   }
   return session.accountId;
+}
+
+export interface SessionAccount {
+  readonly accountId: string;
+  readonly email: string;
+  readonly emailVerifiedAt: Date | null;
+}
+
+/**
+ * The account behind a live session, read in one statement. Privilege checks use
+ * it: the first email proof confirms the address and ends the sessions in one
+ * transaction, so two separate reads could pair an earlier session with the
+ * confirmed address.
+ */
+export async function findSessionAccount(
+  prisma: PrismaClient,
+  token: string,
+  now: Date,
+): Promise<SessionAccount | null> {
+  const [row] = await prisma.$queryRaw<(SessionAccount & { readonly expiresAt: Date })[]>`
+    SELECT "Session"."accountId", "Session"."expiresAt",
+           "Account"."email", "Account"."emailVerifiedAt"
+    FROM "Session" JOIN "Account" ON "Account"."id" = "Session"."accountId"
+    WHERE "Session"."tokenHash" = ${hashToken(token)}`;
+  if (row === undefined || row.expiresAt.getTime() <= now.getTime()) return null;
+  return { accountId: row.accountId, email: row.email, emailVerifiedAt: row.emailVerifiedAt };
 }
 
 export async function deleteSessionByToken(prisma: PrismaClient, token: string): Promise<void> {
@@ -53,7 +79,7 @@ export async function deleteSessionByToken(prisma: PrismaClient, token: string):
  * it, so the other sessions must end — but not the one they are looking at.
  */
 export async function deleteOtherSessions(
-  prisma: PrismaClient,
+  prisma: Pick<PrismaClient, 'session'>,
   accountId: string,
   keepToken: string | null,
 ): Promise<void> {

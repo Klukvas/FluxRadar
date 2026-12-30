@@ -114,6 +114,10 @@ describe('what the money paths mail', () => {
     expect(registered.status).toBe(201);
     const cookie = registered.headers['set-cookie']?.[0]?.split(';', 1)[0];
     if (cookie === undefined) throw new Error('registration did not set a session cookie');
+    // Internal free access, which some cases launch through, needs a confirmed address.
+    if (internalFreeEmails !== undefined) {
+      await db.prisma.account.update({ where: { email }, data: { emailVerifiedAt: new Date() } });
+    }
     const profile = await agent
       .post('/profiles')
       .set('Cookie', cookie)

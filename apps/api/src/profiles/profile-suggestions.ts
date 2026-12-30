@@ -11,9 +11,11 @@ import {
   suggestedRegion,
 } from './profile-suggestions-fields.ts';
 import { readJsonLdNodes } from './profile-suggestions-jsonld.ts';
+import type { DailyLimitScope } from '../ai-budget/daily-usage.ts';
 import {
-  createProfileSuggestionsAi,
+  ProfileSuggestionsAiLimitedError,
   ProfileSuggestionsAiUnavailableError,
+  type SuggestContext,
   type SuggestedHumanContext,
 } from './profile-suggestions-ai.ts';
 
@@ -87,6 +89,8 @@ export interface ProfileSuggestions {
   readonly targetLanguages?: string;
   /** `source` means AI could not localize the deterministic public evidence. */
   readonly contextLanguage?: 'target' | 'source';
+  /** Present when a daily ceiling, not an outage, kept the AI out. */
+  readonly contextLimit?: DailyLimitScope;
 }
 
 // Kept exportable so the bounded transport contract stays covered without
@@ -147,11 +151,8 @@ function withHumanContext(
 export async function suggestProfileFromSite(
   domain: string,
   targetLanguage: 'en' | 'uk',
-  suggestContext?: (
-    targetLanguage: 'en' | 'uk',
-    evidence: string,
-    signal?: AbortSignal,
-  ) => Promise<SuggestedHumanContext>,
+  // Required, so no caller can reach the paid provider without its budget.
+  suggestContext: SuggestContext,
   signal?: AbortSignal,
 ): Promise<ProfileSuggestions> {
   const response = await safeFetch(domain, { ...PROFILE_SUGGESTIONS_FETCH_OPTIONS, signal });
@@ -161,13 +162,11 @@ export async function suggestProfileFromSite(
   try {
     return withHumanContext(
       fallback,
-      await (suggestContext ?? createProfileSuggestionsAi())(
-        targetLanguage,
-        evidenceFromHomepage(response.body),
-        signal,
-      ),
+      await suggestContext(targetLanguage, evidenceFromHomepage(response.body), signal),
     );
   } catch (error) {
+    if (error instanceof ProfileSuggestionsAiLimitedError)
+      return { ...fallback, contextLanguage: 'source', contextLimit: error.scope };
     if (error instanceof ProfileSuggestionsAiUnavailableError)
       return { ...fallback, contextLanguage: 'source' };
     throw error;

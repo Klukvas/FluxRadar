@@ -93,4 +93,9 @@ export interface WorkerDeps {
    * preview (D-236). Absent reads the same environment the routes read.
    */
   readonly freeCheckAllowedOrigins?: ReadonlySet<string>;
+  /**
+   * Free previews the whole product may ask per UTC day (free-geo-budget.ts).
+   * Boot parses the environment once and passes it here; absent is the default.
+   */
+  readonly freeGeoPreviewDailyLimit?: number;
 }

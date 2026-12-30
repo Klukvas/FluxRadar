@@ -46,6 +46,8 @@ export interface FreePreviewCopy {
     readonly lastAttemptPlatform: string;
     /** The last attempt never started: robots.txt keeps the homepage closed. */
     readonly lastAttemptRobots: string;
+    /** The last attempt never started: the daily limit of free AI answers. */
+    readonly lastAttemptDailyLimit: string;
     /** Several attempts never started: no further press is accepted. */
     readonly attemptsExhausted: string;
     /** Added to the last-attempt note when the next press is the last one accepted. */
@@ -134,6 +136,7 @@ export interface FreePreviewCopy {
     readonly notRunConsent: string;
     readonly notRunAllowlisted: string;
     readonly notRunAlreadyRequested: string;
+    readonly notRunDailyLimit: string;
     readonly notRunOther: string;
     readonly pending: string;
   };
@@ -164,6 +167,8 @@ export const freePreviewCopy: Readonly<Record<Language, FreePreviewCopy>> = {
         'The last attempt did not start because of a problem on FluxRadar’s side, so nothing was sent to any AI service. You can press the button again.',
       lastAttemptRobots:
         'The last attempt did not start: your site’s robots.txt does not allow FluxRadar to read the homepage, so nothing was sent to any AI service. The button will work once robots.txt allows it.',
+      lastAttemptDailyLimit:
+        'The last attempt did not start: the daily limit of free AI answers had been reached, so nothing was sent to any AI service. You can press the button again later; the limit resets every day.',
       attemptsExhausted:
         'The AI answer could not be added: several attempts could not start, because your homepage could not be read or FluxRadar had a problem on its side. Nothing was sent to any AI service, and the answer is not tried again for this check.',
       oneAttemptLeft: 'One attempt is left for this check.',
@@ -237,6 +242,8 @@ export const freePreviewCopy: Readonly<Record<Language, FreePreviewCopy>> = {
         'No AI question was asked: this site is on the operator’s list for repeated free checks, which never include the AI answer.',
       notRunAlreadyRequested:
         'No AI question was asked on this run: an earlier run of this check already reached the AI step, and the AI answer is never requested twice for one free check.',
+      notRunDailyLimit:
+        'No AI question was asked: the daily limit of free AI answers had been reached when this check ran. The AI answer will not be added to this check later. Your homepage check and score are not affected.',
       notRunOther:
         'The AI answer could not be produced for this check. Your homepage check and score are not affected.',
       pending: 'The AI step is not finished yet. No answer is available in this report yet.',
@@ -266,6 +273,8 @@ export const freePreviewCopy: Readonly<Record<Language, FreePreviewCopy>> = {
         'Минула спроба не почалася через збій на боці FluxRadar, тож жоден ШІ-сервіс нічого не отримав. Можна натиснути кнопку ще раз.',
       lastAttemptRobots:
         'Минула спроба не почалася: robots.txt вашого сайту не дозволяє FluxRadar читати головну сторінку, тож жоден ШІ-сервіс нічого не отримав. Кнопка спрацює, щойно robots.txt це дозволить.',
+      lastAttemptDailyLimit:
+        'Минула спроба не почалася: денний ліміт безкоштовних відповідей ШІ було вичерпано, тож жоден ШІ-сервіс нічого не отримав. Можна натиснути кнопку ще раз пізніше: ліміт оновлюється щодня.',
       attemptsExhausted:
         'Відповідь ШІ додати не вдалося: кілька спроб не почалися, бо вашу головну сторінку не вдалося прочитати або на боці FluxRadar стався збій. Жоден ШІ-сервіс нічого не отримав, і для цієї перевірки відповідь більше не запитують.',
       oneAttemptLeft: 'Для цієї перевірки лишилася одна спроба.',
@@ -339,6 +348,8 @@ export const freePreviewCopy: Readonly<Record<Language, FreePreviewCopy>> = {
         'Питання ШІ не ставилося: цей сайт у списку оператора для повторних безкоштовних перевірок, а вони ніколи не містять відповіді ШІ.',
       notRunAlreadyRequested:
         'Цього разу питання ШІ не ставилося: попередній запуск цієї перевірки вже дійшов до кроку ШІ, а для однієї безкоштовної перевірки відповідь ШІ двічі не запитують.',
+      notRunDailyLimit:
+        'Питання ШІ не ставилося: під час цієї перевірки денний ліміт безкоштовних відповідей ШІ було вичерпано. Пізніше відповідь ШІ до цієї перевірки не додадуть. Перевірка головної сторінки й оцінка від цього не змінилися.',
       notRunOther:
         'Для цієї перевірки відповідь ШІ отримати не вдалося. Перевірка головної сторінки й оцінка від цього не змінилися.',
       pending: 'Крок ШІ ще не завершено. Відповіді в цьому звіті поки немає.',
@@ -369,6 +380,8 @@ export const freePreviewCopy: Readonly<Record<Language, FreePreviewCopy>> = {
         'Прошлая попытка не началась из-за сбоя на стороне FluxRadar, поэтому ни один ИИ-сервис ничего не получил. Можно нажать кнопку ещё раз.',
       lastAttemptRobots:
         'Прошлая попытка не началась: robots.txt вашего сайта не разрешает FluxRadar читать главную страницу, поэтому ни один ИИ-сервис ничего не получил. Кнопка сработает, как только robots.txt это разрешит.',
+      lastAttemptDailyLimit:
+        'Прошлая попытка не началась: дневной лимит ответов ИИ в проверках Free был исчерпан, поэтому ни один ИИ-сервис ничего не получил. Можно нажать кнопку ещё раз позже: лимит обновляется каждый день.',
       attemptsExhausted:
         'Ответ ИИ добавить не удалось: несколько попыток не смогли начаться, потому что вашу главную страницу не удалось прочитать или на стороне FluxRadar произошёл сбой. Ни один ИИ-сервис ничего не получил, и для этой проверки ответ больше не запрашивают.',
       oneAttemptLeft: 'Для этой проверки осталась одна попытка.',
@@ -441,6 +454,8 @@ export const freePreviewCopy: Readonly<Record<Language, FreePreviewCopy>> = {
         'Вопрос ИИ не задавался: этот сайт в списке оператора для повторных проверок Free, а они никогда не включают ответ ИИ.',
       notRunAlreadyRequested:
         'В этот раз вопрос ИИ не задавался: предыдущий запуск этой проверки уже дошёл до шага ИИ, а для одной проверки Free ответ ИИ дважды не запрашивают.',
+      notRunDailyLimit:
+        'Вопрос ИИ не задавался: во время этой проверки дневной лимит ответов ИИ в проверках Free был исчерпан. Позже ответ ИИ в эту проверку не добавят. Проверка главной страницы и оценка от этого не изменились.',
       notRunOther:
         'Для этой проверки ответ ИИ получить не удалось. Проверка главной страницы и оценка от этого не изменились.',
       pending: 'Шаг ИИ ещё не завершён. Ответа в этом отчёте пока нет.',

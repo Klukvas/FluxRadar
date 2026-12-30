@@ -272,6 +272,8 @@ export const englishReportCopy = {
       'No AI question was asked: this site is on the operator’s list for repeated free checks, and those never include the AI answer. Nothing was sent to any AI service.',
     aiFreePreviewAlreadyRequested:
       'No AI question was asked on this run: an earlier run of this check already reached the AI step, and the AI answer is never requested twice for one free check. Nothing was sent on this run.',
+    aiFreePreviewDailyLimit:
+      'No AI question was asked: the daily limit of free AI answers had been reached when this check ran, so nothing was sent to any AI service, and the AI answer will not be added to this check later. Your homepage check and its score are complete and unaffected.',
     aiFreePreviewProviderUnavailable:
       'The AI service did not answer this time, so this free check has no AI answer. Your homepage check and its score are complete and unaffected; nothing here needs action from you.',
     // The late Free answer failed after its AI step had begun: it is asked

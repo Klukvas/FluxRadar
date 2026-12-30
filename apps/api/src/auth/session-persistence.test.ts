@@ -41,7 +41,8 @@ function appForAuth(): express.Express {
     create: vi.fn().mockResolvedValue({}),
   };
   const transaction = {
-    $queryRaw: vi.fn().mockResolvedValue([]),
+    // The locked read before a password session.
+    $queryRaw: vi.fn().mockResolvedValue([{ passwordHash }]),
     account: accountModel,
     session: sessionModel,
     emailToken: emailTokenModel,
@@ -62,6 +63,7 @@ function appForAuth(): express.Express {
       loginRateLimiter: new LoginRateLimiter(),
       now: () => NOW,
       internalFreeEmails: new Set(),
+      adminEmails: new Set(),
       mailer: new NotConfiguredMailer(),
     }),
   );

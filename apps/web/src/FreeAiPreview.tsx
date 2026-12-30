@@ -34,9 +34,11 @@ function NotRunNote(props: { module: ScanModule; language: Language }) {
         ? t.notRunAllowlisted
         : props.module.statusReason === 'FreePreviewAlreadyRequested'
           ? t.notRunAlreadyRequested
-          : ['Pending', 'Queued', 'Running'].includes(props.module.status)
-            ? t.pending
-            : t.notRunOther;
+          : props.module.statusReason === 'FreePreviewDailyLimit'
+            ? t.notRunDailyLimit
+            : ['Pending', 'Queued', 'Running'].includes(props.module.status)
+              ? t.pending
+              : t.notRunOther;
   return (
     <p className="muted free-ai-preview__not-run" role="note">
       {text}
