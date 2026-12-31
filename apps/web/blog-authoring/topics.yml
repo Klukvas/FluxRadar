@@ -197,7 +197,10 @@ topics:
     related: [/blog/uk/seo-dlia-lokalnoho-biznesu, /blog/uk/zobrazhennia-na-saiti]
 
   - id: ads-landing-page-checks
-    status: todo
+    status: done
+    published: 2026-12-31
+    uk_slug: perevirka-lendynhu-pered-reklamoiu
+    en_slug: landing-page-checks-before-ads
     title_uk: Технічна перевірка лендингу перед запуском реклами
     title_en: Technical checks for a landing page before you run ads
     angle: >-
@@ -206,7 +209,10 @@ topics:
     related: [/blog/uk/shvydkist-i-zaiavky, /blog/uk/pryvachnist-ta-cookie]
 
   - id: law-firm-site
-    status: todo
+    status: done
+    published: 2026-12-31
+    uk_slug: sait-yurydychnoi-firmy
+    en_slug: law-firm-website
     title_uk: Сайт юридичної фірми — довіра, практики і відповіді AI
     title_en: A law firm website — trust, practice areas and AI answers
     angle: >-
