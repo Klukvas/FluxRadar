@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Технічна перевірка лендингу перед рекламою | FluxRadar</title>
+    <meta
+      name="description"
+      content="Що перевірити на лендингу до запуску реклами: швидкість на телефоні, форму заявки, згоду на cookies, аналітику та редиректи, які гублять UTM і gclid."
+    />
+    <link rel="canonical" href="https://fluxradar.net/blog/uk/perevirka-lendynhu-pered-reklamoiu" />
+    <link
+      rel="alternate"
+      hreflang="uk"
+      href="https://fluxradar.net/blog/uk/perevirka-lendynhu-pered-reklamoiu"
+    />
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://fluxradar.net/blog/landing-page-checks-before-ads"
+    />
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href="https://fluxradar.net/blog/landing-page-checks-before-ads"
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Технічна перевірка лендингу перед запуском реклами" />
+    <meta
+      property="og:description"
+      content="Що перевірити на лендингу до запуску реклами: швидкість на телефоні, форму заявки, згоду на cookies, аналітику та редиректи, які гублять UTM і gclid."
+    />
+    <meta
+      property="og:url"
+      content="https://fluxradar.net/blog/uk/perevirka-lendynhu-pered-reklamoiu"
+    />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:image" content="https://fluxradar.net/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FluxRadar · fluxradar.net" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://fluxradar.net/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Технічна перевірка лендингу перед запуском реклами",
+            "description": "Що перевірити на лендингу до запуску реклами: швидкість на телефоні, форму заявки, згоду на cookies, аналітику та редиректи, які гублять UTM і gclid.",
+            "inLanguage": "uk",
+            "datePublished": "2026-12-31",
+            "dateModified": "2026-12-31",
+            "mainEntityOfPage": "https://fluxradar.net/blog/uk/perevirka-lendynhu-pered-reklamoiu",
+            "publisher": {
+              "@type": "Organization",
+              "name": "FluxLab",
+              "url": "https://fluxradar.net"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "FluxRadar",
+                "item": "https://fluxradar.net/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Блог",
+                "item": "https://fluxradar.net/blog"
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "Технічна перевірка лендингу перед запуском реклами",
+                "item": "https://fluxradar.net/blog/uk/perevirka-lendynhu-pered-reklamoiu"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <link rel="stylesheet" href="/blog/content.css" />
+  </head>
+  <body data-blog-page="article" data-content-section="blog">
+    <nav class="menubar" aria-label="Меню сайту">
+      <a class="menubar__apple" href="/uk"
+        ><svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+        </svg>
+        FluxRadar</a
+      >
+      <button
+        class="menubar__toggle"
+        type="button"
+        data-menu-toggle
+        data-t-label="nav.openMenu"
+        aria-label="Відкрити меню"
+        aria-expanded="false"
+        aria-controls="menubar-links"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <div id="menubar-links" class="menubar__links">
+        <div class="menubar__sheet-head">
+          <span class="menubar__sheet-brand"
+            ><svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 1h2v2h2V1h2v2h2v2H9v2h2v2H9v2H7V9H5v2H3V9H1V7h2V5H1V3h2z" />
+            </svg>
+            FluxRadar</span
+          ><span class="menubar__sheet-status" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          ><button
+            class="menubar__close"
+            type="button"
+            data-menu-close
+            data-t-label="nav.closeMenu"
+            aria-label="Закрити меню"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" fill="none" />
+            </svg>
+          </button>
+        </div>
+        <div class="menubar__nav">
+          <span class="menubar__group-label" data-t="nav.navigate">Навігація</span
+          ><a class="menubar__item" href="/uk" data-t="nav.home">Головна</a
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Ваші збережені сайти та історія їхніх перевірок."
+            data-t="nav.profiles"
+            data-t-title="nav.profilesHint"
+          >
+            Мої сайти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Налаштуйте та запустіть нову перевірку."
+            data-t="nav.scan"
+            data-t-title="nav.scanHint"
+          >
+            Перевірка</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Готові та поточні результати перевірок."
+            data-t="nav.reports"
+            data-t-title="nav.reportsHint"
+          >
+            Звіти</button
+          ><button
+            class="menubar__item"
+            type="button"
+            disabled
+            title="Необовʼязкові підключення даних. Публічна перевірка працює без них."
+            data-t="nav.integrations"
+            data-t-title="nav.integrationsHint"
+          >
+            Інтеграції</button
+          ><span class="menubar__spacer"></span>
+        </div>
+        <div class="menubar__meta">
+          <span class="menubar__group-label" data-t="nav.system">Система</span>
+          <div class="menubar__language" data-language>
+            <span id="menubar-language-label" data-t="nav.language">Мова</span
+            ><button
+              type="button"
+              role="combobox"
+              class="menubar__language-button"
+              data-language-button
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="menubar-language-listbox"
+              aria-labelledby="menubar-language-label"
+            >
+              <span data-language-current>Українська</span
+              ><svg class="menubar__language-caret" viewBox="0 0 10 6" aria-hidden="true">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" />
+              </svg>
+            </button>
+            <ul
+              id="menubar-language-listbox"
+              class="menubar__language-listbox"
+              role="listbox"
+              aria-labelledby="menubar-language-label"
+              hidden
+            >
+              <li
+                class="menubar__language-option"
+                role="option"
+                data-language-option="en"
+                aria-selected="false"
+              >
+                English
+              </li>
+              <li
+                class="menubar__language-option is-active"
+                role="option"
+                data-language-option="uk"
+                aria-selected="true"
+              >
+                Українська
+              </li>
+            </ul>
+          </div>
+          <span class="menubar__system" data-t="nav.systemStatus"
+            >СТАНЦІЯ АУДИТУ ПУБЛІЧНИХ САЙТІВ · v0.1</span
+          >
+        </div>
+      </div>
+    </nav>
+    <div class="blog-page content-page">
+      <main id="blog-main">
+        <nav class="breadcrumbs" aria-label="Навігаційний ланцюжок">
+          <a href="/uk">Головна</a> / <a href="/blog">Блог</a> /
+          <span>Технічна перевірка лендингу перед запуском реклами</span>
+        </nav>
+        <header>
+          <p class="kicker">РЕКЛАМА · УКРАЇНСЬКОЮ</p>
+          <h1>Технічна перевірка лендингу перед запуском реклами</h1>
+          <p class="lede">
+            Чек-лист для власника бізнесу, який от-от запустить рекламу: що перевірити на цільовій
+            сторінці, щоб оплачені кліки не губилися через технічні дрібниці.
+          </p>
+          <p class="content-date">
+            Опубліковано й перевірено: <time datetime="2026-12-31">31 грудня 2026</time>
+          </p>
+        </header>
+        <article class="content-article">
+          <p>
+            Реклама веде людей на одну конкретну сторінку, і за кожен клік ви вже заплатили. Якщо
+            сторінка довго відкривається на телефоні, форма не надсилає заявку або аналітика не
+            бачить, звідки прийшов відвідувач, бюджет витрачається, а зробити висновки неможливо. У
+            кабінеті реклами таких проблем зазвичай не видно: там є кліки, але немає того, що
+            сталося після них. Нижче технічний чек-лист, який варто пройти до запуску кампанії, а не
+            після першого тижня витрат. Він не замінює роботи над самим оголошенням, але знімає
+            проблеми, які легко пропустити.
+          </p>
+          <nav class="article-toc" aria-label="Зміст">
+            <h2>У цьому матеріалі</h2>
+            <ul>
+              <li><a href="#section-1">Оголошення і сторінка кажуть одне й те саме</a></li>
+              <li><a href="#section-2">Швидкість на телефоні, а не на офісному ноутбуці</a></li>
+              <li><a href="#section-3">Форма, яка справді доставляє заявку</a></li>
+              <li><a href="#section-4">Згода на cookies і аналітика в правильному порядку</a></li>
+              <li><a href="#section-5">Редиректи, що не гублять UTM і gclid</a></li>
+              <li><a href="#section-6">Що з цього перевіряє FluxRadar</a></li>
+            </ul>
+          </nav>
+          <section id="section-1">
+            <h2>Оголошення і сторінка кажуть одне й те саме</h2>
+            <p>
+              Google Ads радить обирати цільову сторінку, яка точно відповідає оголошенню і ключовим
+              словам, а також чітко пояснювати, що це за продукт чи послуга. Для власника це означає
+              просту перевірку: прочитайте оголошення, відкрийте сторінку і подивіться, чи людина за
+              кілька секунд знайде саме те, що їй пообіцяли.
+            </p>
+            <ul>
+              <li>
+                головний заголовок повторює пропозицію з оголошення, а не загальне гасло компанії;
+              </li>
+              <li>ціна, знижка або умови на сторінці ті самі, що в оголошенні;</li>
+              <li>
+                якщо акція завершилася, сторінка прямо про це каже, а не мовчки показує стару ціну;
+              </li>
+              <li>на сторінці є одна зрозуміла головна дія: заявка, дзвінок, запис або покупка.</li>
+            </ul>
+            <p>
+              Google Ads називає досвід цільової сторінки однією зі складових показника якості й
+              оцінює його в порівнянні з іншими рекламодавцями. Тому чесна й узгоджена сторінка
+              корисна і людям, і самій кампанії, хоча конкретного результату ніхто не гарантує.
+            </p>
+          </section>
+          <section id="section-2">
+            <h2>Швидкість на телефоні, а не на офісному ноутбуці</h2>
+            <p>
+              Google Ads нагадує, що багато клієнтів відкривають сайт з мобільного. Тому перевіряйте
+              сторінку на реальному телефоні й через мобільний інтернет, а не лише на швидкому
+              офісному Wi-Fi.
+            </p>
+            <p>
+              Для орієнтиру web.dev наводить рекомендовані межі Core Web Vitals: найбільший елемент
+              сторінки (LCP) має з’явитися протягом 2,5 секунди, реакція на дію користувача (INP) —
+              не довше за 200 мілісекунд, а зсув макета (CLS) — не більше 0,1. Оцінюють це за 75-м
+              процентилем завантажень, окремо для мобільних і комп’ютерів.
+            </p>
+            <p>Що найчастіше гальмує рекламний лендинг:</p>
+            <ul>
+              <li>велике головне зображення або відео без стиснення;</li>
+              <li>віджети чату, пікселі й скрипти, які завантажуються одразу всі;</li>
+              <li>
+                шрифти й банери, що зсувають кнопку саме тоді, коли людина хоче на неї натиснути;
+              </li>
+              <li>повільна відповідь сервера, яку не виправить жодна оптимізація картинок.</li>
+            </ul>
+            <p>
+              Різницю між лабораторними та польовими даними пояснює
+              <a href="/blog/uk/core-web-vitals-prosto"
+                >стаття про Core Web Vitals простими словами</a
+              >.
+            </p>
+          </section>
+          <section id="section-3">
+            <h2>Форма, яка справді доставляє заявку</h2>
+            <p>
+              Найдорожча помилка — форма, яка виглядає робочою, але заявка нікуди не доходить. Перед
+              запуском заповніть форму самі, з телефону, і простежте весь шлях:
+            </p>
+            <ul>
+              <li>
+                кожне поле має видимий підпис, а не лише підказку всередині, яка зникає під час
+                введення;
+              </li>
+              <li>
+                для телефону відкривається цифрова клавіатура, для пошти — клавіатура з символом @;
+              </li>
+              <li>якщо поле заповнено неправильно, повідомлення пояснює, що саме виправити;</li>
+              <li>форма має явну кнопку надсилання з зрозумілим текстом;</li>
+              <li>
+                після надсилання людина бачить підтвердження, а заявка з’являється в пошті чи CRM у
+                тієї людини, яка її опрацьовує;
+              </li>
+              <li>полів рівно стільки, скільки потрібно для першого контакту.</li>
+            </ul>
+            <p>
+              Повторіть перевірку після кожної зміни форми чи CRM. Детальніше про перевірку власними
+              силами — у матеріалі
+              <a href="/blog/uk/dostupnist-form-zaiavky">про доступність форми заявки</a>.
+            </p>
+          </section>
+          <section id="section-4">
+            <h2>Згода на cookies і аналітика в правильному порядку</h2>
+            <p>
+              Банер згоди на телефоні часто закриває половину екрана, а інколи й саму кнопку заявки.
+              Перевірте, що його можна закрити одним дотиком і що після цього форма доступна.
+            </p>
+            <p>
+              Друге питання — що відбувається з аналітикою до і після згоди. Режим згоди Google
+              (consent mode) дає змогу задати стан згоди за замовчуванням і змінювати поведінку
+              тегів, коли людина робить вибір. Але сам банер він не показує: це завдання вашого
+              власного рішення або платформи керування згодою, яка має передати тегам вибір
+              користувача. Тому перевірте три сценарії у приватному вікні браузера:
+            </p>
+            <ol>
+              <li>до будь-якого вибору: які трекери вже завантажилися;</li>
+              <li>після згоди: чи фіксується подія заявки або покупки;</li>
+              <li>після відмови: чи форма все одно працює.</li>
+            </ol>
+            <p>
+              Вимоги до згоди залежать від країни та виду даних, тож юридичні питання варто погодити
+              з юристом. Які сигнали приватності видно публічному краулеру, пояснює
+              <a href="/blog/uk/pryvachnist-ta-cookie">стаття про приватність і cookie-сигнали</a>.
+            </p>
+          </section>
+          <section id="section-5">
+            <h2>Редиректи, що не гублять UTM і gclid</h2>
+            <p>
+              Звіти про рекламу тримаються на параметрах в адресі. Google Analytics радить завжди
+              задавати <code>utm_source</code>, <code>utm_medium</code> і <code>utm_campaign</code>:
+              якщо параметра бракує, у звітах з’являється значення «(not set)». Google Ads з
+              увімкненим автоматичним позначенням додає до кліку параметр GCLID, і, за довідкою
+              Google, він потрібен для відстеження конверсій на сайті.
+            </p>
+            <p>
+              Параметри губляться, коли між кліком і сторінкою стоїть редирект, який не переносить
+              рядок запиту: з http на https, з адреси без www на www, з короткого посилання, з
+              адреси без скісної риски в кінці або за мовою браузера. Сторінка відкривається, людина
+              нічого не помічає, а заявка в аналітиці виглядає як прямий захід.
+            </p>
+            <p>
+              Як перевірити за дві хвилини: відкрийте адресу з оголошення, допишіть до неї тестовий
+              параметр, наприклад <code>?utm_source=test</code>, і подивіться на адресний рядок
+              після завантаження. Параметр має залишитися. Ще краще одразу вказувати в оголошенні
+              кінцеву адресу, яка відповідає кодом 200 без жодного редиректу. Як ланцюжки редиректів
+              накопичуються з роками, розповідає
+              <a href="/blog/uk/redyrekty-pislia-chystky"
+                >стаття про редиректи після чистки контенту</a
+              >.
+            </p>
+          </section>
+          <section id="section-6">
+            <h2>Що з цього перевіряє FluxRadar</h2>
+            <p>Частину списку FluxRadar перевіряє автоматично на публічних сторінках сайту:</p>
+            <ul>
+              <li>
+                <strong>швидкість сервера</strong>: повідомляє, якщо остаточна відповідь сторінки
+                триває довше за 1,8 секунди;
+              </li>
+              <li>
+                <strong>редиректи</strong>: ланцюжок із двох і більше переходів до остаточної адреси
+                або цикл;
+              </li>
+              <li>
+                <strong>мобільний екран</strong>: чи налаштована сторінка для мобільних екранів і чи
+                не забороняє вона збільшувати вміст;
+              </li>
+              <li>
+                <strong>форми</strong>: поля без підписів, помилки, які не озвучуються, і форма без
+                явної кнопки надсилання;
+              </li>
+              <li>
+                <strong>головна дія</strong>: вхідна сторінка без чіткого головного заголовка або
+                наступного кроку;
+              </li>
+              <li>
+                <strong>приватність</strong>: відомі трекери в початковому HTML без видимого
+                механізму згоди та сторонні скрипти на сторінці.
+              </li>
+            </ul>
+            <p>
+              Чого перевірка не робить: вона не стежить, чи зберігаються UTM і gclid після
+              редиректу, не надсилає тестових заявок і не перевіряє, чи спрацювала конверсія в
+              рекламному кабінеті. Це варто пройти вручну за списком вище. FluxRadar фіксує лише те,
+              що видно на сайті, і не обіцяє результатів реклами.
+            </p>
+          </section>
+          <aside class="related-reading">
+            <h2>Читайте також</h2>
+            <ul>
+              <li>
+                <a href="/blog/landing-page-checks-before-ads" hreflang="en">English version</a>
+              </li>
+              <li>
+                <a href="/blog/uk/shvydkist-i-zaiavky"
+                  >Швидкість сайту й заявки: як перевірити зв’язок</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/dostupnist-form-zaiavky"
+                  >Доступність форми заявки: перевірка власними силами</a
+                >
+              </li>
+              <li>
+                <a href="/blog/uk/pryvachnist-ta-cookie"
+                  >Приватність та cookie-сигнали: що бачать публічні краулери</a
+                >
+              </li>
+            </ul>
+          </aside>
+          <section class="article-sources">
+            <h2>Джерела та перевірка</h2>
+            <ul>
+              <li>
+                <a href="https://support.google.com/google-ads/answer/6238826"
+                  >Google Ads: оптимізація оголошень і цільових сторінок</a
+                >
+              </li>
+              <li><a href="https://web.dev/articles/vitals">web.dev: Web Vitals</a></li>
+              <li>
+                <a href="https://support.google.com/analytics/answer/10917952"
+                  >Google Analytics: UTM-параметри</a
+                >
+              </li>
+              <li>
+                <a href="https://support.google.com/google-ads/answer/9744275"
+                  >Google Ads: що таке GCLID</a
+                >
+              </li>
+            </ul>
+            <p>
+              Зовнішні настанови перевірено 31 грудня 2026 року. Навчальні приклади не описують
+              результати клієнтів і не обіцяють позицій у пошуку.
+            </p>
+          </section>
+        </article>
+        <p class="content-cta">
+          <a href="/uk">Перевірте свій сайт</a> ·
+          <a href="/knowledge-base">Практичні інструкції</a> ·
+          <a href="/blog">Статті для власників сайтів</a>
+        </p>
+        <footer class="site-footer">
+          <a href="/blog">&#x2190; Усі нотатки</a> <a href="/knowledge-base">База знань</a
+          ><a href="/uk/faq" data-t="nav.faq">FAQ</a>
+          <span class="powered-by"
+            ><a
+              class="powered-by__link"
+              href="https://flux-lab.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-t-label="blog.poweredByAria"
+              aria-label="Створено FluxLab (відкривається в новій вкладці)"
+              ><span class="powered-by__mark" aria-hidden="true">◈</span
+              ><span data-t="blog.poweredBy">Створено FluxLab</span></a
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <script src="/blog/public-links.js"></script>
+    <script src="/blog/attribution.js"></script>
+    <script src="/blog/blog.js"></script>
+  </body>
+</html>
